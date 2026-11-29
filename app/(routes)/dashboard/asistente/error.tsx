@@ -1,33 +1,34 @@
 "use client";
 
 import { useEffect } from "react";
+import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /**
- * Último recurso si algo del asistente lanza: el error queda dentro de la
- * ruta (el resto del dashboard sigue en pie) y se puede reintentar sin
- * recargar a mano. Los fallos esperados (servicio caído, sesión vencida) ya
- * se muestran como mensajes en el chat y no llegan aquí.
+ * Red de seguridad del asistente: si algo lanza dentro de la página, se queda
+ * en este aviso (con el layout y la sesión intactos) en vez del "This page
+ * couldn't load" genérico de Next. Los errores esperados del chat ya se
+ * atrapan en `components/asistente.tsx`.
  */
 export default function ErrorAsistente({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
-    console.error("[asistente] error no controlado", error);
+    console.error("[asistente]", error);
   }, [error]);
 
   return (
-    <div className="mx-auto flex min-h-[40vh] max-w-md flex-col items-center justify-center gap-4 text-center">
-      <h2 className="text-xl font-semibold">El asistente tuvo un problema</h2>
-      <p className="text-sm text-muted-foreground">
-        Nada se guardó en los casos sin tu aprobación. Puedes reintentar o recargar la página.
+    <main className="mx-auto flex min-h-[40vh] max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
+      <AlertTriangle className="h-10 w-10 text-muted-foreground" aria-hidden />
+      <h1 className="text-xl font-bold">El asistente tuvo un problema</h1>
+      <p className="text-muted-foreground">
+        No se guardó ningún cambio sin tu aprobación. Puedes reintentar o recargar la página;
+        la conversación de hoy se conserva.
       </p>
       <div className="flex gap-2">
-        <Button type="button" onClick={reset}>
+        <Button variant="outline" onClick={() => reset()}>
           Reintentar
         </Button>
-        <Button type="button" variant="outline" onClick={() => window.location.reload()}>
-          Recargar
-        </Button>
+        <Button onClick={() => window.location.reload()}>Recargar</Button>
       </div>
-    </div>
+    </main>
   );
 }

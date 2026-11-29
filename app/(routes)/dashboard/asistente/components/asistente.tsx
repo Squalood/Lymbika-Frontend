@@ -43,11 +43,34 @@ type Guardado = { v: 1; mensajes: Mensaje[]; propuestas: Record<string, Seguimie
 /** Errores al aplicar que no se arreglan reintentando la misma propuesta. */
 const DEFINITIVOS: CodigoErrorAgente[] = ["FORBIDDEN", "STALE_DATA", "EXPIRED", "VALIDATION", "NOT_FOUND"];
 
-const ERROR_DE_CONEXION =
-  "No se pudo comunicar con el servidor. Recarga la página y vuelve a intentarlo; tu mensaje quedó en la caja de texto.";
+const ERROR_DE_CONEXION = "No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.";
 
 const AYUDA =
   "Escribe una nota del caso en texto libre o pregunta por tus casos y tareas. Los cambios llegan como propuestas: nada se guarda hasta que las apruebes. La conversación de hoy se conserva al recargar esta pestaña.";
+
+/**
+ * La Server Action lanzó en vez de devolver `{ ok: false }`: falla de red, el
+ * servidor se reinició o se desplegó una versión nueva (la pestaña conserva ids
+ * de acciones que ya no existen; Next lanza UnrecognizedActionError).
+ */
+function esAccionVieja(e: unknown) {
+  return (
+    e instanceof Error &&
+    (e.name === "UnrecognizedActionError" || /Server Action .* was not found/i.test(e.message))
+  );
+}
+
+function avisoDeTransporte(e: unknown) {
+  console.error("[asistente]", e);
+  // Con la conversación en sessionStorage, recargar ya no la pierde.
+  return esAccionVieja(e)
+    ? "La página se actualizó en el servidor. Recárgala para seguir; la conversación de hoy se conserva."
+    : ERROR_DE_CONEXION;
+}
+
+function avisarTransporte(e: unknown, aviso: string) {
+  toast.error(aviso, esAccionVieja(e) ? { action: { label: "Recargar", onClick: () => window.location.reload() } } : undefined);
+}
 
 function semanaActual(hoy: string) {
   const d = new Date(`${hoy}T12:00:00Z`);
@@ -220,9 +243,12 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
       try {
         r = await conProgreso((peticionId) => enviarMensaje({ mensaje: conContexto, sesionId, peticionId }));
       } catch (e) {
-        console.error("[asistente] no se pudo llamar a enviarMensaje", e);
-        if (!reemplaza) setTexto(limpio);
-        agregar("sistema", ERROR_DE_CONEXION);
+        // Sin este catch, el rechazo sube al error boundary y Next muestra
+        // "This page couldn't load" (p. ej. pestaña abierta antes de un despliegue).
+        const aviso = avisoDeTransporte(e);
+        agregar("sistema", aviso);
+        avisarTransporte(e, aviso);
+        if (!reemplaza) setTexto((actual) => actual || limpio);
         return;
       }
       if (!r.ok) {
@@ -251,8 +277,9 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
       try {
         r = await conProgreso((peticionId) => importarChatWhatsApp({ texto: chat, caso, peticionId }));
       } catch (e) {
-        console.error("[asistente] no se pudo importar", e);
-        agregar("sistema", "No se pudo comunicar con el servidor. Vuelve a intentarlo.");
+        const aviso = avisoDeTransporte(e);
+        agregar("sistema", aviso);
+        avisarTransporte(e, aviso);
         return;
       }
       if (!r.ok) return void agregar("sistema", r.error);
@@ -274,9 +301,10 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
     try {
       r = await aplicarPropuesta(s.propuesta.token);
     } catch (e) {
-      console.error("[asistente] no se pudo llamar a aplicarPropuesta", e);
-      actualizar(id, { estado: "error", error: ERROR_DE_CONEXION, reintentable: true });
-      if (!silencioso) toast.error(ERROR_DE_CONEXION);
+      // No se sabe si llegó a aplicarse; reintentar es seguro (el servicio no duplica).
+      const aviso = avisoDeTransporte(e);
+      actualizar(id, { estado: "error", error: `${aviso} Puedes reintentar: no se duplica.`, reintentable: true });
+      if (!silencioso) avisarTransporte(e, aviso);
       return false;
     }
     if (!r.ok) {
