@@ -35,6 +35,9 @@ type Seguimiento = {
 /** Errores al aplicar que no se arreglan reintentando la misma propuesta. */
 const DEFINITIVOS: CodigoErrorAgente[] = ["FORBIDDEN", "STALE_DATA", "EXPIRED", "VALIDATION", "NOT_FOUND"];
 
+const ERROR_DE_CONEXION =
+  "No se pudo comunicar con el servidor. Recarga la página y vuelve a intentarlo; tu mensaje quedó en la caja de texto.";
+
 const BIENVENIDA =
   "Escribe una nota del caso en texto libre (por ejemplo: \"Hablé con la paciente de LYM-…, " +
   "ya tiene estudios; la valoración queda para el jueves\") o pregunta por tus casos y tareas. " +
@@ -83,7 +86,19 @@ export default function Asistente() {
     if (!reemplaza) setTexto("");
 
     startTransition(async () => {
-      const r = await enviarMensaje({ mensaje: conContexto, sesionId });
+      // La llamada al Server Action puede rechazarse sin pasar por el servicio
+      // (servidor de Next reiniciado o reconstruido con la pestaña abierta, red
+      // caída). Sin este catch el error sube al límite de errores y se cae toda
+      // la página ("This page couldn't load").
+      let r: Awaited<ReturnType<typeof enviarMensaje>>;
+      try {
+        r = await enviarMensaje({ mensaje: conContexto, sesionId });
+      } catch (e) {
+        console.error("[asistente] no se pudo llamar a enviarMensaje", e);
+        if (!reemplaza) setTexto(limpio);
+        agregar("sistema", ERROR_DE_CONEXION);
+        return;
+      }
 
       if (!r.ok) {
         // La sesión se perdió (reinicio del servicio): se empieza otra limpia.
@@ -126,7 +141,17 @@ export default function Asistente() {
     if (!seguimiento) return;
     actualizar(id, { estado: "aplicando", error: undefined });
 
-    const r = await aplicarPropuesta(seguimiento.propuesta.token);
+    let r: Awaited<ReturnType<typeof aplicarPropuesta>>;
+    try {
+      r = await aplicarPropuesta(seguimiento.propuesta.token);
+    } catch (e) {
+      // No se sabe si llegó al servidor: reintentar es seguro (el servicio no
+      // aplica dos veces la misma propuesta).
+      console.error("[asistente] no se pudo llamar a aplicarPropuesta", e);
+      actualizar(id, { estado: "error", error: ERROR_DE_CONEXION, reintentable: true });
+      toast.error(ERROR_DE_CONEXION);
+      return;
+    }
     if (!r.ok) {
       actualizar(id, { estado: "error", error: r.error, reintentable: !DEFINITIVOS.includes(r.codigo) });
       toast.error(r.error);

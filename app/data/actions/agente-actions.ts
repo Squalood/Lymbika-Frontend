@@ -43,7 +43,10 @@ const schemaPropuesta = z.object({
 
 const schemaRespuestaChat = z.object({
   respuesta: z.string().nullable().optional(),
-  sesionId: z.string().nullable().optional(),
+  // El servicio solo acepta UUID en `sesionId`: uno que no lo sea se descarta
+  // aquí y la siguiente vuelta empieza sesión nueva, en vez de fallar la
+  // validación del siguiente mensaje con un aviso que no corresponde.
+  sesionId: z.string().uuid().nullable().optional().catch(null),
   propuestas: z.array(schemaPropuesta).optional(),
 });
 
@@ -88,6 +91,19 @@ export async function enviarMensaje(entrada: {
   mensaje: string;
   sesionId?: string | null;
 }): Promise<RespuestaChat> {
+  try {
+    return await enviarMensajeSinCapturar(entrada);
+  } catch (e) {
+    // Un error no previsto aquí tumbaría la página en el navegador.
+    console.error("[agente] enviarMensaje falló", e);
+    return { ok: false, codigo: "UNAVAILABLE", error: "El asistente no está disponible en este momento. Aprobar propuestas sigue funcionando." };
+  }
+}
+
+async function enviarMensajeSinCapturar(entrada: {
+  mensaje: string;
+  sesionId?: string | null;
+}): Promise<RespuestaChat> {
   const validado = schemaMensaje.safeParse(entrada);
   if (!validado.success) {
     return { ok: false, codigo: "VALIDATION", error: "Escribe un mensaje (máximo 4000 caracteres)." };
@@ -116,6 +132,20 @@ export async function enviarMensaje(entrada: {
  * autor, caducidad y versión del caso antes de escribir.
  */
 export async function aplicarPropuesta(token: string): Promise<ResultadoAplicar> {
+  try {
+    return await aplicarPropuestaSinCapturar(token);
+  } catch (e) {
+    // No se sabe si el servicio alcanzó a escribir: se dice así, sin afirmar éxito.
+    console.error("[agente] aplicarPropuesta falló", e);
+    return {
+      ok: false,
+      codigo: "UNKNOWN_EFFECT",
+      error: "No se pudo confirmar el cambio. Revisa el caso en Operación antes de reintentar.",
+    };
+  }
+}
+
+async function aplicarPropuestaSinCapturar(token: string): Promise<ResultadoAplicar> {
   const validado = schemaToken.safeParse(token);
   if (!validado.success) return { ok: false, codigo: "VALIDATION", error: "Propuesta inválida." };
 
