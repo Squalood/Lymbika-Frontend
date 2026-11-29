@@ -1,0 +1,50 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ShieldAlert } from "lucide-react";
+import { verificarAcceso } from "@/app/data/services/case-admin-service";
+
+/**
+ * El asistente lee y propone cambios a casos, así que entra quien entra a
+ * Operación: Strapi decide por los permisos sobre `case`. Al especialista el
+ * backend ya le filtra los casos a los suyos (también dentro del asistente).
+ */
+export default async function AsistenteLayout({ children }: { children: React.ReactNode }) {
+  const acceso = await verificarAcceso();
+
+  if (acceso === "sin-sesion") redirect("/signin?callbackUrl=/dashboard/asistente");
+
+  if (acceso === "sin-permiso") {
+    return (
+      <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
+        <ShieldAlert className="h-10 w-10 text-muted-foreground" />
+        <h1 className="text-2xl font-bold">No tienes acceso al asistente</h1>
+        <p className="text-muted-foreground">
+          El asistente es solo para el equipo de Lymbika. Si deberías tener acceso, pide que
+          le den a tu usuario un rol con permiso para ver casos.
+        </p>
+        <Link href="/dashboard" className="text-primary underline underline-offset-4">
+          Volver al panel
+        </Link>
+      </main>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-muted/30">
+      <div className="border-b bg-background">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3">
+          <Link href="/dashboard/asistente" className="font-semibold">
+            Asistente <span className="font-normal text-muted-foreground">· Casos</span>
+          </Link>
+          <Link
+            href="/dashboard/operations"
+            className="text-sm text-primary underline-offset-4 hover:underline"
+          >
+            Ir a Operación
+          </Link>
+        </div>
+      </div>
+      <div className="mx-auto max-w-4xl px-4 py-6">{children}</div>
+    </div>
+  );
+}

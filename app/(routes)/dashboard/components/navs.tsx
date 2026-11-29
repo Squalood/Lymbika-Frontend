@@ -2,7 +2,7 @@
 
 import { logoutAction } from "@/app/data/actions/auth-actions";
 import { UserType } from "@/types/user";
-import { ChevronRight, ClipboardList, LogOut, LucideIcon, Settings, SquareUserRound } from "lucide-react";
+import { Bot, ChevronRight, ClipboardList, LogOut, LucideIcon, Settings, SquareUserRound } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
@@ -57,6 +57,14 @@ const operationsCard: CardData = {
   link: "/dashboard/operations",
 };
 
+const asistenteCard: CardData = {
+  title: "Asistente",
+  description: "Registra notas de casos y aprueba los cambios que propone.",
+  icon: Bot,
+  image: "",
+  link: "/dashboard/asistente",
+};
+
 const Card = ({ title, description, icon:Icon, link, image, isBackgroundCard, anchoDoble }: CardData & { anchoDoble?: boolean }) => {
   if (isBackgroundCard) {
     return (
@@ -100,8 +108,8 @@ const Card = ({ title, description, icon:Icon, link, image, isBackgroundCard, an
 };
 
 const Navs = ({ userData, puedeOperar }: Props) => {
-  // Para quien opera casos, Operación es lo primero que necesita.
-  const visibles = puedeOperar ? [operationsCard, ...cards] : cards;
+  // Para quien opera casos, Operación y el asistente son lo primero que necesita.
+  const visibles = puedeOperar ? [operationsCard, asistenteCard, ...cards] : cards;
 
   return (
     <div className="max-w-6xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14 mx-auto">
