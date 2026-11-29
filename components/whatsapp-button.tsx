@@ -38,12 +38,15 @@ export default function WhatsAppButton() {
   // En el flujo "Coordinar mi caso" tapaba el botón Continuar en móvil, y la
   // confirmación ya trae su propio botón de WhatsApp con el número de caso.
   // En /schedules la barra fija de la página ya trae WhatsApp y quedaría encima.
+  // En el asistente tapaba el botón Enviar del chat en móvil (y es una pantalla
+  // interna del equipo, no de pacientes).
   if (
     !mounted ||
     hidden ||
     pathname?.startsWith("/case/") ||
     pathname?.startsWith("/schedules") ||
-    pathname?.startsWith("/dashboard/operations")
+    pathname?.startsWith("/dashboard/operations") ||
+    pathname?.startsWith("/dashboard/asistente")
   )
     return null;
 
