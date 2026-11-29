@@ -32,7 +32,7 @@ export default async function AsistenteLayout({ children }: { children: React.Re
   return (
     <div className="min-h-screen bg-muted/30">
       <div className="border-b bg-background">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-3 py-2.5 sm:px-4 sm:py-3">
           <Link href="/dashboard/asistente" className="font-semibold">
             Asistente <span className="font-normal text-muted-foreground">· Casos</span>
           </Link>
@@ -44,7 +44,7 @@ export default async function AsistenteLayout({ children }: { children: React.Re
           </Link>
         </div>
       </div>
-      <div className="mx-auto max-w-4xl px-4 py-6">{children}</div>
+      <div className="mx-auto max-w-4xl px-2 py-3 sm:px-4 sm:py-6">{children}</div>
     </div>
   );
 }

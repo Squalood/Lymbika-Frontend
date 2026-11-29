@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { CANAL, ESTADO_COORDINADOR, ETAPAS } from "@/lib/case/labels";
 import { inputLocalAIso, isoAInputLocal } from "@/lib/case/operations";
-import type { CampoPropuesta, PropuestaParaUI } from "@/types/agente";
+import { CAMPOS_PROPUESTA, type CampoPropuesta, type PropuestaParaUI } from "@/types/agente";
 import type { CaseCanal } from "@/types/case";
 import { ETIQUETA_CAMPO } from "./formato-cambio";
 
@@ -45,13 +45,20 @@ function aValor(campo: CampoPropuesta, valor: string | boolean): string | boolea
   return texto;
 }
 
+/** Solo las propuestas de caso se editan; sus campos son los de la lista blanca. */
+export function camposDeCaso(propuesta: PropuestaParaUI): CampoPropuesta[] {
+  return propuesta.cambios
+    .map((c) => c.campo)
+    .filter((c): c is CampoPropuesta => (CAMPOS_PROPUESTA as readonly string[]).includes(c));
+}
+
 export function mensajeDeEdicion(
   propuesta: PropuestaParaUI,
   valores: Partial<Record<CampoPropuesta, string | boolean | null>>,
   comentario: string
 ): string {
   const caso = propuesta.folio ?? propuesta.casoDocumentId;
-  const lineas = propuesta.cambios.map(({ campo }) => {
+  const lineas = camposDeCaso(propuesta).map((campo) => {
     const v = valores[campo];
     const texto = v === null || v === undefined ? "vacío (null)" : JSON.stringify(v);
     return `- ${campo} (${ETIQUETA_CAMPO[campo]}): ${texto}`;
@@ -75,8 +82,13 @@ type Props = {
 
 export default function EditarPropuesta({ propuesta, deshabilitado, onEnviar, onCancelar }: Props) {
   const idBase = useId();
+  const campos = camposDeCaso(propuesta);
   const [valores, setValores] = useState<Partial<Record<CampoPropuesta, string | boolean>>>(() =>
-    Object.fromEntries(propuesta.cambios.map((c) => [c.campo, aInput(c.campo, c.propuesto)]))
+    Object.fromEntries(
+      propuesta.cambios
+        .filter((c) => (campos as string[]).includes(c.campo))
+        .map((c) => [c.campo, aInput(c.campo as CampoPropuesta, c.propuesto)])
+    )
   );
   const [comentario, setComentario] = useState("");
 
@@ -86,7 +98,7 @@ export default function EditarPropuesta({ propuesta, deshabilitado, onEnviar, on
   function enviar(e: React.FormEvent) {
     e.preventDefault();
     const finales = Object.fromEntries(
-      propuesta.cambios.map(({ campo }) => [campo, aValor(campo, valores[campo] ?? "")])
+      campos.map((campo) => [campo, aValor(campo, valores[campo] ?? "")])
     ) as Partial<Record<CampoPropuesta, string | boolean | null>>;
     onEnviar(mensajeDeEdicion(propuesta, finales, comentario));
   }
@@ -163,7 +175,7 @@ export default function EditarPropuesta({ propuesta, deshabilitado, onEnviar, on
         Se pedirá al asistente una propuesta nueva con estos valores. Tendrás que aprobarla otra
         vez; esta quedará como reemplazada.
       </p>
-      {propuesta.cambios.map(({ campo }) => (
+      {campos.map((campo) => (
         <div key={campo} className="space-y-1">
           <label htmlFor={`${idBase}-${campo}`} className="text-sm font-medium">
             {ETIQUETA_CAMPO[campo]}

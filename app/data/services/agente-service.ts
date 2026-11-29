@@ -44,10 +44,11 @@ function fallo(codigo: CodigoErrorAgente, error: string): ErrorAgente {
   return { ok: false, codigo, error };
 }
 
-/** POST JSON al servicio. Nunca lanza: los errores vuelven como `{ ok: false }`. */
+/** POST JSON (o GET sin cuerpo) al servicio. Nunca lanza: los errores vuelven como `{ ok: false }`. */
 export async function llamarAgente(
-  ruta: "/chat" | "/propuestas/aplicar",
-  cuerpo: Record<string, unknown>
+  ruta: "/chat" | "/propuestas/aplicar" | "/importar-whatsapp" | `/progreso/${string}`,
+  cuerpo: Record<string, unknown> | null,
+  opciones: { tiempoMs?: number } = {}
 ): Promise<RespuestaAgente> {
   const base = process.env.AGENTE_URL?.replace(/\/+$/, "");
   if (!base) return fallo("SIN_CONFIGURAR", "El asistente no está configurado (falta AGENTE_URL).");
@@ -58,11 +59,11 @@ export async function llamarAgente(
   let res: Response;
   try {
     res = await fetch(`${base}${ruta}`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify(cuerpo),
+      method: cuerpo ? "POST" : "GET",
+      headers: { Authorization: `Bearer ${token}`, ...(cuerpo ? { "Content-Type": "application/json" } : {}) },
+      body: cuerpo ? JSON.stringify(cuerpo) : undefined,
       cache: "no-store",
-      signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
+      signal: AbortSignal.timeout(opciones.tiempoMs ?? TIEMPO_MAXIMO_MS),
     });
   } catch (e) {
     const tiempo = e instanceof Error && e.name === "TimeoutError";

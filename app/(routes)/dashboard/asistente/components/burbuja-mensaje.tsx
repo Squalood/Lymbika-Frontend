@@ -1,8 +1,12 @@
 import { cn } from "@/lib/utils";
+import TextoSeguro from "./texto-seguro";
 
 export type Autor = "usuario" | "asistente" | "sistema";
 
-/** Texto plano con saltos de línea: no se interpreta markdown ni HTML del modelo. */
+/**
+ * Burbuja del chat. Lo del asistente pasa por TextoSeguro (listas, negritas y
+ * folios como enlace; sin HTML). Lo del usuario se muestra tal cual.
+ */
 export default function BurbujaMensaje({ autor, texto }: { autor: Autor; texto: string }) {
   if (autor === "sistema") {
     return (
@@ -16,14 +20,14 @@ export default function BurbujaMensaje({ autor, texto }: { autor: Autor; texto: 
     <div className={cn("flex", esUsuario ? "justify-end" : "justify-start")}>
       <div
         className={cn(
-          "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2 text-sm leading-relaxed",
+          "max-w-[92%] break-words rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed sm:max-w-[85%]",
           esUsuario
-            ? "rounded-br-sm bg-primary text-primary-foreground"
+            ? "whitespace-pre-wrap rounded-br-sm bg-primary text-primary-foreground"
             : "rounded-bl-sm border bg-background text-foreground"
         )}
       >
         <span className="sr-only">{esUsuario ? "Tú: " : "Asistente: "}</span>
-        {texto}
+        {esUsuario ? texto : <TextoSeguro texto={texto} />}
       </div>
     </div>
   );

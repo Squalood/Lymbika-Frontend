@@ -18,8 +18,13 @@ export const ETIQUETA_CAMPO: Record<CampoPropuesta, string> = {
 
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Etiqueta de un campo; las propuestas de estudio/tarea/alta ya traen la suya. */
+export function etiquetaCampo(campo: string): string {
+  return (ETIQUETA_CAMPO as Record<string, string>)[campo] ?? campo;
+}
+
 /** Valor de un cambio tal como lo lee el equipo ("Paciente decidiendo", "9 dic", "Sí"). */
-export function formatoValor(campo: CampoPropuesta, valor: unknown): string {
+export function formatoValor(campo: CampoPropuesta | string, valor: unknown): string {
   if (valor === null || valor === undefined || valor === "") return SIN_REGISTRAR;
 
   switch (campo) {
@@ -48,6 +53,8 @@ export function formatoValor(campo: CampoPropuesta, valor: unknown): string {
       }
       return String(valor);
     default:
+      if (typeof valor === "string" && DIA.test(valor)) return fechaCorta(valor);
+      if (typeof valor === "number" && /costo/i.test(campo)) return `$${valor.toLocaleString("es-MX")}`;
       return String(valor);
   }
 }

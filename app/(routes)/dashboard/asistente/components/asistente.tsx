@@ -1,27 +1,33 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Loader2, RotateCcw, SendHorizontal } from "lucide-react";
+import { CheckCheck, Info, Loader2, Mic, MicOff, RotateCcw, SendHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { aplicarPropuesta, enviarMensaje } from "@/app/data/actions/agente-actions";
-import type { CodigoErrorAgente, EstadoPropuesta, PropuestaParaUI } from "@/types/agente";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { aplicarPropuesta, enviarMensaje, importarChatWhatsApp } from "@/app/data/actions/agente-actions";
+import type { CodigoErrorAgente, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar } from "@/types/agente";
 import BurbujaMensaje, { type Autor } from "./burbuja-mensaje";
+import ImportarChat from "./importar-chat";
+import PanelHoy from "./panel-hoy";
 import TarjetaPropuesta from "./tarjeta-propuesta";
+import { useDictado } from "./use-dictado";
 
 /**
- * Chat con el asistente de casos.
+ * Asistente de casos.
  *
- * Todo vive en memoria de la pestaña a propósito: la conversación lleva datos
- * de pacientes y no se guarda en localStorage. Al recargar se empieza de nuevo;
- * el asistente en el servidor tampoco conserva sesiones tras reiniciarse.
- *
- * Nada se escribe en un caso sin el botón Aprobar. Un "sí" en el chat no
- * aplica nada: así lo exige el servicio.
+ * - Arriba, el panel "Hoy" (funciona sin IA). Debajo, el chat.
+ * - La conversación del día se guarda en sessionStorage (solo esta pestaña;
+ *   se borra al cerrarla y al cambiar de día) para que sobreviva a una recarga.
+ *   No se usa localStorage: lleva folios y notas de casos.
+ * - Nada se escribe sin el botón Aprobar. Un "sí" en el chat no aplica nada.
+ * - Mientras el asistente trabaja se muestra qué hace ("Buscando casos…").
  */
 
 const MAX_MENSAJE = 4000;
+const SONDEO_MS = 1200;
 
 type Mensaje = { id: number; autor: Autor; texto: string; propuestas?: string[] };
 
@@ -32,135 +38,274 @@ type Seguimiento = {
   reintentable?: boolean;
 };
 
+type Guardado = { v: 1; mensajes: Mensaje[]; propuestas: Record<string, Seguimiento>; sesionId: string | null };
+
 /** Errores al aplicar que no se arreglan reintentando la misma propuesta. */
 const DEFINITIVOS: CodigoErrorAgente[] = ["FORBIDDEN", "STALE_DATA", "EXPIRED", "VALIDATION", "NOT_FOUND"];
 
 const ERROR_DE_CONEXION =
   "No se pudo comunicar con el servidor. Recarga la página y vuelve a intentarlo; tu mensaje quedó en la caja de texto.";
 
-const BIENVENIDA =
-  "Escribe una nota del caso en texto libre (por ejemplo: \"Hablé con la paciente de LYM-…, " +
-  "ya tiene estudios; la valoración queda para el jueves\") o pregunta por tus casos y tareas. " +
-  "Si propongo cambios, los verás como tarjetas: nada se guarda hasta que tú los apruebes.";
+const AYUDA =
+  "Escribe una nota del caso en texto libre o pregunta por tus casos y tareas. Los cambios llegan como propuestas: nada se guarda hasta que las apruebes. La conversación de hoy se conserva al recargar esta pestaña.";
 
-export default function Asistente() {
+function semanaActual(hoy: string) {
+  const d = new Date(`${hoy}T12:00:00Z`);
+  const lunes = new Date(d);
+  lunes.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  const domingo = new Date(lunes);
+  domingo.setUTCDate(lunes.getUTCDate() + 6);
+  return { desde: lunes.toISOString().slice(0, 10), hasta: domingo.toISOString().slice(0, 10) };
+}
+
+type Accion = { etiqueta: string; mensaje?: string; plantilla?: string; importar?: true };
+
+function accionesRapidas(hoy: string, administracion: boolean): Accion[] {
+  const s = semanaActual(hoy);
+  return [
+    { etiqueta: "Mis pendientes de hoy", mensaje: "¿Cuáles son mis pendientes de hoy?" },
+    { etiqueta: "Casos sin siguiente paso", mensaje: "¿Qué casos activos no tienen siguiente paso? Dame los folios." },
+    { etiqueta: "Cirugías de esta semana", mensaje: `Cuenta las cirugías del ${s.desde} al ${s.hasta} por especialista y por hospital.` },
+    { etiqueta: "Prospectos de cirugía", mensaje: "Lista los prospectos de cirugía con su siguiente paso." },
+    { etiqueta: "Seguimiento de pacientes", mensaje: "¿Qué pacientes tienen cirugía en los próximos 7 días con pendientes, o seguimiento postoperatorio hoy?" },
+    { etiqueta: "Estudios pendientes", mensaje: "¿Qué estudios están pendientes de resultado o vencidos?" },
+    { etiqueta: "Resumen del día", mensaje: "Dame el resumen de mi día: qué completé y qué queda pendiente." },
+    ...(administracion
+      ? [{ etiqueta: "Facturas y pagos pendientes", mensaje: "¿Qué tareas de facturación, pagos, depósitos y conciliación tengo pendientes?" }]
+      : []),
+    { etiqueta: "Registrar nota de un caso", plantilla: "Nota del caso LYM-: " },
+    { etiqueta: "Importar chat de WhatsApp", importar: true },
+  ];
+}
+
+function textoDeImportacion(r: Extract<RespuestaImportar, { ok: true }>): string {
+  const a = r.analisis;
+  const lineas = [
+    r.caso ? `Chat de **${r.caso.folio}** (${a.mensajes} mensajes).` : `Chat de ${a.mensajes} mensajes; no encontré el caso.`,
+  ];
+  const puntos = [
+    a.estudios.length ? `Estudios: ${a.estudios.map((e) => e.tipo + (e.fecha ? ` (${e.fecha})` : "")).join(", ")}` : null,
+    a.cotizacion ? "Pide cotización" : null,
+    a.citas.length ? `Cita: ${a.citas.join(", ")}` : null,
+    a.cirugia ? `Fecha de cirugía: ${a.cirugia}` : null,
+    a.pago ? "Pago o comprobante → tarea confidencial para administración" : null,
+  ].filter(Boolean);
+  if (puntos.length) lineas.push(...puntos.map((p) => `- ${p}`));
+  if (r.candidatos.length) lineas.push(`Casos posibles: ${r.candidatos.map((c) => `${c.folio} (${c.nombrePila}, tel. …${c.telefonoTermina ?? "?"})`).join("; ")}`);
+  lineas.push(r.siguiente);
+  return lineas.join("\n");
+}
+
+type Props = { hoyInicial: Panel | null; hoy: string; administracion: boolean };
+
+export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
+  const clave = `asistente:${hoy}:${hoyInicial?.persona?.nombre ?? "yo"}`;
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [propuestas, setPropuestas] = useState<Record<string, Seguimiento>>({});
   const [sesionId, setSesionId] = useState<string | null>(null);
   const [texto, setTexto] = useState("");
+  const [importando, setImportando] = useState(false);
+  const [etapa, setEtapa] = useState<string | null>(null);
   const [pensando, startTransition] = useTransition();
-  /** Avisos para el modelo que se anteponen al siguiente mensaje (rechazos, aprobaciones). */
+  const [aprobandoTodas, setAprobandoTodas] = useState(false);
+  const [restaurado, setRestaurado] = useState(false);
   const contextoPendiente = useRef<string[]>([]);
   const siguienteId = useRef(1);
   const finRef = useRef<HTMLDivElement>(null);
+  const cajaRef = useRef<HTMLTextAreaElement>(null);
+
+  const dictado = useDictado((t) => setTexto((v) => (v.trim() ? `${v.trimEnd()} ${t}` : t)));
+
+  // ── Conversación del día en sessionStorage ────────────────────────────────
+  useEffect(() => {
+    try {
+      // Limpia conversaciones de días anteriores.
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const k = sessionStorage.key(i);
+        if (k?.startsWith("asistente:") && k !== clave) sessionStorage.removeItem(k);
+      }
+      const crudo = sessionStorage.getItem(clave);
+      if (crudo) {
+        const g = JSON.parse(crudo) as Guardado;
+        if (g.v === 1) {
+          // Lo que estaba "aplicando" al recargar no se sabe si terminó: se puede reintentar sin duplicar.
+          const props = Object.fromEntries(
+            Object.entries(g.propuestas).map(([k, s]) => [k, s.estado === "aplicando" ? { ...s, estado: "error" as const, error: "Se recargó la página mientras se aplicaba; vuelve a aprobar (no se duplica).", reintentable: true } : s])
+          );
+          setMensajes(g.mensajes);
+          setPropuestas(props);
+          setSesionId(g.sesionId);
+          siguienteId.current = Math.max(0, ...g.mensajes.map((m) => m.id)) + 1;
+        }
+      }
+    } catch {
+      /* sessionStorage no disponible: se trabaja solo en memoria */
+    }
+    setRestaurado(true);
+  }, [clave]);
 
   useEffect(() => {
-    finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [mensajes, pensando]);
+    if (!restaurado) return;
+    try {
+      const g: Guardado = { v: 1, mensajes, propuestas, sesionId };
+      sessionStorage.setItem(clave, JSON.stringify(g));
+    } catch {
+      /* lleno o no disponible */
+    }
+  }, [mensajes, propuestas, sesionId, clave, restaurado]);
 
-  function agregar(autor: Autor, textoMensaje: string, ids?: string[]) {
+  useEffect(() => {
+    if (mensajes.length) finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [mensajes.length, pensando]);
+
+  const agregar = useCallback((autor: Autor, textoMensaje: string, ids?: string[]) => {
     setMensajes((m) => [...m, { id: siguienteId.current++, autor, texto: textoMensaje, propuestas: ids }]);
-  }
+  }, []);
 
   function actualizar(id: string, cambio: Partial<Seguimiento>) {
     setPropuestas((p) => (p[id] ? { ...p, [id]: { ...p[id], ...cambio } } : p));
   }
 
-  /**
-   * Manda un mensaje al asistente. `reemplaza` = id de la propuesta que se está
-   * editando: si llega una propuesta nueva del mismo caso, la vieja queda como
-   * reemplazada y ya no se puede aprobar.
-   */
+  /** Sondea qué está haciendo el asistente mientras dura `trabajo`. */
+  async function conProgreso<T>(trabajo: (peticionId: string) => Promise<T>): Promise<T> {
+    const peticionId = crypto.randomUUID();
+    setEtapa(null);
+    let vivo = true;
+    const sondear = async () => {
+      while (vivo) {
+        await new Promise((r) => setTimeout(r, SONDEO_MS));
+        if (!vivo) break;
+        // Route Handler, no Server Action: los actions de la pestaña van en fila.
+        const e = await fetch(`/api/agente/progreso/${peticionId}`, { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j: { etapa?: string | null } | null) => j?.etapa ?? null)
+          .catch(() => null);
+        if (vivo && e) setEtapa(e);
+      }
+    };
+    void sondear();
+    try {
+      return await trabajo(peticionId);
+    } finally {
+      vivo = false;
+      setEtapa(null);
+    }
+  }
+
+  function registrarPropuestas(nuevas: PropuestaParaUI[], reemplaza?: PropuestaParaUI) {
+    setPropuestas((p) => {
+      const siguiente = { ...p };
+      for (const prop of nuevas) siguiente[prop.propuestaId] = { propuesta: prop, estado: "pendiente" };
+      if (reemplaza && siguiente[reemplaza.propuestaId] && nuevas.some((n) => n.casoDocumentId === reemplaza.casoDocumentId)) {
+        siguiente[reemplaza.propuestaId] = { ...siguiente[reemplaza.propuestaId], estado: "reemplazada" };
+      }
+      return siguiente;
+    });
+  }
+
   function enviar(contenido: string, reemplaza?: PropuestaParaUI) {
     const limpio = contenido.trim();
     if (!limpio || pensando) return;
-
     const avisos = contextoPendiente.current;
     const conContexto = avisos.length ? `${avisos.join("\n")}\n\n${limpio}` : limpio;
     if (conContexto.length > MAX_MENSAJE) {
       toast.error(`El mensaje es demasiado largo (máximo ${MAX_MENSAJE} caracteres).`);
       return;
     }
-
     agregar("usuario", limpio);
     if (!reemplaza) setTexto("");
 
     startTransition(async () => {
-      // La llamada al Server Action puede rechazarse sin pasar por el servicio
-      // (servidor de Next reiniciado o reconstruido con la pestaña abierta, red
-      // caída). Sin este catch el error sube al límite de errores y se cae toda
-      // la página ("This page couldn't load").
       let r: Awaited<ReturnType<typeof enviarMensaje>>;
       try {
-        r = await enviarMensaje({ mensaje: conContexto, sesionId });
+        r = await conProgreso((peticionId) => enviarMensaje({ mensaje: conContexto, sesionId, peticionId }));
       } catch (e) {
         console.error("[asistente] no se pudo llamar a enviarMensaje", e);
         if (!reemplaza) setTexto(limpio);
         agregar("sistema", ERROR_DE_CONEXION);
         return;
       }
-
       if (!r.ok) {
-        // La sesión se perdió (reinicio del servicio): se empieza otra limpia.
         if (r.codigo === "NOT_FOUND" && sesionId) {
           setSesionId(null);
           agregar("sistema", `${r.error} Vuelve a enviar tu mensaje.`);
-        } else {
-          agregar("sistema", r.error);
-        }
+        } else agregar("sistema", r.error);
         if (r.codigo === "UNAUTHENTICATED") toast.error(r.error);
         return;
       }
-
       contextoPendiente.current = [];
       if (r.sesionId) setSesionId(r.sesionId);
-
-      const nuevas = r.propuestas;
-      setPropuestas((p) => {
-        const siguiente = { ...p };
-        for (const prop of nuevas) siguiente[prop.propuestaId] = { propuesta: prop, estado: "pendiente" };
-        if (
-          reemplaza &&
-          siguiente[reemplaza.propuestaId] &&
-          nuevas.some((n) => n.casoDocumentId === reemplaza.casoDocumentId)
-        ) {
-          siguiente[reemplaza.propuestaId] = { ...siguiente[reemplaza.propuestaId], estado: "reemplazada" };
-        }
-        return siguiente;
-      });
-      agregar("asistente", r.respuesta || (nuevas.length ? "Preparé esta propuesta:" : "Listo."), nuevas.map((n) => n.propuestaId));
-
-      if (reemplaza && !nuevas.some((n) => n.casoDocumentId === reemplaza.casoDocumentId)) {
+      registrarPropuestas(r.propuestas, reemplaza);
+      agregar("asistente", r.respuesta || (r.propuestas.length ? "Preparé esta propuesta:" : "Listo."), r.propuestas.map((n) => n.propuestaId));
+      if (reemplaza && !r.propuestas.some((n) => n.casoDocumentId === reemplaza.casoDocumentId)) {
         agregar("sistema", "El asistente no generó una propuesta nueva; la original sigue pendiente.");
       }
     });
   }
 
-  async function aprobar(id: string) {
-    const seguimiento = propuestas[id];
-    if (!seguimiento) return;
-    actualizar(id, { estado: "aplicando", error: undefined });
+  function importar(chat: string, caso?: string) {
+    if (pensando) return;
+    agregar("usuario", `Importar chat de WhatsApp${caso ? ` (${caso})` : ""}`);
+    startTransition(async () => {
+      let r: RespuestaImportar;
+      try {
+        r = await conProgreso((peticionId) => importarChatWhatsApp({ texto: chat, caso, peticionId }));
+      } catch (e) {
+        console.error("[asistente] no se pudo importar", e);
+        agregar("sistema", "No se pudo comunicar con el servidor. Vuelve a intentarlo.");
+        return;
+      }
+      if (!r.ok) return void agregar("sistema", r.error);
+      setImportando(false);
+      if (r.alerta) {
+        toast.warning(`Se avisó a dirección médica: posible urgencia en ${r.alerta.folio}.`);
+        agregar("sistema", `Se detectaron síntomas: se avisó de inmediato a dirección médica (${r.alerta.folio}).`);
+      }
+      registrarPropuestas(r.propuestas);
+      agregar("asistente", textoDeImportacion(r), r.propuestas.map((p) => p.propuestaId));
+    });
+  }
 
+  async function aprobar(id: string, silencioso = false): Promise<boolean> {
+    const s = propuestas[id];
+    if (!s) return false;
+    actualizar(id, { estado: "aplicando", error: undefined });
     let r: Awaited<ReturnType<typeof aplicarPropuesta>>;
     try {
-      r = await aplicarPropuesta(seguimiento.propuesta.token);
+      r = await aplicarPropuesta(s.propuesta.token);
     } catch (e) {
-      // No se sabe si llegó al servidor: reintentar es seguro (el servicio no
-      // aplica dos veces la misma propuesta).
       console.error("[asistente] no se pudo llamar a aplicarPropuesta", e);
       actualizar(id, { estado: "error", error: ERROR_DE_CONEXION, reintentable: true });
-      toast.error(ERROR_DE_CONEXION);
-      return;
+      if (!silencioso) toast.error(ERROR_DE_CONEXION);
+      return false;
     }
     if (!r.ok) {
       actualizar(id, { estado: "error", error: r.error, reintentable: !DEFINITIVOS.includes(r.codigo) });
-      toast.error(r.error);
-      return;
+      if (!silencioso) toast.error(r.error);
+      return false;
     }
     actualizar(id, { estado: "aplicada" });
-    const folio = r.folio ?? seguimiento.propuesta.folio ?? "el caso";
-    toast.success(r.duplicado ? `Esta propuesta ya estaba aplicada en ${folio}.` : `Cambios aplicados en ${folio}.`);
+    if (!silencioso) {
+      const folio = r.folio ?? s.propuesta.folio ?? "el caso";
+      toast.success(r.duplicado ? `Ya estaba aplicada en ${folio}.` : `Aplicado en ${folio}.`);
+    }
     contextoPendiente.current.push(`(Nota de la interfaz: el usuario aprobó y ya se aplicó la propuesta ${id}.)`);
+    return true;
+  }
+
+  const pendientes = Object.values(propuestas).filter(
+    (s) => s.estado === "pendiente" && new Date(s.propuesta.expira).getTime() > Date.now()
+  );
+
+  async function aprobarTodas() {
+    setAprobandoTodas(true);
+    let bien = 0;
+    // En orden: el alta o la actualización del caso antes que sus tareas.
+    for (const s of pendientes) if (await aprobar(s.propuesta.propuestaId, true)) bien++;
+    setAprobandoTodas(false);
+    const mal = pendientes.length - bien;
+    if (mal) toast.error(`${bien} aplicadas, ${mal} no se aplicaron (revisa cada tarjeta).`);
+    else toast.success(`${bien} propuestas aplicadas.`);
   }
 
   function rechazar(id: string) {
@@ -176,6 +321,26 @@ export default function Asistente() {
     contextoPendiente.current = [];
   }
 
+  function accion(a: Accion) {
+    if (a.importar) return setImportando(true);
+    if (a.plantilla) {
+      setTexto(a.plantilla);
+      requestAnimationFrame(() => {
+        const c = cajaRef.current;
+        if (!c) return;
+        c.focus();
+        const pos = a.plantilla!.indexOf("LYM-") + 4;
+        c.setSelectionRange(pos, pos);
+      });
+      return;
+    }
+    if (a.mensaje) enviar(a.mensaje);
+  }
+
+  function irAPropuestas() {
+    document.querySelector("[data-propuesta-pendiente]")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   function alTeclear(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
@@ -183,84 +348,152 @@ export default function Asistente() {
     }
   }
 
+  const acciones = accionesRapidas(hoy, administracion);
+
   return (
-    <div className="flex h-[calc(100vh-10rem)] min-h-[28rem] flex-col rounded-xl border bg-muted/20">
-      <div className="flex items-center justify-between border-b bg-background px-4 py-2 rounded-t-xl">
-        <p className="text-sm text-muted-foreground">
-          Las propuestas solo se guardan al aprobarlas. La conversación no se guarda al recargar.
-        </p>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={nuevaConversacion}
-          disabled={pensando || mensajes.length === 0}
-        >
-          <RotateCcw className="mr-1 h-4 w-4" aria-hidden />
-          Nueva conversación
-        </Button>
-      </div>
+    <TooltipProvider delayDuration={200}>
+      <div className="flex flex-col gap-4 pb-2">
+        <PanelHoy inicial={hoyInicial} propuestasPendientes={pendientes.length} onVerPropuestas={irAPropuestas} />
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-4" aria-live="polite">
-        {mensajes.length === 0 && <BurbujaMensaje autor="asistente" texto={BIENVENIDA} />}
-
-        {mensajes.map((m) => (
-          <div key={m.id} className="space-y-3">
-            <BurbujaMensaje autor={m.autor} texto={m.texto} />
-            {m.propuestas?.map((id) => {
-              const s = propuestas[id];
-              if (!s) return null;
-              return (
-                <TarjetaPropuesta
-                  key={id}
-                  propuesta={s.propuesta}
-                  estado={s.estado}
-                  error={s.error}
-                  reintentable={s.reintentable}
-                  ocupado={pensando}
-                  onAprobar={() => aprobar(id)}
-                  onRechazar={() => rechazar(id)}
-                  onEditar={(mensaje) => enviar(mensaje, s.propuesta)}
-                />
-              );
-            })}
+        <section aria-label="Chat con el asistente" className="flex flex-col rounded-2xl border bg-muted/20">
+          <div className="flex items-center justify-between gap-2 rounded-t-2xl border-b bg-background px-3 py-2">
+            <div className="flex items-center gap-1.5">
+              <h2 className="text-sm font-semibold">Chat</h2>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button type="button" className="rounded-full p-1 text-muted-foreground hover:text-foreground" aria-label="Cómo funciona">
+                    <Info className="h-4 w-4" aria-hidden />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-xs">{AYUDA}</TooltipContent>
+              </Tooltip>
+            </div>
+            <div className="flex items-center gap-1">
+              {pendientes.length > 1 && (
+                <Button type="button" size="sm" onClick={aprobarTodas} disabled={aprobandoTodas || pensando}>
+                  {aprobandoTodas ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : <CheckCheck className="mr-1 h-4 w-4" aria-hidden />}
+                  Aprobar todas ({pendientes.length})
+                </Button>
+              )}
+              <Button type="button" variant="ghost" size="sm" onClick={nuevaConversacion} disabled={pensando || mensajes.length === 0}>
+                <RotateCcw className="mr-1 h-4 w-4" aria-hidden />
+                <span className="hidden sm:inline">Nueva conversación</span>
+                <span className="sm:hidden">Nueva</span>
+              </Button>
+            </div>
           </div>
-        ))}
 
-        {pensando && (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            Pensando… puede tardar hasta un minuto.
-          </p>
-        )}
-        <div ref={finRef} />
+          <div className="space-y-4 p-3 sm:p-4" aria-live="polite">
+            {mensajes.length === 0 && (
+              <p className="text-center text-sm text-muted-foreground">Usa un botón de abajo o escribe una nota o pregunta.</p>
+            )}
+            {mensajes.map((m) => (
+              <div key={m.id} className="space-y-3">
+                <BurbujaMensaje autor={m.autor} texto={m.texto} />
+                {m.propuestas?.map((id) => {
+                  const s = propuestas[id];
+                  if (!s) return null;
+                  return (
+                    <div key={id} {...(s.estado === "pendiente" ? { "data-propuesta-pendiente": "" } : {})}>
+                      <TarjetaPropuesta
+                        propuesta={s.propuesta}
+                        estado={s.estado}
+                        error={s.error}
+                        reintentable={s.reintentable}
+                        ocupado={pensando}
+                        onAprobar={() => void aprobar(id)}
+                        onRechazar={() => rechazar(id)}
+                        onEditar={(mensaje) => enviar(mensaje, s.propuesta)}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+            {pensando && (
+              <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                {etapa ?? "Pensando…"}
+              </p>
+            )}
+            <div ref={finRef} />
+          </div>
+
+          {importando && (
+            <div className="px-3 pb-3 sm:px-4">
+              <ImportarChat ocupado={pensando} onImportar={importar} onCerrar={() => setImportando(false)} />
+            </div>
+          )}
+
+          <div className="sticky bottom-0 z-10 space-y-2 rounded-b-2xl border-t bg-background p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3">
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible">
+              {acciones.map((a) => (
+                <button
+                  key={a.etiqueta}
+                  type="button"
+                  onClick={() => accion(a)}
+                  disabled={pensando && !a.plantilla}
+                  className={cn(
+                    "shrink-0 whitespace-nowrap rounded-full border bg-background px-3 py-1.5 text-sm transition-colors hover:border-primary/50 hover:bg-primary/5 disabled:opacity-50",
+                    a.importar && "border-emerald-300 text-emerald-800",
+                    a.etiqueta.startsWith("Facturas") && "border-violet-300 text-violet-800"
+                  )}
+                >
+                  {a.etiqueta}
+                </button>
+              ))}
+            </div>
+            <form
+              className="flex items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                enviar(texto);
+              }}
+            >
+              <label htmlFor="mensaje-asistente" className="sr-only">
+                Mensaje para el asistente
+              </label>
+              <Textarea
+                id="mensaje-asistente"
+                ref={cajaRef}
+                value={texto}
+                onChange={(e) => setTexto(e.target.value)}
+                onKeyDown={alTeclear}
+                maxLength={MAX_MENSAJE}
+                rows={2}
+                placeholder={dictado.escuchando ? "Escuchando… habla y luego revisa el texto" : "Escribe una nota o pregunta…"}
+                disabled={pensando}
+                className="min-h-[3rem] resize-none text-base sm:text-sm"
+              />
+              {dictado.disponible && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant={dictado.escuchando ? "destructive" : "outline"}
+                      size="icon"
+                      className="h-12 w-12 shrink-0"
+                      onClick={dictado.alternar}
+                      disabled={pensando}
+                      aria-label={dictado.escuchando ? "Detener dictado" : "Dictar"}
+                      aria-pressed={dictado.escuchando}
+                    >
+                      {dictado.escuchando ? <MicOff className="h-5 w-5" aria-hidden /> : <Mic className="h-5 w-5" aria-hidden />}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-xs">
+                    Dictado del navegador. En Chrome y Edge el audio lo procesa el fabricante del navegador; no dictes datos clínicos ni nombres completos.
+                  </TooltipContent>
+                </Tooltip>
+              )}
+              <Button type="submit" size="icon" className="h-12 w-12 shrink-0" disabled={pensando || !texto.trim()} aria-label="Enviar">
+                <SendHorizontal className="h-5 w-5" aria-hidden />
+              </Button>
+            </form>
+            {dictado.error && <p className="text-xs text-red-700">{dictado.error}</p>}
+          </div>
+        </section>
       </div>
-
-      <form
-        className="flex items-end gap-2 border-t bg-background p-3 rounded-b-xl"
-        onSubmit={(e) => {
-          e.preventDefault();
-          enviar(texto);
-        }}
-      >
-        <label htmlFor="mensaje-asistente" className="sr-only">
-          Mensaje para el asistente
-        </label>
-        <Textarea
-          id="mensaje-asistente"
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-          onKeyDown={alTeclear}
-          maxLength={MAX_MENSAJE}
-          rows={2}
-          placeholder="Escribe una nota o pregunta… (Enter envía, Shift+Enter salto de línea)"
-          disabled={pensando}
-          className="min-h-[3rem] resize-none"
-        />
-        <Button type="submit" disabled={pensando || !texto.trim()} aria-label="Enviar">
-          <SendHorizontal className="h-4 w-4" aria-hidden />
-        </Button>
-      </form>
-    </div>
+    </TooltipProvider>
   );
 }
