@@ -40,6 +40,29 @@ const BIENVENIDA =
   "ya tiene estudios; la valoración queda para el jueves\") o pregunta por tus casos y tareas. " +
   "Si propongo cambios, los verás como tarjetas: nada se guarda hasta que tú los apruebes.";
 
+/**
+ * La Server Action lanzó en vez de devolver `{ ok: false }`: falla de red, el
+ * servidor se reinició o se desplegó una versión nueva (la pestaña conserva ids
+ * de acciones que ya no existen; Next lanza UnrecognizedActionError).
+ */
+function esAccionVieja(e: unknown) {
+  return (
+    e instanceof Error &&
+    (e.name === "UnrecognizedActionError" || /Server Action .* was not found/i.test(e.message))
+  );
+}
+
+function avisoDeTransporte(e: unknown) {
+  console.error("[asistente]", e);
+  return esAccionVieja(e)
+    ? "La página se actualizó en el servidor. Recárgala para seguir (la conversación se perderá)."
+    : "No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.";
+}
+
+function avisarTransporte(e: unknown, aviso: string) {
+  toast.error(aviso, esAccionVieja(e) ? { action: { label: "Recargar", onClick: () => window.location.reload() } } : undefined);
+}
+
 export default function Asistente() {
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [propuestas, setPropuestas] = useState<Record<string, Seguimiento>>({});
@@ -83,7 +106,18 @@ export default function Asistente() {
     if (!reemplaza) setTexto("");
 
     startTransition(async () => {
-      const r = await enviarMensaje({ mensaje: conContexto, sesionId });
+      let r: Awaited<ReturnType<typeof enviarMensaje>>;
+      try {
+        r = await enviarMensaje({ mensaje: conContexto, sesionId });
+      } catch (e) {
+        // Sin este catch, el rechazo sube al error boundary y Next muestra
+        // "This page couldn't load" (p. ej. pestaña abierta antes de un despliegue).
+        const aviso = avisoDeTransporte(e);
+        agregar("sistema", aviso);
+        avisarTransporte(e, aviso);
+        if (!reemplaza) setTexto((actual) => actual || limpio);
+        return;
+      }
 
       if (!r.ok) {
         // La sesión se perdió (reinicio del servicio): se empieza otra limpia.
@@ -126,7 +160,16 @@ export default function Asistente() {
     if (!seguimiento) return;
     actualizar(id, { estado: "aplicando", error: undefined });
 
-    const r = await aplicarPropuesta(seguimiento.propuesta.token);
+    let r: Awaited<ReturnType<typeof aplicarPropuesta>>;
+    try {
+      r = await aplicarPropuesta(seguimiento.propuesta.token);
+    } catch (e) {
+      // No se sabe si llegó a aplicarse; reintentar es seguro (el servicio no duplica).
+      const aviso = avisoDeTransporte(e);
+      actualizar(id, { estado: "error", error: `${aviso} Puedes reintentar: no se duplica.`, reintentable: true });
+      avisarTransporte(e, aviso);
+      return;
+    }
     if (!r.ok) {
       actualizar(id, { estado: "error", error: r.error, reintentable: !DEFINITIVOS.includes(r.codigo) });
       toast.error(r.error);
