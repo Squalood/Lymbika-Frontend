@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PersonaRutina } from "@/types/configuracion";
 
 /**
  * Validaciones de /dashboard/configuracion, compartidas por el formulario
@@ -267,6 +268,82 @@ export const schemaTriage = z
     ...(v.responsableInicio ? { bloqueResponsable: { inicio: v.responsableInicio, fin: v.responsableFin } } : {}),
     ...(v.respaldo && v.respaldoInicio ? { bloqueRespaldo: { inicio: v.respaldoInicio, fin: v.respaldoFin } } : {}),
   }));
+
+// ── Funciones y horarios (documento de rutinas) ──────────────────────────────
+
+/** Tope del archivo: 2 MB (en base64 ≈ 2.8 M caracteres). El body de una Server Action en Amplify topa en ~6 MB. */
+export const MAX_ARCHIVO_RUTINAS = 2 * 1024 * 1024;
+
+export const schemaArchivoRutinas = z.object({
+  nombre: z
+    .string()
+    .trim()
+    .max(200)
+    .regex(/\.(docx|json)$/i, "Sube el documento en .docx o .json."),
+  contenido: z
+    .string()
+    .min(1, "El archivo está vacío.")
+    .max(Math.ceil((MAX_ARCHIVO_RUTINAS * 4) / 3) + 4, "El archivo pesa más de 2 MB.")
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/, "El archivo no se pudo leer."),
+});
+
+/** Texto recortado: lo que venga del documento se guarda, pero nunca más largo que el tope. */
+const recortado = (max: number) => z.preprocess((v) => (typeof v === "string" ? v.trim().slice(0, max) : v == null ? "" : v), z.string());
+const hhmmONulo = z.preprocess((v) => (v === "" || v == null ? null : v), z.string().regex(HHMM, "Usa HH:MM.").nullable());
+
+const schemaPerfilSugerido = z
+  .object({
+    bloqueInicio: hhmmONulo,
+    bloqueFin: hhmmONulo,
+    horasJornada: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).max(12).nullable()),
+    areas: z.array(z.enum(AREAS_EQUIPO)).optional(),
+    nivel: z.enum(NIVELES_EQUIPO).optional(),
+    veConfidencial: z.boolean().optional(),
+  })
+  .nullable();
+
+const schemaPersonaRutina = z
+  .object({
+    nombre: recortado(80).pipe(z.string().min(1, "Falta el nombre de una persona.")),
+    puesto: recortado(200),
+    horarioTexto: recortado(200),
+    mision: recortado(2000),
+    nota: recortado(2000),
+    bloques: z.array(z.object({ hora: recortado(80), que: recortado(1500) })).max(40),
+    registrar: recortado(2000),
+    resolver: recortado(2000),
+    semanal: recortado(2000),
+    registros: z.array(z.string().regex(/^[a-z_]{2,40}$/)).max(20),
+    perfil: schemaPerfilSugerido.optional().transform((p) => p ?? null),
+    persona: schemaDocumentId.nullable(),
+    aplicarPerfil: z.boolean(),
+  })
+  // Sin integrante o sin perfil sugerido no hay a quién ni qué aplicar.
+  .transform((p) => ({ ...p, aplicarPerfil: p.aplicarPerfil && Boolean(p.persona && p.perfil) }));
+
+export const schemaGuardarRutinas = z
+  .object({
+    documento: recortado(80).pipe(z.string().min(1, "Falta el nombre del documento.")),
+    titulo: recortado(200),
+    lineamientos: z.unknown().refine((v) => JSON.stringify(v ?? null).length <= 60_000, "Los lineamientos son demasiado largos."),
+    personas: z.array(schemaPersonaRutina).min(1, "El documento no trae personas.").max(40),
+  })
+  .superRefine((v, ctx) => {
+    const vistas = new Set<string>();
+    v.personas.forEach((p, i) => {
+      if (!p.persona) return;
+      if (vistas.has(p.persona)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["personas", i, "persona"], message: `${p.nombre}: ese integrante ya está asignado a otra persona del documento.` });
+      vistas.add(p.persona);
+    });
+  });
+
+/** Lo que manda la pantalla; la acción lo vuelve a validar con `schemaGuardarRutinas`. */
+export type GuardarRutinasEntrada = {
+  documento: string;
+  titulo: string;
+  lineamientos: unknown;
+  personas: Array<Omit<PersonaRutina, "sugerido"> & { persona: string | null; aplicarPerfil: boolean }>;
+};
 
 /** Errores de zod → { campo: mensaje } (el primero de cada campo) para pintarlos bajo cada input. */
 export function erroresPorCampo(error: z.ZodError): Record<string, string> {

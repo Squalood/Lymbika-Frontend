@@ -244,6 +244,18 @@ export type PanelHoy = {
   rosa?: PendienteRosa[] | null;
   /** Solo dirección. */
   direccion?: IndicadorDireccion | null;
+  /** Rutina de quien entra, según el documento de funciones cargado en Configuración. */
+  rutina?: RutinaHoy | null;
+};
+
+/** Bloque de la rutina individual que toca ahora y lo que hay que registrar al terminar. */
+export type RutinaHoy = {
+  puesto: string;
+  nota: string | null;
+  ahora: { hora: string; que: string } | null;
+  siguiente: { hora: string; que: string } | null;
+  registrar: string | null;
+  esperados: Array<{ tipo: string; etiqueta: string; hoy: number }>;
 };
 
 /** GET /api/agente/avisos (espejo de Strapi GET /operacion/avisos). */
