@@ -424,7 +424,8 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
                   <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-500" />
                 </span>
                 <span className="font-medium">Pensando…</span>
-                {etapa && <span className="truncate text-blue-700/80">{etapa}</span>}
+                {/* El servicio manda "Pensando…" como primera etapa: no repetirlo. */}
+                {etapa && !/^pensando/i.test(etapa) && <span className="truncate text-blue-700/80">· {etapa}</span>}
               </p>
             )}
             <div ref={finRef} />
