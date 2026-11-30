@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
       { source: "/surgery/:path*", destination: "/specialty", permanent: true },
       // /healthHubs se renombró a /for-doctors (nov-2026).
       { source: "/healthHubs", destination: "/for-doctors", permanent: true },
+      // Atajo del equipo (y start_url del manifest). Temporal a propósito: si
+      // el asistente cambia de lugar, el navegador no se queda con el destino.
+      // La sesión la exige proxy.ts al llegar a /dashboard.
+      { source: "/asistente", destination: "/dashboard/asistente", permanent: false },
     ];
   },
   images: {
