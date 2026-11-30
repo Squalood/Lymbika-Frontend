@@ -11,6 +11,8 @@ export default {
   theme: {
   	extend: {
   		colors: {
+  			// Azul marino de la ficha de clínica (diseño nuevo): fondos oscuros y degradados.
+  			navy: '#0E1840',
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {

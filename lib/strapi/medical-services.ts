@@ -1,7 +1,9 @@
 import { ServiceType } from "@/types/service";
 import { MedicalServiceType, MedicalServiceCatalogItem } from "@/types/medical-service";
 import { agruparCatalogo, TarifaDeCatalogo } from "@/lib/medical-service-catalog";
+import { ProcedimientoType } from "@/types/clinic";
 import { strapiLista, strapiPrimero } from "./client";
+import { camposDoctorEquipo } from "./clinics";
 
 /**
  * Servicio médico con todo lo que pinta su landing. generateMetadata y la
@@ -32,6 +34,53 @@ export function getMedicalServiceBySlug(slug: string) {
       `&populate[service_rates][populate][doctor][populate][services][fields][0]=serviceName` +
       `&populate[hospitals][populate][imagen][fields][0]=url`,
     "medical-service"
+  );
+}
+
+const SR = "populate[service_rates][populate]";
+const CL = `${SR}[clinic]`;
+
+/**
+ * Página de procedimiento (diseño nuevo, servicios sin landing): el contenido
+ * del servicio y todas sus tarifas, cada una con su clínica y doctor. Va
+ * separada de getMedicalServiceBySlug para no tocar la consulta de la landing.
+ *
+ * Mientras producción no tenga los campos nuevos la consulta da 400, devuelve
+ * null y la página cae a la vista anterior.
+ */
+const QUERY_PROCEDIMIENTO = [
+  "fields[0]=name",
+  "fields[1]=slug",
+  "fields[2]=type",
+  "fields[3]=description",
+  "fields[4]=has_landing_page",
+  "populate[specialty][fields][0]=slug",
+  "populate[image][fields][0]=url",
+  "populate[landingHero][populate][hero_image][fields][0]=url",
+  "populate[landingStat]=true",
+  "populate[paraQuien]=true",
+  "populate[pasos]=true",
+  "populate[hospitals][fields][0]=hospitalName",
+  "populate[faq_group][populate][faq]=true",
+  `${SR}[items]=true`,
+  `${SR}[noIncluye]=true`,
+  camposDoctorEquipo(`${SR}[doctor]`),
+  `${CL}[fields][0]=title`,
+  `${CL}[fields][1]=slug`,
+  `${CL}[fields][2]=disenoNuevo`,
+  `${CL}[fields][3]=contactPhone`,
+  `${CL}[fields][4]=contactWhatsappLink`,
+  `${CL}[fields][5]=textoEquipo`,
+  `${CL}[fields][6]=avisoLegal`,
+  `${CL}[populate][urgencia]=true`,
+  `${CL}[populate][hospitals][fields][0]=hospitalName`,
+  camposDoctorEquipo(`${CL}[populate][doctorPage]`),
+].join("&");
+
+export function getProcedimiento(slug: string) {
+  return strapiPrimero<ProcedimientoType>(
+    `medical-services?filters[slug][$eq]=${encodeURIComponent(slug)}&${QUERY_PROCEDIMIENTO}`,
+    "procedimiento"
   );
 }
 

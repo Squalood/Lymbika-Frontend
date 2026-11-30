@@ -3,8 +3,11 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import MedicalServiceDoctors from "./sections/medical-service-doctors";
-import { getMedicalServiceBySlug } from "@/lib/strapi/medical-services";
+import { getMedicalServiceBySlug, getProcedimiento } from "@/lib/strapi/medical-services";
+import { getSiteConfig } from "@/lib/strapi/pages";
+import { paquetesDelProcedimiento, usaPaginaNueva } from "@/lib/clinic-catalog";
 import { imgUrl } from "@/lib/media";
+import PaginaProcedimiento from "./sections/procedimiento/pagina";
 import Hero from "./sections/hero";
 import StatsBar from "./sections/stats-bar";
 import Benefits from "./sections/benefits";
@@ -18,7 +21,17 @@ import Cta from "./sections/cta";
 
 type Props = {
   params: Promise<{ specialtySlug: string; medicalServiceSlug: string }>;
+  /** `paquete`: lo manda la tarjeta del catálogo de la clínica (página nueva). */
+  searchParams: Promise<{ paquete?: string }>;
 };
+
+/*
+ * Tres vistas según el servicio, una sola URL por procedimiento:
+ * 1. Con has_landing_page → la landing (sections/).
+ * 2. Sin landing y ofrecido por una clínica con disenoNuevo → la página de
+ *    procedimiento nueva (sections/procedimiento/).
+ * 3. Si no → la lista de doctores disponibles (vista anterior).
+ */
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { specialtySlug, medicalServiceSlug } = await params;
@@ -39,7 +52,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function Page({ params }: Props) {
+export default async function Page({ params, searchParams }: Props) {
   const { specialtySlug, medicalServiceSlug } = await params;
   const medicalService = await getMedicalServiceBySlug(medicalServiceSlug);
 
@@ -84,6 +97,21 @@ export default async function Page({ params }: Props) {
         <Faq service={medicalService} />
         <Cta service={medicalService} />
       </div>
+    );
+  }
+
+  const procedimiento = await getProcedimiento(medicalServiceSlug);
+  const paquetes = procedimiento ? paquetesDelProcedimiento(procedimiento) : [];
+  if (procedimiento && usaPaginaNueva(procedimiento, paquetes)) {
+    const [{ paquete }, site] = await Promise.all([searchParams, getSiteConfig()]);
+    return (
+      <PaginaProcedimiento
+        servicio={procedimiento}
+        paquetes={paquetes}
+        specialtySlug={specialtySlug}
+        paqueteInicial={paquete}
+        whatsappGlobal={site.whatsappNumber}
+      />
     );
   }
 
