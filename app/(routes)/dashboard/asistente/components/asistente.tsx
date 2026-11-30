@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { CheckCheck, Info, Loader2, Mic, MicOff, RotateCcw, SendHorizontal } from "lucide-react";
+import { CheckCheck, ClipboardPaste, Info, Loader2, Mic, MicOff, RotateCcw, SendHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -439,6 +439,18 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
     document.querySelector("[data-propuesta-pendiente]")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
+  /** Botón Pegar: trae lo copiado (p. ej. un mensaje de WhatsApp) a la caja de texto. */
+  async function pegarDeWhatsapp() {
+    try {
+      const copiado = (await navigator.clipboard.readText()).trim();
+      if (!copiado) return void toast.info("No hay nada copiado.");
+      setTexto((v) => (v.trim() ? `${v.trimEnd()}\n${copiado}` : copiado).slice(0, MAX_MENSAJE));
+      requestAnimationFrame(() => cajaRef.current?.focus());
+    } catch {
+      toast.error("El navegador no dejó leer lo copiado. Mantén presionada la caja de texto y elige Pegar.");
+    }
+  }
+
   function alTeclear(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
@@ -599,6 +611,22 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
                   </TooltipContent>
                 </Tooltip>
               )}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-12 w-12 shrink-0"
+                    onClick={() => void pegarDeWhatsapp()}
+                    disabled={pensando}
+                    aria-label="Pegar lo que copiaste (por ejemplo, de WhatsApp)"
+                  >
+                    <ClipboardPaste className="h-5 w-5" aria-hidden />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-xs">Pega lo que copiaste de WhatsApp y el asistente lo trabaja.</TooltipContent>
+              </Tooltip>
               <Button type="submit" size="icon" className="h-12 w-12 shrink-0" disabled={pensando || !texto.trim()} aria-label="Enviar">
                 <SendHorizontal className="h-5 w-5" aria-hidden />
               </Button>
