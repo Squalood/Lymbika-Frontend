@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { AlertTriangle, CalendarClock, Check, CheckCircle2, ClipboardList, Hourglass, Inbox, Loader2, Lock, MessageSquareReply, Play, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CalendarClock, Check, CheckCircle2, ClipboardList, Hourglass, Inbox, Lightbulb, Loader2, Lock, MessageSquareReply, Play, Sun, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { aceptarTarea, actualizarEstadoTarea, recargarPanelHoy, responderSeguimiento } from "@/app/data/actions/agente-actions";
 import type { EntregaHoy, PanelHoy as Panel, TareaHoy } from "@/types/agente";
 import { fechaCorta } from "@/lib/case/operations";
+import Historias, { type Historia } from "./historias";
 import { enLinea, hrefCaso } from "./texto-seguro";
 
 /**
@@ -39,15 +40,42 @@ const PASTILLA_ESTADO: Record<string, { texto: string; clase: string }> = {
   en_curso: { texto: "En curso", clase: "bg-blue-100 text-blue-800 ring-blue-200" },
 };
 
-/** Colores de los círculos numerados del brief (se repiten en ciclo). */
+/** Colores de los círculos numerados del brief (se repiten en ciclo): azules de Lymbika. */
 const CIRCULOS_BRIEF = [
-  "bg-blue-100 text-blue-700",
-  "bg-violet-100 text-violet-700",
-  "bg-amber-100 text-amber-800",
-  "bg-emerald-100 text-emerald-700",
-  "bg-rose-100 text-rose-700",
-  "bg-cyan-100 text-cyan-700",
+  "bg-blue-100 text-blue-800",
+  "bg-sky-100 text-sky-800",
+  "bg-indigo-100 text-indigo-800",
+  "bg-cyan-100 text-cyan-800",
 ];
+
+/** Historia fija para quien empieza; si cambia, se sube la versión de la clave para que vuelva a verse como nueva. */
+const GUIA: Historia = {
+  clave: "guia:v1",
+  etiqueta: "Cómo funciona",
+  icono: Lightbulb,
+  diapositivas: [
+    {
+      titulo: "Escribe como hablas",
+      cuerpo: "Pega o dicta una nota: «Hablé con la paciente de LYM-…, la valoración queda el jueves». Yo preparo los cambios del caso.",
+    },
+    {
+      titulo: "Tú decides",
+      cuerpo: "Cada cambio llega como tarjeta. Nada se guarda hasta que tocas Aprobar; también puedes editarla o rechazarla.",
+    },
+    {
+      titulo: "Tu día de un vistazo",
+      cuerpo: "Arriba ves lo vencido y lo de hoy. En cada tarea toca Empezar o Hecha.",
+    },
+    {
+      titulo: "WhatsApp sin copiar a mano",
+      cuerpo: "Importa el chat exportado: detecto estudios, citas y pagos, y aviso a dirección médica si hay síntomas.",
+    },
+    {
+      titulo: "Si la IA falla",
+      cuerpo: "El panel y el botón Aprobar siguen funcionando sin ella. No se pierde nada.",
+    },
+  ],
+};
 
 type PropsTarea = {
   t: TareaHoy;
@@ -94,7 +122,7 @@ function Tarea({ t, hoy, onAceptar, aceptando, onCambiada }: PropsTarea) {
                 {t.caso.caseNumber}
               </Link>
             )}
-            {t.confidencial && <Lock className="mr-1 inline h-3.5 w-3.5 text-violet-600" aria-label="Confidencial" />}
+            {t.confidencial && <Lock className="mr-1 inline h-3.5 w-3.5 text-slate-700" aria-label="Confidencial" />}
             {/* Si el título ya trae el folio, ahí mismo se vuelve enlace (sin repetirlo). */}
             <span>{enLinea(t.titulo, t.documentId)}</span>
             <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs">
@@ -181,7 +209,8 @@ function Pregunta({ e, onRespondida }: { e: EntregaHoy; onRespondida: () => void
   const nota = e.contenido?.notas?.[0];
   return (
     <form
-      className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3"
+      id={`hoy-pregunta-${e.documentId}`}
+      className="scroll-mt-24 space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3"
       onSubmit={(ev) => {
         ev.preventDefault();
         startTransition(async () => {
@@ -289,17 +318,89 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
   const brief = panel.ultimoBrief?.contenido;
   const sinNada = !panel.vencidas.length && !panel.hoy.length && !panel.porAceptar.length;
 
+  /** Desde la historia: cierra el visor y lleva al formulario de respuesta. */
+  function irAPregunta(id: string) {
+    setTimeout(() => {
+      const form = document.getElementById(`hoy-pregunta-${id}`);
+      form?.scrollIntoView({ behavior: "smooth", block: "center" });
+      form?.querySelector("textarea")?.focus({ preventScroll: true });
+    }, 250);
+  }
+
+  // Historias: lo nuevo del día en círculos (brief, pregunta, traspasos) y la guía.
+  const historias: Historia[] = [];
+  if (panel.ultimoBrief && brief?.items.length) {
+    historias.push({
+      clave: `brief:${panel.ultimoBrief.documentId}`,
+      etiqueta: "Tu día",
+      icono: Sun,
+      diapositivas: brief.items.map((i, n) => ({
+        titulo: n === 0 ? brief.titulo : undefined,
+        cuerpo: (
+          <>
+            <p className="font-semibold text-white">{enLinea(i.texto, `h${n}`)}</p>
+            {i.siguientePaso && <p className="mt-3 text-base text-white/80">→ {i.siguientePaso}</p>}
+          </>
+        ),
+      })),
+    });
+  }
+  const pregunta = panel.preguntasSinResponder[0];
+  if (pregunta) {
+    const nota = pregunta.contenido?.notas?.[0];
+    historias.push({
+      clave: `seguimiento:${pregunta.documentId}`,
+      etiqueta: "Seguimiento",
+      icono: MessageSquareReply,
+      diapositivas: [
+        {
+          titulo: "Pregunta del día",
+          cuerpo: nota ? enLinea(nota, "hp") : "Cuéntame qué avanzaste hoy en tus casos.",
+          boton: { etiqueta: "Responder", navega: true, onClick: () => irAPregunta(pregunta.documentId) },
+        },
+      ],
+    });
+  }
+  if (panel.porAceptar.length) {
+    historias.push({
+      clave: `traspasos:${panel.porAceptar.map((t) => t.documentId).join(",")}`,
+      etiqueta: "Traspasos",
+      icono: Inbox,
+      cuenta: panel.porAceptar.length,
+      diapositivas: panel.porAceptar.map((t) => ({
+        titulo: "Te traspasaron",
+        cuerpo: (
+          <>
+            <p className="font-semibold text-white">
+              {t.caso && !t.titulo.includes(t.caso.caseNumber) && `${t.caso.caseNumber} · `}
+              {enLinea(t.titulo, `ht-${t.documentId}`)}
+            </p>
+            <p className="mt-2 text-base text-white/80">{t.vencimiento ? `Vence ${fechaCorta(t.vencimiento)}` : "Sin fecha"}</p>
+          </>
+        ),
+        boton: { etiqueta: "Aceptar", onClick: () => void aceptar(t.documentId) },
+      })),
+    });
+  }
+  historias.push(GUIA);
+
   return (
     <section aria-labelledby="titulo-hoy" className="space-y-3 rounded-2xl border bg-background p-4">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 id="titulo-hoy" className="text-lg font-bold">
-          Hoy{panel.persona ? `, ${panel.persona.nombre.split(" ")[0]}` : ""}
+        <h1 id="titulo-hoy" className="text-2xl font-extrabold tracking-tight text-slate-900">
+          Hoy{panel.persona && (
+            <>
+              , <span className="text-primary">{panel.persona.nombre.split(" ")[0]}</span>
+            </>
+          )}
         </h1>
         <span className="text-xs text-muted-foreground">
           {fechaCorta(panel.fecha)}
           {panel.persona && ` · ${panel.persona.horario}`}
         </span>
       </header>
+
+      <Historias historias={historias} />
 
       <div className="grid grid-cols-3 gap-2 text-center">
         <Contador
@@ -331,7 +432,7 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
 
       {panel.porAceptar.length > 0 && (
         <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-violet-800">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-sky-900">
             <Inbox className="h-4 w-4" aria-hidden /> Te traspasaron
           </h2>
           <ul className="divide-y divide-black/5">

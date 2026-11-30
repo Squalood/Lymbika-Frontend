@@ -22,27 +22,27 @@ const ESTILO_TIPO: Record<TipoPropuesta, { icono: LucideIcon; franja: string; ci
   },
   estudio: {
     icono: FlaskConical,
-    franja: "border-l-violet-500",
-    circulo: "bg-violet-100 text-violet-700",
-    chip: "bg-violet-50 text-violet-800 ring-violet-200",
-    valor: "text-violet-800",
-    boton: "bg-violet-600 hover:bg-violet-700",
+    franja: "border-l-cyan-500",
+    circulo: "bg-cyan-100 text-cyan-800",
+    chip: "bg-cyan-50 text-cyan-900 ring-cyan-200",
+    valor: "text-cyan-800",
+    boton: "bg-cyan-700 hover:bg-cyan-800",
   },
   tarea: {
     icono: ListChecks,
-    franja: "border-l-amber-500",
-    circulo: "bg-amber-100 text-amber-700",
-    chip: "bg-amber-50 text-amber-900 ring-amber-200",
-    valor: "text-amber-900",
-    boton: "bg-amber-600 hover:bg-amber-700",
+    franja: "border-l-indigo-500",
+    circulo: "bg-indigo-100 text-indigo-700",
+    chip: "bg-indigo-50 text-indigo-800 ring-indigo-200",
+    valor: "text-indigo-800",
+    boton: "bg-indigo-600 hover:bg-indigo-700",
   },
   crear_caso: {
     icono: UserPlus,
-    franja: "border-l-emerald-500",
-    circulo: "bg-emerald-100 text-emerald-700",
-    chip: "bg-emerald-50 text-emerald-800 ring-emerald-200",
-    valor: "text-emerald-800",
-    boton: "bg-emerald-600 hover:bg-emerald-700",
+    franja: "border-l-teal-500",
+    circulo: "bg-teal-100 text-teal-700",
+    chip: "bg-teal-50 text-teal-800 ring-teal-200",
+    valor: "text-teal-800",
+    boton: "bg-teal-700 hover:bg-teal-800",
   },
 };
 
@@ -73,7 +73,7 @@ const vacio = (v: unknown) => v === null || v === undefined || v === "";
 /**
  * Tarjeta simple: folio grande, una línea por cambio ("Estado: Paciente
  * decidiendo → Programado"), Aprobar grande y Editar/Rechazar secundarios.
- * Color e icono por tipo (caso azul, estudio violeta, tarea ámbar, alta verde).
+ * Color e icono por tipo, en azules de Lymbika (caso azul, estudio cian, tarea índigo, alta verde azulado).
  * Solo las propuestas de caso se editan; las demás se rechazan y se piden de nuevo.
  */
 export default function TarjetaPropuesta({
