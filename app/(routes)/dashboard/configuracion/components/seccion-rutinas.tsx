@@ -1,0 +1,103 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { AlertTriangle, Loader2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { guardarRutinas } from "@/app/data/actions/configuracion-actions";
+import type { ConfiguracionOperacion } from "@/types/configuracion";
+import { fechaHoraJuarez } from "./campos";
+
+/** Nombres de `RUTINAS` de Strapi (operacion/utils/reloj.ts); una desconocida se muestra con su clave. */
+const NOMBRE_RUTINA: Record<string, { nombre: string; que: string }> = {
+  brief: { nombre: "Brief del día", que: "Al empezar la jornada de cada quien." },
+  excepciones: { nombre: "Excepciones", que: "Lo que se salió del plan, a quien le toca." },
+  pregunta_mediodia: { nombre: "Pregunta de seguimiento", que: "13:30." },
+  pregunta_tarde: { nombre: "Pregunta de seguimiento", que: "17:00." },
+  reporte_dia: { nombre: "Reporte del día", que: "Al final de la jornada de cada quien." },
+  supervision: { nombre: "Supervisión", que: "17:30, para control (Rosa)." },
+  planeacion: { nombre: "Planeación semanal", que: "Lunes 09:00, control y dirección." },
+  wbr: { nombre: "Revisión semanal", que: "Viernes 09:00, control y dirección." },
+  cierre: { nombre: "Cierre del día", que: "% de cumplimiento por persona, para dirección." },
+  deteccion: { nombre: "Detección", que: "Revisa casos atorados y crea tareas." },
+};
+
+/**
+ * Las rutinas siempre generan sus entregas y se ven en el panel Hoy; el
+ * interruptor solo decide si además salen por correo. OPERACION_CORREO=false
+ * en el servidor manda sobre este interruptor (las alertas clínicas salen
+ * siempre).
+ */
+export default function SeccionRutinas({ rutinas }: { rutinas: ConfiguracionOperacion["rutinas"] }) {
+  const router = useRouter();
+  const [correo, setCorreo] = useState(rutinas.correoRutinas);
+  const [guardando, startTransition] = useTransition();
+
+  function cambiar(valor: boolean) {
+    const antes = correo;
+    setCorreo(valor);
+    startTransition(async () => {
+      const r = await guardarRutinas(valor).catch(() => ({ ok: false as const, error: "No se pudo guardar. Intenta de nuevo." }));
+      if (!r.ok) {
+        setCorreo(antes);
+        return void toast.error(r.error);
+      }
+      toast.success(valor ? "Correo de las rutinas encendido." : "Correo de las rutinas apagado. Las entregas siguen en el panel Hoy.");
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-3 rounded-xl border bg-background p-3">
+        <div>
+          <label htmlFor="correo-rutinas" className="font-medium">
+            Enviar correos de las rutinas
+          </label>
+          <p className="text-sm text-muted-foreground">Apagado, el brief, el seguimiento y la supervisión se siguen generando y se ven en el panel Hoy; solo no salen por correo.</p>
+        </div>
+        <div className="flex items-center gap-2 pt-1">
+          {guardando && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />}
+          <Switch id="correo-rutinas" checked={correo} onCheckedChange={cambiar} disabled={guardando} />
+        </div>
+      </div>
+
+      {rutinas.correoApagadoEnServidor && (
+        <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          OPERACION_CORREO=false en el servidor: no sale ningún correo de rutinas aunque esté encendido aquí.
+        </p>
+      )}
+      {!rutinas.automaticas && (
+        <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          OPERACION_CRON está apagado en el servidor: las rutinas no corren solas (solo a mano).
+        </p>
+      )}
+
+      <ul className="divide-y rounded-xl border bg-background">
+        {rutinas.lista.map((r) => {
+          const info = NOMBRE_RUTINA[r] ?? { nombre: r, que: "" };
+          return (
+            <li key={r} className="grid gap-1 p-3 text-sm sm:grid-cols-3 sm:items-center">
+              <div>
+                <p className="font-medium">{info.nombre}</p>
+                {info.que && <p className="text-xs text-muted-foreground">{info.que}</p>}
+              </div>
+              <p>
+                <span className="text-xs text-muted-foreground sm:block">Última revisión: </span>
+                {fechaHoraJuarez(rutinas.ultimaRevision?.[r])}
+              </p>
+              <p>
+                <span className="text-xs text-muted-foreground sm:block">Última entrega: </span>
+                {fechaHoraJuarez(rutinas.ultimaEntrega?.[r])}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-xs text-muted-foreground">Hora de Ciudad Juárez. «Revisión» es cuando el reloj la evaluó; «entrega», cuando generó algo para alguien.</p>
+    </div>
+  );
+}

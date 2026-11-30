@@ -1,30 +1,45 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { AlertTriangle, CalendarClock, Check, CheckCircle2, ClipboardList, Hourglass, Inbox, Lightbulb, Loader2, Lock, MessageSquareReply, Play, Sun, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Ban, CalendarClock, Check, ClipboardList, Hourglass, Inbox, Lightbulb, Loader2, Lock, MessageSquareReply, Play, Siren, Sun, Timer, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { aceptarTarea, actualizarEstadoTarea, recargarPanelHoy, responderSeguimiento } from "@/app/data/actions/agente-actions";
-import type { EntregaHoy, PanelHoy as Panel, TareaHoy } from "@/types/agente";
+import type { AccionCaptura, EntregaHoy, PanelHoy as Panel, TareaHoy } from "@/types/agente";
 import { fechaCorta } from "@/lib/case/operations";
 import Historias, { type Historia } from "./historias";
 import { enLinea, hrefCaso } from "./texto-seguro";
+import CapturaHoy, { BotonCaptura } from "./captura-hoy";
+import { IndicadorDelDia, ListaRosa } from "./panel-equipo";
+import { ActivarAvisos } from "@/components/features/avisos/activar-avisos";
+import { useAvisos } from "@/components/features/avisos/avisos-store";
 
 /**
- * Lo primero que se ve al abrir el asistente: vencidas y pendientes de hoy,
- * traspasos por aceptar, propuestas esperando aprobación (contador), último
- * brief y la pregunta de seguimiento del día. Funciona sin IA: los datos
- * vienen de Strapi (GET /operacion/hoy) y las acciones son directas.
+ * Centro de trabajo del día: escalados del triage, vencidas, lo de hoy (mínimo
+ * 5 con la captura), bloqueadas, confidenciales, traspasos, propuestas por
+ * aprobar, preguntas de seguimiento, avance del día y aviso de 90 min sin
+ * avance; para control la lista de Rosa y para dirección el indicador del día.
+ * Funciona sin IA: los datos vienen de Strapi (GET /operacion/hoy) y las
+ * acciones son directas. Se recarga solo cada 2 min mientras está visible
+ * (reemplaza los avisos por WhatsApp interno). Solo folios, nunca nombres de
+ * pacientes; el detalle se abre con el folio.
  */
+
+const RECARGA_MS = 2 * 60_000;
+
+/** "Dra. Delia Sintético" → "Delia" (el saludo no se queda en el título). */
+const primerNombre = (nombre: string) => nombre.split(" ").find((p) => p && !/^(dr|dra|lic|ing)\.?$/i.test(p)) ?? nombre;
 
 type Props = {
   inicial: Panel | null;
   propuestasPendientes: number;
   onVerPropuestas: () => void;
+  /** Botones de captura: abren la herramienta del chat que corresponde. */
+  onAccion: (a: AccionCaptura) => void;
 };
 
 /** Punto por prioridad: urgente rojo, alta ámbar, normal azul (baja gris). */
@@ -84,9 +99,10 @@ type PropsTarea = {
   aceptando?: boolean;
   /** Sin esto (p. ej. traspasos sin aceptar) no se muestran Empezar/Hecha. */
   onCambiada?: () => void;
+  onAccion?: (a: AccionCaptura) => void;
 };
 
-function Tarea({ t, hoy, onAceptar, aceptando, onCambiada }: PropsTarea) {
+function Tarea({ t, hoy, onAceptar, aceptando, onCambiada, onAccion }: PropsTarea) {
   const vencida = Boolean(t.vencimiento && t.vencimiento < hoy);
   const [cerrando, setCerrando] = useState(false);
   const [evidencia, setEvidencia] = useState("");
@@ -100,7 +116,8 @@ function Tarea({ t, hoy, onAceptar, aceptando, onCambiada }: PropsTarea) {
         error: "No se pudo actualizar la tarea.",
       }));
       if (!r.ok) return void toast.error(r.error);
-      toast.success(estado === "hecha" ? "Tarea marcada como hecha." : "Tarea en curso.");
+      if (estado === "hecha" && r.siguiente) toast.success("Hecha. Te toca:", { description: r.siguiente.titulo, duration: 8000 });
+      else toast.success(estado === "hecha" ? "Tarea marcada como hecha." : "Tarea en curso.");
       setCerrando(false);
       setEvidencia("");
       onCambiada?.();
@@ -131,10 +148,13 @@ function Tarea({ t, hoy, onAceptar, aceptando, onCambiada }: PropsTarea) {
               </span>
               {pastilla && <span className={cn("rounded-full px-2 py-0.5 font-medium ring-1", pastilla.clase)}>{pastilla.texto}</span>}
               {t.prioridad === "urgente" && <span className="rounded-full bg-red-50 px-2 py-0.5 font-medium text-red-700 ring-1 ring-red-200">Urgente</span>}
+              {t.origen === "whatsapp" && <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 ring-1 ring-emerald-200">WhatsApp</span>}
+              {t.captura && <span className="rounded-full bg-violet-50 px-2 py-0.5 font-medium text-violet-800 ring-1 ring-violet-200">Captura</span>}
             </span>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {t.accion && onAccion && !cerrando && <BotonCaptura accion={t.accion} onAccion={onAccion} />}
           {onAceptar && (
             <Button type="button" size="sm" variant="outline" onClick={onAceptar} disabled={aceptando}>
               {aceptando ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : "Aceptar"}
@@ -280,22 +300,53 @@ function Contador({
   );
 }
 
-export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuestas }: Props) {
+export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuestas, onAccion }: Props) {
   const [panel, setPanel] = useState<Panel | null>(inicial);
   const [aceptando, setAceptando] = useState<string | null>(null);
+  const [empezando, setEmpezando] = useState(false);
   const [, startTransition] = useTransition();
+  const escaladosRef = useRef<HTMLDivElement>(null);
   const vencidasRef = useRef<HTMLDivElement>(null);
   const paraHoyRef = useRef<HTMLDivElement>(null);
+  const ultimaCarga = useRef(Date.now());
 
   function irA(el: HTMLElement | null) {
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  function recargar() {
+  const recargar = useCallback(() => {
+    ultimaCarga.current = Date.now();
     startTransition(async () => {
       const p = await recargarPanelHoy().catch(() => null);
       if (p) setPanel(p);
+      // Lo que se ve aquí ya no es "nuevo" para el contador del menú.
+      useAvisos.getState().marcarVistos();
     });
+  }, []);
+
+  // Cada 2 min mientras la pestaña está visible, y al volver a ella si pasó más de 1 min.
+  useEffect(() => {
+    useAvisos.getState().marcarVistos();
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") recargar();
+    }, RECARGA_MS);
+    const alVolver = () => {
+      if (document.visibilityState === "visible" && Date.now() - ultimaCarga.current > 60_000) recargar();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+  }, [recargar]);
+
+  async function empezarSiguiente(id: string) {
+    setEmpezando(true);
+    const r = await actualizarEstadoTarea(id, "en_curso").catch(() => ({ ok: false as const, error: "No se pudo actualizar la tarea." }));
+    setEmpezando(false);
+    if (!r.ok) return void toast.error(r.error);
+    toast.success("Tarea en curso.");
+    recargar();
   }
 
   async function aceptar(id: string) {
@@ -316,7 +367,15 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
   }
 
   const brief = panel.ultimoBrief?.contenido;
-  const sinNada = !panel.vencidas.length && !panel.hoy.length && !panel.porAceptar.length;
+  const escalados = panel.escalados ?? [];
+  const bloqueadas = panel.bloqueadas ?? [];
+  const confidenciales = panel.confidenciales ?? [];
+  const paraHoy = panel.hoy.filter((t) => t.aceptacion !== "pendiente_aceptacion");
+  const todas = [...escalados, ...panel.vencidas, ...panel.hoy, ...bloqueadas, ...confidenciales, ...panel.porAceptar];
+  // El plan de captura sin lo que ya es tarea (con su botón en la lista).
+  const captura = (panel.captura ?? []).filter((i) => !todas.some((t) => t.captura === i.clave));
+  const avance = panel.avance;
+  const fueraDeJornada = panel.persona?.enJornada === false;
 
   /** Desde la historia: cierra el visor y lleva al formulario de respuesta. */
   function irAPregunta(id: string) {
@@ -390,7 +449,7 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
         <h1 id="titulo-hoy" className="text-2xl font-extrabold tracking-tight text-slate-900">
           Hoy{panel.persona && (
             <>
-              , <span className="text-primary">{panel.persona.nombre.split(" ")[0]}</span>
+              , <span className="text-primary">{primerNombre(panel.persona.nombre)}</span>
             </>
           )}
         </h1>
@@ -402,7 +461,52 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
 
       <Historias historias={historias} />
 
-      <div className="grid grid-cols-3 gap-2 text-center">
+      {avance && (
+        <div className="rounded-xl border bg-muted/20 px-3 py-2" aria-label="Avance del día">
+          <div className="flex items-baseline justify-between gap-2 text-sm">
+            <span className="font-semibold">
+              Tu avance: {avance.completadas} de {avance.meta}
+            </span>
+            <span className="text-xs text-muted-foreground">{avance.faltan ? `faltan ${avance.faltan}` : "¡meta cumplida!"}</span>
+          </div>
+          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={avance.porcentaje}>
+            <div
+              className={cn("h-full rounded-full transition-all", avance.porcentaje >= 80 ? "bg-emerald-500" : avance.porcentaje >= 40 ? "bg-blue-500" : "bg-amber-500")}
+              style={{ width: `${Math.min(100, avance.porcentaje)}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {panel.sinAvance && (
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          <Timer className="h-4 w-4 shrink-0 text-amber-700" aria-hidden />
+          <span className="min-w-0 flex-1">
+            Llevas {panel.sinAvance.minutos >= 60 ? `${Math.floor(panel.sinAvance.minutos / 60)} h ${panel.sinAvance.minutos % 60} min` : `${panel.sinAvance.minutos} min`} sin avance.
+            {panel.sinAvance.siguiente && (
+              <>
+                {" "}
+                Sigue con: <b>{enLinea(panel.sinAvance.siguiente.titulo, "sig")}</b>
+              </>
+            )}
+          </span>
+          {panel.sinAvance.siguiente && (
+            <Button type="button" size="sm" onClick={() => void empezarSiguiente(panel.sinAvance!.siguiente!.documentId)} disabled={empezando} className="shrink-0 bg-amber-600 hover:bg-amber-700">
+              {empezando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : <Play className="mr-1 h-4 w-4" aria-hidden />}
+              Empezar
+            </Button>
+          )}
+        </div>
+      )}
+
+      <div className="grid grid-cols-4 gap-2 text-center">
+        <Contador
+          valor={escalados.length}
+          etiqueta="Escalados"
+          icono={Siren}
+          activo="border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
+          onClick={() => irA(escaladosRef.current)}
+        />
         <Contador
           valor={panel.vencidas.length}
           etiqueta="Vencidas"
@@ -411,7 +515,7 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
           onClick={() => irA(vencidasRef.current)}
         />
         <Contador
-          valor={panel.hoy.length}
+          valor={paraHoy.length}
           etiqueta="Para hoy"
           icono={CalendarClock}
           activo="border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100"
@@ -426,9 +530,25 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
         />
       </div>
 
+      <ActivarAvisos />
+
       {panel.preguntasSinResponder.map((e) => (
         <Pregunta key={e.documentId} e={e} onRespondida={recargar} />
       ))}
+
+      {escalados.length > 0 && (
+        <div ref={escaladosRef} className="scroll-mt-4 rounded-xl border border-rose-300 bg-rose-50/60 px-3 py-2">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-rose-900">
+            <Siren className="h-4 w-4" aria-hidden /> Escalados: atender primero
+          </h2>
+          <p className="text-xs text-rose-900/80">Síntomas, quejas, precios especiales o cirugía en riesgo. Abre el folio para ver el detalle.</p>
+          <ul className="divide-y divide-black/5">
+            {escalados.map((t) => (
+              <Tarea key={t.documentId} t={t} hoy={panel.fecha} onCambiada={recargar} onAccion={onAccion} />
+            ))}
+          </ul>
+        </div>
+      )}
 
       {panel.porAceptar.length > 0 && (
         <div>
@@ -450,31 +570,59 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
           </h2>
           <ul className="divide-y divide-black/5">
             {panel.vencidas.map((t) => (
-              <Tarea key={t.documentId} t={t} hoy={panel.fecha} onCambiada={recargar} />
+              <Tarea key={t.documentId} t={t} hoy={panel.fecha} onCambiada={recargar} onAccion={onAccion} />
             ))}
           </ul>
         </div>
       )}
 
-      {panel.hoy.filter((t) => t.aceptacion !== "pendiente_aceptacion").length > 0 && (
+      {paraHoy.length > 0 && (
         <div ref={paraHoyRef} className="scroll-mt-4 rounded-xl border border-blue-100 bg-blue-50/40 px-3 py-2">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-blue-800">
             <CalendarClock className="h-4 w-4" aria-hidden /> Para hoy
           </h2>
           <ul className="divide-y divide-black/5">
-            {panel.hoy
-              .filter((t) => t.aceptacion !== "pendiente_aceptacion")
-              .map((t) => (
-                <Tarea key={t.documentId} t={t} hoy={panel.fecha} onCambiada={recargar} />
-              ))}
+            {paraHoy.map((t) => (
+              <Tarea key={t.documentId} t={t} hoy={panel.fecha} onCambiada={recargar} onAccion={onAccion} />
+            ))}
           </ul>
         </div>
       )}
 
-      {sinNada && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden /> No tienes tareas vencidas ni para hoy.
-        </p>
+      {bloqueadas.length > 0 && (
+        <div className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+            <Ban className="h-4 w-4" aria-hidden /> Bloqueadas
+          </h2>
+          <ul className="divide-y divide-black/5">
+            {bloqueadas.map((t) => (
+              <Tarea key={t.documentId} t={t} hoy={panel.fecha} onCambiada={recargar} onAccion={onAccion} />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {confidenciales.length > 0 && (
+        <div className="rounded-xl border border-slate-400 bg-slate-100/70 px-3 py-2">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            <Lock className="h-4 w-4" aria-hidden /> Confidencial (administración)
+          </h2>
+          <ul className="divide-y divide-black/5">
+            {confidenciales.map((t) => (
+              <Tarea key={t.documentId} t={t} hoy={panel.fecha} onCambiada={recargar} onAccion={onAccion} />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Nunca "sin pendientes": si no hay tareas, el panel dice qué registrar y con qué botón. */}
+      <CapturaHoy items={captura} vacio={!todas.length} onAccion={onAccion} />
+
+      {panel.rosa && <ListaRosa rosa={panel.rosa} supervision={panel.supervision ?? null} />}
+      {panel.direccion && <IndicadorDelDia d={panel.direccion} cierre={panel.cierre ?? null} />}
+
+      {fueraDeJornada && (
+        <p className="text-xs text-muted-foreground">Estás fuera de tu horario ({panel.persona?.horario}): no se mide tu avance ni llegan avisos.</p>
       )}
 
       {brief && (

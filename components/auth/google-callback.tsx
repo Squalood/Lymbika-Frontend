@@ -5,6 +5,7 @@ import {
   exchangeGoogleToken,
   GOOGLE_AUTH_COOKIE_CONFIG,
 } from "@/app/data/services/google-auth-service";
+import { COOKIE_VOLVER_A, destinoInterno } from "@/lib/destino-seguro";
 
 export type GoogleCallbackSearchParams = {
   access_token?: string;
@@ -43,5 +44,6 @@ export async function handleGoogleCallback(
   const cookieStore = await cookies();
   cookieStore.set("jwt", result.jwt, GOOGLE_AUTH_COOKIE_CONFIG);
 
-  redirect("/dashboard");
+  // Destino guardado por /api/auth/google/iniciar (expira solo en 10 min).
+  redirect(destinoInterno(cookieStore.get(COOKIE_VOLVER_A)?.value));
 }

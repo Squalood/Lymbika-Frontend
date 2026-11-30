@@ -1,0 +1,82 @@
+"use client";
+
+import { useState } from "react";
+import { CalendarDays, History, PhoneForwarded, Timer, Users, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { ConfiguracionOperacion } from "@/types/configuracion";
+import SeccionAgendas from "./seccion-agendas";
+import SeccionEquipo from "./seccion-equipo";
+import SeccionRutinas from "./seccion-rutinas";
+import SeccionTriage from "./seccion-triage";
+import { fechaHoraJuarez } from "./campos";
+
+type Pestana = "equipo" | "agendas" | "triage" | "rutinas" | "bitacora";
+
+const PESTANAS: Array<{ id: Pestana; etiqueta: string; icono: LucideIcon }> = [
+  { id: "equipo", etiqueta: "Equipo", icono: Users },
+  { id: "agendas", etiqueta: "Agenda de médicos", icono: CalendarDays },
+  { id: "triage", etiqueta: "Triage", icono: PhoneForwarded },
+  { id: "rutinas", etiqueta: "Rutinas", icono: Timer },
+  { id: "bitacora", etiqueta: "Bitácora", icono: History },
+];
+
+/**
+ * Pestañas de /dashboard/configuracion. Cada sección guarda por su cuenta
+ * (Server Action) y refresca la página para releer de Strapi: no hay estado
+ * local que se desincronice del admin.
+ */
+export default function Configuracion({ datos }: { datos: ConfiguracionOperacion }) {
+  const [pestana, setPestana] = useState<Pestana>("equipo");
+
+  return (
+    <div className="space-y-4">
+      {/* En el teléfono las pestañas se deslizan en una fila (sin scroll horizontal de la página). */}
+      <div role="tablist" aria-label="Secciones" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+        {PESTANAS.map(({ id, etiqueta, icono: Icono }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`tab-${id}`}
+            aria-selected={pestana === id}
+            aria-controls={`panel-${id}`}
+            onClick={() => setPestana(id)}
+            className={cn(
+              "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              pestana === id ? "border-primary bg-primary text-primary-foreground" : "border-slate-200 bg-background text-slate-800 hover:bg-blue-50"
+            )}
+          >
+            <Icono className="h-4 w-4" aria-hidden />
+            {etiqueta}
+          </button>
+        ))}
+      </div>
+
+      <section role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`tab-${pestana}`} className="rounded-2xl border bg-background p-3 sm:p-5">
+        {pestana === "equipo" && <SeccionEquipo equipo={datos.equipo} roles={datos.roles} />}
+        {pestana === "agendas" && <SeccionAgendas agendas={datos.agendas} doctores={datos.doctores} />}
+        {pestana === "triage" && <SeccionTriage triage={datos.triage} equipo={datos.equipo} />}
+        {pestana === "rutinas" && <SeccionRutinas rutinas={datos.rutinas} />}
+        {pestana === "bitacora" && (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">Últimos cambios de configuración, con quién los hizo. Se guardan en la bitácora de Strapi.</p>
+            {datos.bitacora.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Todavía no hay cambios registrados desde esta página.</p>
+            ) : (
+              <ol className="divide-y rounded-xl border">
+                {datos.bitacora.map((b, i) => (
+                  <li key={i} className="space-y-0.5 p-3 text-sm">
+                    <p className="break-words">{b.texto}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {fechaHoraJuarez(b.fecha)} · {b.autor ?? "sin autor"}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

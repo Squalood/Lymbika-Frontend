@@ -2,13 +2,16 @@
 
 import { logoutAction } from "@/app/data/actions/auth-actions";
 import { UserType } from "@/types/user";
-import { Bot, ChevronRight, ClipboardList, LogOut, LucideIcon, Settings, SquareUserRound } from "lucide-react";
+import { Bot, ChevronRight, ClipboardList, LogOut, LucideIcon, Settings, SlidersHorizontal, SquareUserRound } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { ContadorAvisos } from "@/components/features/avisos/contador-avisos";
 
 type Props = {
   userData?: UserType | null;
   puedeOperar?: boolean;
+  /** Dirección: equipo, agendas, triage y rutinas. */
+  puedeConfigurar?: boolean;
 };
 
 type CardData = {
@@ -57,6 +60,14 @@ const operationsCard: CardData = {
   link: "/dashboard/operations",
 };
 
+const configuracionCard: CardData = {
+  title: "Configuración del equipo",
+  description: "Equipo, agenda de médicos, triage y rutinas.",
+  icon: SlidersHorizontal,
+  image: "",
+  link: "/dashboard/configuracion",
+};
+
 /**
  * Para el equipo, el asistente es la entrada del día: va arriba de todo, a lo
  * ancho, con el atajo /asistente (el mismo que abre la app del teléfono).
@@ -66,8 +77,10 @@ const TarjetaAsistente = () => (
     href="/asistente"
     className="group mb-8 flex flex-col gap-5 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 p-6 text-white shadow-md transition hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 sm:flex-row sm:items-center sm:p-8 lg:mb-10"
   >
-    <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/15 transition-transform duration-500 group-hover:scale-110">
+    <span className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/15 transition-transform duration-500 group-hover:scale-110">
       <Bot className="h-9 w-9" aria-hidden />
+      {/* Pendientes y nuevos (urgentes con aviso del navegador): reemplaza el WhatsApp interno. */}
+      <ContadorAvisos className="absolute -right-2 -top-2" />
     </span>
     <span className="flex-1">
       <span className="block text-2xl font-bold">Asistente</span>
@@ -124,10 +137,10 @@ const Card = ({ title, description, icon:Icon, link, image, isBackgroundCard, an
   );
 };
 
-const Navs = ({ userData, puedeOperar }: Props) => {
+const Navs = ({ userData, puedeOperar, puedeConfigurar }: Props) => {
   // Para quien opera casos, Operación es lo primero de la cuadrícula (el
-  // asistente va aparte, arriba).
-  const visibles = puedeOperar ? [operationsCard, ...cards] : cards;
+  // asistente va aparte, arriba); dirección ve además Configuración del equipo.
+  const visibles = [...(puedeOperar ? [operationsCard] : []), ...(puedeConfigurar ? [configuracionCard] : []), ...cards];
 
   return (
     <div className="max-w-6xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14 mx-auto">

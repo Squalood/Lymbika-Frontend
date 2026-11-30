@@ -153,8 +153,22 @@ export type TareaHoy = {
   aceptacion: string;
   tipoTrabajo: string;
   confidencial: boolean;
+  /** whatsapp / escalamiento / agente / manual… (opcional: Strapi anterior no lo manda). */
+  origen?: string | null;
+  /** Tarea de captura del día (clave estable) y el botón que la resuelve. */
+  captura?: string;
+  accion?: AccionCaptura | null;
   caso: { documentId: string; caseNumber: string } | null;
 };
+
+/** Botón que resuelve una captura (espejo de `AccionCaptura` en Strapi, operacion/utils/jornada.ts). */
+export type AccionCaptura =
+  | "atender_whatsapp"
+  | "importar_chat"
+  | "casos_sin_siguiente"
+  | "registrar_cotizacion"
+  | "registrar_estudio"
+  | "bitacora";
 
 export type ItemEntrega = {
   texto: string;
@@ -172,12 +186,75 @@ export type EntregaHoy = {
   contenido: { titulo: string; items: ItemEntrega[]; notas?: string[] } | null;
 };
 
+/** Reporte guardado (supervisión de las 17:30, cierre del día). */
+export type ReporteHoy = {
+  documentId: string;
+  titulo: string;
+  fecha?: string;
+  contenido: { titulo: string; items: ItemEntrega[]; notas?: string[] } | null;
+};
+
+export type AvanceDia = { completadas: number; meta: number; faltan: number; porcentaje: number };
+
+export type PendienteRosa = { persona: string; motivo: string; minutos?: number; siguiente?: string | null };
+
+export type CumplimientoPersona = AvanceDia & {
+  persona: string;
+  registros: number;
+  faltaCaptura: boolean;
+  evidencia: Array<{ titulo: string; folio: string | null; evidencia: string | null }>;
+};
+
+export type IndicadorDireccion = {
+  cumplimiento: CumplimientoPersona[];
+  contactos: {
+    total: number;
+    porCanal: Record<string, number>;
+    porPersona: Array<{ persona: string; total: number; canales: Record<string, number> }>;
+  };
+  sinMovimiento: { total: number; casos: Array<{ documentId: string; folio: string | null }> };
+  faltaCaptura: string[];
+};
+
+/**
+ * Los campos opcionales llegaron con el panel como centro de trabajo
+ * (dic-2026); son opcionales para que el panel no se rompa si el frontend se
+ * publica antes que Strapi.
+ */
 export type PanelHoy = {
   fecha: string;
-  persona: { nombre: string; horario: string; areas: string[]; nivel: string; veConfidencial: boolean } | null;
+  persona: { nombre: string; horario: string; areas: string[]; nivel: string; veConfidencial: boolean; enJornada?: boolean } | null;
+  /** Lo que escaló el triage o un escalamiento: síntomas, quejas, precios especiales, cirugía en riesgo. */
+  escalados?: TareaHoy[];
   vencidas: TareaHoy[];
   hoy: TareaHoy[];
+  bloqueadas?: TareaHoy[];
+  confidenciales?: TareaHoy[];
   porAceptar: TareaHoy[];
   ultimoBrief: EntregaHoy | null;
+  supervision?: ReporteHoy | null;
+  cierre?: ReporteHoy | null;
   preguntasSinResponder: EntregaHoy[];
+  avance?: AvanceDia | null;
+  /** 90 min o más sin avance dentro de su jornada, con la tarea que sigue. */
+  sinAvance?: { minutos: number; siguiente: { documentId: string; titulo: string } | null } | null;
+  /** Lo que falta capturar hoy, con el botón que lo resuelve. */
+  captura?: Array<{ clave: string; titulo: string; accion: AccionCaptura }>;
+  /** Solo control (Rosa): a quién revisar y por qué. */
+  rosa?: PendienteRosa[] | null;
+  /** Solo dirección. */
+  direccion?: IndicadorDireccion | null;
 };
+
+/** GET /api/agente/avisos (espejo de Strapi GET /operacion/avisos). */
+export type AvisoNuevo = {
+  id: string;
+  tipo: "alerta" | "escalamiento" | "tarea";
+  titulo: string;
+  folio: string | null;
+  caso: string | null;
+  urgente: boolean;
+  en: string;
+};
+
+export type Avisos = { ahora: string; enJornada: boolean; pendientes: number; preguntas: number; nuevos: AvisoNuevo[] };

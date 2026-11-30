@@ -38,6 +38,7 @@ import { ClinicType } from "@/types/clinic";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { NavbarSectionType } from "@/types/single-types/navbar";
+import { ContadorAvisos } from "@/components/features/avisos/contador-avisos";
 
 interface AuthUserProps {
   username: string;
@@ -64,8 +65,9 @@ const ItemsMenuMobile = ({ user, navContent }: NavbarProps) => {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline" size="icon">
+        <Button variant="outline" size="icon" className="relative">
           <Menu />
+          <ContadorAvisos className="absolute -right-2 -top-2" />
         </Button>
       </SheetTrigger>
 
@@ -248,6 +250,7 @@ const ItemsMenuMobile = ({ user, navContent }: NavbarProps) => {
                 <Link href="/dashboard" className={menuItemClass}>
                   <User className="w-4 h-4" />
                   <span className="flex-1">{navContent?.mobile_user_link ?? "Usuario"}</span>
+                  <ContadorAvisos />
                   {user && (
                     <div className="text-xs text-muted-foreground">
                       <LoggedInUser userData={user} />

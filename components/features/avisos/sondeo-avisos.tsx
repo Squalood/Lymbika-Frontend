@@ -1,0 +1,152 @@
+"use client";
+
+import { useEffect } from "react";
+import type { AvisoNuevo, Avisos } from "@/types/agente";
+import { useAvisos } from "./avisos-store";
+import { avisosSoportados, mostrarNotificacion, prepararAudio, registrarServiceWorker, sonar, vibrar } from "./notificar";
+
+/**
+ * Consulta los avisos del equipo (GET /api/agente/avisos) al montar y cada
+ * 2 min, también con la pestaña oculta: es justo cuando sirve la notificación.
+ * Los navegadores espacian los timers de pestañas ocultas (≥ 1 min), que basta.
+ * Al volver a la pestaña se consulta de inmediato si pasó más de un minuto.
+ *
+ * Se monta una sola vez (navbar). Sin sesión no consulta; si el servidor
+ * responde 204 (cliente de la tienda, sin permisos de equipo) deja de consultar
+ * durante la sesión de la pestaña.
+ *
+ * Solo lo urgente (alertas y escalamientos) suena y notifica; lo demás solo
+ * sube el contador. Fuera de su jornada el servidor no manda nuevos.
+ */
+
+const CADA_MS = 2 * 60_000;
+const AL_VOLVER_MS = 60_000;
+/** Solo se notifica lo reciente: al abrir la página tras horas fuera no suena lo viejo. */
+const NOTIFICAR_HASTA_MS = 2 * 3600_000;
+const MAX_NOTIFICADOS = 200;
+
+const CLAVE_DESDE = "avisos:desde";
+const CLAVE_NOTIFICADOS = "avisos:notificados";
+const CLAVE_NO_DISPONIBLE = "avisos:no";
+const URL_PANEL = "/dashboard/asistente";
+
+// Almacenamiento: solo marca de tiempo e ids (sin títulos ni folios). Puede no existir (modo privado).
+function leer(almacen: "local" | "session", clave: string): string | null {
+  try {
+    return (almacen === "local" ? window.localStorage : window.sessionStorage).getItem(clave);
+  } catch {
+    return null;
+  }
+}
+function escribir(almacen: "local" | "session", clave: string, valor: string | null) {
+  try {
+    const s = almacen === "local" ? window.localStorage : window.sessionStorage;
+    if (valor === null) s.removeItem(clave);
+    else s.setItem(clave, valor);
+  } catch {
+    /* sin almacenamiento: se consulta igual */
+  }
+}
+
+function leerNotificados(): string[] {
+  try {
+    const v = JSON.parse(leer("local", CLAVE_NOTIFICADOS) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(-MAX_NOTIFICADOS) : [];
+  } catch {
+    return [];
+  }
+}
+
+const ETIQUETA: Record<AvisoNuevo["tipo"], string> = { alerta: "Alerta urgente", escalamiento: "Escalamiento", tarea: "Tarea urgente" };
+
+/** Solo folio, tipo y el título recortado (los títulos de Strapi llevan folios, no nombres). */
+async function notificar(urgentes: AvisoNuevo[]) {
+  const [primero] = urgentes;
+  const titulo =
+    urgentes.length === 1
+      ? `${ETIQUETA[primero.tipo]}${primero.folio ? ` · ${primero.folio}` : ""}`
+      : `${urgentes.length} avisos urgentes`;
+  const cuerpo =
+    urgentes.length === 1
+      ? primero.titulo.slice(0, 120)
+      : urgentes
+          .slice(0, 4)
+          .map((a) => a.folio ?? ETIQUETA[a.tipo])
+          .join(", ")
+          .slice(0, 120);
+  sonar();
+  vibrar();
+  await mostrarNotificacion({ titulo, cuerpo, url: URL_PANEL, tag: urgentes.length === 1 ? `aviso-${primero.id}` : "avisos-urgentes" });
+}
+
+export function SondeoAvisos({ activo }: { activo: boolean }) {
+  useEffect(() => {
+    if (!activo) {
+      // Al cerrar sesión se olvida el "no es del equipo": otra persona puede entrar en esta pestaña.
+      escribir("session", CLAVE_NO_DISPONIBLE, null);
+      useAvisos.getState().noDisponible();
+      return;
+    }
+    if (leer("session", CLAVE_NO_DISPONIBLE)) return;
+
+    prepararAudio();
+    if (avisosSoportados() && Notification.permission === "granted") void registrarServiceWorker();
+
+    let vivo = true;
+    let enCurso = false;
+    let ultima = 0;
+    let timer: ReturnType<typeof setInterval> | null = null;
+
+    async function consultar() {
+      if (enCurso || !vivo) return;
+      enCurso = true;
+      ultima = Date.now();
+      try {
+        const desde = leer("local", CLAVE_DESDE);
+        const res = await fetch(`/api/agente/avisos${desde ? `?desde=${encodeURIComponent(desde)}` : ""}`, { cache: "no-store" });
+        if (!vivo) return;
+        if (res.status === 204) {
+          escribir("session", CLAVE_NO_DISPONIBLE, "1");
+          useAvisos.getState().noDisponible();
+          if (timer) clearInterval(timer);
+          timer = null;
+          return;
+        }
+        if (!res.ok) return; // Falla pasajera: se reintenta en la siguiente vuelta.
+        const datos = (await res.json()) as Avisos;
+        if (!vivo || typeof datos?.ahora !== "string") return;
+        useAvisos.getState().actualizar({ pendientes: datos.pendientes, enJornada: datos.enJornada, nuevos: datos.nuevos ?? [] });
+        escribir("local", CLAVE_DESDE, datos.ahora);
+
+        // Primera vez en este navegador: solo cuenta (no suena por lo que ya había).
+        if (!desde) return;
+        const notificados = leerNotificados();
+        const ya = new Set(notificados);
+        const limite = Date.parse(datos.ahora) - NOTIFICAR_HASTA_MS;
+        const urgentes = (datos.nuevos ?? []).filter((a) => a.urgente && !ya.has(a.id) && Date.parse(a.en) >= limite);
+        if (!urgentes.length) return;
+        escribir("local", CLAVE_NOTIFICADOS, JSON.stringify([...notificados, ...urgentes.map((a) => a.id)].slice(-MAX_NOTIFICADOS)));
+        await notificar(urgentes);
+      } catch {
+        /* sin red: se reintenta en la siguiente vuelta */
+      } finally {
+        enCurso = false;
+      }
+    }
+
+    function alCambiarVisibilidad() {
+      if (document.visibilityState === "visible" && Date.now() - ultima > AL_VOLVER_MS) void consultar();
+    }
+
+    void consultar();
+    timer = setInterval(() => void consultar(), CADA_MS);
+    document.addEventListener("visibilitychange", alCambiarVisibilidad);
+    return () => {
+      vivo = false;
+      if (timer) clearInterval(timer);
+      document.removeEventListener("visibilitychange", alCambiarVisibilidad);
+    };
+  }, [activo]);
+
+  return null;
+}
