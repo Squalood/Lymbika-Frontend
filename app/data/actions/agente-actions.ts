@@ -271,3 +271,22 @@ export async function responderSeguimiento(entregaId: string, texto: string): Pr
     return { ok: false, error: "No se pudo guardar la respuesta. Intenta de nuevo." };
   }
 }
+
+/** Botones "Empezar" y "Hecha" del panel Hoy (solo tareas propias; lo valida Strapi). */
+export async function actualizarEstadoTarea(
+  documentId: string,
+  estado: "en_curso" | "hecha",
+  evidencia?: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    if (!schemaDocumentId.safeParse(documentId).success) return { ok: false, error: "Tarea inválida." };
+    if (estado !== "en_curso" && estado !== "hecha") return { ok: false, error: "Estado inválido." };
+    const ev = typeof evidencia === "string" ? evidencia.trim().slice(0, 2000) : "";
+    const r = await mutateData("PUT", `/api/tareas/${documentId}`, { data: { estado, ...(ev ? { evidencia: ev } : {}) } });
+    if (r?.error) return { ok: false, error: r.error.message ?? "No se pudo actualizar la tarea." };
+    return { ok: true };
+  } catch (e) {
+    console.error("[operacion] actualizarEstadoTarea falló", e);
+    return { ok: false, error: "No se pudo actualizar la tarea. Intenta de nuevo." };
+  }
+}
