@@ -1,6 +1,10 @@
-import { AlertTriangle, Info, Siren, Sparkles } from "lucide-react";
+"use client";
+
+import { useState } from "react";
+import { AlertTriangle, Check, Copy, Info, MessageCircle, Siren, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import TextoSeguro from "./texto-seguro";
+import { aWhatsapp, enlaceWhatsapp } from "./formato-whatsapp";
 
 export type Autor = "usuario" | "asistente" | "sistema";
 
@@ -44,7 +48,48 @@ export default function BurbujaMensaje({ autor, texto }: { autor: Autor; texto: 
       >
         <span className="sr-only">{esUsuario ? "Tú: " : "Asistente: "}</span>
         {esUsuario ? texto : <TextoSeguro texto={texto} />}
+        {!esUsuario && <AccionesWhatsapp texto={texto} />}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Copiar la respuesta (ya con formato de WhatsApp) o abrir WhatsApp con ella
+ * lista: el equipo se coordina por WhatsApp y así no se reescribe nada.
+ */
+function AccionesWhatsapp({ texto }: { texto: string }) {
+  const [copiado, setCopiado] = useState(false);
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(aWhatsapp(texto));
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2000);
+    } catch {
+      setCopiado(false);
+    }
+  }
+
+  return (
+    <div className="mt-2 flex flex-wrap gap-1.5 border-t border-sky-100 pt-2">
+      <button
+        type="button"
+        onClick={() => void copiar()}
+        className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+      >
+        {copiado ? <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
+        {copiado ? "Copiado" : "Copiar"}
+      </button>
+      <a
+        href={enlaceWhatsapp(texto)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100"
+      >
+        <MessageCircle className="h-3.5 w-3.5" aria-hidden />
+        WhatsApp
+      </a>
     </div>
   );
 }
