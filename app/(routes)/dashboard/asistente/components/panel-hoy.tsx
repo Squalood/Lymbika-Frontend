@@ -3,18 +3,19 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { AlertTriangle, Ban, CalendarClock, Check, ClipboardList, Clock, Hourglass, Inbox, Lightbulb, Loader2, Lock, MessageSquareReply, PenLine, Play, Siren, Sun, Timer, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Ban, CalendarClock, Check, ClipboardList, Hourglass, Inbox, Lightbulb, Loader2, Lock, MessageSquareReply, Play, Siren, Sun, Timer, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { aceptarTarea, actualizarEstadoTarea, recargarPanelHoy, responderSeguimiento } from "@/app/data/actions/agente-actions";
-import type { AccionCaptura, EntregaHoy, PanelHoy as Panel, RutinaHoy, TareaHoy } from "@/types/agente";
+import type { AccionCaptura, EntregaHoy, PanelHoy as Panel, TareaHoy } from "@/types/agente";
 import { fechaCorta } from "@/lib/case/operations";
 import Historias, { type Historia } from "./historias";
 import { enLinea, hrefCaso } from "./texto-seguro";
 import CapturaHoy, { BotonCaptura } from "./captura-hoy";
 import { IndicadorDelDia, ListaRosa } from "./panel-equipo";
+import MiJornada from "./mi-jornada";
 import { ActivarAvisos } from "@/components/features/avisos/activar-avisos";
 import { useAvisos } from "@/components/features/avisos/avisos-store";
 
@@ -40,6 +41,8 @@ type Props = {
   onVerPropuestas: () => void;
   /** Botones de captura: abren la herramienta del chat que corresponde. */
   onAccion: (a: AccionCaptura) => void;
+  /** "Mi jornada": manda el pedido al asistente (él prepara el trabajo). */
+  onPedir: (texto: string) => void;
 };
 
 /** Punto por prioridad: urgente rojo, alta ámbar, normal azul (baja gris). */
@@ -269,62 +272,6 @@ function Pregunta({ e, onRespondida }: { e: EntregaHoy; onRespondida: () => void
   );
 }
 
-/**
- * Rutina individual (documento de funciones cargado en Configuración): qué toca
- * en este bloque, qué sigue y qué registrar al terminar. El botón abre la
- * plantilla de registro del chat, donde el asistente pregunta solo lo que falte.
- */
-function TarjetaRutina({ r, onRegistrar }: { r: RutinaHoy; onRegistrar: () => void }) {
-  return (
-    <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50/50 px-3 py-2 text-sm">
-      <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 text-xs font-semibold uppercase tracking-wide text-teal-900/80">{r.puesto || "Tu rutina"}</p>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={onRegistrar}
-          className="h-8 shrink-0 border-teal-300 bg-background text-teal-800 hover:bg-teal-50 hover:text-teal-900"
-        >
-          <PenLine className="mr-1 h-3.5 w-3.5" aria-hidden />
-          Registrar actividad
-        </Button>
-      </div>
-      {r.nota && <p className="text-xs text-teal-900/80">{r.nota}</p>}
-      {r.ahora && (
-        <p className="flex items-start gap-2">
-          <Clock className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" aria-hidden />
-          <span className="min-w-0">
-            <b>Ahora {r.ahora.hora}:</b> {r.ahora.que}
-          </span>
-        </p>
-      )}
-      {r.siguiente && (
-        <p className="pl-6 text-xs text-muted-foreground">
-          <b>Después {r.siguiente.hora}:</b> {r.siguiente.que}
-        </p>
-      )}
-      {r.esperados.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-teal-900/80">Al terminar registra:</span>
-          {r.esperados.map((e) => (
-            <span
-              key={e.tipo}
-              className={cn(
-                "rounded-full px-2 py-0.5 text-xs font-medium ring-1",
-                e.hoy > 0 ? "bg-emerald-50 text-emerald-800 ring-emerald-200" : "bg-white text-teal-900 ring-teal-200"
-              )}
-            >
-              {e.etiqueta}
-              {e.hoy > 0 && <span aria-label={`${e.hoy} registrados hoy`}> ✓{e.hoy > 1 ? ` ${e.hoy}` : ""}</span>}
-            </span>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function Contador({
   valor,
   etiqueta,
@@ -356,7 +303,7 @@ function Contador({
   );
 }
 
-export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuestas, onAccion }: Props) {
+export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuestas, onAccion, onPedir }: Props) {
   const [panel, setPanel] = useState<Panel | null>(inicial);
   const [aceptando, setAceptando] = useState<string | null>(null);
   const [empezando, setEmpezando] = useState(false);
@@ -517,22 +464,14 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
 
       <Historias historias={historias} />
 
-      {avance && (
-        <div className="rounded-xl border bg-muted/20 px-3 py-2" aria-label="Avance del día">
-          <div className="flex items-baseline justify-between gap-2 text-sm">
-            <span className="font-semibold">
-              Tu avance: {avance.completadas} de {avance.meta}
-            </span>
-            <span className="text-xs text-muted-foreground">{avance.faltan ? `faltan ${avance.faltan}` : "¡meta cumplida!"}</span>
-          </div>
-          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={avance.porcentaje}>
-            <div
-              className={cn("h-full rounded-full transition-all", avance.porcentaje >= 80 ? "bg-emerald-500" : avance.porcentaje >= 40 ? "bg-blue-500" : "bg-amber-500")}
-              style={{ width: `${Math.min(100, avance.porcentaje)}%` }}
-            />
-          </div>
-        </div>
-      )}
+      <MiJornada
+        rutina={panel.rutina ?? null}
+        avance={avance ?? null}
+        vencidas={panel.vencidas.length}
+        fueraDeJornada={fueraDeJornada}
+        onPedir={onPedir}
+        onContar={() => onAccion("bitacora")}
+      />
 
       {panel.sinAvance && (
         <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
@@ -554,8 +493,6 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
           )}
         </div>
       )}
-
-      {panel.rutina && <TarjetaRutina r={panel.rutina} onRegistrar={() => onAccion("bitacora")} />}
 
       <div className="grid grid-cols-4 gap-2 text-center">
         <Contador

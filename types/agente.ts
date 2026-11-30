@@ -251,6 +251,10 @@ export type PanelHoy = {
 /** Bloque de la rutina individual que toca ahora y lo que hay que registrar al terminar. */
 export type RutinaHoy = {
   puesto: string;
+  /** Opcionales: llegaron con "Mi jornada"; si Strapi aún no los manda, la tarjeta no los muestra. */
+  mision?: string | null;
+  horarioTexto?: string | null;
+  bloques?: Array<{ hora: string; que: string }>;
   nota: string | null;
   ahora: { hora: string; que: string } | null;
   siguiente: { hora: string; que: string } | null;
