@@ -465,6 +465,8 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
       <Historias historias={historias} />
 
       <MiJornada
+        yo={panel.yo ?? null}
+        fecha={panel.fecha}
         rutina={panel.rutina ?? null}
         avance={avance ?? null}
         vencidas={panel.vencidas.length}
