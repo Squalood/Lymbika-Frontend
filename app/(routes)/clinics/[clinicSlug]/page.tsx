@@ -11,8 +11,14 @@ import ClinicGallery from "./components/clinic-gallery";
 import VideoSection from "./components/video-section";
 import ClinicBreadcrumb from "./components/clinic-breadcrumb";
 import FloatingCta from "./components/floating-cta";
-import { getClinicData } from "@/lib/strapi/clinics";
+import ClinicaNueva from "./sections/clinica-nueva";
+import { getClinicaNueva, getClinicData } from "@/lib/strapi/clinics";
+import { imgUrl } from "@/lib/media";
 import es from "@/locals/es.json";
+
+// Dos diseños mientras se migran las clínicas: las que tienen `disenoNuevo` en
+// Strapi usan el catálogo de paquetes (sections/); el resto, el diseño
+// anterior (components/), que queda como respaldo.
 
 const colorThemes: Record<string, { primary: string; primaryForeground: string; darkBg: string }> = {
   navy: { primary: "222 60% 12%", primaryForeground: "210 40% 98%", darkBg: "#0b1630" },
@@ -25,6 +31,22 @@ type Props = { params: Promise<{ clinicSlug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { clinicSlug } = await params;
+
+  const nueva = await getClinicaNueva(clinicSlug);
+  if (nueva) {
+    const description = nueva.heroSubtitle || undefined;
+    return {
+      title: `${nueva.title} | Lymbika Healthcare`,
+      description,
+      alternates: { canonical: `/clinics/${clinicSlug}` },
+      openGraph: {
+        title: nueva.heroTitle || nueva.title,
+        description,
+        ...(nueva.heroImage?.url && { images: [imgUrl(nueva.heroImage.url)] }),
+      },
+    };
+  }
+
   const { clinic } = await getClinicData(clinicSlug);
   if (!clinic) return {};
   return {
@@ -36,6 +58,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ClinicPage({ params }: Props) {
   const { clinicSlug } = await params;
+
+  const nueva = await getClinicaNueva(clinicSlug);
+  if (nueva) return <ClinicaNueva clinica={nueva} />;
+
   const { clinic, doctorClinic, servicesClinic } = await getClinicData(clinicSlug);
 
   if (!clinic) notFound();

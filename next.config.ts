@@ -4,6 +4,14 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
   },
+  experimental: {
+    // Sin caché persistente de Turbopack en dev (Next 16 la trae activa). En
+    // esta máquina se corrompió dos veces al cerrarse el dev server a media
+    // compilación (nov-2026): al volver a arrancar lanzaba cientos de workers
+    // postcss.js y llenaba la RAM. Cuesta unos segundos más al arrancar; el
+    // build y producción no la usan.
+    turbopackFileSystemCacheForDev: false,
+  },
   // Rutas viejas que se redirigen para no romper enlaces compartidos, anuncios
   // ni lo que Google ya tenía indexado.
   async redirects() {
