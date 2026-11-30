@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { AlertTriangle, CalendarClock, CheckCircle2, ClipboardList, Inbox, Loader2, Lock, MessageSquareReply } from "lucide-react";
+import { AlertTriangle, CalendarClock, Check, CheckCircle2, ClipboardList, Hourglass, Inbox, Loader2, Lock, MessageSquareReply, Play, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { aceptarTarea, recargarPanelHoy, responderSeguimiento } from "@/app/data/actions/agente-actions";
+import { aceptarTarea, actualizarEstadoTarea, recargarPanelHoy, responderSeguimiento } from "@/app/data/actions/agente-actions";
 import type { EntregaHoy, PanelHoy as Panel, TareaHoy } from "@/types/agente";
 import { fechaCorta } from "@/lib/case/operations";
 import { enLinea, hrefCaso } from "./texto-seguro";
@@ -25,29 +26,150 @@ type Props = {
   onVerPropuestas: () => void;
 };
 
-function Tarea({ t, hoy, onAceptar, aceptando }: { t: TareaHoy; hoy: string; onAceptar?: () => void; aceptando?: boolean }) {
+/** Punto por prioridad: urgente rojo, alta ámbar, normal azul (baja gris). */
+const PUNTO_PRIORIDAD: Record<string, string> = {
+  urgente: "bg-red-500",
+  alta: "bg-amber-500",
+  normal: "bg-blue-500",
+  baja: "bg-gray-400",
+};
+
+const PASTILLA_ESTADO: Record<string, { texto: string; clase: string }> = {
+  bloqueada: { texto: "Bloqueada", clase: "bg-red-100 text-red-800 ring-red-200" },
+  en_curso: { texto: "En curso", clase: "bg-blue-100 text-blue-800 ring-blue-200" },
+};
+
+/** Colores de los círculos numerados del brief (se repiten en ciclo). */
+const CIRCULOS_BRIEF = [
+  "bg-blue-100 text-blue-700",
+  "bg-violet-100 text-violet-700",
+  "bg-amber-100 text-amber-800",
+  "bg-emerald-100 text-emerald-700",
+  "bg-rose-100 text-rose-700",
+  "bg-cyan-100 text-cyan-700",
+];
+
+type PropsTarea = {
+  t: TareaHoy;
+  hoy: string;
+  onAceptar?: () => void;
+  aceptando?: boolean;
+  /** Sin esto (p. ej. traspasos sin aceptar) no se muestran Empezar/Hecha. */
+  onCambiada?: () => void;
+};
+
+function Tarea({ t, hoy, onAceptar, aceptando, onCambiada }: PropsTarea) {
   const vencida = Boolean(t.vencimiento && t.vencimiento < hoy);
+  const [cerrando, setCerrando] = useState(false);
+  const [evidencia, setEvidencia] = useState("");
+  const [guardando, startTransition] = useTransition();
+  const pastilla = PASTILLA_ESTADO[t.estado];
+
+  function cambiar(estado: "en_curso" | "hecha") {
+    startTransition(async () => {
+      const r = await actualizarEstadoTarea(t.documentId, estado, estado === "hecha" ? evidencia : undefined).catch(() => ({
+        ok: false as const,
+        error: "No se pudo actualizar la tarea.",
+      }));
+      if (!r.ok) return void toast.error(r.error);
+      toast.success(estado === "hecha" ? "Tarea marcada como hecha." : "Tarea en curso.");
+      setCerrando(false);
+      setEvidencia("");
+      onCambiada?.();
+    });
+  }
+
   return (
-    <li className="flex items-start justify-between gap-2 py-1.5">
-      <div className="min-w-0 text-sm">
-        {t.caso && !t.titulo.includes(t.caso.caseNumber) && (
-          <Link href={hrefCaso(t.caso.caseNumber, t.caso.documentId)} className="mr-1 font-semibold text-primary underline-offset-2 hover:underline">
-            {t.caso.caseNumber}
-          </Link>
-        )}
-        {t.confidencial && <Lock className="mr-1 inline h-3.5 w-3.5 text-muted-foreground" aria-label="Confidencial" />}
-        {/* Si el título ya trae el folio, ahí mismo se vuelve enlace (sin repetirlo). */}
-        <span>{enLinea(t.titulo, t.documentId)}</span>
-        <span className={cn("ml-2 whitespace-nowrap text-xs", vencida ? "text-red-700" : "text-muted-foreground")}>
-          {t.vencimiento ? (vencida ? `venció ${fechaCorta(t.vencimiento)}` : "hoy") : "sin fecha"}
-          {t.estado === "bloqueada" && " · bloqueada"}
-          {t.prioridad === "urgente" && " · urgente"}
-        </span>
+    <li className="py-2">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-2 text-sm">
+          <span
+            className={cn("mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full", PUNTO_PRIORIDAD[t.prioridad] ?? PUNTO_PRIORIDAD.normal)}
+            aria-label={`Prioridad ${t.prioridad || "normal"}`}
+            role="img"
+          />
+          <div className="min-w-0">
+            {t.caso && !t.titulo.includes(t.caso.caseNumber) && (
+              <Link href={hrefCaso(t.caso.caseNumber, t.caso.documentId)} className="mr-1 font-semibold text-primary underline-offset-2 hover:underline">
+                {t.caso.caseNumber}
+              </Link>
+            )}
+            {t.confidencial && <Lock className="mr-1 inline h-3.5 w-3.5 text-violet-600" aria-label="Confidencial" />}
+            {/* Si el título ya trae el folio, ahí mismo se vuelve enlace (sin repetirlo). */}
+            <span>{enLinea(t.titulo, t.documentId)}</span>
+            <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs">
+              <span className={cn("whitespace-nowrap", vencida ? "font-medium text-red-700" : "text-muted-foreground")}>
+                {t.vencimiento ? (vencida ? `venció ${fechaCorta(t.vencimiento)}` : "hoy") : "sin fecha"}
+              </span>
+              {pastilla && <span className={cn("rounded-full px-2 py-0.5 font-medium ring-1", pastilla.clase)}>{pastilla.texto}</span>}
+              {t.prioridad === "urgente" && <span className="rounded-full bg-red-50 px-2 py-0.5 font-medium text-red-700 ring-1 ring-red-200">Urgente</span>}
+            </span>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {onAceptar && (
+            <Button type="button" size="sm" variant="outline" onClick={onAceptar} disabled={aceptando}>
+              {aceptando ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : "Aceptar"}
+            </Button>
+          )}
+          {onCambiada && !cerrando && (
+            <>
+              {t.estado !== "en_curso" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => cambiar("en_curso")}
+                  disabled={guardando}
+                  className="border-blue-200 text-blue-700 hover:bg-blue-50 hover:text-blue-800"
+                >
+                  {guardando ? <Loader2 className="h-4 w-4 animate-spin sm:mr-1" aria-hidden /> : <Play className="h-4 w-4 sm:mr-1" aria-hidden />}
+                  <span className="sr-only sm:not-sr-only">Empezar</span>
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setCerrando(true)}
+                disabled={guardando}
+                className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+              >
+                <Check className="h-4 w-4 sm:mr-1" aria-hidden />
+                <span className="sr-only sm:not-sr-only">Hecha</span>
+              </Button>
+            </>
+          )}
+        </div>
       </div>
-      {onAceptar && (
-        <Button type="button" size="sm" variant="outline" onClick={onAceptar} disabled={aceptando} className="shrink-0">
-          {aceptando ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : "Aceptar"}
-        </Button>
+      {cerrando && (
+        <form
+          className="ml-[1.125rem] mt-2 flex items-center gap-2 rounded-xl bg-emerald-50/70 p-2 ring-1 ring-emerald-200 animate-in fade-in-0"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            cambiar("hecha");
+          }}
+        >
+          <label htmlFor={`evid-${t.documentId}`} className="sr-only">
+            Evidencia (opcional)
+          </label>
+          <Input
+            id={`evid-${t.documentId}`}
+            value={evidencia}
+            onChange={(ev) => setEvidencia(ev.target.value)}
+            maxLength={2000}
+            placeholder="Evidencia (opcional)"
+            className="h-9 bg-background"
+            autoFocus
+          />
+          <Button type="submit" size="sm" disabled={guardando} className="shrink-0 bg-emerald-600 hover:bg-emerald-700">
+            {guardando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : null}
+            Confirmar
+          </Button>
+          <Button type="button" size="icon" variant="ghost" className="h-9 w-9 shrink-0" onClick={() => setCerrando(false)} disabled={guardando} aria-label="Cancelar">
+            <X className="h-4 w-4" aria-hidden />
+          </Button>
+        </form>
       )}
     </li>
   );
@@ -98,10 +220,47 @@ function Pregunta({ e, onRespondida }: { e: EntregaHoy; onRespondida: () => void
   );
 }
 
+function Contador({
+  valor,
+  etiqueta,
+  icono: Icono,
+  activo,
+  onClick,
+}: {
+  valor: number;
+  etiqueta: string;
+  icono: LucideIcon;
+  /** Clases de color cuando hay algo que contar. */
+  activo: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!valor}
+      className={cn(
+        "rounded-xl border p-2 transition-colors disabled:cursor-default",
+        valor ? activo : "bg-muted/30 text-muted-foreground"
+      )}
+    >
+      <Icono className="mx-auto h-4 w-4 opacity-80" aria-hidden />
+      <p className="text-2xl font-bold">{valor}</p>
+      <p className="text-xs">{etiqueta}</p>
+    </button>
+  );
+}
+
 export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuestas }: Props) {
   const [panel, setPanel] = useState<Panel | null>(inicial);
   const [aceptando, setAceptando] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+  const vencidasRef = useRef<HTMLDivElement>(null);
+  const paraHoyRef = useRef<HTMLDivElement>(null);
+
+  function irA(el: HTMLElement | null) {
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   function recargar() {
     startTransition(async () => {
@@ -143,23 +302,27 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
       </header>
 
       <div className="grid grid-cols-3 gap-2 text-center">
-        <div className={cn("rounded-xl border p-2", panel.vencidas.length ? "border-red-200 bg-red-50" : "bg-muted/30")}>
-          <p className="text-2xl font-bold">{panel.vencidas.length}</p>
-          <p className="text-xs text-muted-foreground">Vencidas</p>
-        </div>
-        <div className="rounded-xl border bg-muted/30 p-2">
-          <p className="text-2xl font-bold">{panel.hoy.length}</p>
-          <p className="text-xs text-muted-foreground">Para hoy</p>
-        </div>
-        <button
-          type="button"
+        <Contador
+          valor={panel.vencidas.length}
+          etiqueta="Vencidas"
+          icono={AlertTriangle}
+          activo="border-red-200 bg-red-50 text-red-800 hover:bg-red-100"
+          onClick={() => irA(vencidasRef.current)}
+        />
+        <Contador
+          valor={panel.hoy.length}
+          etiqueta="Para hoy"
+          icono={CalendarClock}
+          activo="border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100"
+          onClick={() => irA(paraHoyRef.current)}
+        />
+        <Contador
+          valor={propuestasPendientes}
+          etiqueta="Por aprobar"
+          icono={Hourglass}
+          activo="border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
           onClick={onVerPropuestas}
-          disabled={!propuestasPendientes}
-          className={cn("rounded-xl border p-2 transition-colors", propuestasPendientes ? "border-amber-300 bg-amber-50 hover:bg-amber-100" : "bg-muted/30")}
-        >
-          <p className="text-2xl font-bold">{propuestasPendientes}</p>
-          <p className="text-xs text-muted-foreground">Por aprobar</p>
-        </button>
+        />
       </div>
 
       {panel.preguntasSinResponder.map((e) => (
@@ -168,10 +331,10 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
 
       {panel.porAceptar.length > 0 && (
         <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-violet-800">
             <Inbox className="h-4 w-4" aria-hidden /> Te traspasaron
           </h2>
-          <ul className="divide-y">
+          <ul className="divide-y divide-black/5">
             {panel.porAceptar.map((t) => (
               <Tarea key={t.documentId} t={t} hoy={panel.fecha} onAceptar={() => aceptar(t.documentId)} aceptando={aceptando === t.documentId} />
             ))}
@@ -180,28 +343,28 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
       )}
 
       {panel.vencidas.length > 0 && (
-        <div>
+        <div ref={vencidasRef} className="scroll-mt-4 rounded-xl border border-red-100 bg-red-50/40 px-3 py-2">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-red-800">
             <AlertTriangle className="h-4 w-4" aria-hidden /> Vencidas
           </h2>
-          <ul className="divide-y">
+          <ul className="divide-y divide-black/5">
             {panel.vencidas.map((t) => (
-              <Tarea key={t.documentId} t={t} hoy={panel.fecha} />
+              <Tarea key={t.documentId} t={t} hoy={panel.fecha} onCambiada={recargar} />
             ))}
           </ul>
         </div>
       )}
 
       {panel.hoy.filter((t) => t.aceptacion !== "pendiente_aceptacion").length > 0 && (
-        <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
+        <div ref={paraHoyRef} className="scroll-mt-4 rounded-xl border border-blue-100 bg-blue-50/40 px-3 py-2">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-blue-800">
             <CalendarClock className="h-4 w-4" aria-hidden /> Para hoy
           </h2>
-          <ul className="divide-y">
+          <ul className="divide-y divide-black/5">
             {panel.hoy
               .filter((t) => t.aceptacion !== "pendiente_aceptacion")
               .map((t) => (
-                <Tarea key={t.documentId} t={t} hoy={panel.fecha} />
+                <Tarea key={t.documentId} t={t} hoy={panel.fecha} onCambiada={recargar} />
               ))}
           </ul>
         </div>
@@ -216,15 +379,23 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
       {brief && (
         <details className="group rounded-xl border bg-muted/20 p-3">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold">
-            <ClipboardList className="h-4 w-4" aria-hidden />
+            <ClipboardList className="h-4 w-4 text-primary" aria-hidden />
             {brief.titulo}
             <span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden">Ver</span>
           </summary>
-          <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm">
+          <ol className="mt-3 space-y-2 text-sm">
             {brief.items.map((i, n) => (
-              <li key={n}>
-                {enLinea(i.texto, `b${n}`)}
-                {i.siguientePaso && <span className="block text-xs text-muted-foreground">→ {i.siguientePaso}</span>}
+              <li key={n} className="flex items-start gap-2">
+                <span
+                  className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold", CIRCULOS_BRIEF[n % CIRCULOS_BRIEF.length])}
+                  aria-hidden
+                >
+                  {n + 1}
+                </span>
+                <span className="min-w-0 pt-0.5">
+                  {enLinea(i.texto, `b${n}`)}
+                  {i.siguientePaso && <span className="block text-xs text-muted-foreground">→ {i.siguientePaso}</span>}
+                </span>
               </li>
             ))}
           </ol>

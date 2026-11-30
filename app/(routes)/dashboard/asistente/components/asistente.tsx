@@ -2,7 +2,26 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { CheckCheck, Info, Loader2, Mic, MicOff, RotateCcw, SendHorizontal } from "lucide-react";
+import {
+  CheckCheck,
+  CircleAlert,
+  FileText,
+  FlaskConical,
+  HeartPulse,
+  Info,
+  ListTodo,
+  Loader2,
+  MessageCircle,
+  Mic,
+  MicOff,
+  PenLine,
+  Receipt,
+  RotateCcw,
+  SendHorizontal,
+  Stethoscope,
+  TrendingUp,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -81,23 +100,45 @@ function semanaActual(hoy: string) {
   return { desde: lunes.toISOString().slice(0, 10), hasta: domingo.toISOString().slice(0, 10) };
 }
 
-type Accion = { etiqueta: string; mensaje?: string; plantilla?: string; importar?: true };
+type Accion = {
+  etiqueta: string;
+  icono: LucideIcon;
+  /** Clases de borde, texto, icono y hover del botón (un color por acción). */
+  color: string;
+  mensaje?: string;
+  plantilla?: string;
+  importar?: true;
+};
+
+/** Un color por acción rápida, para encontrarlas de un vistazo. */
+const COLOR = {
+  azul: "border-blue-200 bg-blue-50/60 text-blue-800 hover:bg-blue-100 [&_svg]:text-blue-600",
+  naranja: "border-orange-200 bg-orange-50/60 text-orange-800 hover:bg-orange-100 [&_svg]:text-orange-600",
+  rosa: "border-pink-200 bg-pink-50/60 text-pink-800 hover:bg-pink-100 [&_svg]:text-pink-600",
+  esmeralda: "border-emerald-200 bg-emerald-50/60 text-emerald-800 hover:bg-emerald-100 [&_svg]:text-emerald-600",
+  cian: "border-cyan-200 bg-cyan-50/60 text-cyan-800 hover:bg-cyan-100 [&_svg]:text-cyan-600",
+  violeta: "border-violet-200 bg-violet-50/60 text-violet-800 hover:bg-violet-100 [&_svg]:text-violet-600",
+  gris: "border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100 [&_svg]:text-gray-500",
+  celeste: "border-sky-200 bg-sky-50/60 text-sky-800 hover:bg-sky-100 [&_svg]:text-sky-600",
+  verde: "border-green-200 bg-green-50/60 text-green-800 hover:bg-green-100 [&_svg]:text-green-600",
+  fucsia: "border-fuchsia-200 bg-fuchsia-50/60 text-fuchsia-800 hover:bg-fuchsia-100 [&_svg]:text-fuchsia-600",
+} as const;
 
 function accionesRapidas(hoy: string, administracion: boolean): Accion[] {
   const s = semanaActual(hoy);
   return [
-    { etiqueta: "Mis pendientes de hoy", mensaje: "¿Cuáles son mis pendientes de hoy?" },
-    { etiqueta: "Casos sin siguiente paso", mensaje: "¿Qué casos activos no tienen siguiente paso? Dame los folios." },
-    { etiqueta: "Cirugías de esta semana", mensaje: `Cuenta las cirugías del ${s.desde} al ${s.hasta} por especialista y por hospital.` },
-    { etiqueta: "Prospectos de cirugía", mensaje: "Lista los prospectos de cirugía con su siguiente paso." },
-    { etiqueta: "Seguimiento de pacientes", mensaje: "¿Qué pacientes tienen cirugía en los próximos 7 días con pendientes, o seguimiento postoperatorio hoy?" },
-    { etiqueta: "Estudios pendientes", mensaje: "¿Qué estudios están pendientes de resultado o vencidos?" },
-    { etiqueta: "Resumen del día", mensaje: "Dame el resumen de mi día: qué completé y qué queda pendiente." },
+    { etiqueta: "Mis pendientes de hoy", icono: ListTodo, color: COLOR.azul, mensaje: "¿Cuáles son mis pendientes de hoy?" },
+    { etiqueta: "Casos sin siguiente paso", icono: CircleAlert, color: COLOR.naranja, mensaje: "¿Qué casos activos no tienen siguiente paso? Dame los folios." },
+    { etiqueta: "Cirugías de esta semana", icono: Stethoscope, color: COLOR.rosa, mensaje: `Cuenta las cirugías del ${s.desde} al ${s.hasta} por especialista y por hospital.` },
+    { etiqueta: "Prospectos de cirugía", icono: TrendingUp, color: COLOR.esmeralda, mensaje: "Lista los prospectos de cirugía con su siguiente paso." },
+    { etiqueta: "Seguimiento de pacientes", icono: HeartPulse, color: COLOR.cian, mensaje: "¿Qué pacientes tienen cirugía en los próximos 7 días con pendientes, o seguimiento postoperatorio hoy?" },
+    { etiqueta: "Estudios pendientes", icono: FlaskConical, color: COLOR.violeta, mensaje: "¿Qué estudios están pendientes de resultado o vencidos?" },
+    { etiqueta: "Resumen del día", icono: FileText, color: COLOR.gris, mensaje: "Dame el resumen de mi día: qué completé y qué queda pendiente." },
     ...(administracion
-      ? [{ etiqueta: "Facturas y pagos pendientes", mensaje: "¿Qué tareas de facturación, pagos, depósitos y conciliación tengo pendientes?" }]
+      ? [{ etiqueta: "Facturas y pagos pendientes", icono: Receipt, color: COLOR.fucsia, mensaje: "¿Qué tareas de facturación, pagos, depósitos y conciliación tengo pendientes?" }]
       : []),
-    { etiqueta: "Registrar nota de un caso", plantilla: "Nota del caso LYM-: " },
-    { etiqueta: "Importar chat de WhatsApp", importar: true },
+    { etiqueta: "Registrar nota de un caso", icono: PenLine, color: COLOR.celeste, plantilla: "Nota del caso LYM-: " },
+    { etiqueta: "Importar chat de WhatsApp", icono: MessageCircle, color: COLOR.verde, importar: true },
   ];
 }
 
@@ -439,9 +480,17 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
               </div>
             ))}
             {pensando && (
-              <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                {etapa ?? "Pensando…"}
+              <p
+                role="status"
+                className="flex w-fit max-w-full items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-sm text-blue-800 ring-1 ring-blue-200 animate-in fade-in-0"
+              >
+                <span className="flex items-center gap-1" aria-hidden>
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-500 [animation-delay:-0.3s]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-500 [animation-delay:-0.15s]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-500" />
+                </span>
+                <span className="font-medium">Pensando…</span>
+                {etapa && <span className="truncate text-blue-700/80">{etapa}</span>}
               </p>
             )}
             <div ref={finRef} />
@@ -454,7 +503,7 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
           )}
 
           <div className="sticky bottom-0 z-10 space-y-2 rounded-b-2xl border-t bg-background p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3">
-            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible">
+            <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible">
               {acciones.map((a) => (
                 <button
                   key={a.etiqueta}
@@ -462,11 +511,11 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
                   onClick={() => accion(a)}
                   disabled={pensando && !a.plantilla}
                   className={cn(
-                    "shrink-0 whitespace-nowrap rounded-full border bg-background px-3 py-1.5 text-sm transition-colors hover:border-primary/50 hover:bg-primary/5 disabled:opacity-50",
-                    a.importar && "border-emerald-300 text-emerald-800",
-                    a.etiqueta.startsWith("Facturas") && "border-violet-300 text-violet-800"
+                    "flex shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50",
+                    a.color
                   )}
                 >
+                  <a.icono className="h-4 w-4 shrink-0" aria-hidden />
                   {a.etiqueta}
                 </button>
               ))}
