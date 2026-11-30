@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
-import { ESTADO_COORDINADOR, PRIORIDAD, etapaDe, type Etapa } from "@/lib/case/labels";
-import { CaseEstado, CasePriority } from "@/types/case";
+import { ESTADO_CONTACTO, ESTADO_COORDINADOR, PRIORIDAD, etapaDe, type Etapa } from "@/lib/case/labels";
+import { CaseEstado, CaseEstadoContacto, CasePriority } from "@/types/case";
 
 const COLOR_ETAPA: Record<Etapa, string> = {
   valoracion: "bg-indigo-100 text-indigo-800",
@@ -67,6 +67,27 @@ export function PrioridadBadge({ prioridad }: { prioridad: CasePriority | null }
       )}
     >
       {PRIORIDAD[prioridad]}
+    </span>
+  );
+}
+
+const TONO_CONTACTO: Record<CaseEstadoContacto, string> = {
+  agendado: "bg-emerald-100 text-emerald-800",
+  esperando_respuesta: "bg-amber-100 text-amber-900",
+  declino: "bg-gray-100 text-gray-600",
+  escalado: "bg-red-100 text-red-800",
+};
+
+/** Estado del contacto de WhatsApp y, si la hay, la consulta agendada. */
+export function ContactoBadge({ estado, cita }: { estado?: CaseEstadoContacto | null; cita?: string | null }) {
+  if (!estado) return null;
+  const hora = cita
+    ? new Intl.DateTimeFormat("es-MX", { timeZone: "America/Ciudad_Juarez", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(cita))
+    : null;
+  return (
+    <span className={cn("inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", TONO_CONTACTO[estado])}>
+      WhatsApp: {ESTADO_CONTACTO[estado]}
+      {estado === "agendado" && hora ? ` · ${hora}` : ""}
     </span>
   );
 }

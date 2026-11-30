@@ -2,6 +2,7 @@ import {
   CaseAporto,
   CaseCanal,
   CaseEstado,
+  CaseEstadoContacto,
   CaseMotivoCierre,
   CaseOrigen,
   CasePriority,
@@ -134,6 +135,8 @@ export type Vista =
   | "sin_accion"
   | "origen_pendiente"
   | "seguimiento"
+  | "whatsapp_espera"
+  | "whatsapp_escalados"
   | "pruebas";
 
 /** Accesos rápidos de la bandeja. Salvo origen pendiente y pruebas, solo casos abiertos. */
@@ -145,11 +148,21 @@ export const VISTAS: { clave: Vista; label: string }[] = [
   { clave: "sin_accion", label: "Sin próxima acción" },
   { clave: "seguimiento", label: "Revisiones en 7 días" },
   { clave: "origen_pendiente", label: "Origen pendiente" },
+  { clave: "whatsapp_espera", label: "WhatsApp: esperando respuesta" },
+  { clave: "whatsapp_escalados", label: "WhatsApp: escalados" },
   { clave: "pruebas", label: "Pruebas" },
 ];
 
 /** Lo que no se ha capturado se muestra así, nunca como 0 ni vacío. */
 export const SIN_REGISTRAR = "Sin registrar";
+
+/** Estado del contacto de WhatsApp (triage del asistente). */
+export const ESTADO_CONTACTO: Record<CaseEstadoContacto, string> = {
+  agendado: "Agendado",
+  esperando_respuesta: "Esperando respuesta",
+  declino: "Declinó",
+  escalado: "Escalado",
+};
 
 export const PRIORIDAD: Record<CasePriority, string> = {
   low: "Baja",

@@ -1,4 +1,4 @@
-import { CANAL, ESTADO_COORDINADOR, SIN_REGISTRAR } from "@/lib/case/labels";
+import { CANAL, ESTADO_CONTACTO, ESTADO_COORDINADOR, SIN_REGISTRAR } from "@/lib/case/labels";
 import { fechaCorta, isoAInputLocal } from "@/lib/case/operations";
 import type { CampoPropuesta } from "@/types/agente";
 import type { CaseCanal, CaseEstado } from "@/types/case";
@@ -18,9 +18,16 @@ export const ETIQUETA_CAMPO: Record<CampoPropuesta, string> = {
 
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Campos de la propuesta de cita (triage de WhatsApp). */
+const ETIQUETA_CITA: Record<string, string> = {
+  citaConsulta: "Consulta",
+  doctor: "Médico",
+  estadoContacto: "Contacto",
+};
+
 /** Etiqueta de un campo; las propuestas de estudio/tarea/alta ya traen la suya. */
 export function etiquetaCampo(campo: string): string {
-  return (ETIQUETA_CAMPO as Record<string, string>)[campo] ?? campo;
+  return (ETIQUETA_CAMPO as Record<string, string>)[campo] ?? ETIQUETA_CITA[campo] ?? campo;
 }
 
 /** Valor de un cambio tal como lo lee el equipo ("Paciente decidiendo", "9 dic", "Sí"). */
@@ -37,6 +44,9 @@ export function formatoValor(campo: CampoPropuesta | string, valor: unknown): st
     case "nextActionDue":
     case "nextReviewDate":
       return typeof valor === "string" && DIA.test(valor) ? fechaCorta(valor) : String(valor);
+    case "estadoContacto":
+      return (ESTADO_CONTACTO as Record<string, string>)[String(valor)] ?? String(valor);
+    case "citaConsulta":
     case "surgeryDate": {
       if (typeof valor !== "string") return String(valor);
       if (DIA.test(valor)) return fechaCorta(valor);

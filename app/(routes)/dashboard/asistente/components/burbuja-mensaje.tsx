@@ -12,9 +12,9 @@ function tonoDeAviso(texto: string) {
 }
 
 /**
- * Burbuja del chat. Lo del asistente lleva avatar y fondo azul claro y pasa por
- * TextoSeguro (listas, negritas y folios como enlace; sin HTML). Lo del usuario
- * se muestra tal cual en el color primario.
+ * Burbuja del chat. Lo del asistente lleva avatar y degradado azul claro y pasa
+ * por TextoSeguro (títulos, listas, tablas, avisos de color, montos y folios;
+ * sin HTML). Lo del usuario se muestra tal cual en el color primario.
  */
 export default function BurbujaMensaje({ autor, texto }: { autor: Autor; texto: string }) {
   if (autor === "sistema") {
@@ -39,7 +39,7 @@ export default function BurbujaMensaje({ autor, texto }: { autor: Autor; texto: 
           "max-w-[88%] break-words rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed shadow-sm sm:max-w-[80%]",
           esUsuario
             ? "whitespace-pre-wrap rounded-br-sm bg-primary text-primary-foreground"
-            : "rounded-bl-sm border border-sky-100 bg-sky-50 text-slate-900"
+            : "rounded-bl-sm border border-sky-100 bg-gradient-to-br from-white via-sky-50/70 to-blue-50 text-slate-800"
         )}
       >
         <span className="sr-only">{esUsuario ? "Tú: " : "Asistente: "}</span>

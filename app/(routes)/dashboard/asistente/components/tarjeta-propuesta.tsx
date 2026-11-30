@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, CheckCircle2, FilePen, FlaskConical, ListChecks, Loader2, Pencil, UserPlus, X, XCircle, type LucideIcon } from "lucide-react";
+import { CalendarCheck, Check, CheckCircle2, FilePen, FlaskConical, ListChecks, Loader2, Pencil, UserPlus, X, XCircle, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { EstadoPropuesta, PropuestaParaUI, TipoPropuesta } from "@/types/agente";
@@ -35,6 +35,14 @@ const ESTILO_TIPO: Record<TipoPropuesta, { icono: LucideIcon; franja: string; ci
     chip: "bg-indigo-50 text-indigo-800 ring-indigo-200",
     valor: "text-indigo-800",
     boton: "bg-indigo-600 hover:bg-indigo-700",
+  },
+  cita: {
+    icono: CalendarCheck,
+    franja: "border-l-sky-500",
+    circulo: "bg-sky-100 text-sky-700",
+    chip: "bg-sky-50 text-sky-800 ring-sky-200",
+    valor: "text-sky-800",
+    boton: "bg-sky-600 hover:bg-sky-700",
   },
   crear_caso: {
     icono: UserPlus,
@@ -73,7 +81,7 @@ const vacio = (v: unknown) => v === null || v === undefined || v === "";
 /**
  * Tarjeta simple: folio grande, una línea por cambio ("Estado: Paciente
  * decidiendo → Programado"), Aprobar grande y Editar/Rechazar secundarios.
- * Color e icono por tipo, en azules de Lymbika (caso azul, estudio cian, tarea índigo, alta verde azulado).
+ * Color e icono por tipo, en azules de Lymbika (caso azul, estudio cian, tarea índigo, cita celeste, alta verde azulado).
  * Solo las propuestas de caso se editan; las demás se rechazan y se piden de nuevo.
  */
 export default function TarjetaPropuesta({

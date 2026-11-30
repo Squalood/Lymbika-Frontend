@@ -73,6 +73,9 @@ export type CaseOrigen =
 
 export type CaseCanal = "whatsapp" | "web" | "phone" | "in_person";
 
+/** Triage de WhatsApp: cómo quedó el contacto. */
+export type CaseEstadoContacto = "agendado" | "esperando_respuesta" | "declino" | "escalado";
+
 export type CaseAporto = "lymbika" | "doctor";
 
 export type CaseMotivoCierre =
@@ -145,6 +148,9 @@ export type AdminCaseType = {
   quotePresented?: boolean | null;
   surgeryDate: string | null;
   surgeryDateConfirmed: boolean | null;
+  estadoContacto?: CaseEstadoContacto | null;
+  /** ISO: consulta agendada desde el triage de WhatsApp. */
+  citaConsulta?: string | null;
   followUpTasks?: { id?: number; title: string; done: boolean }[];
   documents?: CaseFileType[] | null;
   medical_service?: { id: number; documentId: string; name: string } | null;
