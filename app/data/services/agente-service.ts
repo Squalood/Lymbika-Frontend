@@ -4,10 +4,13 @@ import type { CodigoErrorAgente, ErrorAgente } from "@/types/agente";
 /**
  * Llamadas al servicio del asistente (Lymbika-Backend, `agente/servicio`).
  *
- * Van de servidor a servidor: el servicio no tiene CORS y escucha solo en
- * 127.0.0.1. Se manda el JWT del usuario (cookie httpOnly) y el servicio lo
- * valida con `/users/me`; la identidad nunca sale del navegador ni del modelo.
- * `AGENTE_URL` es de servidor a propósito (sin `NEXT_PUBLIC_`).
+ * Van de servidor a servidor: el servicio no tiene CORS. Se manda el JWT del
+ * usuario (cookie httpOnly) y el servicio lo valida con `/users/me`; la
+ * identidad nunca sale del navegador ni del modelo. En producción su URL es
+ * pública (Render), así que además se manda `X-Agente-Clave` con
+ * `AGENTE_CLAVE_SERVIDOR`: sin ella el servicio responde 401.
+ * `AGENTE_URL` y `AGENTE_CLAVE_SERVIDOR` son de servidor a propósito (sin
+ * `NEXT_PUBLIC_`): nunca llegan al navegador.
  */
 
 /** `/chat` consume la respuesta completa del modelo (hasta 12 turnos): puede tardar. */
@@ -56,11 +59,18 @@ export async function llamarAgente(
   const token = await getAuthToken();
   if (!token) return fallo("UNAUTHENTICATED", "Tu sesión venció. Vuelve a iniciar sesión.");
 
+  // En local puede no existir (el servicio tampoco la exige entonces).
+  const clave = process.env.AGENTE_CLAVE_SERVIDOR?.trim();
+
   let res: Response;
   try {
     res = await fetch(`${base}${ruta}`, {
       method: cuerpo ? "POST" : "GET",
-      headers: { Authorization: `Bearer ${token}`, ...(cuerpo ? { "Content-Type": "application/json" } : {}) },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(clave ? { "X-Agente-Clave": clave } : {}),
+        ...(cuerpo ? { "Content-Type": "application/json" } : {}),
+      },
       body: cuerpo ? JSON.stringify(cuerpo) : undefined,
       cache: "no-store",
       signal: AbortSignal.timeout(opciones.tiempoMs ?? TIEMPO_MAXIMO_MS),
@@ -80,7 +90,13 @@ export async function llamarAgente(
 
   if (res.ok && json) return { ok: true, data: json };
 
-  const error = (json?.error ?? null) as { code?: string; message?: string } | null;
+  const error = (json?.error ?? null) as { code?: string; message?: string; detalle?: { motivo?: string } } | null;
+  // 401 por la clave entre servidores: falta o no coincide AGENTE_CLAVE_SERVIDOR
+  // entre Amplify y Render. No es la sesión del usuario: volver a entrar no lo arregla.
+  if (res.status === 401 && error?.detalle?.motivo === "clave_servidor") {
+    console.error("[agente] el servicio rechazó la clave entre servidores (AGENTE_CLAVE_SERVIDOR)");
+    return fallo("SIN_CONFIGURAR", "El asistente no está bien configurado en el servidor. Avisa a sistemas.");
+  }
   const codigo =
     error?.code && CODIGOS.has(error.code as CodigoErrorAgente)
       ? (error.code as CodigoErrorAgente)
