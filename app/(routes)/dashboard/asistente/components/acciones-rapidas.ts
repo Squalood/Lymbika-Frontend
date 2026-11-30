@@ -8,6 +8,8 @@ import {
   FileText,
   FlaskConical,
   HeartPulse,
+  Hourglass,
+  MessageSquareReply,
   ListTodo,
   MessageCircle,
   PenLine,
@@ -62,7 +64,7 @@ export const CATEGORIAS: Record<Categoria, { etiqueta: string; frase: string; ic
   },
   whatsapp: {
     etiqueta: "WhatsApp",
-    frase: "Pega el chat exportado: detecto estudios, citas y pagos, y nada se guarda sin tu aprobación.",
+    frase: "Pega el mensaje que llegó y te dejo la respuesta lista con horarios reales; o importa un chat completo.",
     icono: "text-green-700",
     ficha: "bg-green-50 text-green-700",
   },
@@ -82,6 +84,8 @@ export type Accion = {
   mensaje?: string;
   plantilla?: string;
   importar?: true;
+  /** Abre "Atender mensaje de WhatsApp" (triage). */
+  atender?: true;
 };
 
 function semanaActual(hoy: string) {
@@ -186,6 +190,20 @@ export function accionesRapidas(hoy: string, administracion: boolean): Accion[] 
       categoria: "estudios",
       icono: FlaskConical,
       mensaje: "¿Qué estudios están pendientes de resultado o vencidos?",
+    },
+    {
+      etiqueta: "Atender mensaje de WhatsApp",
+      descripcion: "Pega lo que escribió: te dejo horarios reales listos para enviar.",
+      categoria: "whatsapp",
+      icono: MessageSquareReply,
+      atender: true,
+    },
+    {
+      etiqueta: "Contactos esperando respuesta",
+      descripcion: "A quién se le ofrecieron horarios y no ha contestado.",
+      categoria: "whatsapp",
+      icono: Hourglass,
+      mensaje: "¿Qué contactos de WhatsApp están esperando respuesta y cuáles se escalaron hoy? Dame los folios.",
     },
     {
       etiqueta: "Importar chat de WhatsApp",

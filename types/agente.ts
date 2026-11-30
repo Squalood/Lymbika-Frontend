@@ -24,7 +24,45 @@ export type CampoPropuesta = (typeof CAMPOS_PROPUESTA)[number];
  */
 export type Cambio = { campo: CampoPropuesta | string; actual: unknown; propuesto: unknown };
 
-export type TipoPropuesta = "caso" | "estudio" | "tarea" | "crear_caso";
+export type TipoPropuesta = "caso" | "estudio" | "tarea" | "crear_caso" | "cita";
+
+/**
+ * Tarjetas del triage de WhatsApp. Las arma el servicio (no el modelo); no se
+ * aprueban: una persona copia o abre el mensaje y lo envía ella.
+ */
+export type TarjetaAgente =
+  | {
+      tipo: "respuesta_whatsapp";
+      id: string;
+      /** Nombre de pila del contacto. */
+      para: string | null;
+      /** "…2147": solo los últimos 4 dígitos. */
+      telefono: string | null;
+      /** wa.me con el texto; null si el teléfono no es válido. */
+      enlace: string | null;
+      texto: string;
+      doctor: string;
+      origenHorarios: "google" | "doctoralia" | "whatsapp";
+      casoDocumentId: string | null;
+      folio: string | null;
+    }
+  | { tipo: "mensaje_medico"; id: string; doctor: string; enlace: string | null; texto: string }
+  | {
+      tipo: "escalado";
+      id: string;
+      destino: string | null;
+      disponible: boolean | null;
+      enlace: string | null;
+      resumen: string;
+      motivo: string;
+      folio: string | null;
+      casoDocumentId: string | null;
+      /** true: el sistema lo escaló solo (síntomas, queja, precio o tema clínico), sin modelo. */
+      automatico: boolean;
+    };
+
+/** Mensaje de WhatsApp que una persona pega para atenderlo. */
+export type Entrante = { mensaje: string; telefono?: string; nombre?: string };
 
 export type PropuestaParaUI = {
   /** "P-" + 12 hex. Id corto que entiende el modelo. */
@@ -68,7 +106,7 @@ export type CodigoErrorAgente =
 export type ErrorAgente = { ok: false; codigo: CodigoErrorAgente; error: string };
 
 export type RespuestaChat =
-  | { ok: true; respuesta: string; sesionId: string | null; propuestas: PropuestaParaUI[] }
+  | { ok: true; respuesta: string; sesionId: string | null; propuestas: PropuestaParaUI[]; tarjetas: TarjetaAgente[] }
   | ErrorAgente;
 
 export type ResultadoAplicar =

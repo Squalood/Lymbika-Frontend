@@ -5,14 +5,17 @@ import { revalidatePath } from "next/cache";
 import { llamarAgente } from "@/app/data/services/agente-service";
 import { mutateData } from "@/app/data/services/mutate-data";
 import { cargarPanelHoy } from "@/app/data/services/operacion-service";
+import { estadoContactoDe } from "@/app/data/services/case-admin-service";
 import type {
   Cambio,
+  Entrante,
   ErrorAgente,
   PanelHoy,
   PropuestaParaUI,
   RespuestaChat,
   RespuestaImportar,
   ResultadoAplicar,
+  TarjetaAgente,
 } from "@/types/agente";
 
 /**
@@ -22,11 +25,21 @@ import type {
  * mandan las que acepta. La identidad la pone el servicio a partir del JWT.
  */
 
+/** Espejo de `esquemaEntrante` (agente/servicio/src/servicios/triage.ts). */
+const schemaEntrante = z
+  .object({
+    mensaje: z.string().trim().min(1).max(4000),
+    telefono: z.string().trim().max(30).optional(),
+    nombre: z.string().trim().max(80).optional(),
+  })
+  .strict();
+
 const schemaMensaje = z
   .object({
     mensaje: z.string().trim().min(1).max(4000),
     sesionId: z.string().uuid().nullable().optional(),
     peticionId: z.string().uuid().optional(),
+    entrante: schemaEntrante.optional(),
   })
   .strict();
 
@@ -37,7 +50,7 @@ const schemaCambio = z.object({ campo: z.string().max(60), actual: z.unknown(), 
 
 const schemaPropuesta = z.object({
   propuestaId: z.string().regex(/^P-[a-f0-9]{12}$/),
-  tipo: z.enum(["caso", "estudio", "tarea", "crear_caso"]).catch("caso"),
+  tipo: z.enum(["caso", "estudio", "tarea", "crear_caso", "cita"]).catch("caso"),
   titulo: z.string().max(80).catch("Propuesta"),
   token: z.string().min(10),
   folio: z.string().nullable(),
@@ -47,6 +60,42 @@ const schemaPropuesta = z.object({
   expira: z.string(),
 });
 
+/** Solo enlaces de wa.me: lo único que abren los botones de las tarjetas. */
+const schemaEnlaceWhatsapp = z
+  .string()
+  .regex(/^https:\/\/wa\.me\/\d{10,13}\?text=/)
+  .max(8000)
+  .nullable()
+  .catch(null);
+
+const schemaTarjeta = z.discriminatedUnion("tipo", [
+  z.object({
+    tipo: z.literal("respuesta_whatsapp"),
+    id: z.string().max(40),
+    para: z.string().max(80).nullable(),
+    telefono: z.string().max(10).nullable(),
+    enlace: schemaEnlaceWhatsapp,
+    texto: z.string().max(2000),
+    doctor: z.string().max(120),
+    origenHorarios: z.enum(["google", "doctoralia", "whatsapp"]),
+    casoDocumentId: z.string().max(64).nullable(),
+    folio: z.string().max(40).nullable(),
+  }),
+  z.object({ tipo: z.literal("mensaje_medico"), id: z.string().max(40), doctor: z.string().max(120), enlace: schemaEnlaceWhatsapp, texto: z.string().max(2000) }),
+  z.object({
+    tipo: z.literal("escalado"),
+    id: z.string().max(40),
+    destino: z.string().max(120).nullable(),
+    disponible: z.boolean().nullable(),
+    enlace: schemaEnlaceWhatsapp,
+    resumen: z.string().max(800),
+    motivo: z.string().max(300),
+    folio: z.string().max(40).nullable(),
+    casoDocumentId: z.string().max(64).nullable(),
+    automatico: z.boolean(),
+  }),
+]);
+
 const schemaRespuestaChat = z.object({
   respuesta: z.string().nullable().optional(),
   // El servicio solo acepta UUID en `sesionId`: uno que no lo sea se descarta
@@ -54,6 +103,8 @@ const schemaRespuestaChat = z.object({
   // validación del siguiente mensaje con un aviso que no corresponde.
   sesionId: z.string().uuid().nullable().optional().catch(null),
   propuestas: z.array(schemaPropuesta).optional(),
+  // Una tarjeta mal formada se descarta sola, sin tirar la respuesta entera.
+  tarjetas: z.array(schemaTarjeta.nullable().catch(null)).optional(),
 });
 
 const schemaAplicado = z.object({
@@ -97,6 +148,7 @@ export async function enviarMensaje(entrada: {
   mensaje: string;
   sesionId?: string | null;
   peticionId?: string;
+  entrante?: Entrante;
 }): Promise<RespuestaChat> {
   try {
     return await enviarMensajeSinCapturar(entrada);
@@ -111,17 +163,19 @@ async function enviarMensajeSinCapturar(entrada: {
   mensaje: string;
   sesionId?: string | null;
   peticionId?: string;
+  entrante?: Entrante;
 }): Promise<RespuestaChat> {
   const validado = schemaMensaje.safeParse(entrada);
   if (!validado.success) {
     return { ok: false, codigo: "VALIDATION", error: "Escribe un mensaje (máximo 4000 caracteres)." };
   }
-  const { mensaje, sesionId, peticionId } = validado.data;
+  const { mensaje, sesionId, peticionId, entrante } = validado.data;
 
   const r = await llamarAgente("/chat", {
     mensaje,
     ...(sesionId ? { sesionId } : {}),
     ...(peticionId ? { peticionId } : {}),
+    ...(entrante ? { entrante } : {}),
   });
   if (!r.ok) return { ...r, error: mensajeDeError(r, "chat", Boolean(sesionId)) };
 
@@ -135,7 +189,28 @@ async function enviarMensajeSinCapturar(entrada: {
     respuesta: datos.data.respuesta ?? "",
     sesionId: datos.data.sesionId ?? null,
     propuestas: (datos.data.propuestas ?? []) as PropuestaParaUI[],
+    tarjetas: (datos.data.tarjetas ?? []).filter((t): t is NonNullable<typeof t> => t !== null) as TarjetaAgente[],
   };
+}
+
+/**
+ * Botones "Copiar" / "Abrir en WhatsApp" de la respuesta para el contacto: la
+ * persona la envió, así que el contacto queda "esperando respuesta". Solo
+ * cambia ese campo del caso (Strapi registra el cambio en la bitácora) y nunca
+ * pisa un "agendado".
+ */
+export async function marcarEsperandoRespuesta(casoDocumentId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    if (!schemaDocumentId.safeParse(casoDocumentId).success) return { ok: false, error: "Caso inválido." };
+    // Si ya quedó agendado (p. ej. se copió el mensaje otra vez), no se regresa.
+    if ((await estadoContactoDe(casoDocumentId)) === "agendado") return { ok: true };
+    const r = await mutateData("PUT", `/api/cases/${casoDocumentId}`, { data: { estadoContacto: "esperando_respuesta" } });
+    if (r?.error) return { ok: false, error: r.error.message ?? "No se pudo actualizar el contacto." };
+    return { ok: true };
+  } catch (e) {
+    console.error("[agente] marcarEsperandoRespuesta falló", e);
+    return { ok: false, error: "No se pudo actualizar el contacto." };
+  }
 }
 
 /**

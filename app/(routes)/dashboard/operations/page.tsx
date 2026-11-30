@@ -17,7 +17,7 @@ import {
   type Vista,
 } from "@/lib/case/labels";
 import { fechaCorta, haceCuanto, hoyEnJuarez } from "@/lib/case/operations";
-import { EtapaBadge, PrioridadBadge, UrgenteBadge } from "./components/estado-badge";
+import { ContactoBadge, EtapaBadge, PrioridadBadge, UrgenteBadge } from "./components/estado-badge";
 import { FilaCaso } from "./components/fila-caso";
 
 type Props = {
@@ -236,6 +236,7 @@ export default async function BandejaPage({ searchParams }: Props) {
                     <div className="mt-1 flex flex-wrap gap-1">
                       {c.emergencyFlag && <UrgenteBadge />}
                       <PrioridadBadge prioridad={c.priority} />
+                      <ContactoBadge estado={c.estadoContacto} cita={c.citaConsulta} />
                     </div>
                   </td>
                   <td className="max-w-xs px-4 py-3 align-top">

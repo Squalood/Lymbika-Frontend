@@ -27,6 +27,12 @@ async function getStrapi(path: string) {
   return { status: res.status, json };
 }
 
+/** Estado del contacto de WhatsApp de un caso (agendado, esperando_respuesta, declino, escalado) o null. */
+export async function estadoContactoDe(documentId: string): Promise<string | null> {
+  const { status, json } = await getStrapi(`/api/cases/${encodeURIComponent(documentId)}?fields[0]=estadoContacto`);
+  return status === 200 ? (json?.data?.estadoContacto ?? null) : null;
+}
+
 export type Acceso = "ok" | "sin-sesion" | "sin-permiso";
 
 export type DoctorAsignado = { documentId: string; doctorName: string };
@@ -120,6 +126,15 @@ function filtrosQuery({ etapa, vista, q }: FiltrosBandeja) {
       y({ "[nextReviewDate][$gte]": hoy, "[nextReviewDate][$lte]": sumarDias(hoy, 7) });
       abiertos();
       break;
+    // Triage de WhatsApp: lo que la persona de seguimiento retoma en su bloque.
+    case "whatsapp_espera":
+      y({ "[estadoContacto][$eq]": "esperando_respuesta" });
+      abiertos();
+      break;
+    case "whatsapp_escalados":
+      y({ "[estadoContacto][$eq]": "escalado" });
+      abiertos();
+      break;
   }
 
   const busqueda = q?.trim();
@@ -160,6 +175,8 @@ export type FilaBandeja = Pick<
   | "originType"
   | "originDetail"
   | "nextReviewDate"
+  | "estadoContacto"
+  | "citaConsulta"
   | "createdAt"
   | "updatedAt"
   | "medical_service"
@@ -183,6 +200,8 @@ export async function listarCasos(filtros: FiltrosBandeja) {
     "originType",
     "originDetail",
     "nextReviewDate",
+    "estadoContacto",
+    "citaConsulta",
     "createdAt",
     "updatedAt",
   ].forEach((campo, i) => params.set(`fields[${i}]`, campo));

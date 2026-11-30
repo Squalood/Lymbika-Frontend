@@ -8,11 +8,12 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { guardarPanel, type PanelCaso } from "@/app/data/actions/case-admin-actions";
-import { ESTADO_COORDINADOR, ETAPAS, MOTIVO_CIERRE, PRIORIDAD, etapaDe } from "@/lib/case/labels";
+import { ESTADO_CONTACTO, ESTADO_COORDINADOR, ETAPAS, MOTIVO_CIERRE, PRIORIDAD, etapaDe } from "@/lib/case/labels";
 import { fechaCorta } from "@/lib/case/operations";
 import {
   AdminCaseType,
   CaseEstado,
+  CaseEstadoContacto,
   CaseMotivoCierre,
   CasePriority,
   MiembroEquipo,
@@ -47,6 +48,7 @@ export function PanelRapido({ caso, equipo, puedeAsignarCoordinador, hoy }: Prop
     blocker: caso.blocker ?? "",
     coordinator: caso.coordinator?.documentId ?? "",
     nextReviewDate: caso.nextReviewDate ?? "",
+    estadoContacto: (caso.estadoContacto ?? "") as CaseEstadoContacto | "",
   }));
 
   function set<K extends keyof typeof f>(campo: K, valor: (typeof f)[K]) {
@@ -74,6 +76,7 @@ export function PanelRapido({ caso, equipo, puedeAsignarCoordinador, hoy }: Prop
       blocker: f.blocker,
       coordinator: f.coordinator || null,
       nextReviewDate: f.nextReviewDate || null,
+      estadoContacto: f.estadoContacto || null,
     };
     startTransition(async () => {
       const resultado = await guardarPanel(caso.documentId, datos);
@@ -155,6 +158,27 @@ export function PanelRapido({ caso, equipo, puedeAsignarCoordinador, hoy }: Prop
               </option>
             ))}
           </select>
+        </Campo>
+        <Campo label="Contacto de WhatsApp" htmlFor="estado-contacto">
+          <select
+            id="estado-contacto"
+            className={selectClass}
+            value={f.estadoContacto}
+            onChange={(e) => set("estadoContacto", e.target.value as CaseEstadoContacto | "")}
+          >
+            <option value="">Sin registrar</option>
+            {(Object.keys(ESTADO_CONTACTO) as CaseEstadoContacto[]).map((c) => (
+              <option key={c} value={c}>
+                {ESTADO_CONTACTO[c]}
+              </option>
+            ))}
+          </select>
+          {caso.citaConsulta && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Consulta:{" "}
+              {new Intl.DateTimeFormat("es-MX", { timeZone: "America/Ciudad_Juarez", dateStyle: "medium", timeStyle: "short" }).format(new Date(caso.citaConsulta))}
+            </p>
+          )}
         </Campo>
         <Campo label="Coordinador del caso" htmlFor="coordinador">
           <SelectEquipo

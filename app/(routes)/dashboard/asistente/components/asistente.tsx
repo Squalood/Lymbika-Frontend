@@ -8,9 +8,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { aplicarPropuesta, enviarMensaje, importarChatWhatsApp } from "@/app/data/actions/agente-actions";
-import type { CodigoErrorAgente, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar } from "@/types/agente";
+import type { CodigoErrorAgente, Entrante, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar, TarjetaAgente } from "@/types/agente";
 import BurbujaMensaje, { type Autor } from "./burbuja-mensaje";
 import ImportarChat from "./importar-chat";
+import AtenderMensaje from "./atender-mensaje";
+import TarjetaWhatsapp from "./tarjeta-whatsapp";
 import PanelHoy from "./panel-hoy";
 import { CATEGORIAS, accionesRapidas, type Accion } from "./acciones-rapidas";
 import Sugerencias from "./sugerencias";
@@ -33,7 +35,7 @@ import { useDictado } from "./use-dictado";
 const MAX_MENSAJE = 4000;
 const SONDEO_MS = 1200;
 
-type Mensaje = { id: number; autor: Autor; texto: string; propuestas?: string[] };
+type Mensaje = { id: number; autor: Autor; texto: string; propuestas?: string[]; tarjetas?: TarjetaAgente[] };
 
 type Seguimiento = {
   propuesta: PropuestaParaUI;
@@ -103,6 +105,7 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
   const [sesionId, setSesionId] = useState<string | null>(null);
   const [texto, setTexto] = useState("");
   const [importando, setImportando] = useState(false);
+  const [atendiendo, setAtendiendo] = useState(false);
   const [etapa, setEtapa] = useState<string | null>(null);
   const [pensando, startTransition] = useTransition();
   const [aprobandoTodas, setAprobandoTodas] = useState(false);
@@ -156,8 +159,8 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
     if (mensajes.length) finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [mensajes.length, pensando]);
 
-  const agregar = useCallback((autor: Autor, textoMensaje: string, ids?: string[]) => {
-    setMensajes((m) => [...m, { id: siguienteId.current++, autor, texto: textoMensaje, propuestas: ids }]);
+  const agregar = useCallback((autor: Autor, textoMensaje: string, ids?: string[], tarjetas?: TarjetaAgente[]) => {
+    setMensajes((m) => [...m, { id: siguienteId.current++, autor, texto: textoMensaje, propuestas: ids, ...(tarjetas?.length ? { tarjetas } : {}) }]);
   }, []);
 
   function actualizar(id: string, cambio: Partial<Seguimiento>) {
@@ -237,10 +240,39 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
       contextoPendiente.current = [];
       if (r.sesionId) setSesionId(r.sesionId);
       registrarPropuestas(r.propuestas, reemplaza);
-      agregar("asistente", r.respuesta || (r.propuestas.length ? "Preparé esta propuesta:" : "Listo."), r.propuestas.map((n) => n.propuestaId));
+      agregar("asistente", r.respuesta || (r.propuestas.length ? "Preparé esta propuesta:" : "Listo."), r.propuestas.map((n) => n.propuestaId), r.tarjetas);
       if (reemplaza && !r.propuestas.some((n) => n.casoDocumentId === reemplaza.casoDocumentId)) {
         agregar("sistema", "El asistente no generó una propuesta nueva; la original sigue pendiente.");
       }
+    });
+  }
+
+  /** Mensaje entrante de WhatsApp: el asistente lo clasifica y prepara la respuesta; nadie le escribe al contacto desde aquí. */
+  function atender(entrante: Entrante) {
+    if (pensando) return;
+    agregar("usuario", `📲 Mensaje de WhatsApp${entrante.nombre ? ` de ${entrante.nombre}` : ""}:\n«${entrante.mensaje}»`);
+    startTransition(async () => {
+      let r: Awaited<ReturnType<typeof enviarMensaje>>;
+      try {
+        r = await conProgreso((peticionId) =>
+          enviarMensaje({ mensaje: "Atiende este mensaje entrante de WhatsApp.", sesionId, peticionId, entrante })
+        );
+      } catch (e) {
+        const aviso = avisoDeTransporte(e);
+        agregar("sistema", aviso);
+        avisarTransporte(e, aviso);
+        return;
+      }
+      if (!r.ok) {
+        if (r.codigo === "NOT_FOUND" && sesionId) setSesionId(null);
+        agregar("sistema", r.error);
+        return;
+      }
+      setAtendiendo(false);
+      if (r.sesionId) setSesionId(r.sesionId);
+      registrarPropuestas(r.propuestas);
+      if (r.tarjetas.some((t) => t.tipo === "escalado" && t.automatico)) toast.warning("Este mensaje lo atiende una persona: ya se le avisó.");
+      agregar("asistente", r.respuesta || "Listo.", r.propuestas.map((n) => n.propuestaId), r.tarjetas);
     });
   }
 
@@ -326,6 +358,10 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
 
   function accion(a: Accion) {
     if (a.importar) return setImportando(true);
+    if (a.atender) {
+      setImportando(false);
+      return setAtendiendo(true);
+    }
     if (a.plantilla) {
       setTexto(a.plantilla);
       requestAnimationFrame(() => {
@@ -411,6 +447,9 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
                     </div>
                   );
                 })}
+                {m.tarjetas?.map((t) => (
+                  <TarjetaWhatsapp key={t.id} tarjeta={t} />
+                ))}
               </div>
             ))}
             {pensando && (
@@ -434,6 +473,11 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
           {importando && (
             <div className="px-3 pb-3 sm:px-4">
               <ImportarChat ocupado={pensando} onImportar={importar} onCerrar={() => setImportando(false)} />
+            </div>
+          )}
+          {atendiendo && (
+            <div className="px-3 pb-3 sm:px-4">
+              <AtenderMensaje ocupado={pensando} onAtender={atender} onCerrar={() => setAtendiendo(false)} />
             </div>
           )}
 

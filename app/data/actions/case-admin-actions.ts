@@ -149,6 +149,7 @@ const schemaPanel = z
     blocker: z.string().trim().max(500),
     coordinator: relacion,
     nextReviewDate: dia,
+    estadoContacto: z.enum(["agendado", "esperando_respuesta", "declino", "escalado"]).nullable(),
   })
   .refine((d) => d.estado !== "closed_lost" || d.closeReason, {
     message: "Para cerrar sin cirugía, elige el motivo.",
@@ -158,7 +159,7 @@ export type PanelCaso = z.infer<typeof schemaPanel>;
 
 /**
  * Cabecera del expediente: etapa, próxima acción, responsable, fecha,
- * obstáculo y coordinador. Solo manda estos campos; el resto del caso no se
+ * obstáculo, coordinador y estado del contacto de WhatsApp. Solo manda estos campos; el resto del caso no se
  * toca. Coordinador y responsable van como documentId del usuario: el
  * controller de case los valida contra el equipo (al especialista le ignora
  * el coordinador).
@@ -185,6 +186,7 @@ export async function guardarPanel(documentId: string, datos: PanelCaso): Promis
         blocker: d.blocker || null,
         coordinator: d.coordinator,
         nextReviewDate: d.nextReviewDate,
+        estadoContacto: d.estadoContacto,
       },
     });
     if (respuesta?.error) return { ok: false, error: mensajeDeError(respuesta) };
