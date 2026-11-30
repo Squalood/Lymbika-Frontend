@@ -321,21 +321,14 @@ const schemaPersonaRutina = z
   // Sin integrante o sin perfil sugerido no hay a quién ni qué aplicar.
   .transform((p) => ({ ...p, aplicarPerfil: p.aplicarPerfil && Boolean(p.persona && p.perfil) }));
 
-export const schemaGuardarRutinas = z
-  .object({
-    documento: recortado(80).pipe(z.string().min(1, "Falta el nombre del documento.")),
-    titulo: recortado(200),
-    lineamientos: z.unknown().refine((v) => JSON.stringify(v ?? null).length <= 60_000, "Los lineamientos son demasiado largos."),
-    personas: z.array(schemaPersonaRutina).min(1, "El documento no trae personas.").max(40),
-  })
-  .superRefine((v, ctx) => {
-    const vistas = new Set<string>();
-    v.personas.forEach((p, i) => {
-      if (!p.persona) return;
-      if (vistas.has(p.persona)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["personas", i, "persona"], message: `${p.nombre}: ese integrante ya está asignado a otra persona del documento.` });
-      vistas.add(p.persona);
-    });
-  });
+// Una cuenta puede cubrir varios perfiles del documento (alguien con dos papeles):
+// Strapi junta sus rutinas y aplica el horario del primero.
+export const schemaGuardarRutinas = z.object({
+  documento: recortado(80).pipe(z.string().min(1, "Falta el nombre del documento.")),
+  titulo: recortado(200),
+  lineamientos: z.unknown().refine((v) => JSON.stringify(v ?? null).length <= 60_000, "Los lineamientos son demasiado largos."),
+  personas: z.array(schemaPersonaRutina).min(1, "El documento no trae personas.").max(40),
+});
 
 /** Lo que manda la pantalla; la acción lo vuelve a validar con `schemaGuardarRutinas`. */
 export type GuardarRutinasEntrada = {

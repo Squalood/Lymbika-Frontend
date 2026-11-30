@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { CheckCircle2, ChevronDown, Circle, MessageCircleQuestion, Moon, PenLine, PlayCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronDown, MessageCircleQuestion, Moon, PenLine, PlayCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AvanceDia, RutinaHoy } from "@/types/agente";
 
@@ -22,6 +22,9 @@ export const PEDIDOS = {
 } as const;
 
 type Props = {
+  /** documentId de quien entra y día: la clave de sus palomitas en el navegador. */
+  yo: string | null;
+  fecha: string;
   rutina: RutinaHoy | null;
   avance: AvanceDia | null;
   vencidas: number;
@@ -49,6 +52,20 @@ export function fraseAvance(a: AvanceDia | null, vencidas: number, fueraDeJornad
   if (p >= 60) return `Vas bien: llevas ${c} de ${m}, te ${f === 1 ? "falta 1" : `faltan ${f}`}.${v}`;
   if (p >= 30) return `Vas a medio camino: llevas ${c} de ${m}.${v}`;
   return `Llevas ${c} de ${m}. Pídeme por dónde empezar y te lo dejo listo.${v}`;
+}
+
+/** Avance por bloques de la rutina (palomitas de "Tu día"), en una frase. */
+export function fraseBloques(hechos: number, total: number): string {
+  if (!total) return "";
+  const p = Math.round((hechos / total) * 100);
+  if (hechos >= total) return `¡Completaste los ${total} bloques de tu día!`;
+  if (hechos === 0) return `Llevas 0 de ${total} bloques. Marca cada uno al terminarlo.`;
+  return `Llevas ${hechos} de ${total} bloques de tu día (${p}%).`;
+}
+
+/** Palomitas del día en el navegador, por cuenta y día. Si no se puede guardar, solo duran la visita. */
+function claveBloques(yo: string | null, fecha: string) {
+  return yo ? `mi-jornada:v1:${yo}:${fecha}` : null;
 }
 
 /** "08:00–09:00" → "08:00"; un texto sin hora queda igual. */
@@ -94,12 +111,43 @@ function Anillo({ porcentaje }: { porcentaje: number }) {
   );
 }
 
-export default function MiJornada({ rutina, avance, vencidas, fueraDeJornada, onPedir, onContar }: Props) {
-  const [verDia, setVerDia] = useState(false);
+export default function MiJornada({ yo, fecha, rutina, avance, vencidas, fueraDeJornada, onPedir, onContar }: Props) {
   const bloques = rutina?.bloques ?? [];
+  const [verDia, setVerDia] = useState(true);
+  const [hechos, setHechos] = useState<number[]>([]);
+  const clave = claveBloques(yo, fecha);
+
+  // Se lee después de montar: el servidor no conoce el navegador.
+  useEffect(() => {
+    if (!clave) return;
+    try {
+      const v = JSON.parse(localStorage.getItem(clave) ?? "[]");
+      if (Array.isArray(v)) setHechos(v.filter((n) => Number.isInteger(n)));
+    } catch {
+      /* sin almacenamiento: solo dura la visita */
+    }
+  }, [clave]);
+
+  function marcar(i: number) {
+    setHechos((v) => {
+      const sig = v.includes(i) ? v.filter((n) => n !== i) : [...v, i];
+      try {
+        if (clave) localStorage.setItem(clave, JSON.stringify(sig));
+      } catch {
+        /* sin almacenamiento */
+      }
+      return sig;
+    });
+  }
+
   const est = rutina ? estados(rutina) : [];
+  const hechosValidos = hechos.filter((i) => i < bloques.length).length;
+  const porBloques = bloques.length > 0;
   const conMeta = Boolean(avance && avance.meta > 0 && !fueraDeJornada);
-  const avanceTexto = fraseAvance(avance, vencidas, fueraDeJornada);
+  const porcentaje = porBloques ? Math.round((hechosValidos / bloques.length) * 100) : conMeta ? avance!.porcentaje : null;
+  const avanceTexto = [porBloques ? fraseBloques(hechosValidos, bloques.length) : null, fraseAvance(porBloques ? null : avance, vencidas, fueraDeJornada)]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <section aria-label="Mi jornada" className="overflow-hidden rounded-2xl border bg-background">
@@ -141,7 +189,16 @@ export default function MiJornada({ rutina, avance, vencidas, fueraDeJornada, on
             </button>
           </div>
         </div>
-        {conMeta && <Anillo porcentaje={avance!.porcentaje} />}
+        {porcentaje != null && (
+          <div className="flex flex-col items-center gap-1">
+            <Anillo porcentaje={porcentaje} />
+            {porBloques && (
+              <span className="text-[11px] text-blue-100">
+                {hechosValidos} de {bloques.length} bloques
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {rutina && (rutina.mision || bloques.length > 0 || rutina.nota) && (
@@ -166,21 +223,23 @@ export default function MiJornada({ rutina, avance, vencidas, fueraDeJornada, on
               {bloques.length > 0 && (
                 <ol className="divide-y">
                   {bloques.map((b, i) => (
-                    <li key={`${b.hora}-${i}`} className={cn("flex items-start gap-2.5 py-2 text-sm", est[i] === "hecho" && "text-muted-foreground")}>
-                      {est[i] === "hecho" ? (
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-label="Ya pasó" />
-                      ) : est[i] === "ahora" ? (
-                        <PlayCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-label="Ahora" />
-                      ) : (
-                        <Circle className="mt-0.5 h-4 w-4 shrink-0 text-slate-300" aria-hidden />
-                      )}
-                      <div className="min-w-0">
-                        <p className={cn("text-xs font-bold tracking-wide", est[i] === "ahora" ? "text-primary" : "text-slate-500")}>
+                    <li key={`${b.hora}-${i}`} className="flex items-start gap-2.5 py-2 text-sm">
+                      <input
+                        type="checkbox"
+                        id={`bloque-${i}`}
+                        checked={hechos.includes(i)}
+                        onChange={() => marcar(i)}
+                        className="mt-1 h-4 w-4 shrink-0 accent-primary"
+                        aria-label={`Marcar como hecho: ${b.que}`}
+                      />
+                      <label htmlFor={`bloque-${i}`} className="min-w-0 cursor-pointer">
+                        <span className={cn("block text-xs font-bold tracking-wide", est[i] === "ahora" ? "text-primary" : "text-slate-500")}>
                           {b.hora}
                           {est[i] === "ahora" && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">Ahora</span>}
-                        </p>
-                        <p className={cn(est[i] === "ahora" && "font-semibold text-slate-900")}>{b.que}</p>
-                      </div>
+                          {est[i] === "hecho" && !hechos.includes(i) && <span className="ml-2 text-[11px] font-medium text-amber-700">¿Ya quedó?</span>}
+                        </span>
+                        <span className={cn("block", hechos.includes(i) ? "text-muted-foreground line-through" : est[i] === "ahora" && "font-semibold text-slate-900")}>{b.que}</span>
+                      </label>
                     </li>
                   ))}
                 </ol>
