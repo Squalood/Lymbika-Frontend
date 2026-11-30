@@ -10,11 +10,14 @@ import {
   schemaEdicionPersona,
   schemaNuevaAgenda,
   schemaTriage,
+  schemaArchivoRutinas,
+  schemaGuardarRutinas,
+  type GuardarRutinasEntrada,
   type FormAgenda,
   type FormPersona,
   type FormTriage,
 } from "@/app/(routes)/dashboard/configuracion/esquemas";
-import type { PersonaEquipo } from "@/types/configuracion";
+import type { PersonaEquipo, PersonaRutina, VistaPreviaRutinas } from "@/types/configuracion";
 
 /**
  * Acciones de /dashboard/configuracion (solo dirección; lo decide Strapi en
@@ -115,4 +118,59 @@ export async function guardarRutinas(correoRutinas: boolean): Promise<Resultado<
   const r = await llamar("PUT", "/rutinas", { correoRutinas }, "No se pudo guardar.");
   if (!r.ok) return r;
   return { ok: true, correoApagadoEnServidor: r.data.correoApagadoEnServidor === true };
+}
+
+// ── Funciones y horarios (documento de rutinas individuales) ─────────────────
+
+const texto = (v: unknown) => (typeof v === "string" ? v : "");
+
+/** Lo que devuelve Strapi, con forma segura para pintar (cualquier campo extra se descarta). */
+function personaDeVista(v: unknown): PersonaRutina | null {
+  if (!v || typeof v !== "object") return null;
+  const p = v as Record<string, unknown>;
+  if (!texto(p.nombre)) return null;
+  const perfil = p.perfil && typeof p.perfil === "object" ? (p.perfil as PersonaRutina["perfil"]) : null;
+  return {
+    nombre: texto(p.nombre),
+    puesto: texto(p.puesto),
+    horarioTexto: texto(p.horarioTexto),
+    mision: texto(p.mision),
+    nota: texto(p.nota),
+    bloques: Array.isArray(p.bloques)
+      ? p.bloques.filter((b): b is { hora: string; que: string } => Boolean(b) && typeof b === "object").map((b) => ({ hora: texto(b.hora), que: texto(b.que) }))
+      : [],
+    registrar: texto(p.registrar),
+    resolver: texto(p.resolver),
+    semanal: texto(p.semanal),
+    registros: Array.isArray(p.registros) ? p.registros.filter((r): r is string => typeof r === "string") : [],
+    perfil,
+    sugerido: typeof p.sugerido === "string" ? p.sugerido : null,
+  };
+}
+
+/**
+ * Lee el documento (.docx o .json) en Strapi y devuelve la vista previa por
+ * persona. No escribe nada: se guarda solo con `guardarRutinasIndividuales`.
+ */
+export async function vistaPreviaRutinas(nombre: string, contenido: string): Promise<Resultado<{ vista: VistaPreviaRutinas }>> {
+  const v = schemaArchivoRutinas.safeParse({ nombre, contenido });
+  if (!v.success) return invalido(v.error);
+  const r = await llamar("POST", "/rutinas/vista-previa", v.data, "No se pudo leer el documento.");
+  if (!r.ok) return r;
+  const personas = Array.isArray(r.data.personas) ? r.data.personas.map(personaDeVista).filter((p): p is PersonaRutina => p !== null) : [];
+  if (!personas.length) return { ok: false, error: "No encontré personas en el documento. Revisa que sea el de rutinas individuales." };
+  return {
+    ok: true,
+    vista: { documento: texto(r.data.documento), titulo: texto(r.data.titulo), lineamientos: r.data.lineamientos ?? null, personas },
+  };
+}
+
+/** Guarda el documento revisado: quién es quién y, si se marcó, su horario y áreas en el perfil. */
+export async function guardarRutinasIndividuales(entrada: GuardarRutinasEntrada): Promise<Resultado<{ personas: number; perfiles: number }>> {
+  const v = schemaGuardarRutinas.safeParse(entrada);
+  if (!v.success) return invalido(v.error);
+  const r = await llamar("PUT", "/rutinas", v.data, "No se pudo guardar el documento.");
+  if (!r.ok) return r;
+  const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : 0);
+  return { ok: true, personas: n(r.data.personas), perfiles: n(r.data.perfiles) };
 }

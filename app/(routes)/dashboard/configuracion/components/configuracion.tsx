@@ -1,24 +1,46 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, History, PhoneForwarded, Timer, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ClipboardList, History, PhoneForwarded, Timer, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { ConfiguracionOperacion } from "@/types/configuracion";
+import type { ConfiguracionOperacion, CorreoRutinas, RutinasCargadas } from "@/types/configuracion";
 import SeccionAgendas from "./seccion-agendas";
 import SeccionEquipo from "./seccion-equipo";
+import SeccionFunciones from "./seccion-funciones";
 import SeccionRutinas from "./seccion-rutinas";
 import SeccionTriage from "./seccion-triage";
 import { fechaHoraJuarez } from "./campos";
 
-type Pestana = "equipo" | "agendas" | "triage" | "rutinas" | "bitacora";
+type Pestana = "equipo" | "funciones" | "agendas" | "triage" | "rutinas" | "bitacora";
 
 const PESTANAS: Array<{ id: Pestana; etiqueta: string; icono: LucideIcon }> = [
   { id: "equipo", etiqueta: "Equipo", icono: Users },
+  // Documento de rutinas individuales; "Rutinas" (abajo) es el correo de las rutinas automáticas.
+  { id: "funciones", etiqueta: "Funciones y horarios", icono: ClipboardList },
   { id: "agendas", etiqueta: "Agenda de médicos", icono: CalendarDays },
   { id: "triage", etiqueta: "Triage", icono: PhoneForwarded },
   { id: "rutinas", etiqueta: "Rutinas", icono: Timer },
   { id: "bitacora", etiqueta: "Bitácora", icono: History },
 ];
+
+const esDocumento = (v: unknown): v is RutinasCargadas =>
+  Boolean(v) && typeof v === "object" && Array.isArray((v as { personas?: unknown }).personas);
+
+/**
+ * El documento de rutinas cargado. La clave `rutinas` ya era la del correo de
+ * las rutinas automáticas, así que se acepta en una clave propia o, si Strapi
+ * lo mandara ahí, se reconoce por traer `personas`.
+ */
+function documentoCargado(d: ConfiguracionOperacion): RutinasCargadas | null {
+  for (const v of [d.rutinasIndividuales, d.funciones, d.rutinas as unknown]) if (esDocumento(v)) return v;
+  return null;
+}
+
+/** El interruptor del correo, solo si llegó con su forma (no confundirlo con el documento). */
+function correoDeRutinas(d: ConfiguracionOperacion): CorreoRutinas | null {
+  const r = d.rutinas as unknown;
+  return r && typeof r === "object" && typeof (r as CorreoRutinas).correoRutinas === "boolean" ? (r as CorreoRutinas) : null;
+}
 
 /**
  * Pestañas de /dashboard/configuracion. Cada sección guarda por su cuenta
@@ -27,6 +49,7 @@ const PESTANAS: Array<{ id: Pestana; etiqueta: string; icono: LucideIcon }> = [
  */
 export default function Configuracion({ datos }: { datos: ConfiguracionOperacion }) {
   const [pestana, setPestana] = useState<Pestana>("equipo");
+  const correo = correoDeRutinas(datos);
 
   return (
     <div className="space-y-4">
@@ -54,9 +77,11 @@ export default function Configuracion({ datos }: { datos: ConfiguracionOperacion
 
       <section role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`tab-${pestana}`} className="rounded-2xl border bg-background p-3 sm:p-5">
         {pestana === "equipo" && <SeccionEquipo equipo={datos.equipo} roles={datos.roles} />}
+        {pestana === "funciones" && <SeccionFunciones cargado={documentoCargado(datos)} tiposRegistro={datos.tiposRegistro ?? []} equipo={datos.equipo} />}
         {pestana === "agendas" && <SeccionAgendas agendas={datos.agendas} doctores={datos.doctores} />}
         {pestana === "triage" && <SeccionTriage triage={datos.triage} equipo={datos.equipo} />}
-        {pestana === "rutinas" && <SeccionRutinas rutinas={datos.rutinas} />}
+        {pestana === "rutinas" &&
+          (correo ? <SeccionRutinas rutinas={correo} /> : <p className="text-sm text-muted-foreground">No llegó la configuración del correo de las rutinas.</p>)}
         {pestana === "bitacora" && (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">Últimos cambios de configuración, con quién los hizo. Se guardan en la bitácora de Strapi.</p>

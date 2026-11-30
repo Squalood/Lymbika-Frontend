@@ -43,6 +43,76 @@ export type AgendaMedico = {
   notas: string | null;
 };
 
+// ── Funciones y horarios (documento de rutinas individuales, p. ej. LOS-002) ──
+
+export type BloqueRutina = { hora: string; que: string };
+
+/** Lo que Strapi sugiere aplicar al perfil (sale del horario del documento o del .json). */
+export type PerfilSugerido = {
+  bloqueInicio: string | null;
+  bloqueFin: string | null;
+  horasJornada: number | null;
+  areas?: string[];
+  nivel?: string;
+  veConfidencial?: boolean;
+};
+
+/** Una persona del documento tal como la lee Strapi (vista previa, sin escribir nada). */
+export type PersonaRutina = {
+  nombre: string;
+  puesto: string;
+  horarioTexto: string;
+  mision: string;
+  nota: string;
+  bloques: BloqueRutina[];
+  registrar: string;
+  resolver: string;
+  semanal: string;
+  /** Tipos de registro que esa persona debe dejar al terminar (claves de `tiposRegistro`). */
+  registros: string[];
+  perfil: PerfilSugerido | null;
+  /** documentId del integrante que Strapi reconoce por el nombre, o null. */
+  sugerido: string | null;
+};
+
+export type VistaPreviaRutinas = {
+  documento: string;
+  titulo: string;
+  /** Cobertura, momentos del día y regla de registro: se guardan tal cual, aquí no se editan. */
+  lineamientos: unknown;
+  personas: PersonaRutina[];
+};
+
+/** Lo que ya está cargado en Strapi y usa el asistente. */
+export type RutinasCargadas = {
+  documento: string;
+  titulo: string;
+  cargado: string | null;
+  personas: Array<{
+    nombre: string;
+    puesto: string;
+    horarioTexto: string;
+    persona: { documentId: string; nombreCompleto: string } | null;
+    registros: string[];
+  }>;
+};
+
+export type TipoRegistro = { tipo: string; etiqueta: string };
+
+/** Interruptor del correo de las rutinas automáticas (pestaña "Rutinas"). */
+export type CorreoRutinas = {
+  correoRutinas: boolean;
+  /** OPERACION_CORREO=false en el servidor: manda sobre el interruptor. */
+  correoApagadoEnServidor: boolean;
+  /** OPERACION_CRON=true: las rutinas corren solas. */
+  automaticas: boolean;
+  /** Última vez que el reloj revisó cada rutina (ISO). */
+  ultimaRevision: Record<string, string> | null;
+  /** Última entrega generada por rutina (ISO). */
+  ultimaEntrega: Record<string, string>;
+  lista: string[];
+};
+
 export type ConfiguracionOperacion = {
   equipo: PersonaEquipo[];
   roles: Array<{ id: number; nombre: string }>;
@@ -51,19 +121,17 @@ export type ConfiguracionOperacion = {
   agendas: AgendaMedico[];
   doctores: Array<{ documentId: string; nombre: string }>;
   triage: { responsable: string | null; respaldo: string | null; configurado: boolean };
-  rutinas: {
-    correoRutinas: boolean;
-    /** OPERACION_CORREO=false en el servidor: manda sobre el interruptor. */
-    correoApagadoEnServidor: boolean;
-    /** OPERACION_CRON=true: las rutinas corren solas. */
-    automaticas: boolean;
-    /** Última vez que el reloj revisó cada rutina (ISO). */
-    ultimaRevision: Record<string, string> | null;
-    /** Última entrega generada por rutina (ISO). */
-    ultimaEntrega: Record<string, string>;
-    lista: string[];
-  };
+  rutinas: CorreoRutinas;
   bitacora: Array<{ texto: string; fecha: string; autor: string | null }>;
+  /** Opcionales: un Strapi anterior no los manda. */
+  tiposRegistro?: TipoRegistro[];
+  /**
+   * Documento de rutinas cargado. Puede llegar en una clave propia; ver
+   * `documentoCargado` en components/configuracion.tsx (la clave `rutinas`
+   * ya es la del correo).
+   */
+  rutinasIndividuales?: RutinasCargadas | null;
+  funciones?: RutinasCargadas | null;
 };
 
 export type ResultadoConfig<T = Record<string, never>> = ({ ok: true } & T) | { ok: false; error: string };
