@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import { verificarAcceso } from "@/app/data/services/case-admin-service";
+import SugerirMejora from "./components/sugerir-mejora";
 import TamanoTexto from "./components/tamano-texto";
 
 /**
@@ -37,13 +38,14 @@ export default async function AsistenteLayout({ children }: { children: React.Re
           <Link href="/dashboard/asistente" className="font-semibold">
             Asistente <span className="font-normal text-muted-foreground">· Casos</span>
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <Link
               href="/dashboard/operations"
               className="text-sm text-primary underline-offset-4 hover:underline"
             >
               Ir a Operación
             </Link>
+            <SugerirMejora />
             <TamanoTexto />
           </div>
         </div>
