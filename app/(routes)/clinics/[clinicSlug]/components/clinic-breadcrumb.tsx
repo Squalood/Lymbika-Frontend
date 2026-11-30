@@ -18,17 +18,21 @@ import {
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useGetClinics } from "@/hooks/use-clinics";
+import { cn } from "@/lib/utils";
 
 type ClinicBreadcrumbProps = {
   clinicTitle: string;
   texts: { home: string; clinics: string };
+  /** Reemplaza el contenedor por defecto (lo usa el diseño nuevo, que ya trae su propio ancho y padding). */
+  className?: string;
 };
 
-const ClinicBreadcrumb = ({ clinicTitle, texts }: ClinicBreadcrumbProps) => {
+/** Inicio › Clínicas (menú con todas las clínicas) › clínica actual. Lo usan los dos diseños. */
+const ClinicBreadcrumb = ({ clinicTitle, texts, className }: ClinicBreadcrumbProps) => {
   const { clinics } = useGetClinics();
 
   return (
-    <div className="max-w-6xl mx-auto px-4 pt-2 sm:pt-12 pb-4">
+    <div className={cn("max-w-6xl mx-auto px-4 pt-2 sm:pt-12 pb-4", className)}>
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>

@@ -40,21 +40,29 @@ export default function ClinicsList({ clinics, featuredTitle, othersTitle }: Cli
   // Clínicas no destacadas para la lista lateral
   const sidebarClinics = clinics.filter(clinic => clinic.featuredClinic !== true);
 
-  // Entre más clínicas haya en la lista lateral, más columnas y más ancho le
-  // damos: con 6 se parte en 2 columnas de 3 en vez de una tira larga.
+  // Con 3 destacadas el grid principal es una sola fila de 3: se le da 65% y
+  // la lista lateral se queda en 35% (≈315 px del menú de 900). Ahí caben
+  // como mucho 2 columnas sin cortar los nombres ("Cirugía Plá…").
+  const tresDestacadas = gridClinics.length === 3;
+
+  // Si no, entre más clínicas haya en la lista lateral, más columnas y más
+  // ancho le damos: con 6 se parte en 2 columnas de 3 en vez de una tira larga.
   const sidebarCols =
-    sidebarClinics.length > 6 ? "grid-cols-3"
-    : sidebarClinics.length === 6 ? "grid-cols-2"
+    sidebarClinics.length > 6 && !tresDestacadas ? "grid-cols-3"
+    : sidebarClinics.length >= 6 ? "grid-cols-2"
     : "grid-cols-1";
   const [mainWidth, sidebarWidth] =
-    sidebarClinics.length > 6 ? ["w-1/2", "w-1/2"]
+    tresDestacadas ? ["w-[65%]", "w-[35%]"]
+    : sidebarClinics.length > 6 ? ["w-1/2", "w-1/2"]
     : sidebarClinics.length === 6 ? ["w-3/5", "w-2/5"]
     : ["w-3/4", "w-1/4"];
 
   return (
     <div className="w-[900px] p-4 flex gap-2">
       {/* Grid principal  */}
-      <div className={`${mainWidth} my-auto`}>
+      {/* Con 3 destacadas, arriba en vez de centrado: así su título queda a la
+          misma altura que el de la lista lateral. */}
+      <div className={`${mainWidth} ${tresDestacadas ? "" : "my-auto"}`}>
         <h2 className="py-2 text-base text-muted-foreground">{featuredTitle ?? "Clinicas destacadas"}</h2>
         <div className={`grid gap-2 ${gridClinics.length === 1 ? "grid-cols-1" : gridClinics.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
           {gridClinics.map((clinic) => {

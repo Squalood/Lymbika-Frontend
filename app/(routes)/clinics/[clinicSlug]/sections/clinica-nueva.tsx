@@ -6,6 +6,7 @@ import ClinicTeam from "@/components/features/clinics/clinic-team";
 import ClinicFaq from "@/components/features/clinics/clinic-faq";
 import ClinicLegal from "@/components/features/clinics/clinic-legal";
 import es from "@/locals/es.json";
+import ClinicBreadcrumb from "../components/clinic-breadcrumb";
 import Hero from "./hero";
 import Catalogo from "./catalogo";
 import Urgencias from "./urgencias";
@@ -27,6 +28,11 @@ export default async function ClinicaNueva({ clinica }: { clinica: ClinicaNuevaT
   return (
     <div className="bg-[#F3F6FD]">
       <div className="mx-auto max-w-6xl px-4 pb-16 pt-4 md:px-8 md:pt-6">
+        <ClinicBreadcrumb
+          clinicTitle={clinica.title.trim()}
+          texts={es.clinics.breadcrumb}
+          className="max-w-none px-0 pt-0 sm:pt-4 pb-3 md:pb-4"
+        />
         <Hero clinica={clinica} textos={t} whatsapp={enlaceWhatsapp(numero, mensaje)} />
         <Catalogo clinica={clinica} textos={t} />
         <Urgencias
