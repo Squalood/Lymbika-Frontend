@@ -157,11 +157,11 @@ export function accionesRapidas(hoy: string, administracion: boolean): Accion[] 
       plantilla: "Nota del caso LYM-: ",
     },
     {
-      etiqueta: "Casos sin siguiente paso",
-      descripcion: "Casos activos que nadie está moviendo.",
+      etiqueta: "Llena los casos sin siguiente paso",
+      descripcion: "Propongo próxima acción, responsable y fecha; tú apruebas.",
       categoria: "casos",
       icono: CircleAlert,
-      mensaje: "¿Qué casos activos no tienen siguiente paso? Dame los folios.",
+      mensaje: "Prepárame el siguiente paso de los casos que no lo tienen (o sin responsable): propón próxima acción, responsable y fecha de 5 en 5 para que solo apruebe.",
     },
     {
       etiqueta: "Prospectos de cirugía",
