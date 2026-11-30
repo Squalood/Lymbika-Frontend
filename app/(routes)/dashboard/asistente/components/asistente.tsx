@@ -332,7 +332,9 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
         const c = cajaRef.current;
         if (!c) return;
         c.focus();
-        const pos = a.plantilla!.indexOf("LYM-") + 4;
+        // Con folio, el cursor queda después de "LYM-"; si no, al final.
+        const i = a.plantilla!.indexOf("LYM-");
+        const pos = i >= 0 ? i + 4 : a.plantilla!.length;
         c.setSelectionRange(pos, pos);
       });
       return;
@@ -422,7 +424,8 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
                   <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-500" />
                 </span>
                 <span className="font-medium">Pensando…</span>
-                {etapa && <span className="truncate text-blue-700/80">{etapa}</span>}
+                {/* El servicio manda "Pensando…" como primera etapa: no repetirlo. */}
+                {etapa && !/^pensando/i.test(etapa) && <span className="truncate text-blue-700/80">· {etapa}</span>}
               </p>
             )}
             <div ref={finRef} />

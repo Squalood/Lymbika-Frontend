@@ -1,5 +1,10 @@
 import {
   CircleAlert,
+  ClipboardCheck,
+  Compass,
+  FolderSearch,
+  Route,
+  Users,
   FileText,
   FlaskConical,
   HeartPulse,
@@ -22,7 +27,7 @@ import {
  * con plantillas) para que Tailwind las encuentre; texto en tonos 700–900.
  */
 
-export type Categoria = "dia" | "casos" | "cirugias" | "estudios" | "whatsapp" | "administracion";
+export type Categoria = "dia" | "guia" | "casos" | "cirugias" | "estudios" | "whatsapp" | "administracion";
 
 export const CATEGORIAS: Record<Categoria, { etiqueta: string; frase: string; icono: string; ficha: string }> = {
   dia: {
@@ -30,6 +35,12 @@ export const CATEGORIAS: Record<Categoria, { etiqueta: string; frase: string; ic
     frase: "Te digo qué vence hoy y qué sigue, en orden.",
     icono: "text-blue-700",
     ficha: "bg-blue-50 text-blue-700",
+  },
+  guia: {
+    etiqueta: "Guía",
+    frase: "Te digo qué hacer, dónde está la información y a quién acudir.",
+    icono: "text-sky-700",
+    ficha: "bg-sky-50 text-sky-700",
   },
   casos: {
     etiqueta: "Casos",
@@ -98,6 +109,41 @@ export function accionesRapidas(hoy: string, administracion: boolean): Accion[] 
       categoria: "dia",
       icono: FileText,
       mensaje: "Dame el resumen de mi día: qué completé y qué queda pendiente.",
+    },
+    {
+      etiqueta: "¿Qué hago ahora?",
+      descripcion: "Lo siguiente en tu lista y cómo hacerlo.",
+      categoria: "guia",
+      icono: Compass,
+      mensaje: "¿Qué debo hacer ahora? Dime lo siguiente de mi lista y cómo hacerlo.",
+    },
+    {
+      etiqueta: "¿Dónde encuentro…?",
+      descripcion: "Te digo en qué sistema o carpeta está y te doy el enlace.",
+      categoria: "guia",
+      icono: FolderSearch,
+      plantilla: "¿Dónde encuentro ",
+    },
+    {
+      etiqueta: "¿A quién acudo para…?",
+      descripcion: "Quién lo resuelve, su horario y si está disponible.",
+      categoria: "guia",
+      icono: Users,
+      plantilla: "¿A quién acudo para ",
+    },
+    {
+      etiqueta: "¿Cómo resuelvo…?",
+      descripcion: "Los pasos del procedimiento y cuándo escalar.",
+      categoria: "guia",
+      icono: Route,
+      plantilla: "¿Cómo resuelvo ",
+    },
+    {
+      etiqueta: "Registrar cómo quedó",
+      descripcion: "Cuéntame el resultado y lo registro sin duplicar.",
+      categoria: "guia",
+      icono: ClipboardCheck,
+      plantilla: "Así quedó: ",
     },
     {
       etiqueta: "Registrar nota de un caso",
