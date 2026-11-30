@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { aplicarPropuesta, enviarMensaje, importarChatWhatsApp } from "@/app/data/actions/agente-actions";
-import type { AccionCaptura, CodigoErrorAgente, Entrante, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar, TarjetaAgente } from "@/types/agente";
+import { aplicarPropuesta, enviarMensaje, importarChatWhatsApp, enviarMensajeAsincrono, resultadoMensaje } from "@/app/data/actions/agente-actions";
+import type { AccionCaptura, CodigoErrorAgente, Entrante, RespuestaChat, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar, TarjetaAgente } from "@/types/agente";
 import BurbujaMensaje, { type Autor } from "./burbuja-mensaje";
 import ImportarChat from "./importar-chat";
 import AtenderMensaje from "./atender-mensaje";
@@ -64,6 +64,28 @@ type Guardado = { v: 1; mensajes: Mensaje[]; propuestas: Record<string, Seguimie
 const DEFINITIVOS: CodigoErrorAgente[] = ["FORBIDDEN", "STALE_DATA", "EXPIRED", "VALIDATION", "NOT_FOUND"];
 
 const ERROR_DE_CONEXION = "No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.";
+
+/** Chat asíncrono: cada cuánto se pregunta si ya está la respuesta y hasta cuándo se espera. */
+const SONDEO_RESULTADO_MS = 2_000;
+const ESPERA_MAXIMA_MS = 5 * 60_000;
+
+/**
+ * Manda el mensaje sin esperar la respuesta completa (Amplify corta las
+ * peticiones largas) y la recoge cada 2 s. Si el servicio aún no tiene el modo
+ * asíncrono (rechaza la clave nueva con 400), usa el envío de siempre.
+ */
+async function enviarYEsperar(entrada: { mensaje: string; sesionId: string | null; entrante?: Entrante }, peticionId: string): Promise<RespuestaChat> {
+  const envio = await enviarMensajeAsincrono({ ...entrada, peticionId });
+  if (!envio.ok) return envio.codigo === "VALIDATION" ? enviarMensaje({ ...entrada, peticionId }) : envio;
+  if (!envio.pendiente) return envio.respuesta;
+  const limite = Date.now() + ESPERA_MAXIMA_MS;
+  while (Date.now() < limite) {
+    await new Promise((r) => setTimeout(r, SONDEO_RESULTADO_MS));
+    const r = await resultadoMensaje(peticionId, Boolean(entrada.sesionId));
+    if (!("pendiente" in r)) return r;
+  }
+  return { ok: false, codigo: "UNAVAILABLE", error: "El asistente tardó demasiado en responder. Intenta de nuevo." };
+}
 
 const AYUDA =
   "Escribe una nota del caso en texto libre o pregunta por tus casos y tareas. Los cambios llegan como propuestas: nada se guarda hasta que las apruebes. La conversación de hoy se conserva al recargar esta pestaña.";
@@ -233,7 +255,7 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
     startTransition(async () => {
       let r: Awaited<ReturnType<typeof enviarMensaje>>;
       try {
-        r = await conProgreso((peticionId) => enviarMensaje({ mensaje: conContexto, sesionId, peticionId }));
+        r = await conProgreso((peticionId) => enviarYEsperar({ mensaje: conContexto, sesionId }, peticionId));
       } catch (e) {
         // Sin este catch, el rechazo sube al error boundary y Next muestra
         // "This page couldn't load" (p. ej. pestaña abierta antes de un despliegue).
@@ -269,7 +291,7 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
       let r: Awaited<ReturnType<typeof enviarMensaje>>;
       try {
         r = await conProgreso((peticionId) =>
-          enviarMensaje({ mensaje: "Atiende este mensaje entrante de WhatsApp.", sesionId, peticionId, entrante })
+          enviarYEsperar({ mensaje: "Atiende este mensaje entrante de WhatsApp.", sesionId, entrante }, peticionId)
         );
       } catch (e) {
         const aviso = avisoDeTransporte(e);

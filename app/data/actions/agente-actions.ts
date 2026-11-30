@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { llamarAgente } from "@/app/data/services/agente-service";
+import { interpretarRespuesta, llamarAgente, type RespuestaAgente } from "@/app/data/services/agente-service";
 import { mutateData } from "@/app/data/services/mutate-data";
 import { cargarPanelHoy } from "@/app/data/services/operacion-service";
 import { estadoContactoDe } from "@/app/data/services/case-admin-service";
@@ -177,7 +177,12 @@ async function enviarMensajeSinCapturar(entrada: {
     ...(peticionId ? { peticionId } : {}),
     ...(entrante ? { entrante } : {}),
   });
-  if (!r.ok) return { ...r, error: mensajeDeError(r, "chat", Boolean(sesionId)) };
+  return aRespuestaChat(r, Boolean(sesionId));
+}
+
+/** Respuesta del servicio (directa o recogida del chat asíncrono) → lo que ve el chat. */
+function aRespuestaChat(r: RespuestaAgente, conSesion: boolean): RespuestaChat {
+  if (!r.ok) return { ...r, error: mensajeDeError(r, "chat", conSesion) };
 
   const datos = schemaRespuestaChat.safeParse(r.data);
   if (!datos.success) {
@@ -191,6 +196,62 @@ async function enviarMensajeSinCapturar(entrada: {
     propuestas: (datos.data.propuestas ?? []) as PropuestaParaUI[],
     tarjetas: (datos.data.tarjetas ?? []).filter((t): t is NonNullable<typeof t> => t !== null) as TarjetaAgente[],
   };
+}
+
+// ── Chat asíncrono ──────────────────────────────────────────────────────────
+// Amplify corta las peticiones largas: si el asistente tarda (piensa y hace
+// varias consultas), la respuesta se perdía con "No se pudo conectar". Ahora
+// el mensaje se manda en modo asíncrono (el servicio responde 202 al instante)
+// y el navegador recoge la respuesta con `resultadoMensaje` cada pocos segundos.
+
+export type EnvioAsincrono = { ok: true; pendiente: true } | { ok: true; pendiente: false; respuesta: RespuestaChat } | ErrorAgente;
+
+export async function enviarMensajeAsincrono(entrada: {
+  mensaje: string;
+  sesionId?: string | null;
+  peticionId: string;
+  entrante?: Entrante;
+}): Promise<EnvioAsincrono> {
+  try {
+    const validado = schemaMensaje.safeParse(entrada);
+    if (!validado.success || !validado.data.peticionId) {
+      return { ok: false, codigo: "VALIDATION", error: "Escribe un mensaje (máximo 4000 caracteres)." };
+    }
+    const { mensaje, sesionId, peticionId, entrante } = validado.data;
+    const r = await llamarAgente(
+      "/chat",
+      { mensaje, ...(sesionId ? { sesionId } : {}), peticionId, ...(entrante ? { entrante } : {}), asincrono: true },
+      { tiempoMs: 20_000 }
+    );
+    if (!r.ok) return { ...r, error: mensajeDeError(r, "chat", Boolean(sesionId)) };
+    if (r.data.pendiente === true) return { ok: true, pendiente: true };
+    // Un servicio sin modo asíncrono contesta completo: se usa tal cual.
+    return { ok: true, pendiente: false, respuesta: aRespuestaChat(r, Boolean(sesionId)) };
+  } catch (e) {
+    console.error("[agente] enviarMensajeAsincrono falló", e);
+    return { ok: false, codigo: "UNAVAILABLE", error: "El asistente no está disponible en este momento. Aprobar propuestas sigue funcionando." };
+  }
+}
+
+/** Resultado del chat asíncrono: `pendiente` mientras el asistente trabaja. */
+export async function resultadoMensaje(peticionId: string, conSesion: boolean): Promise<{ pendiente: true } | RespuestaChat> {
+  try {
+    if (!z.string().uuid().safeParse(peticionId).success) return { ok: false, codigo: "VALIDATION", error: "Petición inválida." };
+    const r = await llamarAgente(`/progreso/${peticionId}`, null, { tiempoMs: 15_000 });
+    if (!r.ok) return { ...r, error: mensajeDeError(r, "chat", conSesion) };
+    if (r.data.listo === true) {
+      const estado = typeof r.data.estado === "number" ? r.data.estado : 500;
+      const cuerpo = r.data.cuerpo && typeof r.data.cuerpo === "object" ? (r.data.cuerpo as Record<string, unknown>) : null;
+      return aRespuestaChat(interpretarRespuesta(estado, cuerpo), conSesion);
+    }
+    if (r.data.enCurso === false) {
+      return { ok: false, codigo: "UNAVAILABLE", error: "El asistente se reinició mientras respondía. Vuelve a enviar tu mensaje." };
+    }
+    return { pendiente: true };
+  } catch (e) {
+    console.error("[agente] resultadoMensaje falló", e);
+    return { pendiente: true };
+  }
 }
 
 /**
