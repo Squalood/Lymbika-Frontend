@@ -1,15 +1,41 @@
 import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
+import { BookOpen, ExternalLink } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 /**
- * Texto del asistente con formato mínimo y seguro: párrafos, listas (- * • 1.)
- * y **negritas**. Nada de HTML ni markdown completo: se arman nodos de React a
- * partir del texto, así que un `<script>` o un enlace del modelo se ven como
- * texto. Cada folio (LYM-…) se vuelve enlace al caso en Operación.
+ * Texto del asistente con formato seguro: párrafos, títulos (###), listas
+ * (- * • 1.), tablas cortas (| a | b |), avisos (líneas que empiezan con ⚠️ 🚨
+ * ✅ 💡), **negritas** y la línea "Fuente:". Nada de HTML ni markdown completo:
+ * se arman nodos de React a partir del texto, así que un `<script>` del modelo
+ * se ve como texto. Cada folio (LYM-…) se vuelve enlace al caso en Operación y
+ * solo se enlazan URLs de lymbika.com y de Google Drive/Docs (lo que devuelven
+ * el catálogo y Drive); cualquier otra se queda como texto.
+ *
+ * Colores (derivados del azul de Lymbika; semánticos solo en avisos y montos):
+ * títulos azul, viñetas cian, folios en ficha azul, montos en verde, avisos en
+ * ámbar/rojo/verde/índigo según el emoji.
  */
 
-const FOLIO = /\bLYM-[A-Z0-9]+-[A-Z0-9]+\b/g;
 const LISTA = /^\s*(?:[-*•]|\d{1,2}[.)])\s+(.*)$/;
+const TITULO = /^\s*#{1,4}\s+(.+?)\s*#*\s*$/;
+/** Una línea que solo es una negrita ("**Para hoy:**") también es título. */
+const TITULO_NEGRITA = /^\s*\*\*([^*\n]{1,60}?):?\*\*:?\s*$/;
+const FILA_TABLA = /^\s*\|.*\|\s*$/;
+const SEPARADOR_TABLA = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+const FUENTE = /^\s*(?:\*\*)?fuentes?:(?:\*\*)?\s*(.*)$/i;
+/** Folio | URL | monto ($45,900, $1,200.50 MXN). */
+const EN_LINEA = /(\bLYM-[A-Z0-9]+-[A-Z0-9]+\b)|(https?:\/\/[^\s<>()[\]]+)|(\$\s?\d[\d,]*(?:\.\d{1,2})?(?:\s?(?:MXN|USD|pesos|d[oó]lares))?)/g;
+const HOSTS_ENLAZABLES = /^(?:www\.)?(?:lymbika\.com|drive\.google\.com|docs\.google\.com)$/i;
+
+/** Avisos por el emoji con que empieza la línea. */
+const AVISOS: Array<{ emoji: RegExp; clase: string }> = [
+  { emoji: /^\s*🚨/u, clase: "bg-red-50 text-red-900 ring-red-200" },
+  { emoji: /^\s*⚠️?/u, clase: "bg-amber-50 text-amber-950 ring-amber-200" },
+  { emoji: /^\s*✅/u, clase: "bg-emerald-50 text-emerald-900 ring-emerald-200" },
+  { emoji: /^\s*(?:💡|📌)/u, clase: "bg-indigo-50 text-indigo-950 ring-indigo-200" },
+];
+const avisoDe = (linea: string) => AVISOS.find((a) => a.emoji.test(linea))?.clase ?? null;
 
 /** Enlace al caso: por documentId si se conoce; si no, búsqueda por folio en la bandeja. */
 export function hrefCaso(folio: string | null, documentId?: string | null): string {
@@ -20,46 +46,119 @@ export function hrefCaso(folio: string | null, documentId?: string | null): stri
   return `/dashboard/operations?${sp.toString()}`;
 }
 
-function conFolios(texto: string, clave: string): ReactNode[] {
+/** URL permitida (https y host de la lista) o null. Quita la puntuación final de la frase. */
+function urlEnlazable(crudo: string): { url: URL; resto: string } | null {
+  const m = /^(.*?)([.,;:!?]*)$/.exec(crudo)!;
+  try {
+    const url = new URL(m[1]);
+    if (url.protocol !== "https:" || !HOSTS_ENLAZABLES.test(url.hostname)) return null;
+    return { url, resto: m[2] };
+  } catch {
+    return null;
+  }
+}
+
+function etiquetaUrl(url: URL) {
+  const ruta = url.pathname.replace(/\/$/, "");
+  const corta = ruta.length > 32 ? `${ruta.slice(0, 30)}…` : ruta;
+  return `${url.hostname.replace(/^www\./, "")}${corta}`;
+}
+
+type Estilo = "simple" | "chat";
+
+function piezas(texto: string, clave: string, estilo: Estilo): ReactNode[] {
   const partes: ReactNode[] = [];
   let ultimo = 0;
-  for (const m of texto.matchAll(FOLIO)) {
+  for (const m of texto.matchAll(EN_LINEA)) {
     const i = m.index ?? 0;
-    if (i > ultimo) partes.push(texto.slice(ultimo, i));
-    partes.push(
-      <Link key={`${clave}-${i}`} href={hrefCaso(m[0])} className="font-medium text-primary underline underline-offset-2">
-        {m[0]}
-      </Link>
-    );
-    ultimo = i + m[0].length;
+    const [entero, folio, url, monto] = m;
+    if (folio) {
+      if (i > ultimo) partes.push(texto.slice(ultimo, i));
+      partes.push(
+        <Link
+          key={`${clave}-${i}`}
+          href={hrefCaso(folio)}
+          className={
+            estilo === "chat"
+              ? "whitespace-nowrap rounded-md bg-blue-100 px-1.5 py-0.5 font-semibold text-blue-800 transition-colors hover:bg-blue-200"
+              : "font-medium text-primary underline underline-offset-2"
+          }
+        >
+          {folio}
+        </Link>
+      );
+    } else if (url && estilo === "chat") {
+      const ok = urlEnlazable(url);
+      if (!ok) continue; // se queda como texto
+      if (i > ultimo) partes.push(texto.slice(ultimo, i));
+      partes.push(
+        <a
+          key={`${clave}-${i}`}
+          href={ok.url.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-0.5 font-medium text-sky-700 underline decoration-sky-300 underline-offset-2 hover:text-sky-900"
+        >
+          {etiquetaUrl(ok.url)}
+          <ExternalLink className="h-3 w-3" aria-hidden />
+        </a>,
+        ok.resto
+      );
+    } else if (monto && estilo === "chat") {
+      if (i > ultimo) partes.push(texto.slice(ultimo, i));
+      partes.push(
+        <span key={`${clave}-${i}`} className="whitespace-nowrap font-semibold text-emerald-700">
+          {monto}
+        </span>
+      );
+    } else {
+      continue;
+    }
+    ultimo = i + entero.length;
   }
   if (ultimo < texto.length) partes.push(texto.slice(ultimo));
   return partes;
 }
 
-/** **negrita** + folios. Un `**` sin cerrar se deja tal cual. */
-export function enLinea(texto: string, clave = "l"): ReactNode[] {
+/**
+ * **negrita** + folios (y en el chat, montos y enlaces permitidos). Un `**` sin
+ * cerrar se deja tal cual. `simple` es el estilo del panel del día (a veces
+ * sobre fondo oscuro): sin colores nuevos.
+ */
+export function enLinea(texto: string, clave = "l", estilo: Estilo = "simple"): ReactNode[] {
   const trozos = texto.split(/(\*\*[^*\n]+\*\*)/g);
   return trozos.map((t, i) =>
     t.startsWith("**") && t.endsWith("**") && t.length > 4 ? (
-      <strong key={`${clave}-${i}`}>{conFolios(t.slice(2, -2), `${clave}-${i}`)}</strong>
+      <strong key={`${clave}-${i}`} className={estilo === "chat" ? "font-semibold text-blue-950" : undefined}>
+        {piezas(t.slice(2, -2), `${clave}-${i}`, estilo)}
+      </strong>
     ) : (
-      <Fragment key={`${clave}-${i}`}>{conFolios(t, `${clave}-${i}`)}</Fragment>
+      <Fragment key={`${clave}-${i}`}>{piezas(t, `${clave}-${i}`, estilo)}</Fragment>
     )
   );
 }
+
+const celdas = (fila: string) =>
+  fila
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((c) => c.trim());
 
 export default function TextoSeguro({ texto }: { texto: string }) {
   const bloques: ReactNode[] = [];
   let lista: { ordenada: boolean; items: string[] } | null = null;
   let parrafo: string[] = [];
+  let tabla: string[][] | null = null;
+  const en = (t: string, k: string) => enLinea(t, k, "chat");
 
   const cerrarParrafo = () => {
     if (parrafo.length) {
       const k = `p${bloques.length}`;
       bloques.push(
         <p key={k} className="whitespace-pre-wrap">
-          {enLinea(parrafo.join("\n"), k)}
+          {en(parrafo.join("\n"), k)}
         </p>
       );
       parrafo = [];
@@ -68,14 +167,21 @@ export default function TextoSeguro({ texto }: { texto: string }) {
   const cerrarLista = () => {
     if (lista) {
       const k = `u${bloques.length}`;
-      const items = lista.items.map((it, i) => <li key={`${k}-${i}`}>{enLinea(it, `${k}-${i}`)}</li>);
+      const items = lista.items.map((it, i) => {
+        const aviso = avisoDe(it);
+        return (
+          <li key={`${k}-${i}`} className={cn(aviso && "-ml-1 rounded-lg px-1.5 py-0.5 ring-1", aviso)}>
+            {en(it, `${k}-${i}`)}
+          </li>
+        );
+      });
       bloques.push(
         lista.ordenada ? (
-          <ol key={k} className="list-decimal space-y-1 pl-5">
+          <ol key={k} className="list-decimal space-y-1 pl-5 marker:font-semibold marker:text-blue-600">
             {items}
           </ol>
         ) : (
-          <ul key={k} className="list-disc space-y-1 pl-5">
+          <ul key={k} className="list-disc space-y-1 pl-5 marker:text-sky-500">
             {items}
           </ul>
         )
@@ -83,17 +189,95 @@ export default function TextoSeguro({ texto }: { texto: string }) {
       lista = null;
     }
   };
+  const cerrarTabla = () => {
+    if (tabla) {
+      const k = `t${bloques.length}`;
+      const [cabecera, ...filas] = tabla;
+      bloques.push(
+        <div key={k} className="overflow-x-auto rounded-xl bg-white ring-1 ring-sky-200">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-gradient-to-r from-sky-100 to-blue-100 text-blue-900">
+              <tr>
+                {cabecera.map((c, i) => (
+                  <th key={i} scope="col" className="px-3 py-2 font-semibold">
+                    {en(c, `${k}-h${i}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map((f, r) => (
+                <tr key={r} className="border-t border-sky-100 even:bg-sky-50/60">
+                  {cabecera.map((_, i) => (
+                    <td key={i} className="px-3 py-1.5 align-top">
+                      {en(f[i] ?? "", `${k}-${r}-${i}`)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      tabla = null;
+    }
+  };
+  const cerrarTodo = () => {
+    cerrarParrafo();
+    cerrarLista();
+    cerrarTabla();
+  };
 
   for (const linea of texto.split("\n")) {
-    const m = LISTA.exec(linea);
-    if (m) {
+    if (FILA_TABLA.test(linea)) {
+      cerrarParrafo();
+      cerrarLista();
+      if (!SEPARADOR_TABLA.test(linea)) (tabla ??= []).push(celdas(linea));
+      continue;
+    }
+    cerrarTabla();
+
+    const titulo = TITULO.exec(linea) ?? TITULO_NEGRITA.exec(linea);
+    const fuente = FUENTE.exec(linea);
+    const lista_ = LISTA.exec(linea);
+    const aviso = lista_ ? null : avisoDe(linea);
+
+    if (titulo) {
+      cerrarTodo();
+      const k = `h${bloques.length}`;
+      bloques.push(
+        <p key={k} className="flex items-center gap-2 pt-1 font-bold text-blue-800">
+          <span className="h-4 w-1 shrink-0 rounded-full bg-gradient-to-b from-sky-400 to-blue-600" aria-hidden />
+          <span>{en(titulo[1].replace(/\*\*/g, ""), k)}</span>
+        </p>
+      );
+    } else if (fuente) {
+      cerrarTodo();
+      const k = `f${bloques.length}`;
+      bloques.push(
+        <p key={k} className="flex w-fit max-w-full items-start gap-1.5 rounded-xl bg-white/80 px-2.5 py-1 text-xs text-slate-600 ring-1 ring-sky-100">
+          <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden />
+          <span>
+            <span className="font-semibold text-sky-800">Fuente:</span> {en(fuente[1], k)}
+          </span>
+        </p>
+      );
+    } else if (aviso) {
+      cerrarTodo();
+      const k = `a${bloques.length}`;
+      bloques.push(
+        <p key={k} className={cn("rounded-xl px-3 py-2 ring-1", aviso)}>
+          {en(linea.trim(), k)}
+        </p>
+      );
+    } else if (lista_) {
       cerrarParrafo();
       const ordenada = /^\s*\d/.test(linea);
       if (!lista || lista.ordenada !== ordenada) {
         cerrarLista();
         lista = { ordenada, items: [] };
       }
-      lista.items.push(m[1]);
+      lista.items.push(lista_[1]);
     } else if (!linea.trim()) {
       cerrarParrafo();
       cerrarLista();
@@ -105,7 +289,6 @@ export default function TextoSeguro({ texto }: { texto: string }) {
       parrafo.push(linea);
     }
   }
-  cerrarParrafo();
-  cerrarLista();
-  return <div className="space-y-2">{bloques}</div>;
+  cerrarTodo();
+  return <div className="space-y-2.5">{bloques}</div>;
 }
