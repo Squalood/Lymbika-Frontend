@@ -332,7 +332,9 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
         const c = cajaRef.current;
         if (!c) return;
         c.focus();
-        const pos = a.plantilla!.indexOf("LYM-") + 4;
+        // Con folio, el cursor queda después de "LYM-"; si no, al final.
+        const i = a.plantilla!.indexOf("LYM-");
+        const pos = i >= 0 ? i + 4 : a.plantilla!.length;
         c.setSelectionRange(pos, pos);
       });
       return;
