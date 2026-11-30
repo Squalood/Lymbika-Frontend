@@ -23,7 +23,9 @@ import { useDictado } from "./use-dictado";
  * - Arriba, el panel "Hoy" (funciona sin IA). Debajo, el chat.
  * - La conversación del día se guarda en sessionStorage (solo esta pestaña;
  *   se borra al cerrarla y al cambiar de día) para que sobreviva a una recarga.
- *   No se usa localStorage: lleva folios y notas de casos.
+ *   La conversación nunca va a localStorage (lleva folios y notas de casos).
+ *   Ahí solo hay preferencias e identificadores sin contenido: botón "Aa" e
+ *   historias vistas (historias.tsx, tamano-texto.tsx).
  * - Nada se escribe sin el botón Aprobar. Un "sí" en el chat no aplica nada.
  * - Mientras el asistente trabaja se muestra qué hace ("Buscando casos…").
  */
