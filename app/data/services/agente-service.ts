@@ -87,19 +87,26 @@ export async function llamarAgente(
   }
 
   const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  return interpretarRespuesta(res.status, json);
+}
 
-  if (res.ok && json) return { ok: true, data: json };
+/**
+ * Estado HTTP + cuerpo del servicio → resultado. Lo usan las llamadas directas
+ * y el chat asíncrono, que recibe el estado y el cuerpo por /progreso.
+ */
+export function interpretarRespuesta(status: number, json: Record<string, unknown> | null): RespuestaAgente {
+  if (status >= 200 && status < 300 && json) return { ok: true, data: json };
 
   const error = (json?.error ?? null) as { code?: string; message?: string; detalle?: { motivo?: string } } | null;
   // 401 por la clave entre servidores: falta o no coincide AGENTE_CLAVE_SERVIDOR
   // entre Amplify y Render. No es la sesión del usuario: volver a entrar no lo arregla.
-  if (res.status === 401 && error?.detalle?.motivo === "clave_servidor") {
+  if (status === 401 && error?.detalle?.motivo === "clave_servidor") {
     console.error("[agente] el servicio rechazó la clave entre servidores (AGENTE_CLAVE_SERVIDOR)");
     return fallo("SIN_CONFIGURAR", "El asistente no está bien configurado en el servidor. Avisa a sistemas.");
   }
   const codigo =
     error?.code && CODIGOS.has(error.code as CodigoErrorAgente)
       ? (error.code as CodigoErrorAgente)
-      : (CODIGO_POR_STATUS[res.status] ?? "UNAVAILABLE");
-  return fallo(codigo, error?.message ?? `El asistente respondió ${res.status}.`);
+      : (CODIGO_POR_STATUS[status] ?? "UNAVAILABLE");
+  return fallo(codigo, error?.message ?? `El asistente respondió ${status}.`);
 }
