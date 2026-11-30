@@ -1,0 +1,21 @@
+import type { Metadata } from "next";
+import { cargarPanelHoy } from "@/app/data/services/operacion-service";
+import { hoyEnJuarez } from "@/lib/case/operations";
+import Asistente from "./components/asistente";
+
+export const metadata: Metadata = {
+  title: "Asistente | Lymbika",
+  robots: { index: false, follow: false },
+  alternates: { canonical: "/dashboard/asistente" },
+};
+
+// El panel "Hoy" es por usuario y cambia todo el día.
+export const dynamic = "force-dynamic";
+
+export default async function AsistentePage() {
+  const panel = await cargarPanelHoy();
+  const persona = panel?.persona;
+  // Botón "Facturas y pagos pendientes": solo para quien ve lo confidencial y atiende administración.
+  const administracion = Boolean(persona?.veConfidencial && persona.areas.includes("administracion"));
+  return <Asistente hoyInicial={panel} hoy={panel?.fecha ?? hoyEnJuarez()} administracion={administracion} />;
+}

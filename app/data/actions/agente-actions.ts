@@ -1,0 +1,292 @@
+"use server";
+
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { llamarAgente } from "@/app/data/services/agente-service";
+import { mutateData } from "@/app/data/services/mutate-data";
+import { cargarPanelHoy } from "@/app/data/services/operacion-service";
+import type {
+  Cambio,
+  ErrorAgente,
+  PanelHoy,
+  PropuestaParaUI,
+  RespuestaChat,
+  RespuestaImportar,
+  ResultadoAplicar,
+} from "@/types/agente";
+
+/**
+ * Acciones de /dashboard/asistente. Las validaciones son espejo de las del
+ * servicio (`esquemaChat` y `esquemaAplicar` en `agente/servicio/src/servidor.ts`):
+ * el servicio rechaza con 400 cualquier clave extra, así que aquí solo se
+ * mandan las que acepta. La identidad la pone el servicio a partir del JWT.
+ */
+
+const schemaMensaje = z
+  .object({
+    mensaje: z.string().trim().min(1).max(4000),
+    sesionId: z.string().uuid().nullable().optional(),
+    peticionId: z.string().uuid().optional(),
+  })
+  .strict();
+
+const schemaToken = z.string().min(10).max(20_000);
+
+/** Lo que llega del servicio se valida antes de pasarlo al navegador. */
+const schemaCambio = z.object({ campo: z.string().max(60), actual: z.unknown(), propuesto: z.unknown() });
+
+const schemaPropuesta = z.object({
+  propuestaId: z.string().regex(/^P-[a-f0-9]{12}$/),
+  tipo: z.enum(["caso", "estudio", "tarea", "crear_caso"]).catch("caso"),
+  titulo: z.string().max(80).catch("Propuesta"),
+  token: z.string().min(10),
+  folio: z.string().nullable(),
+  casoDocumentId: z.string(),
+  cambios: z.array(schemaCambio),
+  nota: z.string(),
+  expira: z.string(),
+});
+
+const schemaRespuestaChat = z.object({
+  respuesta: z.string().nullable().optional(),
+  // El servicio solo acepta UUID en `sesionId`: uno que no lo sea se descarta
+  // aquí y la siguiente vuelta empieza sesión nueva, en vez de fallar la
+  // validación del siguiente mensaje con un aviso que no corresponde.
+  sesionId: z.string().uuid().nullable().optional().catch(null),
+  propuestas: z.array(schemaPropuesta).optional(),
+});
+
+const schemaAplicado = z.object({
+  data: z.object({
+    folio: z.string().nullable().optional(),
+    aplicados: z.array(schemaCambio).optional().default([]),
+    duplicado: z.boolean().optional(),
+  }),
+});
+
+/** Mensajes para el equipo, en el tono de `mensajeDeError` de case-admin-actions. */
+function mensajeDeError(r: ErrorAgente, contexto: "chat" | "aplicar", conSesion = false): string {
+  switch (r.codigo) {
+    case "UNAUTHENTICATED":
+      return "Tu sesión venció. Vuelve a iniciar sesión.";
+    case "FORBIDDEN":
+      return contexto === "aplicar"
+        ? "Esta propuesta la generó otro usuario; solo quien la pidió puede aprobarla."
+        : "Tu usuario no tiene permiso para usar el asistente.";
+    case "STALE_DATA":
+      return "El caso cambió desde que se hizo la propuesta. Pide una nueva.";
+    case "EXPIRED":
+      return "La propuesta caducó (duran 24 horas). Pide una nueva.";
+    case "UNKNOWN_EFFECT":
+      return "No se pudo confirmar el cambio. Revisa el caso en Operación antes de reintentar.";
+    case "NOT_FOUND":
+      // En /chat el servicio solo da 404 por una sesión ajena o perdida (reinicio).
+      return contexto === "chat" && conSesion
+        ? "La conversación ya no existe en el asistente. Empieza una nueva."
+        : r.error;
+    case "UNAVAILABLE":
+      return contexto === "chat"
+        ? `${r.error} Aprobar propuestas sigue funcionando.`
+        : r.error;
+    default:
+      return r.error;
+  }
+}
+
+export async function enviarMensaje(entrada: {
+  mensaje: string;
+  sesionId?: string | null;
+  peticionId?: string;
+}): Promise<RespuestaChat> {
+  try {
+    return await enviarMensajeSinCapturar(entrada);
+  } catch (e) {
+    // Un error no previsto aquí tumbaría la página en el navegador.
+    console.error("[agente] enviarMensaje falló", e);
+    return { ok: false, codigo: "UNAVAILABLE", error: "El asistente no está disponible en este momento. Aprobar propuestas sigue funcionando." };
+  }
+}
+
+async function enviarMensajeSinCapturar(entrada: {
+  mensaje: string;
+  sesionId?: string | null;
+  peticionId?: string;
+}): Promise<RespuestaChat> {
+  const validado = schemaMensaje.safeParse(entrada);
+  if (!validado.success) {
+    return { ok: false, codigo: "VALIDATION", error: "Escribe un mensaje (máximo 4000 caracteres)." };
+  }
+  const { mensaje, sesionId, peticionId } = validado.data;
+
+  const r = await llamarAgente("/chat", {
+    mensaje,
+    ...(sesionId ? { sesionId } : {}),
+    ...(peticionId ? { peticionId } : {}),
+  });
+  if (!r.ok) return { ...r, error: mensajeDeError(r, "chat", Boolean(sesionId)) };
+
+  const datos = schemaRespuestaChat.safeParse(r.data);
+  if (!datos.success) {
+    console.error("[agente] respuesta de /chat inesperada", datos.error.issues);
+    return { ok: false, codigo: "UNAVAILABLE", error: "El asistente respondió en un formato inesperado." };
+  }
+  return {
+    ok: true,
+    respuesta: datos.data.respuesta ?? "",
+    sesionId: datos.data.sesionId ?? null,
+    propuestas: (datos.data.propuestas ?? []) as PropuestaParaUI[],
+  };
+}
+
+/**
+ * Botón Aprobar. Usa `POST /propuestas/aplicar` con el token firmado: no pasa
+ * por el modelo, funciona aunque la IA esté caída, y el servicio revalida
+ * autor, caducidad y versión del caso antes de escribir.
+ */
+export async function aplicarPropuesta(token: string): Promise<ResultadoAplicar> {
+  try {
+    return await aplicarPropuestaSinCapturar(token);
+  } catch (e) {
+    // No se sabe si el servicio alcanzó a escribir: se dice así, sin afirmar éxito.
+    console.error("[agente] aplicarPropuesta falló", e);
+    return {
+      ok: false,
+      codigo: "UNKNOWN_EFFECT",
+      error: "No se pudo confirmar el cambio. Revisa el caso en Operación antes de reintentar.",
+    };
+  }
+}
+
+async function aplicarPropuestaSinCapturar(token: string): Promise<ResultadoAplicar> {
+  const validado = schemaToken.safeParse(token);
+  if (!validado.success) return { ok: false, codigo: "VALIDATION", error: "Propuesta inválida." };
+
+  const r = await llamarAgente("/propuestas/aplicar", { token: validado.data });
+  if (!r.ok) return { ...r, error: mensajeDeError(r, "aplicar") };
+
+  const datos = schemaAplicado.safeParse(r.data);
+  if (!datos.success) {
+    // El servicio ya escribió; solo no entendemos el detalle de la respuesta.
+    console.error("[agente] respuesta de /propuestas/aplicar inesperada", datos.error.issues);
+    revalidatePath("/dashboard/operations", "layout");
+    return { ok: true, folio: null, aplicados: [], duplicado: false };
+  }
+  revalidatePath("/dashboard/operations", "layout");
+  return {
+    ok: true,
+    folio: datos.data.data.folio ?? null,
+    aplicados: datos.data.data.aplicados as Cambio[],
+    duplicado: datos.data.data.duplicado ?? false,
+  };
+}
+
+// ── Progreso, importación de chats y panel "Hoy" ────────────────────────────
+
+/** Mismo tope que el servicio (MAX_CHAT en agente/servicio/src/servicios/whatsapp.ts). */
+const MAX_CHAT = 200_000;
+
+const schemaImportar = z.object({
+  caso: z.object({ folio: z.string().nullable(), documentId: z.string() }).nullable(),
+  candidatos: z.array(z.object({ folio: z.string().nullable(), nombrePila: z.string(), telefonoTermina: z.string().nullable() })).default([]),
+  analisis: z.object({
+    mensajes: z.number(),
+    desde: z.string().nullable(),
+    hasta: z.string().nullable(),
+    paciente: z.object({ nombre: z.string().nullable(), telefonoTermina: z.string().nullable() }),
+    estudios: z.array(z.object({ tipo: z.string(), fecha: z.string().nullable() })),
+    cotizacion: z.boolean(),
+    citas: z.array(z.string()),
+    cirugia: z.string().nullable(),
+    pago: z.boolean(),
+    sintomas: z.boolean(),
+    etapaSugerida: z.string(),
+    siguientePaso: z.string(),
+    resumen: z.string(),
+  }),
+  alerta: z.object({ folio: z.string(), notificados: z.number() }).nullable().catch(null),
+  propuestas: z.array(schemaPropuesta).default([]),
+  siguiente: z.string().default(""),
+});
+
+/**
+ * Importa un chat de WhatsApp (texto pegado o .txt leído en el navegador). El
+ * servicio lo lee en memoria sin IA y no lo guarda; devuelve propuestas que se
+ * aprueban como cualquier otra. Si detecta síntomas ya avisó a dirección médica.
+ */
+export async function importarChatWhatsApp(entrada: { texto: string; caso?: string; peticionId?: string }): Promise<RespuestaImportar> {
+  try {
+    const texto = typeof entrada?.texto === "string" ? entrada.texto : "";
+    if (texto.trim().length < 10) return { ok: false, codigo: "VALIDATION", error: "Pega el chat o elige el archivo .txt exportado de WhatsApp." };
+    if (texto.length > MAX_CHAT) return { ok: false, codigo: "VALIDATION", error: "El chat es demasiado largo; exporta solo las últimas semanas." };
+    const caso = entrada.caso?.trim();
+    const peticionId = z.string().uuid().safeParse(entrada.peticionId).success ? entrada.peticionId : undefined;
+    const r = await llamarAgente("/importar-whatsapp", { texto, ...(caso ? { caso } : {}), ...(peticionId ? { peticionId } : {}) });
+    if (!r.ok) return { ...r, error: mensajeDeError(r, "chat") };
+    const datos = schemaImportar.safeParse(r.data);
+    if (!datos.success) {
+      console.error("[agente] respuesta de /importar-whatsapp inesperada", datos.error.issues);
+      return { ok: false, codigo: "UNAVAILABLE", error: "El asistente respondió en un formato inesperado." };
+    }
+    return { ok: true, ...datos.data, propuestas: datos.data.propuestas as PropuestaParaUI[] };
+  } catch (e) {
+    console.error("[agente] importarChatWhatsApp falló", e);
+    return { ok: false, codigo: "UNAVAILABLE", error: "No se pudo importar el chat en este momento." };
+  }
+}
+
+export async function recargarPanelHoy(): Promise<PanelHoy | null> {
+  try {
+    return await cargarPanelHoy();
+  } catch {
+    return null;
+  }
+}
+
+const schemaDocumentId = z.string().regex(/^[a-z0-9]{20,32}$/);
+
+/** Acepta un traspaso (solo la persona asignada; lo valida Strapi). */
+export async function aceptarTarea(documentId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    if (!schemaDocumentId.safeParse(documentId).success) return { ok: false, error: "Tarea inválida." };
+    const r = await mutateData("PUT", `/api/tareas/${documentId}/aceptar`, {});
+    if (r?.error) return { ok: false, error: r.error.message ?? "No se pudo aceptar la tarea." };
+    return { ok: true };
+  } catch (e) {
+    console.error("[operacion] aceptarTarea falló", e);
+    return { ok: false, error: "No se pudo aceptar la tarea. Intenta de nuevo." };
+  }
+}
+
+/** Respuesta a la pregunta de seguimiento: va a la bitácora de los casos mencionados. */
+export async function responderSeguimiento(entregaId: string, texto: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const limpio = typeof texto === "string" ? texto.trim() : "";
+    if (!schemaDocumentId.safeParse(entregaId).success) return { ok: false, error: "Pregunta inválida." };
+    if (!limpio || limpio.length > 4000) return { ok: false, error: "Escribe tu respuesta (máximo 4000 caracteres)." };
+    const r = await mutateData("POST", `/api/entregas/${entregaId}/respuesta`, { data: { texto: limpio } });
+    if (r?.error) return { ok: false, error: r.error.message ?? "No se pudo guardar la respuesta." };
+    return { ok: true };
+  } catch (e) {
+    console.error("[operacion] responderSeguimiento falló", e);
+    return { ok: false, error: "No se pudo guardar la respuesta. Intenta de nuevo." };
+  }
+}
+
+/** Botones "Empezar" y "Hecha" del panel Hoy (solo tareas propias; lo valida Strapi). */
+export async function actualizarEstadoTarea(
+  documentId: string,
+  estado: "en_curso" | "hecha",
+  evidencia?: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    if (!schemaDocumentId.safeParse(documentId).success) return { ok: false, error: "Tarea inválida." };
+    if (estado !== "en_curso" && estado !== "hecha") return { ok: false, error: "Estado inválido." };
+    const ev = typeof evidencia === "string" ? evidencia.trim().slice(0, 2000) : "";
+    const r = await mutateData("PUT", `/api/tareas/${documentId}`, { data: { estado, ...(ev ? { evidencia: ev } : {}) } });
+    if (r?.error) return { ok: false, error: r.error.message ?? "No se pudo actualizar la tarea." };
+    return { ok: true };
+  } catch (e) {
+    console.error("[operacion] actualizarEstadoTarea falló", e);
+    return { ok: false, error: "No se pudo actualizar la tarea. Intenta de nuevo." };
+  }
+}

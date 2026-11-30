@@ -1,0 +1,163 @@
+import {
+  CircleAlert,
+  FileText,
+  FlaskConical,
+  HeartPulse,
+  ListTodo,
+  MessageCircle,
+  PenLine,
+  Receipt,
+  Stethoscope,
+  TrendingUp,
+  type LucideIcon,
+} from "lucide-react";
+
+/**
+ * Preguntas y atajos del asistente, agrupados por categoría. Los usan la
+ * tarjeta "¿Qué necesitas?" (chat vacío) y la fila de atajos junto a la caja de
+ * texto.
+ *
+ * Colores: derivados del azul de Lymbika para las categorías; verde solo para
+ * WhatsApp y gris para administración. Las clases van completas (no armadas
+ * con plantillas) para que Tailwind las encuentre; texto en tonos 700–900.
+ */
+
+export type Categoria = "dia" | "casos" | "cirugias" | "estudios" | "whatsapp" | "administracion";
+
+export const CATEGORIAS: Record<Categoria, { etiqueta: string; frase: string; icono: string; ficha: string }> = {
+  dia: {
+    etiqueta: "Mi día",
+    frase: "Te digo qué vence hoy y qué sigue, en orden.",
+    icono: "text-blue-700",
+    ficha: "bg-blue-50 text-blue-700",
+  },
+  casos: {
+    etiqueta: "Casos",
+    frase: "Escríbeme como hablas: yo preparo los cambios y tú los apruebas.",
+    icono: "text-indigo-700",
+    ficha: "bg-indigo-50 text-indigo-700",
+  },
+  cirugias: {
+    etiqueta: "Cirugías",
+    frase: "Cuento las cirugías de la semana y te aviso qué falta antes de cada una.",
+    icono: "text-sky-700",
+    ficha: "bg-sky-50 text-sky-700",
+  },
+  estudios: {
+    etiqueta: "Estudios",
+    frase: "Te digo qué estudios siguen sin resultado o ya vencieron.",
+    icono: "text-cyan-700",
+    ficha: "bg-cyan-50 text-cyan-800",
+  },
+  whatsapp: {
+    etiqueta: "WhatsApp",
+    frase: "Pega el chat exportado: detecto estudios, citas y pagos, y nada se guarda sin tu aprobación.",
+    icono: "text-green-700",
+    ficha: "bg-green-50 text-green-700",
+  },
+  administracion: {
+    etiqueta: "Administración",
+    frase: "Facturación y pagos: solo lo ve quien tiene acceso a lo confidencial.",
+    icono: "text-slate-700",
+    ficha: "bg-slate-100 text-slate-700",
+  },
+};
+
+export type Accion = {
+  etiqueta: string;
+  descripcion: string;
+  categoria: Categoria;
+  icono: LucideIcon;
+  mensaje?: string;
+  plantilla?: string;
+  importar?: true;
+};
+
+function semanaActual(hoy: string) {
+  const d = new Date(`${hoy}T12:00:00Z`);
+  const lunes = new Date(d);
+  lunes.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  const domingo = new Date(lunes);
+  domingo.setUTCDate(lunes.getUTCDate() + 6);
+  return { desde: lunes.toISOString().slice(0, 10), hasta: domingo.toISOString().slice(0, 10) };
+}
+
+export function accionesRapidas(hoy: string, administracion: boolean): Accion[] {
+  const s = semanaActual(hoy);
+  return [
+    {
+      etiqueta: "Mis pendientes de hoy",
+      descripcion: "Lo que vence hoy y lo que está atrasado.",
+      categoria: "dia",
+      icono: ListTodo,
+      mensaje: "¿Cuáles son mis pendientes de hoy?",
+    },
+    {
+      etiqueta: "Resumen del día",
+      descripcion: "Qué completaste y qué queda pendiente.",
+      categoria: "dia",
+      icono: FileText,
+      mensaje: "Dame el resumen de mi día: qué completé y qué queda pendiente.",
+    },
+    {
+      etiqueta: "Registrar nota de un caso",
+      descripcion: "Escribe la nota y te propongo los cambios.",
+      categoria: "casos",
+      icono: PenLine,
+      plantilla: "Nota del caso LYM-: ",
+    },
+    {
+      etiqueta: "Casos sin siguiente paso",
+      descripcion: "Casos activos que nadie está moviendo.",
+      categoria: "casos",
+      icono: CircleAlert,
+      mensaje: "¿Qué casos activos no tienen siguiente paso? Dame los folios.",
+    },
+    {
+      etiqueta: "Prospectos de cirugía",
+      descripcion: "Con su siguiente paso.",
+      categoria: "casos",
+      icono: TrendingUp,
+      mensaje: "Lista los prospectos de cirugía con su siguiente paso.",
+    },
+    {
+      etiqueta: "Cirugías de esta semana",
+      descripcion: "Por especialista y por hospital.",
+      categoria: "cirugias",
+      icono: Stethoscope,
+      mensaje: `Cuenta las cirugías del ${s.desde} al ${s.hasta} por especialista y por hospital.`,
+    },
+    {
+      etiqueta: "Seguimiento de pacientes",
+      descripcion: "Cirugías en 7 días con pendientes y postoperatorio de hoy.",
+      categoria: "cirugias",
+      icono: HeartPulse,
+      mensaje: "¿Qué pacientes tienen cirugía en los próximos 7 días con pendientes, o seguimiento postoperatorio hoy?",
+    },
+    {
+      etiqueta: "Estudios pendientes",
+      descripcion: "Sin resultado o vencidos.",
+      categoria: "estudios",
+      icono: FlaskConical,
+      mensaje: "¿Qué estudios están pendientes de resultado o vencidos?",
+    },
+    {
+      etiqueta: "Importar chat de WhatsApp",
+      descripcion: "Detecta estudios, citas y pagos; avisa si hay síntomas.",
+      categoria: "whatsapp",
+      icono: MessageCircle,
+      importar: true,
+    },
+    ...(administracion
+      ? [
+          {
+            etiqueta: "Facturas y pagos pendientes",
+            descripcion: "Facturación, depósitos y conciliación.",
+            categoria: "administracion" as const,
+            icono: Receipt,
+            mensaje: "¿Qué tareas de facturación, pagos, depósitos y conciliación tengo pendientes?",
+          },
+        ]
+      : []),
+  ];
+}

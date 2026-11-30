@@ -2,7 +2,7 @@
 
 import { logoutAction } from "@/app/data/actions/auth-actions";
 import { UserType } from "@/types/user";
-import { ChevronRight, ClipboardList, LogOut, LucideIcon, Settings, SquareUserRound } from "lucide-react";
+import { Bot, ChevronRight, ClipboardList, LogOut, LucideIcon, Settings, SquareUserRound } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
@@ -57,6 +57,31 @@ const operationsCard: CardData = {
   link: "/dashboard/operations",
 };
 
+/**
+ * Para el equipo, el asistente es la entrada del día: va arriba de todo, a lo
+ * ancho, con el atajo /asistente (el mismo que abre la app del teléfono).
+ */
+const TarjetaAsistente = () => (
+  <Link
+    href="/asistente"
+    className="group mb-8 flex flex-col gap-5 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 p-6 text-white shadow-md transition hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 sm:flex-row sm:items-center sm:p-8 lg:mb-10"
+  >
+    <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/15 transition-transform duration-500 group-hover:scale-110">
+      <Bot className="h-9 w-9" aria-hidden />
+    </span>
+    <span className="flex-1">
+      <span className="block text-2xl font-bold">Asistente</span>
+      <span className="mt-1 block text-blue-100">
+        Tus pendientes de hoy, notas de casos y propuestas para aprobar en un solo lugar.
+      </span>
+    </span>
+    <span className="inline-flex items-center gap-1 self-start rounded-full bg-white px-4 py-2 text-sm font-semibold text-blue-700 sm:self-center">
+      Abrir
+      <ChevronRight size={16} aria-hidden />
+    </span>
+  </Link>
+);
+
 const Card = ({ title, description, icon:Icon, link, image, isBackgroundCard, anchoDoble }: CardData & { anchoDoble?: boolean }) => {
   if (isBackgroundCard) {
     return (
@@ -100,7 +125,8 @@ const Card = ({ title, description, icon:Icon, link, image, isBackgroundCard, an
 };
 
 const Navs = ({ userData, puedeOperar }: Props) => {
-  // Para quien opera casos, Operación es lo primero que necesita.
+  // Para quien opera casos, Operación es lo primero de la cuadrícula (el
+  // asistente va aparte, arriba).
   const visibles = puedeOperar ? [operationsCard, ...cards] : cards;
 
   return (
@@ -112,6 +138,8 @@ const Navs = ({ userData, puedeOperar }: Props) => {
         </h2>
         {/*<p className="mt-1 text-gray-600">descripcion</p>*/}
       </div>
+
+      {puedeOperar && <TarjetaAsistente />}
 
       {/* Grid */}
       {/* 3 tarjetas (sin permisos) en 3 columnas; 4 o más, en 4. */}

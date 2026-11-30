@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ShieldAlert } from "lucide-react";
+import { Bot, ShieldAlert } from "lucide-react";
 import { doctorAsignado, verificarAcceso } from "@/app/data/services/case-admin-service";
 
 export const metadata: Metadata = {
@@ -44,12 +44,21 @@ export default async function OperacionLayout({ children }: { children: React.Re
               · {doctor ? `Casos de ${doctor.doctorName.trim()}` : "Casos"}
             </span>
           </Link>
-          <Link
-            href="/dashboard/operations/new"
-            className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-          >
-            + Nuevo caso
-          </Link>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/dashboard/asistente"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/10"
+            >
+              <Bot className="h-4 w-4" aria-hidden />
+              Asistente
+            </Link>
+            <Link
+              href="/dashboard/operations/new"
+              className="whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              + Nuevo caso
+            </Link>
+          </div>
         </div>
       </div>
       <div className="mx-auto max-w-6xl px-4 py-6">{children}</div>
