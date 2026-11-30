@@ -352,14 +352,18 @@ export async function actualizarEstadoTarea(
   documentId: string,
   estado: "en_curso" | "hecha",
   evidencia?: string
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true; siguiente: { documentId: string; titulo: string } | null } | { ok: false; error: string }> {
   try {
     if (!schemaDocumentId.safeParse(documentId).success) return { ok: false, error: "Tarea inválida." };
     if (estado !== "en_curso" && estado !== "hecha") return { ok: false, error: "Estado inválido." };
     const ev = typeof evidencia === "string" ? evidencia.trim().slice(0, 2000) : "";
     const r = await mutateData("PUT", `/api/tareas/${documentId}`, { data: { estado, ...(ev ? { evidencia: ev } : {}) } });
     if (r?.error) return { ok: false, error: r.error.message ?? "No se pudo actualizar la tarea." };
-    return { ok: true };
+    // Al completar, Strapi asigna la siguiente de su área (meta.siguiente) dentro de su jornada.
+    const sig = r?.meta?.siguiente;
+    const siguiente =
+      sig && typeof sig.documentId === "string" && typeof sig.titulo === "string" ? { documentId: sig.documentId, titulo: sig.titulo.slice(0, 300) } : null;
+    return { ok: true, siguiente };
   } catch (e) {
     console.error("[operacion] actualizarEstadoTarea falló", e);
     return { ok: false, error: "No se pudo actualizar la tarea. Intenta de nuevo." };

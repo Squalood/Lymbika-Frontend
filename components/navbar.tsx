@@ -12,6 +12,8 @@ import { useEffect, useRef, useState } from "react";
 import { SearchGeneral } from "./search-general";
 import { AnimatePresence, motion } from "framer-motion";
 import { NavbarSectionType } from "@/types/single-types/navbar";
+import { SondeoAvisos } from "@/components/features/avisos/sondeo-avisos";
+import { ContadorAvisos } from "@/components/features/avisos/contador-avisos";
 
 interface AuthUserProps {
     username: string;
@@ -55,6 +57,8 @@ interface AuthUserProps {
 
     return (
         <div ref={searchRef}>
+            {/* Avisos del equipo (contador y notificaciones): una sola consulta para todo el sitio. */}
+            <SondeoAvisos activo={Boolean(user)} />
             <div className={`${positionAbs} flex items-center justify-between p-4 mx-auto sm:max-w-4xl md:max-w-6xl`}>
                 <h1 className={`text-2xl ${textColor} cursor-pointer`} onClick={() => router.push("/")}>
                     {navContent?.h1_brand_name ?? "Lymbika"} <span className="font-bold">{navContent?.h1_brand_suffix ?? "Healthcare"}</span>
@@ -98,6 +102,7 @@ interface AuthUserProps {
                         <Button variant="ghost" size="sm" className={`${textColor} hover:${!textColor}`}>
                             <User />
                             {user ? <LoggedInUser userData={user} /> : null}
+                            <ContadorAvisos />
                         </Button>
                     </div>
 

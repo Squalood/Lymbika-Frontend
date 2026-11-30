@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { aplicarPropuesta, enviarMensaje, importarChatWhatsApp } from "@/app/data/actions/agente-actions";
-import type { CodigoErrorAgente, Entrante, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar, TarjetaAgente } from "@/types/agente";
+import type { AccionCaptura, CodigoErrorAgente, Entrante, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar, TarjetaAgente } from "@/types/agente";
 import BurbujaMensaje, { type Autor } from "./burbuja-mensaje";
 import ImportarChat from "./importar-chat";
 import AtenderMensaje from "./atender-mensaje";
@@ -33,6 +33,20 @@ import { useDictado } from "./use-dictado";
  */
 
 const MAX_MENSAJE = 4000;
+
+/**
+ * Captura del día → herramienta del chat. Cotización y estudio van como
+ * plantilla de nota: el asistente propone el registro y nada se guarda sin
+ * Aprobar.
+ */
+const ACCION_DE_CAPTURA: Record<AccionCaptura, Pick<Accion, "importar" | "atender" | "plantilla" | "mensaje">> = {
+  atender_whatsapp: { atender: true },
+  importar_chat: { importar: true },
+  casos_sin_siguiente: { mensaje: "¿Qué casos activos no tienen siguiente paso? Dame los folios." },
+  registrar_cotizacion: { plantilla: "Cotización del caso LYM-: monto $, vigencia hasta " },
+  registrar_estudio: { plantilla: "Estudio pedido en el caso LYM-: tipo , laboratorio , fecha prometida " },
+  bitacora: { plantilla: "Así quedó: " },
+};
 const SONDEO_MS = 1200;
 
 type Mensaje = { id: number; autor: Autor; texto: string; propuestas?: string[]; tarjetas?: TarjetaAgente[] };
@@ -356,11 +370,16 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
     contextoPendiente.current = [];
   }
 
-  function accion(a: Accion) {
-    if (a.importar) return setImportando(true);
+  function accion(a: Pick<Accion, "importar" | "atender" | "plantilla" | "mensaje">) {
+    if (a.importar) {
+      setAtendiendo(false);
+      setImportando(true);
+      return mostrarHerramienta();
+    }
     if (a.atender) {
       setImportando(false);
-      return setAtendiendo(true);
+      setAtendiendo(true);
+      return mostrarHerramienta();
     }
     if (a.plantilla) {
       setTexto(a.plantilla);
@@ -376,6 +395,16 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
       return;
     }
     if (a.mensaje) enviar(a.mensaje);
+  }
+
+  /** Atender/importar se abren bajo el chat: se lleva la vista hasta ahí (desde el panel queda lejos). */
+  function mostrarHerramienta() {
+    setTimeout(() => document.getElementById("herramienta-asistente")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  }
+
+  /** Botones de captura del panel Hoy: la misma herramienta del chat que ya existe. */
+  function accionDeCaptura(a: AccionCaptura) {
+    accion(ACCION_DE_CAPTURA[a]);
   }
 
   function irAPropuestas() {
@@ -394,7 +423,7 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
   return (
     <TooltipProvider delayDuration={200}>
       <div className="flex flex-col gap-4 pb-2">
-        <PanelHoy inicial={hoyInicial} propuestasPendientes={pendientes.length} onVerPropuestas={irAPropuestas} />
+        <PanelHoy inicial={hoyInicial} propuestasPendientes={pendientes.length} onVerPropuestas={irAPropuestas} onAccion={accionDeCaptura} />
 
         <section aria-label="Chat con el asistente" className="flex flex-col rounded-2xl border bg-muted/20">
           <div className="flex items-center justify-between gap-2 rounded-t-2xl border-b bg-background px-3 py-2">
@@ -471,12 +500,12 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
           </div>
 
           {importando && (
-            <div className="px-3 pb-3 sm:px-4">
+            <div id="herramienta-asistente" className="scroll-mt-24 px-3 pb-3 sm:px-4">
               <ImportarChat ocupado={pensando} onImportar={importar} onCerrar={() => setImportando(false)} />
             </div>
           )}
           {atendiendo && (
-            <div className="px-3 pb-3 sm:px-4">
+            <div id="herramienta-asistente" className="scroll-mt-24 px-3 pb-3 sm:px-4">
               <AtenderMensaje ocupado={pensando} onAtender={atender} onCerrar={() => setAtendiendo(false)} />
             </div>
           )}

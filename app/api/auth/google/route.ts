@@ -4,6 +4,7 @@ import {
   exchangeGoogleToken,
   GOOGLE_AUTH_COOKIE_CONFIG,
 } from "@/app/data/services/google-auth-service";
+import { COOKIE_VOLVER_A, destinoInterno } from "@/lib/destino-seguro";
 
 function getBaseUrl(request: NextRequest): string {
   const forwardedHost = request.headers.get("x-forwarded-host");
@@ -38,7 +39,10 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const response = NextResponse.redirect(new URL("/dashboard", baseUrl));
+  // Destino guardado por /api/auth/google/iniciar; si no hay, /dashboard como siempre.
+  const destino = destinoInterno(request.cookies.get(COOKIE_VOLVER_A)?.value);
+  const response = NextResponse.redirect(new URL(destino, baseUrl));
   response.cookies.set("jwt", result.jwt, GOOGLE_AUTH_COOKIE_CONFIG);
+  response.cookies.delete(COOKIE_VOLVER_A);
   return response;
 }

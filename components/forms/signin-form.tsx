@@ -88,7 +88,12 @@ export function SigninForm({ className, callbackUrl, ...props }: SigninFormProps
                 <div className="flex-1 border-t border-border" />
               </div>
               <a
-                href={`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/connect/google`}
+                href={
+                  // Con destino (p. ej. /asistente sin sesión), se guarda antes de salir a Google.
+                  callbackUrl
+                    ? `/api/auth/google/iniciar?volver=${encodeURIComponent(callbackUrl)}`
+                    : `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/connect/google`
+                }
                 className="flex w-full items-center justify-center gap-2 rounded-md border border-border bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-muted"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
