@@ -71,6 +71,16 @@ El doctor manda diseños en HTML hechos con IA; antes de integrar uno, mapear ca
 - Formato de precios: `lib/format-price.tsx` (MXN) y `format-price-us.tsx`. Validación de formularios/acciones con zod.
 - Commits en español, estilo conventional: `feat:`, `fix:`, `perf:`, `refactor:`, `chore:`, `ci:` con scope opcional (`feat(membership): ...`, `perf(media): ...`). Mensaje en presente/3a persona describiendo el efecto ("pide campos explícitos…", "blinda el checkout…").
 
+## Agentes de IA trabajando en este repo
+En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que encarga el Dr. Parra. Las reglas y la bitácora del asistente están en `Lymbika-Backend/agente/` (`CLAUDE.md`, `docs/PROGRESS.md`). Estas reglas valen para cualquier agente y sirven para no pisarse; no son un trámite de aprobación.
+- **Zona del asistente** (se trabaja libremente): `app/(routes)/dashboard/asistente/`, `app/api/agente/`, `app/data/actions/agente-actions.ts` y `sugerencia-actions.ts`, `app/data/services/agente-service.ts` y `operacion-service.ts`, `types/agente.ts`.
+- **Fuera de esa zona**, solo el cambio mínimo que necesite el asistente. En el commit o PR se listan los archivos compartidos que se tocaron y el motivo, para poder revisarlos rápido. Hay que ir con más cuidado en: páginas públicas (las ven pacientes e indexa Google), `lib/strapi/`, checkout y suscripción, login (`app/(auth)`, `app/api/auth`, `proxy.ts`), `next.config.ts`, `app/layout.tsx`, `app/manifest.ts` y `components/features/`.
+- **Trabajo en curso de Adrián, no modificar** (puede haber cambios sin subir): diseño nuevo de clínicas y página de procedimiento. Eso incluye `clinics/[clinicSlug]/sections/`, `specialty/.../sections/procedimiento/`, `components/features/clinics/clinic-*`, `lib/clinic-catalog.ts`, `lib/strapi/clinics.ts` y `lib/strapi/medical-services.ts`. Si el asistente necesita algo de ahí, se anota como pendiente en `PROGRESS.md`.
+- **"Procedimiento" significa dos cosas.** En este repo es la página pública de un servicio médico (`medical_service` y sus tarifas). En el backend, la colección `procedimiento` es la guía operativa interna del asistente. No mezclarlas.
+- **Revisión de Adrián:** no hace falta para avanzar ni para hacer merge (esto aclara lo que dice `agente/CLAUDE.md`). Pero nunca se anota que Adrián revisó o aprobó algo si él no lo escribió (en GitHub o en `PROGRESS.md`). Si no lo revisó, se pone "sin revisión de Adrián".
+- **Condiciones de privacidad o seguridad pendientes** (p. ej. "solo datos sintéticos hasta aprobar privacidad") no se dejan solo como comentario. Se hacen cumplir en código o con una variable de entorno apagada por defecto.
+- **Este archivo:** cada quien agrega lo suyo; no se reescriben ni borran secciones de otros.
+
 ## Gotchas
 - El campo de membresía del usuario en Strapi es `membershipActive` (genérico a propósito; antes `mediClubRegular`). El nombre comercial ("HealthPass", antes "MediClub") solo vive en site-config/constants.
 - `proxy.ts` no valida el token, solo su presencia: un JWT rechazado por Strapi aún entra al dashboard (lo maneja `SessionErrorBanner`).
