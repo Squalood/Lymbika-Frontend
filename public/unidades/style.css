@@ -70,3 +70,33 @@
 .operating figcaption{position:absolute;bottom:8px;right:8px;padding:4px 8px;background:#fff;color:#35404b;border-radius:4px;font-size:.75rem}
 .advisor{background:var(--paper);border-top:1px solid var(--line)}.advisor-inner{display:flex;align-items:center;justify-content:space-between;gap:32px;padding:34px 0}.advisor .eyebrow{color:#1a3cbf;margin-bottom:10px}.advisor h2{font-size:clamp(1.5rem,3vw,2.3rem);margin:0}.advisor p{max-width:60ch;margin:10px 0 0;color:var(--muted)}.advisor-call{display:grid;gap:6px;text-align:center;flex-shrink:0}.advisor-call span{font-size:.88rem}.advisor-call .action{padding-inline:22px}
 @media(max-width:700px){.advisor-inner{align-items:flex-start;flex-direction:column;gap:16px;padding:24px 0}.advisor-call{text-align:left}}
+/* ── Selector de cirugías por nombre (catálogo de la sede) ── */
+.filter-row{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin:0 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.filter-row::-webkit-scrollbar{display:none}
+.filter-chip{flex:0 0 auto;min-height:40px;padding:8px 14px;border:1px solid #d9dace;border-radius:100px;background:#fafbf7;color:var(--ink);font-size:.85rem;font-weight:650;white-space:nowrap}
+.filter-chip[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:white}
+.procedure-row{min-height:60px}
+.procedure-row strong{font-size:1rem;line-height:1.3}
+.procedure-row small{line-height:1.35}
+.missing-row strong{color:var(--blue)}
+.no-results{color:#535c52;margin:14px 0 4px}
+.medical-name{color:#596153;margin-top:-6px}
+.technique-list{border:0;padding:0;margin:14px 0 6px}
+.technique-list legend{font-weight:700;font-size:.95rem;margin-bottom:6px}
+.technique{display:flex;gap:12px;align-items:flex-start;padding:12px 2px;border-bottom:1px solid var(--line);cursor:pointer;min-height:52px}
+.technique input{margin-top:4px;width:20px;height:20px;flex:0 0 auto;accent-color:var(--blue)}
+.technique strong,.technique small{display:block}
+.technique small{color:#596153;margin-top:2px}
+.field textarea{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);resize:vertical;min-height:84px}
+.pick-links{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 18px}
+.pick-links a{color:#1a3cbf;font-weight:650;font-size:.92rem;text-underline-offset:5px}
+#quote-selection h2{margin-bottom:.35em}
+@media(max-width:640px){
+  .quote-shell{padding:28px 16px 44px}
+  .quote-paper{padding:16px;border-radius:16px}
+  .procedure-row{padding:12px 0}
+  .surgery-form .toolbar{display:grid;gap:8px}
+  .surgery-form .toolbar>*{width:100%}
+}
+.filter-row[hidden]{display:none}
+#quote-selection{scroll-margin-top:12px}

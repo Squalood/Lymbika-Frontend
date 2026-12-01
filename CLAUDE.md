@@ -71,6 +71,11 @@ El doctor manda diseños en HTML hechos con IA; antes de integrar uno, mapear ca
 - Formato de precios: `lib/format-price.tsx` (MXN) y `format-price-us.tsx`. Validación de formularios/acciones con zod.
 - Commits en español, estilo conventional: `feat:`, `fix:`, `perf:`, `refactor:`, `chore:`, `ci:` con scope opcional (`feat(membership): ...`, `perf(media): ...`). Mensaje en presente/3a persona describiendo el efecto ("pide campos explícitos…", "blinda el checkout…").
 
+## Subsitios de unidades: Star Médica y UME (dic-2026)
+- `/star-medica-juarez` y `/ume-juarez` son route handlers (`app/(unidades)/*/route.ts`) que sirven el diseño entregado en `unidades-lymbika.zip` **fuera del layout de Next** (HTML + JS sin framework, su propio CSS y fotos en `public/unidades/`). `noindex`. No mezclar con Tailwind ni migrar a componentes sin pedirlo.
+- `lib/unidades/pagina.ts` arma el documento e inyecta `window.LYMBIKA_CATALOGO` con las cirugías de la sede (`getCatalogoSede` en `lib/strapi/catalogo-cirugias.ts`, colección `catalogo-cirugia` filtrada por `sedes`, ISR 1 h). Si Strapi no tiene la colección o está vacía para la sede, usa `lib/unidades/catalogo-respaldo.json` (solo registros con sede confirmada).
+- El selector (búsqueda con sinónimos sin acentos, filtro por especialidad, técnicas con "No sé qué técnica", "Mi cirugía no aparece") vive en `public/unidades/app.js`; la selección se guarda en `sessionStorage` y pasa a presupuesto, seguro y cita. Agenda, seguro y envíos siguen simulados (demo).
+
 ## Agentes de IA trabajando en este repo
 En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que encarga el Dr. Parra. Las reglas y la bitácora del asistente están en `Lymbika-Backend/agente/` (`CLAUDE.md`, `docs/PROGRESS.md`). Estas reglas valen para cualquier agente y sirven para no pisarse; no son un trámite de aprobación.
 - **Zona del asistente** (se trabaja libremente): `app/(routes)/dashboard/asistente/`, `app/api/agente/`, `app/data/actions/agente-actions.ts` y `sugerencia-actions.ts`, `app/data/services/agente-service.ts` y `operacion-service.ts`, `types/agente.ts`.
