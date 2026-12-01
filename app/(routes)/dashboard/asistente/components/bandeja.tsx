@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn, sinAcentos } from "@/lib/utils";
-import { actualizarEstadoTarea, asignarPendiente, deshacerAsignacion, historialCaso, recargarBandeja, sugerirReparto } from "@/app/data/actions/agente-actions";
+import { aceptarTarea, actualizarEstadoTarea, asignarPendiente, deshacerAsignacion, historialCaso, recargarBandeja, sugerirReparto } from "@/app/data/actions/agente-actions";
 import type { Bandeja as DatosBandeja, MiembroBandeja, MovimientoCaso, PanelHoy, PendienteBandeja } from "@/types/agente";
 import { filasEquipo } from "./equipo-vistazo";
 
@@ -62,7 +62,11 @@ const pesos = (n: number) => n.toLocaleString("es-MX", { style: "currency", curr
 
 export const esAsignarCaso = (t: PendienteBandeja) => Boolean(t.caso) && /^Asignar responsable/i.test(t.titulo);
 const esCotizacion = (t: PendienteBandeja) => t.tipoTrabajo === "cotizacion" || /cotizaci/i.test(t.titulo);
-const primerNombre = (n: string) => n.trim().split(/\s+/)[0] ?? n;
+/** "Marco Antonio Díaz" → "Marco"; "Dr. Parra" → "Dr. Parra" (el título solo no dice quién es). */
+const primerNombre = (n: string) => {
+  const p = n.trim().split(/\s+/);
+  return /^(dr|dra|lic|ing)\.?$/i.test(p[0] ?? "") && p[1] ? `${p[0]} ${p[1]}` : (p[0] ?? n);
+};
 const conMayuscula = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 /** Quién es: nombre corto del paciente; si falta, el procedimiento o el folio. */
@@ -120,11 +124,34 @@ export function hace(iso: string) {
   return d === 1 ? "ayer" : `hace ${d} días`;
 }
 
+/**
+ * Qué ve cada quien: coordinación (control) decide y reparte todo; dirección
+ * abre en lo suyo y supervisa al equipo en otra pestaña; el equipo operativo y
+ * los médicos ven solo lo suyo (el médico, lo de sus pacientes).
+ */
+export type Perfil = "coordina" | "dirige" | "propio" | "medico";
+
+export function perfilDe(panel: PanelHoy | null): Perfil {
+  const p = panel?.persona;
+  if (panel?.especialista) return "medico";
+  if (p?.nivel === "control" || p?.areas.includes("control")) return "coordina";
+  if (p?.nivel === "direccion" || p?.nivel === "direccion_medica") return "dirige";
+  return "propio";
+}
+
+const puedeAsignar = (perfil: Perfil) => perfil === "coordina" || perfil === "dirige";
+
+type AccionFila = { verbo: string; modo: Modo } | { verbo: string; estado: "aceptar" | "en_curso" | "hecha" };
+
 /** El verbo de la fila según lo que guarda el sistema. */
-function accionDe(t: PendienteBandeja, yo: string | null): { verbo: string; modo: Modo } | { verbo: string; abrir: true } | null {
-  if (esAsignarCaso(t)) return { verbo: "Asignar caso", modo: "caso" };
-  if (!t.responsable) return { verbo: "Asignar seguimiento", modo: "tarea" };
-  if (t.responsable.documentId === yo) return esCotizacion(t) ? { verbo: "Revisar cotización", abrir: true } : { verbo: "Atender", abrir: true };
+function accionDe(t: PendienteBandeja, yo: string | null, perfil: Perfil): AccionFila | null {
+  const mia = Boolean(yo) && t.responsable?.documentId === yo;
+  if (esAsignarCaso(t) && puedeAsignar(perfil)) return { verbo: "Asignar caso", modo: "caso" };
+  if (mia) {
+    if (t.aceptacion === "pendiente_aceptacion") return { verbo: "Aceptar", estado: "aceptar" };
+    return t.estado === "en_curso" ? { verbo: "Hecha", estado: "hecha" } : { verbo: esCotizacion(t) ? "Revisar cotización" : "Empezar", estado: "en_curso" };
+  }
+  if (!t.responsable && puedeAsignar(perfil)) return { verbo: "Asignar seguimiento", modo: "tarea" };
   return null;
 }
 
@@ -239,10 +266,16 @@ function Fila({
   onAbrir,
   onAsignar,
   onDeshacer,
+  onEstado,
+  trabajando,
+  perfil,
   seleccion,
   sugerencia,
   extras,
 }: {
+  onEstado: (accion: "aceptar" | "en_curso" | "hecha") => void;
+  trabajando?: boolean;
+  perfil: Perfil;
   /** Otros pendientes del mismo paciente (mismo caso o caso duplicado): van con esta fila. */
   extras?: PendienteBandeja[];
   seleccion?: { marcada: boolean; onCambiar: () => void } | null;
@@ -261,7 +294,7 @@ function Fila({
   const falta = queFalta(t);
   const v = vence(t, hoy);
   const d = t.detalleCaso;
-  const accion = accionDe(t, yo);
+  const accion = accionDe(t, yo, perfil);
   const ajena = t.responsable && t.responsable.documentId !== yo;
   const tono = falta.bloqueo ? "bloqueo" : v?.tarde || !t.responsable || esAsignarCaso(t) ? "atencion" : "normal";
 
@@ -408,15 +441,21 @@ function Fila({
               </span>
             )}
             {accion && "modo" in accion && <SelectorPersona equipo={equipo} verbo={accion.verbo} modo={accion.modo} onElegir={(m) => onAsignar(m, accion.modo)} />}
-            {accion && "abrir" in accion && (
+            {accion && "estado" in accion && (
               <>
-                <Button type="button" onClick={onAbrir} className="h-11 rounded-full px-5 text-[15px] font-semibold">
+                <Button
+                  type="button"
+                  onClick={() => onEstado(accion.estado)}
+                  disabled={trabajando}
+                  className={cn("h-11 rounded-full px-5 text-[15px] font-semibold", accion.estado === "hecha" && "bg-emerald-600 hover:bg-emerald-700")}
+                >
+                  {trabajando ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden /> : accion.estado === "hecha" ? <Check className="mr-1.5 h-4 w-4" aria-hidden /> : null}
                   {accion.verbo}
                 </Button>
-                <SelectorPersona equipo={equipo} verbo="Delegar" modo="tarea" excluir={yo} variante="secundaria" onElegir={(m) => onAsignar(m, "tarea")} />
+                {puedeAsignar(perfil) && <SelectorPersona equipo={equipo} verbo="Delegar" modo="tarea" excluir={yo} variante="secundaria" onElegir={(m) => onAsignar(m, "tarea")} />}
               </>
             )}
-            {ajena && !esAsignarCaso(t) && <SelectorPersona equipo={equipo} verbo="Reasignar" modo="tarea" excluir={t.responsable!.documentId} variante="secundaria" onElegir={(m) => onAsignar(m, "tarea")} />}
+            {ajena && !esAsignarCaso(t) && puedeAsignar(perfil) && <SelectorPersona equipo={equipo} verbo="Reasignar" modo="tarea" excluir={t.responsable!.documentId} variante="secundaria" onElegir={(m) => onAsignar(m, "tarea")} />}
           </>
         )}
       </div>
@@ -437,7 +476,9 @@ function Detalle({
   onPreguntar,
   onHecha,
   onDeshacer,
+  perfil,
 }: {
+  perfil: Perfil;
   t: PendienteBandeja | null;
   hoy: string;
   yo: string | null;
@@ -468,7 +509,7 @@ function Detalle({
   const d = t.detalleCaso;
   const falta = queFalta(t);
   const v = vence(t, hoy);
-  const accion = accionDe(t, yo);
+  const accion = accionDe(t, yo, perfil);
   const datos: Array<[string, string | null | undefined]> = [
     ["Procedimiento", d?.servicio],
     ["Hospital", d?.hospital],
@@ -513,7 +554,7 @@ function Detalle({
                       <Button type="button" variant="outline" className="h-11 rounded-full border-slate-300 bg-white px-5 text-[15px]" onClick={onHecha}>
                         <Check className="mr-1.5 h-4 w-4" aria-hidden /> Marcar hecha
                       </Button>
-                      <SelectorPersona equipo={equipo} verbo="Delegar" modo="tarea" excluir={yo} variante="secundaria" onElegir={(m) => onAsignar(m, "tarea")} />
+                      {puedeAsignar(perfil) && <SelectorPersona equipo={equipo} verbo="Delegar" modo="tarea" excluir={yo} variante="secundaria" onElegir={(m) => onAsignar(m, "tarea")} />}
                     </>
                   )}
                 </>
@@ -572,6 +613,15 @@ function Detalle({
 
 // ── Bandeja ─────────────────────────────────────────────────────────────────
 
+/** La frase de arriba, sin contradicciones: lo tuyo primero y, a quien supervisa, el equipo. */
+function resumenDe(perfil: Perfil, tuyos: number, equipo: number) {
+  const delEquipo = `El equipo tiene ${equipo} ${equipo === 1 ? "pendiente" : "pendientes"} en curso.`;
+  if (perfil === "coordina") return tuyos ? `${tuyos === 1 ? "1 decisión espera" : `${tuyos} decisiones esperan`} por ti. ${delEquipo}` : `Nada espera tu decisión ahora. ${delEquipo}`;
+  if (perfil === "medico") return tuyos ? `Tus pacientes tienen ${tuyos} ${tuyos === 1 ? "pendiente" : "pendientes"} con el equipo.` : "Tus pacientes no tienen pendientes abiertos.";
+  const propio = tuyos ? `Tienes ${tuyos} ${tuyos === 1 ? "pendiente" : "pendientes"}.` : "Estás al día: no tienes pendientes abiertos.";
+  return perfil === "dirige" ? `${propio} ${delEquipo}` : propio;
+}
+
 function horaDe(horario: string | undefined, cual: 0 | 1) {
   return horario?.split(/[–-]/)[cual]?.trim() || null;
 }
@@ -610,10 +660,19 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
   }, [filtro, persona]);
 
   const abiertas = useMemo(() => datos?.abiertas ?? [], [datos]);
-  const esMia = useCallback((t: PendienteBandeja) => !t.responsable || t.responsable.documentId === yo || esAsignarCaso(t), [yo]);
+  const perfil = perfilDe(panel);
+  // Coordinación: lo sin dueño y los casos sin responsable también son "suyos" (los decide).
+  // Médico: todo lo visible (Strapi ya lo limita a sus pacientes). Los demás: solo lo asignado a ellos.
+  const esMia = useCallback(
+    (t: PendienteBandeja) =>
+      perfil === "medico" ? true : perfil === "coordina" ? !t.responsable || t.responsable.documentId === yo || esAsignarCaso(t) : t.responsable?.documentId === yo,
+    [yo, perfil]
+  );
   const tuyas = abiertas.filter((t) => esMia(t) || estados[t.documentId]?.tipo === "ok");
-  const delEquipo = useMemo(() => abiertas.filter((t) => !esMia(t)), [abiertas, esMia]);
-  const resueltas = datos?.resueltasHoy ?? [];
+  const delEquipo = useMemo(() => (puedeAsignar(perfil) ? abiertas.filter((t) => !esMia(t)) : []), [abiertas, esMia, perfil]);
+  // Lo resuelto hoy: todo, para quien reparte; lo propio, para los demás.
+  const resueltas = (datos?.resueltasHoy ?? []).filter((t) => puedeAsignar(perfil) || perfil === "medico" || t.responsable?.documentId === yo);
+  const [trabajando, setTrabajando] = useState<string | null>(null);
 
   // Personas del equipo con lo suyo (un bloque, no uno por fuente).
   const semaforo = useMemo(() => (panel ? filasEquipo(panel) : []), [panel]);
@@ -621,7 +680,9 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
     type P = { documentId: string; nombre: string; total: number; tarde: number; color: "rojo" | "ambar" | "verde" | null; frase: string | null };
     const mapa = new Map<string, P>();
     for (const t of delEquipo) {
-      const r = t.responsable!;
+      // Sin responsable (dirección las ve en Equipo para asignarlas): no son de nadie.
+      const r = t.responsable;
+      if (!r) continue;
       const p = mapa.get(r.documentId) ?? { documentId: r.documentId, nombre: r.nombre, total: 0, tarde: 0, color: null, frase: null };
       p.total++;
       if (vence(t, hoy)?.tarde) p.tarde++;
@@ -646,7 +707,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
       .some((x) => sinAcentos(String(x)).includes(termino));
 
   const visibles = termino
-    ? abiertas.filter(coincide)
+    ? (puedeAsignar(perfil) ? abiertas : tuyas).filter(coincide)
     : filtro === "tuyo"
       ? tuyas
       : filtro === "equipo"
@@ -820,6 +881,27 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
     toast.success(`${primerNombre(m.nombre)} queda a cargo del caso.`);
   }
 
+  /** Aceptar un traspaso, empezar o terminar una tarea propia, desde la fila. */
+  async function cambiarEstado(t: PendienteBandeja, accion: "aceptar" | "en_curso" | "hecha") {
+    setTrabajando(t.documentId);
+    const r =
+      accion === "aceptar"
+        ? await aceptarTarea(t.documentId).catch(() => ({ ok: false as const, error: "No se pudo conectar." }))
+        : await actualizarEstadoTarea(t.documentId, accion).catch(() => ({ ok: false as const, error: "No se pudo conectar." }));
+    setTrabajando(null);
+    if (!r.ok) return void toast.error(r.error);
+    if (accion === "hecha") {
+      const sig = (r as { siguiente?: { documentId: string; titulo: string } | null }).siguiente ?? null;
+      if (sig) toast.success("Hecha. Te toca:", { description: sig.titulo, duration: 8000 });
+      else toast.success("Hecha.");
+      setDatos((d) => d && { ...d, abiertas: d.abiertas.filter((x) => x.documentId !== t.documentId), resueltasHoy: [{ ...t, estado: "hecha", completadaEn: new Date().toISOString() }, ...d.resueltasHoy] });
+      if (sig) recargar();
+      return;
+    }
+    toast.success(accion === "aceptar" ? "Aceptada: ya es tuya." : "En curso.");
+    setDatos((d) => d && { ...d, abiertas: d.abiertas.map((x) => (x.documentId === t.documentId ? (accion === "aceptar" ? { ...x, aceptacion: "aceptada" } : { ...x, estado: "en_curso" }) : x)) });
+  }
+
   async function marcarHecha(t: PendienteBandeja) {
     const r = await actualizarEstadoTarea(t.documentId, "hecha").catch(() => ({ ok: false as const, error: "No se pudo conectar." }));
     if (!r.ok) return void toast.error(r.error);
@@ -859,9 +941,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
         <p className="relative mt-2 text-[16px] text-slate-600">
           {datos === null
             ? "No pude cargar la bandeja. El chat y tus herramientas siguen funcionando."
-            : pendientesTuyos
-              ? `${pendientesTuyos === 1 ? "1 decisión espera" : `${pendientesTuyos} decisiones esperan`} por ti. El equipo tiene ${delEquipo.length} ${delEquipo.length === 1 ? "pendiente" : "pendientes"} en curso.`
-              : `Nada espera tu decisión ahora. El equipo tiene ${delEquipo.length} ${delEquipo.length === 1 ? "pendiente" : "pendientes"} en curso.`}
+            : resumenDe(perfil, pendientesTuyos, delEquipo.length)}
         </p>
         {fuera && pendientesTuyos > 0 && inicio && (
           <p role="status" className="relative mt-3 inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-900 ring-1 ring-amber-200">
@@ -877,11 +957,13 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
             <div role="tablist" aria-label="Qué ver" className="flex gap-1 rounded-full bg-slate-100 p-1">
               {(
                 [
-                  ["tuyo", "Para decidir tú", "Para ti", pendientesTuyos],
+                  ["tuyo", perfil === "coordina" ? "Para decidir tú" : perfil === "medico" ? "Tus pacientes" : "Lo tuyo", perfil === "coordina" ? "Para ti" : perfil === "medico" ? "Pacientes" : "Lo tuyo", pendientesTuyos],
                   ["equipo", "Equipo", "Equipo", delEquipo.length],
                   ["resuelto", "Resuelto hoy", "Resuelto", resueltas.length],
                 ] as const
-              ).map(([clave, etiqueta, corta, n]) => (
+              )
+                .filter(([clave]) => clave !== "equipo" || puedeAsignar(perfil))
+                .map(([clave, etiqueta, corta, n]) => (
                 <button
                   key={clave}
                   type="button"
@@ -1001,6 +1083,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
           ) : ordenadas.length ? (
             <>
             {(() => {
+              if (perfil !== "coordina") return null;
               const disponibles = ordenadas.filter((t) => !estados[t.documentId] || estados[t.documentId].tipo === "error");
               const marcadas = disponibles.filter((t) => seleccion.has(t.documentId));
               const todas = disponibles.length > 0 && marcadas.length === disponibles.length;
@@ -1093,8 +1176,11 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
                         }
                       : null
                   }
+                  perfil={perfil}
+                  trabajando={trabajando === t.documentId}
+                  onEstado={(a) => void cambiarEstado(t, a)}
                   seleccion={
-                    reparto
+                    reparto || perfil !== "coordina"
                       ? undefined
                       : !estados[t.documentId] || estados[t.documentId].tipo === "error"
                       ? {
@@ -1129,7 +1215,15 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
                 {termino ? <Search className="h-5 w-5" aria-hidden /> : <Check className="h-6 w-6" aria-hidden />}
               </span>
               <p className="text-[16px] font-semibold text-slate-800">
-                {termino ? "No encontré ese paciente en los pendientes." : filtro === "tuyo" ? "Nada espera tu decisión ahora." : "El equipo no tiene pendientes abiertos."}
+                {termino
+                  ? "No encontré ese paciente en los pendientes."
+                  : filtro === "tuyo"
+                    ? perfil === "coordina"
+                      ? "Nada espera tu decisión ahora."
+                      : perfil === "medico"
+                        ? "Tus pacientes no tienen pendientes abiertos."
+                        : "Estás al día: no tienes pendientes abiertos."
+                    : "El equipo no tiene pendientes abiertos."}
               </p>
               {termino && <p className="text-sm text-slate-500">Busca por nombre, folio, procedimiento, hospital o médico.</p>}
             </div>
@@ -1147,6 +1241,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
         onCerrar={() => setAbierta(null)}
         onAsignar={(m, modo) => tareaAbierta && void asignarPaciente(tareaAbierta, m, modo)}
         onHecha={() => tareaAbierta && void marcarHecha(tareaAbierta)}
+        perfil={perfil}
         onDeshacer={() => tareaAbierta && void deshacerPaciente(tareaAbierta.documentId)}
         onPreguntar={(pregunta) => {
           if (!tareaAbierta?.caso) return;
