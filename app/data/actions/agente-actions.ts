@@ -550,3 +550,63 @@ export async function asignarPendiente(entrada: {
     return { ok: false, error: "No se pudo guardar. Revisa tu conexión e intenta de nuevo." };
   }
 }
+
+/**
+ * "Deshacer" de la bandeja: deja la tarea (y el caso) como estaban antes de
+ * asignar. En "caso", regresa el responsable anterior del caso (o ninguno) y
+ * reabre la tarea; en "tarea", regresa la tarea a quien la tenía (o a nadie).
+ */
+export async function deshacerAsignacion(entrada: {
+  tarea: string;
+  modo: "caso" | "tarea";
+  caso?: string | null;
+  responsableTarea: string | null;
+  responsableCaso: string | null;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const { tarea, modo, caso, responsableTarea, responsableCaso } = entrada;
+    const valido = (v: string | null | undefined) => v == null || schemaDocumentId.safeParse(v).success;
+    if (!schemaDocumentId.safeParse(tarea).success || !valido(responsableTarea) || !valido(responsableCaso)) return { ok: false, error: "Datos inválidos." };
+    if (modo === "caso") {
+      if (!caso || !schemaDocumentId.safeParse(caso).success) return { ok: false, error: "Esta tarea no tiene caso." };
+      const r = await mutateData("PUT", `/api/cases/${caso}`, { data: { nextActionOwner: responsableCaso } });
+      if (!r || r.error) return { ok: false, error: r?.error?.message ?? "No se pudo regresar el responsable del caso." };
+      const t = await mutateData("PUT", `/api/tareas/${tarea}`, { data: { estado: "pendiente", evidencia: "" } });
+      if (!t || t.error) return { ok: false, error: "El caso regresó como estaba, pero la tarea no se pudo reabrir." };
+      return { ok: true };
+    }
+    if (modo !== "tarea") return { ok: false, error: "Modo inválido." };
+    const r = await mutateData("PUT", `/api/tareas/${tarea}`, { data: { responsable: responsableTarea } });
+    if (!r || r.error) return { ok: false, error: r?.error?.message ?? "No se pudo regresar la tarea." };
+    return { ok: true };
+  } catch (e) {
+    console.error("[bandeja] deshacerAsignacion falló", e);
+    return { ok: false, error: "Revisa tu conexión e intenta de nuevo." };
+  }
+}
+
+// ── Repartir por mí ─────────────────────────────────────────────────────────
+// Strapi sugiere a quién pasar cada pendiente (quien ya lleva el caso; si no,
+// el área con más espacio hoy). Solo sugiere: se aplica con asignarPendiente.
+
+export type SugerenciaReparto = { tarea: string; persona: { documentId: string; nombre: string } | null; motivo: string };
+
+export async function sugerirReparto(tareas: string[]): Promise<{ ok: true; data: SugerenciaReparto[] } | { ok: false; error: string }> {
+  try {
+    if (!Array.isArray(tareas) || !tareas.length || tareas.length > 100 || !tareas.every((t) => schemaDocumentId.safeParse(t).success)) {
+      return { ok: false, error: "Nada que repartir." };
+    }
+    const r = await mutateData("POST", "/api/tareas/reparto", { data: { tareas } });
+    if (!r || r.error) {
+      const st = r?.error?.status;
+      return { ok: false, error: st === 404 || st === 405 ? "El servidor aún no tiene el reparto: se activa al desplegar el backend." : (r?.error?.message ?? "No se pudo preparar el reparto.") };
+    }
+    const data = (Array.isArray(r.data) ? r.data : []).filter(
+      (x: SugerenciaReparto) => x && typeof x.tarea === "string" && typeof x.motivo === "string"
+    ) as SugerenciaReparto[];
+    return { ok: true, data };
+  } catch (e) {
+    console.error("[bandeja] sugerirReparto falló", e);
+    return { ok: false, error: "No se pudo conectar. Intenta de nuevo." };
+  }
+}
