@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { AlarmClock, ArrowRight, CheckCircle2, ChevronDown, ClipboardList, PenLine, Siren, Sparkles, Sun, type LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
+import { AlarmClock, ArrowRight, CheckCircle2, ChevronDown, ClipboardList, PenLine, Siren, Sun } from "lucide-react";
+import IsotipoLymbika from "./isotipo-lymbika";
 import { cn } from "@/lib/utils";
 import { fechaCorta } from "@/lib/case/operations";
 import type { PanelHoy as Panel } from "@/types/agente";
@@ -27,13 +29,13 @@ export type Siguiente = {
 };
 
 /** Color e ícono por tipo: que se entienda de un vistazo qué tan urgente es. Clases completas para Tailwind. */
-const ESTILO: Record<Tipo, { icono: LucideIcon; etiqueta: string; fondo: string; circulo: string; chip: string; boton: string }> = {
+const ESTILO: Record<Tipo, { icono: ComponentType<{ className?: string }>; etiqueta: string; fondo: string; circulo: string; chip: string; boton: string }> = {
   escalado: { icono: Siren, etiqueta: "Urgente", fondo: "from-rose-50 via-white to-orange-50 ring-rose-200", circulo: "from-rose-500 to-red-600", chip: "bg-rose-100 text-rose-800", boton: "from-rose-600 to-red-600" },
   vencida: { icono: AlarmClock, etiqueta: "Atrasado", fondo: "from-amber-50 via-white to-orange-50 ring-amber-200", circulo: "from-amber-400 to-orange-500", chip: "bg-amber-100 text-amber-900", boton: "from-amber-500 to-orange-600" },
   hoy: { icono: ClipboardList, etiqueta: "Para hoy", fondo: "from-blue-50 via-white to-indigo-50 ring-blue-200", circulo: "from-sky-500 to-blue-600", chip: "bg-blue-100 text-blue-800", boton: "from-blue-600 to-indigo-600" },
   bloque: { icono: Sun, etiqueta: "Tu bloque", fondo: "from-violet-50 via-white to-fuchsia-50 ring-violet-200", circulo: "from-violet-500 to-fuchsia-500", chip: "bg-violet-100 text-violet-800", boton: "from-violet-600 to-fuchsia-600" },
   rutina: { icono: PenLine, etiqueta: "Tu rutina", fondo: "from-teal-50 via-white to-emerald-50 ring-teal-200", circulo: "from-teal-500 to-emerald-500", chip: "bg-teal-100 text-teal-800", boton: "from-teal-600 to-emerald-600" },
-  nada: { icono: Sparkles, etiqueta: "Al día", fondo: "from-emerald-50 via-white to-sky-50 ring-emerald-200", circulo: "from-emerald-500 to-sky-500", chip: "bg-emerald-100 text-emerald-800", boton: "from-blue-600 to-indigo-600" },
+  nada: { icono: IsotipoLymbika, etiqueta: "Al día", fondo: "from-emerald-50 via-white to-sky-50 ring-emerald-200", circulo: "from-emerald-500 to-sky-500", chip: "bg-emerald-100 text-emerald-800", boton: "from-blue-600 to-indigo-600" },
 };
 
 /** Lo siguiente que toca, por prioridad: escalados, vencidas, para hoy, su bloque, lo que pide su rutina. */
@@ -113,7 +115,7 @@ export default function LoSiguiente({ panel, verTodo, onVerTodo, onPedir }: Prop
           onClick={() => onPedir(s ? `Ayúdame con esto: ${ref}. Prepárame lo necesario para que solo apruebe o envíe.` : PEDIDOS.queHago)}
           className={cn("inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:brightness-110 active:scale-[0.98]", e.boton)}
         >
-          <Sparkles className="h-4 w-4" aria-hidden />
+          <IsotipoLymbika className="h-4 w-4" />
           {s ? "Ayúdame" : "¿Qué hago ahora?"}
         </button>
         {s && (

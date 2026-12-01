@@ -4,6 +4,7 @@ import { ShieldAlert } from "lucide-react";
 import { verificarAcceso } from "@/app/data/services/case-admin-service";
 import SugerirMejora from "./components/sugerir-mejora";
 import TamanoTexto from "./components/tamano-texto";
+import IsotipoLymbika from "./components/isotipo-lymbika";
 
 /**
  * El asistente lee y propone cambios a casos, así que entra quien entra a
@@ -39,8 +40,9 @@ export default async function AsistenteLayout({ children }: { children: React.Re
             <Link href="/dashboard" className="shrink-0 text-sm text-primary underline-offset-4 hover:underline" aria-label="Volver al panel">
               ← Panel
             </Link>
-            <Link href="/dashboard/asistente" className="truncate font-semibold">
-              Asistente <span className="font-normal text-muted-foreground">· Casos</span>
+            <Link href="/dashboard/asistente" className="flex min-w-0 items-center gap-1.5 truncate font-semibold">
+              <IsotipoLymbika className="h-5 w-5 shrink-0 text-primary" />
+              Asistente <span className="font-normal text-muted-foreground">Lymbika</span>
             </Link>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">

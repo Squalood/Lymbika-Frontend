@@ -17,6 +17,8 @@ import CapturaHoy, { BotonCaptura } from "./captura-hoy";
 import { IndicadorDelDia, ListaRosa } from "./panel-equipo";
 import MiJornada from "./mi-jornada";
 import LoSiguiente from "./lo-siguiente";
+import Herramientas from "./herramientas";
+import type { Accion } from "./acciones-rapidas";
 import { ActivarAvisos } from "@/components/features/avisos/activar-avisos";
 import { useAvisos } from "@/components/features/avisos/avisos-store";
 
@@ -44,6 +46,8 @@ type Props = {
   onAccion: (a: AccionCaptura) => void;
   /** "Mi jornada": manda el pedido al asistente (él prepara el trabajo). */
   onPedir: (texto: string) => void;
+  /** "Tus herramientas": mensaje, plantilla o atender, con el mismo camino que los atajos del chat. */
+  onHerramienta: (h: Pick<Accion, "mensaje" | "plantilla" | "atender">) => void;
 };
 
 /** Punto por prioridad: urgente rojo, alta ámbar, normal azul (baja gris). */
@@ -304,7 +308,7 @@ function Contador({
   );
 }
 
-export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuestas, onAccion, onPedir }: Props) {
+export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuestas, onAccion, onPedir, onHerramienta }: Props) {
   const [panel, setPanel] = useState<Panel | null>(inicial);
   const [aceptando, setAceptando] = useState<string | null>(null);
   const [empezando, setEmpezando] = useState(false);
@@ -484,6 +488,7 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
       </header>
 
       <LoSiguiente panel={panel} verTodo={verTodo} onVerTodo={alternarVerTodo} onPedir={onPedir} />
+      <Herramientas panel={panel} onHerramienta={onHerramienta} />
 
       {verTodo && (
         <>

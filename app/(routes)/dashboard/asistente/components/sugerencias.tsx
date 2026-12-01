@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ChevronRight, Sparkles } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import IsotipoLymbika from "./isotipo-lymbika";
 import { cn } from "@/lib/utils";
 import { CATEGORIAS, type Accion, type Categoria } from "./acciones-rapidas";
 
@@ -78,7 +79,7 @@ export default function Sugerencias({ acciones, deshabilitado, onAccion }: Props
       >
         <div className="flex items-start gap-3 rounded-2xl bg-blue-50 p-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-blue-700 text-white shadow-sm" aria-hidden>
-            <Sparkles className="h-4 w-4" />
+            <IsotipoLymbika className="h-4 w-4" />
           </span>
           <p className="pt-1 text-[15px] font-medium leading-snug text-slate-900">“{info.frase}”</p>
         </div>
