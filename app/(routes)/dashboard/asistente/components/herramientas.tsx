@@ -11,6 +11,7 @@ import {
   HeartPulse,
   Megaphone,
   MessageCircle,
+  MessageCircleQuestion,
   NotebookPen,
   PenLine,
   Receipt,
@@ -61,10 +62,12 @@ const POR_AREA: Record<string, Herramienta[]> = {
     { etiqueta: "Foto al paciente", icono: Camera, foto: true },
     { etiqueta: "Confirmar citas de mañana", icono: CalendarCheck, mensaje: "Prepárame los mensajes de WhatsApp para confirmar las citas de mañana." },
     { etiqueta: "Atender un mensaje", icono: MessageCircle, atender: true },
+    { etiqueta: "Pregúntame por mis casos", icono: MessageCircleQuestion, mensaje: "Pregúntame por mis casos que tengan información vieja o incompleta, uno por uno y con opciones para contestar rápido." },
     { etiqueta: "Entrega de turno", icono: ArrowRightLeft, mensaje: "Arma mi entrega de turno para quien sigue: lo que dejo abierto, contactos esperando respuesta y citas de mañana. Déjale la tarea con el resumen y dame el texto para mandárselo." },
     { etiqueta: "Recuperar contactos", icono: Undo2, mensaje: "¿Qué contactos no confirmaron o dejaron de contestar y conviene recuperar hoy? Prepárame los mensajes." },
   ],
   seguimiento: [
+    { etiqueta: "Pregúntame por mis casos", icono: MessageCircleQuestion, mensaje: "Pregúntame por mis casos que tengan información vieja o incompleta, uno por uno y con opciones para contestar rápido." },
     { etiqueta: "Seguimiento de pacientes", icono: HeartPulse, mensaje: "¿A qué pacientes les toca seguimiento hoy? Prepárame los mensajes." },
     { etiqueta: "Mensaje a un médico", icono: Stethoscope, plantilla: "Mensaje para el Dr. : " },
     { etiqueta: "Médicos prospecto", icono: Megaphone, mensaje: "¿Qué médicos prospecto toca contactar esta semana y con qué material?" },
@@ -72,6 +75,7 @@ const POR_AREA: Record<string, Herramienta[]> = {
   ],
   cotizaciones: [
     { etiqueta: "Pedir cotización", icono: HandCoins, plantilla: "Pide la cotización al hospital … para (paciente) " },
+    { etiqueta: "Pregúntame por mis casos", icono: MessageCircleQuestion, mensaje: "Pregúntame por mis casos que tengan información vieja o incompleta, uno por uno y con opciones para contestar rápido." },
     { etiqueta: "Estudios sin resultado", icono: FlaskConical, mensaje: "¿Qué estudios siguen sin resultado y a quién le pregunto?" },
     { etiqueta: "Cirugías de la semana", icono: Stethoscope, mensaje: "¿Qué cirugías hay esta semana y qué les falta?" },
   ],
@@ -85,6 +89,7 @@ const POR_AREA: Record<string, Herramienta[]> = {
 
 const COMUNES: Herramienta[] = [
   { etiqueta: "Foto al paciente", icono: Camera, foto: true },
+  { etiqueta: "Pregúntame por mis casos", icono: MessageCircleQuestion, mensaje: "Pregúntame por mis casos que tengan información vieja o incompleta, uno por uno y con opciones para contestar rápido." },
   { etiqueta: "Llena casos sin siguiente paso", icono: ClipboardCheck, mensaje: "Prepárame el siguiente paso de los casos que no lo tienen (o sin responsable): propón próxima acción, responsable y fecha de 5 en 5 para que solo apruebe." },
   { etiqueta: "Cuéntame qué hiciste", icono: PenLine, plantilla: "Así quedó: " },
 ];
