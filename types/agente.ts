@@ -287,6 +287,8 @@ export type Avisos = { ahora: string; enJornada: boolean; pendientes: number; pr
 export type DetalleCaso = {
   /** "María P.": nombre y una inicial, nunca el nombre completo. */
   paciente: string | null;
+  /** Hash del teléfono (o nombre) para juntar al mismo paciente en casos duplicados; nunca el dato. */
+  pacienteClave?: string | null;
   servicio: string | null;
   hospital: string | null;
   doctor: string | null;

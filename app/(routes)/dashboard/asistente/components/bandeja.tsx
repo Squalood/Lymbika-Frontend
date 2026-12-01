@@ -241,7 +241,10 @@ function Fila({
   onDeshacer,
   seleccion,
   sugerencia,
+  extras,
 }: {
+  /** Otros pendientes del mismo paciente (mismo caso o caso duplicado): van con esta fila. */
+  extras?: PendienteBandeja[];
   seleccion?: { marcada: boolean; onCambiar: () => void } | null;
   /** "Repartir por mí": a quién propone pasarla y por qué; se puede cambiar o quitar. */
   sugerencia?: { persona: MiembroBandeja | null; motivo: string; onCambiar: (m: MiembroBandeja) => void; onQuitar: () => void } | null;
@@ -300,6 +303,20 @@ function Fila({
           {q.sinNombre && t.caso && <span className="ml-2 align-middle font-mono text-xs text-slate-500">{t.caso.caseNumber}</span>}
         </p>
         {t.caso && <p className={cn("mt-1 text-[15px] leading-snug", falta.bloqueo ? "font-medium text-red-700" : "text-slate-700")}>{falta.texto}</p>}
+        {extras && extras.length > 0 && (() => {
+          const folios = [...new Set([t, ...extras].map((x) => x.caso?.caseNumber).filter(Boolean))] as string[];
+          const textos = [...new Set(extras.map((x) => queFalta(x).texto.split(". ")[0].replace(/\.$/, "")))].filter((x) => x !== falta.texto.split(". ")[0].replace(/\.$/, ""));
+          return (
+            <p className="mt-1 text-sm leading-snug text-slate-500">
+              {folios.length > 1 && (
+                <span className="mr-2 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200" title={folios.join(", ")}>
+                  Mismo paciente en {folios.length} casos
+                </span>
+              )}
+              {textos.length > 0 ? <>También: {textos.join(" · ")}</> : <>{extras.length === 1 ? "1 pendiente repetido" : `${extras.length} pendientes repetidos`}</>}
+            </p>
+          );
+        })()}
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-slate-500">
           {falta.bloqueo && (
             <span className="inline-flex items-center gap-1 font-semibold text-red-700">
@@ -635,10 +652,32 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
       : filtro === "equipo"
         ? delEquipo.filter((t) => !persona || t.responsable?.documentId === persona)
         : [];
-  const ordenadas = [...visibles].sort((a, b) => {
-    const peso = (t: PendienteBandeja) => (queFalta(t).bloqueo ? 0 : esAsignarCaso(t) ? 1 : vence(t, hoy)?.tarde ? 2 : 3);
-    return peso(a) - peso(b) || (a.vencimiento ?? "9").localeCompare(b.vencimiento ?? "9");
-  });
+  const ordenar = (lista: PendienteBandeja[]) =>
+    [...lista].sort((a, b) => {
+      const peso = (t: PendienteBandeja) => (queFalta(t).bloqueo ? 0 : esAsignarCaso(t) ? 1 : vence(t, hoy)?.tarde ? 2 : 3);
+      // A igual urgencia, primero el que tiene más datos del caso (encabeza la fila del paciente).
+      const datos = (t: PendienteBandeja) => [t.detalleCaso?.hospital, t.detalleCaso?.doctor, t.detalleCaso?.ultimoMovimiento].filter(Boolean).length;
+      return peso(a) - peso(b) || (a.vencimiento ?? "9").localeCompare(b.vencimiento ?? "9") || datos(b) - datos(a);
+    });
+  // Una fila por paciente: sus pendientes (y los de un caso duplicado, con el
+  // mismo teléfono o nombre) se juntan bajo el más urgente y van con él al asignar.
+  const agrupar = (lista: PendienteBandeja[]) => {
+    const filas: PendienteBandeja[] = [];
+    const extras = new Map<string, PendienteBandeja[]>();
+    const primera = new Map<string, PendienteBandeja>();
+    for (const t of ordenar(lista)) {
+      const k = t.detalleCaso?.pacienteClave ?? t.caso?.documentId ?? t.documentId;
+      const p = primera.get(k);
+      if (p) extras.get(p.documentId)!.push(t);
+      else {
+        primera.set(k, t);
+        filas.push(t);
+        extras.set(t.documentId, []);
+      }
+    }
+    return { filas, extras };
+  };
+  const { filas: ordenadas, extras: extrasDe } = agrupar(visibles);
 
   async function asignar(t: PendienteBandeja, m: MiembroBandeja, modo: Modo): Promise<boolean> {
     setEstados((e) => ({ ...e, [t.documentId]: { tipo: "guardando", nombre: m.nombre, modo } }));
@@ -665,17 +704,45 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
   }
 
   /**
+   * Asigna la fila y lo demás del mismo paciente: los casos sin responsable
+   * quedan a cargo de la persona y las tareas sin dueño (o tuyas) pasan con ella.
+   * Lo que ya tiene otra persona del equipo no se mueve.
+   */
+  async function asignarPaciente(t: PendienteBandeja, m: MiembroBandeja, modo: Modo): Promise<boolean> {
+    const extras = (extrasDe.get(t.documentId) ?? []).filter(
+      (x) => !estados[x.documentId] && x.responsable?.documentId !== m.documentId && (esAsignarCaso(x) || !x.responsable || x.responsable.documentId === yo)
+    );
+    const ok = await asignar(t, m, modo);
+    if (!ok || !extras.length) return ok;
+    const r = await Promise.all(extras.map((x) => asignar(x, m, esAsignarCaso(x) ? "caso" : "tarea")));
+    const fallaron = r.filter((x) => !x).length;
+    if (fallaron) {
+      setEstados((e) => {
+        const p = e[t.documentId];
+        return p?.tipo === "ok" ? { ...e, [t.documentId]: { ...p, aviso: `${fallaron} pendiente${fallaron === 1 ? "" : "s"} más del paciente no se guard${fallaron === 1 ? "ó" : "aron"}; recarga e intenta de nuevo.` } } : e;
+      });
+    }
+    return true;
+  }
+
+  /** Deshace la fila y lo que se movió con ella del mismo paciente. */
+  async function deshacerPaciente(id: string) {
+    const extras = (extrasDe.get(id) ?? []).filter((x) => estados[x.documentId]?.tipo === "ok");
+    await Promise.all([deshacer(id), ...extras.map((x) => deshacer(x.documentId, true))]);
+  }
+
+  /**
    * Varios pendientes a una persona. Cada fila guarda lo que le corresponde:
    * "Asignar responsable…" deja a la persona a cargo del caso; lo demás pasa
    * como traspaso de esa tarea. De 3 en 3 para no saturar Strapi; cada fila
    * muestra su resultado (y su "Reintentar" o "Deshacer").
    */
   async function asignarSeleccion(m: MiembroBandeja) {
-    const elegidas = abiertas.filter((t) => seleccion.has(t.documentId) && t.responsable?.documentId !== m.documentId);
+    const elegidas = ordenadas.filter((t) => seleccion.has(t.documentId) && t.responsable?.documentId !== m.documentId);
     setAsignandoGrupo(true);
     let bien = 0;
     for (let i = 0; i < elegidas.length; i += 3) {
-      const r = await Promise.all(elegidas.slice(i, i + 3).map((t) => asignar(t, m, esAsignarCaso(t) ? "caso" : "tarea")));
+      const r = await Promise.all(elegidas.slice(i, i + 3).map((t) => asignarPaciente(t, m, esAsignarCaso(t) ? "caso" : "tarea")));
       bien += r.filter(Boolean).length;
     }
     setAsignandoGrupo(false);
@@ -698,13 +765,13 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
   /** Aplica el reparto revisado: cada fila con lo que le corresponde (caso o tarea). */
   async function aplicarReparto() {
     if (!reparto) return;
-    const pares = abiertas
+    const pares = ordenadas
       .filter((t) => reparto[t.documentId]?.persona && reparto[t.documentId].persona!.documentId !== t.responsable?.documentId)
       .map((t) => ({ t, m: reparto[t.documentId].persona! }));
     setAsignandoGrupo(true);
     let bien = 0;
     for (let i = 0; i < pares.length; i += 3) {
-      const r = await Promise.all(pares.slice(i, i + 3).map(({ t, m }) => asignar(t, m, esAsignarCaso(t) ? "caso" : "tarea")));
+      const r = await Promise.all(pares.slice(i, i + 3).map(({ t, m }) => asignarPaciente(t, m, esAsignarCaso(t) ? "caso" : "tarea")));
       bien += r.filter(Boolean).length;
     }
     setAsignandoGrupo(false);
@@ -715,7 +782,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
   }
 
   /** Vuelve a como estaba antes de asignar (responsable de la tarea y del caso). */
-  async function deshacer(id: string) {
+  async function deshacer(id: string, silencioso = false) {
     const e = estados[id];
     if (e?.tipo !== "ok") return;
     const previa = e.previa;
@@ -729,7 +796,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
     }).catch(() => ({ ok: false as const, error: "No se pudo conectar." }));
     if (!r.ok) {
       setEstados((x) => ({ ...x, [id]: e }));
-      return void toast.error(`No se pudo deshacer: ${r.error}`);
+      return void (silencioso || toast.error(`No se pudo deshacer: ${r.error}`));
     }
     setEstados((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== id)));
     setDatos((d) =>
@@ -739,7 +806,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
         resueltasHoy: d.resueltasHoy.filter((x) => x.documentId !== id),
       }
     );
-    toast.success("Se deshizo. Ya puedes asignarlo a quien corresponde.");
+    if (!silencioso) toast.success("Se deshizo. Ya puedes asignarlo a quien corresponde.");
   }
 
   /** Desde "Resuelto hoy": cambiar a quien quedó como responsable del caso. */
@@ -765,7 +832,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
 
   // ── Encabezado: "Hoy, Carla" y qué le toca ──────────────────────────────
   const nombre = panel?.persona ? primerNombre(panel.persona.nombre) : null;
-  const pendientesTuyos = tuyas.filter((t) => estados[t.documentId]?.tipo !== "ok").length;
+  const pendientesTuyos = agrupar(tuyas.filter((t) => estados[t.documentId]?.tipo !== "ok")).filas.length;
   const fuera = panel?.persona?.enJornada === false;
   const inicio = horaDe(panel?.persona?.horario, 0);
   const fin = horaDe(panel?.persona?.horario, 1);
@@ -1049,8 +1116,9 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
                   equipo={equipo}
                   estado={estados[t.documentId]}
                   onAbrir={() => setAbierta(t.documentId)}
-                  onAsignar={(m, modo) => void asignar(t, m, modo)}
-                  onDeshacer={() => void deshacer(t.documentId)}
+                  extras={extrasDe.get(t.documentId)}
+                  onAsignar={(m, modo) => void asignarPaciente(t, m, modo)}
+                  onDeshacer={() => void deshacerPaciente(t.documentId)}
                 />
               ))}
             </ul>
@@ -1077,9 +1145,9 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
         equipo={equipo}
         estado={tareaAbierta ? estados[tareaAbierta.documentId] : undefined}
         onCerrar={() => setAbierta(null)}
-        onAsignar={(m, modo) => tareaAbierta && void asignar(tareaAbierta, m, modo)}
+        onAsignar={(m, modo) => tareaAbierta && void asignarPaciente(tareaAbierta, m, modo)}
         onHecha={() => tareaAbierta && void marcarHecha(tareaAbierta)}
-        onDeshacer={() => tareaAbierta && void deshacer(tareaAbierta.documentId)}
+        onDeshacer={() => tareaAbierta && void deshacerPaciente(tareaAbierta.documentId)}
         onPreguntar={(pregunta) => {
           if (!tareaAbierta?.caso) return;
           const q = quienEs(tareaAbierta);
