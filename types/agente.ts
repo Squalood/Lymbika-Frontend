@@ -160,7 +160,8 @@ export type TareaHoy = {
   /** Tarea de captura del día (clave estable) y el botón que la resuelve. */
   captura?: string;
   accion?: AccionCaptura | null;
-  caso: { documentId: string; caseNumber: string } | null;
+  /** paciente/servicio: nombre corto y procedimiento (opcionales: Strapi anterior no los manda). */
+  caso: { documentId: string; caseNumber: string; paciente?: string | null; servicio?: string | null } | null;
 };
 
 /** Botón que resuelve una captura (espejo de `AccionCaptura` en Strapi, operacion/utils/jornada.ts). */
@@ -274,6 +275,8 @@ export type AvisoNuevo = {
   tipo: "alerta" | "escalamiento" | "tarea";
   titulo: string;
   folio: string | null;
+  /** Nombre corto del paciente (no va en las notificaciones del sistema, solo en la plataforma). */
+  paciente?: string | null;
   caso: string | null;
   urgente: boolean;
   en: string;

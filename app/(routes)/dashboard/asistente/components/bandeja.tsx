@@ -26,6 +26,7 @@ import { cn, sinAcentos } from "@/lib/utils";
 import { aceptarTarea, actualizarEstadoTarea, asignarPendiente, deshacerAsignacion, historialCaso, recargarBandeja, sugerirReparto } from "@/app/data/actions/agente-actions";
 import type { Bandeja as DatosBandeja, MiembroBandeja, MovimientoCaso, PanelHoy, PendienteBandeja } from "@/types/agente";
 import { filasEquipo } from "./equipo-vistazo";
+import { conPaciente } from "./texto-seguro";
 
 /**
  * Bandeja de trabajo del asistente (la usa sobre todo coordinación/control):
@@ -93,7 +94,9 @@ export function queFalta(t: PendienteBandeja): { texto: string; bloqueo: boolean
     const c = t.detalleCaso.cotizacion;
     return { texto: `Hay cotización de ${pesos(c.monto)}${c.presentada ? " y ya se presentó al paciente. Falta su respuesta." : ". Falta revisarla y presentarla al paciente."}`, bloqueo: false };
   }
-  return { texto: limpiarTitulo(ti), bloqueo: false };
+  // Con nombre: el folio se cambia por el nombre ("Llamar a María G. para…"); sin nombre, se quita.
+  const paciente = t.detalleCaso?.paciente;
+  return { texto: paciente && t.caso ? conMayuscula(conPaciente(ti, t.caso.caseNumber, paciente)) : limpiarTitulo(ti), bloqueo: false };
 }
 
 /** El título sin folio ni la preposición que lo acompañaba ("… de LYM-…" → "…"). */
