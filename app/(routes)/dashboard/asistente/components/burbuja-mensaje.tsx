@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Check, Copy, Info, MessageCircle, Siren, Sparkles } from "lucide-react";
+import { AlertTriangle, Check, Copy, Info, MessageCircle, Siren } from "lucide-react";
+import IsotipoLymbika from "./isotipo-lymbika";
 import { cn } from "@/lib/utils";
 import TextoSeguro from "./texto-seguro";
 import { aWhatsapp, enlaceWhatsapp } from "./formato-whatsapp";
@@ -35,7 +36,7 @@ export default function BurbujaMensaje({ autor, texto }: { autor: Autor; texto: 
     <div className={cn("flex items-end gap-2 animate-in fade-in-0 slide-in-from-bottom-1", esUsuario ? "justify-end" : "justify-start")}>
       {!esUsuario && (
         <span className="mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-blue-700 text-white shadow-sm" aria-hidden>
-          <Sparkles className="h-4 w-4" />
+          <IsotipoLymbika className="h-5 w-5" />
         </span>
       )}
       <div

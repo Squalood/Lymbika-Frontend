@@ -225,6 +225,8 @@ export type PanelHoy = {
   fecha: string;
   /** documentId de quien entra (para guardar en el navegador lo suyo, como las palomitas de "Tu día"). */
   yo?: string | null;
+  /** Médico (usuario ligado a un doctor): ve sus herramientas de médico. */
+  especialista?: boolean;
   persona: { nombre: string; horario: string; areas: string[]; nivel: string; veConfidencial: boolean; enJornada?: boolean } | null;
   /** Lo que escaló el triage o un escalamiento: síntomas, quejas, precios especiales, cirugía en riesgo. */
   escalados?: TareaHoy[];

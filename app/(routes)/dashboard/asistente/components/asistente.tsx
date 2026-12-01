@@ -463,7 +463,7 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
   return (
     <TooltipProvider delayDuration={200}>
       <div className="flex flex-col gap-4 pb-2">
-        <PanelHoy inicial={hoyInicial} propuestasPendientes={pendientes.length} onVerPropuestas={irAPropuestas} onAccion={accionDeCaptura} onPedir={pedirDesdeJornada} />
+        <PanelHoy inicial={hoyInicial} propuestasPendientes={pendientes.length} onVerPropuestas={irAPropuestas} onAccion={accionDeCaptura} onPedir={pedirDesdeJornada} onHerramienta={accion} />
 
         <section aria-label="Chat con el asistente" className="flex flex-col rounded-2xl border bg-muted/20">
           <div className="flex items-center justify-between gap-2 rounded-t-2xl border-b bg-background px-3 py-2">
