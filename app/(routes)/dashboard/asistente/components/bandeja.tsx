@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -36,6 +36,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { cn, sinAcentos } from "@/lib/utils";
 import { aceptarTarea, actualizarEstadoTarea, asignarPendiente, deshacerAsignacion, historialCaso, recargarBandeja, sugerirReparto } from "@/app/data/actions/agente-actions";
 import type { Bandeja as DatosBandeja, MiembroBandeja, MovimientoCaso, PanelHoy, PendienteBandeja } from "@/types/agente";
+import { ESTADO_COORDINADOR, ETAPAS } from "@/lib/case/labels";
 import { filasEquipo } from "./equipo-vistazo";
 import { conPaciente } from "./texto-seguro";
 
@@ -206,6 +207,37 @@ export function claseDe(t: PendienteBandeja): Clase {
   if (t.tipoTrabajo === "estudio" || /estudio|laboratorio/i.test(ti)) return CLASES.estudio;
   if (t.tipoTrabajo === "seguimiento" || /seguimiento|retomar/i.test(ti)) return CLASES.seguimiento;
   return CLASES.tarea;
+}
+
+/**
+ * Las etapas del dashboard de casos (Operación), en el mismo orden: la bandeja
+ * sigue esa secuencia — valoración → decisión → programación → seguimiento.
+ */
+const ETAPAS_ABIERTAS = ETAPAS.filter((e) => e.clave !== "cerrado");
+function etapaIndice(t: PendienteBandeja) {
+  const e = t.detalleCaso?.estado;
+  const i = e ? ETAPAS_ABIERTAS.findIndex((x) => (x.estados as string[]).includes(e)) : -1;
+  return i < 0 ? ETAPAS_ABIERTAS.length : i;
+}
+
+/** "Etapa 2 de 4 · Opciones y decisión", con las 4 barritas de Operación. */
+function EtapaCaso({ t, className }: { t: PendienteBandeja; className?: string }) {
+  const i = etapaIndice(t);
+  if (i >= ETAPAS_ABIERTAS.length) return null;
+  const estado = t.detalleCaso?.estado as keyof typeof ESTADO_COORDINADOR | undefined;
+  return (
+    <div className={cn("flex items-center gap-3", className)}>
+      <ol className="flex shrink-0 gap-1" aria-hidden>
+        {ETAPAS_ABIERTAS.map((e, n) => (
+          <li key={e.clave} className={cn("h-1.5 w-6 rounded-full", n < i ? "bg-primary/30" : n === i ? "bg-primary" : "bg-slate-200")} />
+        ))}
+      </ol>
+      <span className="min-w-0 truncate text-[13px] text-slate-500">
+        <span className="font-semibold text-slate-700">{ETAPAS_ABIERTAS[i].label}</span>
+        {estado && ESTADO_COORDINADOR[estado] ? ` · ${ESTADO_COORDINADOR[estado]}` : ""}
+      </span>
+    </div>
+  );
 }
 
 /** Creada en las últimas 24 h: "lo nuevo que hay que hacer". */
@@ -744,7 +776,8 @@ function Enfoque({
   equipo: MiembroBandeja[];
   estado?: EstadoFila;
   trabajando: boolean;
-  ofertaReparto: number;
+  /** Pendientes sin dueño (coordinación): con 3 o más, primero se ofrece repartirlos. */
+  ofertaReparto: PendienteBandeja[];
   saltadas: number;
   onRepartir: () => void;
   onUnoPorUno: () => void;
@@ -771,14 +804,34 @@ function Enfoque({
   );
 
   // Coordinación con varios pendientes sin dueño: primero, repartir de una vez.
-  if (ofertaReparto >= 3) {
+  if (ofertaReparto.length >= 3) {
     return (
       <div className="space-y-4 px-4 py-5 sm:px-6">
         {barra}
         <article className="rounded-3xl bg-gradient-to-br from-blue-600 to-indigo-600 p-6 text-white shadow-lg shadow-blue-600/20">
           <Sparkles className="h-7 w-7 text-blue-100" aria-hidden />
-          <h2 className="mt-3 text-2xl font-extrabold leading-tight">Tienes {ofertaReparto} pendientes sin dueño</h2>
-          <p className="mt-2 text-[16px] text-blue-50">Te propongo a quién pasarle cada uno según quién lleva el caso y quién tiene espacio hoy. Tú lo revisas y lo aplicas.</p>
+          <h2 className="mt-3 text-2xl font-extrabold leading-tight">Tienes {ofertaReparto.length} pendientes sin dueño</h2>
+          {/* Quiénes son, de un vistazo: nombre, qué falta y en qué etapa va. */}
+          <ul className="mt-4 space-y-2">
+            {ofertaReparto.slice(0, 5).map((x) => {
+              const q = quienEs(x);
+              const e = ETAPAS_ABIERTAS[etapaIndice(x)]?.label;
+              return (
+                <li key={x.documentId} className="flex items-center gap-3 rounded-2xl bg-white/10 px-3 py-2">
+                  <PastillaClase t={x} className="shrink-0 bg-white/90" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">
+                      {q.nombre}
+                      {q.motivo && <span className="font-normal text-blue-100"> · {q.motivo}</span>}
+                    </span>
+                    {e && <span className="block truncate text-xs text-blue-100">{e}</span>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {ofertaReparto.length > 5 && <p className="mt-2 text-sm text-blue-100">y {ofertaReparto.length - 5} más</p>}
+          <p className="mt-4 text-[15px] text-blue-50">Te propongo a quién pasarle cada uno según quién lleva el caso y quién tiene espacio hoy. Tú lo revisas y lo aplicas.</p>
           <div className="mt-5 flex flex-col gap-2 sm:flex-row">
             <Button type="button" onClick={onRepartir} className="h-12 rounded-full bg-white px-6 text-[16px] font-bold text-blue-700 hover:bg-blue-50">
               <Sparkles className="mr-2 h-5 w-5" aria-hidden /> Repartir por mí
@@ -864,6 +917,7 @@ function Enfoque({
           <p className="mt-4 text-[24px] font-extrabold leading-tight text-slate-900">{q.nombre}</p>
         )}
 
+        <EtapaCaso t={t} className="mt-3" />
         {t.caso && <p className={cn("mt-3 text-[18px] leading-snug", falta.bloqueo ? "font-medium text-red-800" : "text-slate-800")}>{falta.texto}</p>}
         {extras.length > 0 && <p className="mt-1 text-sm text-slate-500">Y {extras.length === 1 ? "1 pendiente más" : `${extras.length} pendientes más`} de este paciente: van juntos.</p>}
         {(d?.hospital || d?.doctor) && (
@@ -1054,10 +1108,19 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
         : [];
   const ordenar = (lista: PendienteBandeja[]) =>
     [...lista].sort((a, b) => {
-      const peso = (t: PendienteBandeja) => (queFalta(t).bloqueo ? 0 : esAsignarCaso(t) ? 1 : vence(t, hoy)?.tarde ? 2 : 3);
+      // Bloqueos primero; después, la secuencia del dashboard de casos (etapa),
+      // y dentro de cada etapa lo sin dueño y lo vencido.
+      const bloqueo = (t: PendienteBandeja) => (queFalta(t).bloqueo ? 0 : 1);
+      const peso = (t: PendienteBandeja) => (esAsignarCaso(t) ? 0 : vence(t, hoy)?.tarde ? 1 : 2);
       // A igual urgencia, primero el que tiene más datos del caso (encabeza la fila del paciente).
       const datos = (t: PendienteBandeja) => [t.detalleCaso?.hospital, t.detalleCaso?.doctor, t.detalleCaso?.ultimoMovimiento].filter(Boolean).length;
-      return peso(a) - peso(b) || (a.vencimiento ?? "9").localeCompare(b.vencimiento ?? "9") || datos(b) - datos(a);
+      return (
+        bloqueo(a) - bloqueo(b) ||
+        etapaIndice(a) - etapaIndice(b) ||
+        peso(a) - peso(b) ||
+        (a.vencimiento ?? "9").localeCompare(b.vencimiento ?? "9") ||
+        datos(b) - datos(a)
+      );
     });
   // Una fila por paciente: sus pendientes (y los de un caso duplicado, con el
   // mismo teléfono o nombre) se juntan bajo el más urgente y van con él al asignar.
@@ -1091,7 +1154,13 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
   const cola = ordenadas.filter((t) => !saltadas.has(t.documentId) && !avanzadas.has(t.documentId));
   const actual = cola[0] ?? null;
   const hechas = resueltas.length + Object.values(estados).filter((e) => e.tipo === "ok" && e.modo === "tarea").length;
-  const sinDueno = perfil === "coordina" && !sinOferta && !reparto ? cola.filter((t) => { const a = accionDe(t, yo, perfil); return Boolean(a && "modo" in a); }).length : 0;
+  const sinDueno =
+    perfil === "coordina" && !sinOferta && !reparto
+      ? cola.filter((t) => {
+          const a = accionDe(t, yo, perfil);
+          return Boolean(a && "modo" in a);
+        })
+      : [];
   function cambiarVista(v: "foco" | "lista") {
     setVista(v);
     try {
@@ -1354,7 +1423,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
         />
       ) : datos && (
         <>
-          <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-6 2xl:flex-row 2xl:items-center 2xl:justify-between">
             <div role="tablist" aria-label="Qué ver" className="flex gap-1 rounded-full bg-slate-100 p-1">
               {(
                 [
@@ -1386,10 +1455,10 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
                 </button>
               ))}
             </div>
-            <Button type="button" variant="ghost" onClick={() => cambiarVista("foco")} className="h-10 self-start rounded-full px-4 text-sm font-semibold text-primary lg:ml-auto lg:self-auto">
+            <Button type="button" variant="ghost" onClick={() => cambiarVista("foco")} className="h-10 self-start rounded-full px-4 text-sm font-semibold text-primary 2xl:ml-auto 2xl:self-auto">
               <Sparkles className="mr-1.5 h-4 w-4" aria-hidden /> Una cosa a la vez
             </Button>
-            <div className="relative lg:w-80">
+            <div className="relative 2xl:w-72">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
               <input
                 value={busqueda}
@@ -1569,7 +1638,16 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
               );
             })()}
             <ul className="divide-y divide-slate-100">
-              {ordenadas.map((t) => (
+              {ordenadas.map((t, n) => {
+                const grupo = (x: PendienteBandeja) => (queFalta(x).bloqueo ? "Urgente" : (ETAPAS_ABIERTAS[etapaIndice(x)]?.label ?? "Sin caso"));
+                const titulo = n === 0 || grupo(ordenadas[n - 1]) !== grupo(t) ? grupo(t) : null;
+                return (
+                <Fragment key={t.documentId}>
+                {titulo && (
+                  <li className={cn("px-4 py-2 text-[11px] font-bold uppercase tracking-[0.14em] sm:px-6", titulo === "Urgente" ? "bg-red-50 text-red-700" : "bg-slate-50 text-slate-500")}>
+                    {titulo} · {ordenadas.filter((x) => grupo(x) === titulo).length}
+                  </li>
+                )}
                 <Fila
                   sugerencia={
                     reparto && reparto[t.documentId] && (!estados[t.documentId] || estados[t.documentId].tipo === "error")
@@ -1599,7 +1677,6 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
                         }
                       : null
                   }
-                  key={t.documentId}
                   t={t}
                   hoy={hoy}
                   yo={yo}
@@ -1610,7 +1687,9 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
                   onAsignar={(m, modo) => void asignarPaciente(t, m, modo)}
                   onDeshacer={() => void deshacerPaciente(t.documentId)}
                 />
-              ))}
+                </Fragment>
+                );
+              })}
             </ul>
             </>
           ) : (

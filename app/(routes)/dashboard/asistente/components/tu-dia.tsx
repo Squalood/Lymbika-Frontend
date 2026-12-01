@@ -1,64 +1,83 @@
 "use client";
 
-import { Flame, Trophy } from "lucide-react";
-import type { PanelHoy as Panel } from "@/types/agente";
+import { useState } from "react";
+import { ArrowRight, Check, MessageCircleQuestion } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { AccionCaptura, PanelHoy as Panel } from "@/types/agente";
 import type { Accion } from "./acciones-rapidas";
 import Herramientas from "./herramientas";
 
 /**
- * "Tu día": cuánto llevas (anillo de avance con una frase que anima) y tus
- * atajos de un toque. Sustituye a la sección de rutina e indicadores, que
- * se sentía burocrática; el detalle sigue a un toque más abajo.
+ * "Tu día": una pregunta corta a la vez en lugar de un checklist con
+ * porcentaje (lo que se ve rápido se digiere). Las preguntas salen de lo que
+ * falta registrar hoy (captura del panel y registros esperados de su rutina);
+ * "Anotar" abre la herramienta del chat que lo resuelve. Debajo, los atajos.
  */
-function frase(p: number) {
-  if (p >= 100) return { titulo: "Meta del día cumplida", texto: "Lo que sigue suma de más. Gracias por empujar.", icono: Trophy };
-  if (p >= 70) return { titulo: "Ya casi", texto: "Unas cuantas más y cierras el día.", icono: Flame };
-  if (p >= 30) return { titulo: "Vas tomando ritmo", texto: "Sigue con lo siguiente de arriba.", icono: Flame };
-  return { titulo: "Arranquemos", texto: "El primer pendiente es el más fácil: está arriba.", icono: Flame };
-}
 
-export default function TuDia({ panel, onHerramienta }: { panel: Panel | null; onHerramienta: (h: Pick<Accion, "mensaje" | "plantilla" | "atender" | "foto">) => void }) {
+type Pregunta = { clave: string; texto: string; boton: string; accion: () => void };
+
+const PREGUNTA_DE_CAPTURA: Record<string, { texto: string; boton: string }> = {
+  whatsapp_hoy: { texto: "¿Ya registraste a los pacientes que escribieron hoy por WhatsApp?", boton: "Registrar ahora" },
+  whatsapp_ayer: { texto: "¿Quedaron registrados los pacientes que atendiste ayer por WhatsApp?", boton: "Registrarlos" },
+  importar_hoy: { texto: "¿Subimos los chats de WhatsApp de hoy?", boton: "Pegar chats" },
+  cotizaciones: { texto: "¿Pediste alguna cotización hoy?", boton: "Anotar cotización" },
+  estudios: { texto: "¿Pediste algún estudio hoy?", boton: "Anotar estudio" },
+  sin_siguiente: { texto: "Hay casos sin siguiente paso. ¿Los dejamos listos?", boton: "Prepararlos" },
+  bitacora: { texto: "¿Qué avanzaste hoy en tus casos?", boton: "Contarlo" },
+};
+
+export default function TuDia({
+  panel,
+  onHerramienta,
+  onAccion,
+}: {
+  panel: Panel | null;
+  onHerramienta: (h: Pick<Accion, "mensaje" | "plantilla" | "atender" | "foto">) => void;
+  onAccion: (a: AccionCaptura) => void;
+}) {
+  const [saltadas, setSaltadas] = useState<string[]>([]);
   if (!panel) return null;
-  const a = panel.avance;
-  const p = a && a.meta > 0 ? Math.min(100, Math.round(a.porcentaje)) : null;
-  const f = frase(p ?? 0);
-  const Icono = f.icono;
-  const R = 26;
-  const C = 2 * Math.PI * R;
+
+  const preguntas: Pregunta[] = [
+    ...(panel.captura ?? []).map((c) => {
+      const p = PREGUNTA_DE_CAPTURA[c.clave] ?? { texto: `¿Ya quedó esto? ${c.titulo}`, boton: "Hacerlo" };
+      return { clave: `c:${c.clave}`, texto: p.texto, boton: p.boton, accion: () => onAccion(c.accion) };
+    }),
+    ...(panel.rutina?.esperados ?? [])
+      .filter((e) => e.hoy === 0)
+      .map((e) => ({
+        clave: `r:${e.tipo}`,
+        texto: `¿Ya anotaste ${e.etiqueta.charAt(0).toLowerCase()}${e.etiqueta.slice(1)} de hoy?`,
+        boton: "Anotar",
+        accion: () => onHerramienta({ plantilla: `${e.etiqueta} de hoy: ` }),
+      })),
+  ];
+  const vistas = new Set<string>();
+  const pendientes = preguntas.filter((p) => !vistas.has(p.texto) && vistas.add(p.texto) && !saltadas.includes(p.clave));
+  const p = pendientes[0];
+
   return (
     <section aria-label="Tu día" className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200/80">
-      {p != null && a && (
-        <div className="flex items-center gap-4 bg-gradient-to-r from-amber-50 via-white to-emerald-50 px-5 py-4 sm:px-6">
-          <svg viewBox="0 0 64 64" className="h-16 w-16 shrink-0 -rotate-90" aria-hidden>
-            <circle cx="32" cy="32" r={R} fill="none" stroke="currentColor" strokeWidth="7" className="text-slate-100" />
-            <circle
-              cx="32"
-              cy="32"
-              r={R}
-              fill="none"
-              stroke="url(#avance)"
-              strokeWidth="7"
-              strokeLinecap="round"
-              strokeDasharray={C}
-              strokeDashoffset={C * (1 - p / 100)}
-              className="transition-all duration-700"
-            />
-            <defs>
-              <linearGradient id="avance" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#f59e0b" />
-                <stop offset="100%" stopColor="#10b981" />
-              </linearGradient>
-            </defs>
-          </svg>
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[17px] font-extrabold text-slate-900">
-              <Icono className="h-5 w-5 text-amber-500" aria-hidden /> {f.titulo}
-            </p>
-            <p className="text-[15px] text-slate-600">
-              Llevas <b className="text-slate-900">{a.completadas}</b> de {a.meta} hoy. {f.texto}
-            </p>
+      {p ? (
+        <div className="bg-gradient-to-r from-amber-50 via-white to-emerald-50 px-5 py-5 sm:px-6">
+          <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-700">
+            <MessageCircleQuestion className="h-4 w-4" aria-hidden /> Pregunta rápida
+            {pendientes.length > 1 && <span className="font-medium normal-case tracking-normal text-slate-400">· 1 de {pendientes.length}</span>}
+          </p>
+          <p className="mt-2 text-[19px] font-bold leading-snug text-slate-900">{p.texto}</p>
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+            <Button type="button" onClick={p.accion} className="h-11 rounded-full px-6 text-[15px] font-semibold">
+              {p.boton}
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setSaltadas((x) => [...x, p.clave])} className="h-11 rounded-full px-5 text-[15px] text-slate-600">
+              Después <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden />
+            </Button>
           </div>
         </div>
+      ) : (
+        <p className="flex items-center gap-2 bg-emerald-50/60 px-5 py-4 text-[15px] font-medium text-emerald-900 sm:px-6">
+          <Check className="h-5 w-5 text-emerald-600" aria-hidden /> Tus registros de hoy van al día.
+        </p>
       )}
       <div className="px-4 py-4 sm:px-6">
         <Herramientas panel={panel} onHerramienta={onHerramienta} />
