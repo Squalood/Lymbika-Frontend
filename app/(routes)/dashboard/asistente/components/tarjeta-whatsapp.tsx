@@ -133,6 +133,26 @@ export default function TarjetaWhatsapp({ tarjeta }: { tarjeta: TarjetaAgente })
     );
   }
 
+  if (tarjeta.tipo === "aviso_tarea") {
+    const nombre = tarjeta.para.split(" ")[0];
+    return (
+      <section aria-label={`Avisar a ${tarjeta.para}`} className="space-y-3 rounded-2xl border border-l-4 border-emerald-200 border-l-emerald-500 bg-gradient-to-br from-emerald-50/70 to-white p-4 shadow-sm animate-in fade-in-0 slide-in-from-bottom-2">
+        <header className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <Send className="h-5 w-5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <span className="inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-800 ring-1 ring-emerald-200">Tarea creada</span>
+            <p className="text-lg font-bold">Avísale a {nombre}</p>
+          </div>
+        </header>
+        <p className="whitespace-pre-wrap rounded-xl bg-white p-3 text-[15px] leading-relaxed ring-1 ring-emerald-100">{tarjeta.texto}</p>
+        <Botones texto={tarjeta.texto} enlace={tarjeta.enlace} etiquetaAbrir={`Avisar a ${nombre} por WhatsApp`} />
+        {!tarjeta.enlace && <p className="text-xs text-muted-foreground">{nombre} no tiene WhatsApp en Configuración › Equipo: copia el mensaje y mándaselo tú.</p>}
+      </section>
+    );
+  }
+
   // Escalado a una persona
   return (
     <section

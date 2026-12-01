@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ComponentType } from "react";
-import { AlarmClock, ArrowRight, CheckCircle2, ChevronDown, ClipboardList, PenLine, Siren, Sun } from "lucide-react";
+import { AlarmClock, ArrowRight, ArrowRightLeft, CheckCircle2, ChevronDown, ClipboardList, PenLine, Siren, Sun } from "lucide-react";
 import IsotipoLymbika from "./isotipo-lymbika";
 import { cn } from "@/lib/utils";
 import { fechaCorta } from "@/lib/case/operations";
@@ -17,7 +17,7 @@ import { PEDIDOS } from "./mi-jornada";
  * datos de GET /operacion/hoy, sin IA.
  */
 
-type Tipo = "escalado" | "vencida" | "hoy" | "bloque" | "rutina" | "nada";
+type Tipo = "escalado" | "vencida" | "hoy" | "bloque" | "registro" | "turno" | "rutina" | "nada";
 
 export type Siguiente = {
   titulo: string;
@@ -34,6 +34,8 @@ const ESTILO: Record<Tipo, { icono: ComponentType<{ className?: string }>; etiqu
   vencida: { icono: AlarmClock, etiqueta: "Atrasado", fondo: "from-amber-50 via-white to-orange-50 ring-amber-200", circulo: "from-amber-400 to-orange-500", chip: "bg-amber-100 text-amber-900", boton: "from-amber-500 to-orange-600" },
   hoy: { icono: ClipboardList, etiqueta: "Para hoy", fondo: "from-blue-50 via-white to-indigo-50 ring-blue-200", circulo: "from-sky-500 to-blue-600", chip: "bg-blue-100 text-blue-800", boton: "from-blue-600 to-indigo-600" },
   bloque: { icono: Sun, etiqueta: "Tu bloque", fondo: "from-violet-50 via-white to-fuchsia-50 ring-violet-200", circulo: "from-violet-500 to-fuchsia-500", chip: "bg-violet-100 text-violet-800", boton: "from-violet-600 to-fuchsia-600" },
+  registro: { icono: PenLine, etiqueta: "Falta registrar", fondo: "from-cyan-50 via-white to-teal-50 ring-cyan-200", circulo: "from-cyan-500 to-teal-500", chip: "bg-cyan-100 text-cyan-800", boton: "from-cyan-600 to-teal-600" },
+  turno: { icono: ArrowRightLeft, etiqueta: "Fin de tu día", fondo: "from-indigo-50 via-white to-sky-50 ring-indigo-200", circulo: "from-indigo-500 to-sky-500", chip: "bg-indigo-100 text-indigo-800", boton: "from-indigo-600 to-sky-600" },
   rutina: { icono: PenLine, etiqueta: "Tu rutina", fondo: "from-teal-50 via-white to-emerald-50 ring-teal-200", circulo: "from-teal-500 to-emerald-500", chip: "bg-teal-100 text-teal-800", boton: "from-teal-600 to-emerald-600" },
   nada: { icono: IsotipoLymbika, etiqueta: "Al día", fondo: "from-emerald-50 via-white to-sky-50 ring-emerald-200", circulo: "from-emerald-500 to-sky-500", chip: "bg-emerald-100 text-emerald-800", boton: "from-blue-600 to-indigo-600" },
 };
@@ -55,6 +57,22 @@ export function loSiguiente(p: Panel): Siguiente | null {
   const hoy = p.hoy.find((t) => t.aceptacion !== "pendiente_aceptacion" && t.estado !== "bloqueada");
   if (hoy) return deTarea(hoy, "Es para hoy.", "hoy");
   if (p.rutina?.ahora) return { titulo: p.rutina.ahora.que, porque: `Tu bloque de ${p.rutina.ahora.hora}.`, folio: null, casoDocumentId: null, urgente: false, tipo: "bloque" };
+  // Sin nada urgente y con bloques por delante: que sepa por dónde empezar.
+  const empezar = p.rutina?.siguiente ?? null;
+  if (empezar) {
+    const hora = /^\d{1,2}:\d{2}/.exec(empezar.hora)?.[0];
+    return { titulo: `Empieza por: ${empezar.que}`, porque: hora ? `Es lo que sigue en tu día (${hora}). Te ayudo a arrancar.` : "Es lo que sigue en tu día. Te ayudo a arrancar.", folio: null, casoDocumentId: null, urgente: false, tipo: "bloque" };
+  }
+  // Su día ya terminó: lo que su rutina pide registrar y hoy no tiene (también fuera de horario: es para terminar, no un aviso).
+  const faltan = (p.rutina?.esperados ?? []).filter((e) => e.hoy === 0).map((e) => e.etiqueta.toLowerCase());
+  if (faltan.length) {
+    return { titulo: `Registrar lo de hoy: ${faltan.join(", ")}`, porque: "Cuéntamelo en un mensaje y lo dejo registrado.", folio: null, casoDocumentId: null, urgente: false, tipo: "registro" };
+  }
+  // Terminó su día y atiende un canal: entregar el turno a quien sigue.
+  const atiendeCanal = (p.persona?.areas ?? []).some((a) => a === "agenda" || a === "seguimiento");
+  if (atiendeCanal && (p.rutina?.bloques?.length ?? 0) > 0 && !p.rutina?.ahora && !p.rutina?.siguiente) {
+    return { titulo: "Entrega tu turno a quien sigue", porque: "Te armo el relevo y le aviso por WhatsApp.", folio: null, casoDocumentId: null, urgente: false, tipo: "turno" };
+  }
   const captura = p.captura?.[0];
   if (captura) return { titulo: captura.titulo, porque: "Lo pide tu rutina hoy.", folio: null, casoDocumentId: null, urgente: false, tipo: "rutina" };
   return null;
@@ -112,7 +130,17 @@ export default function LoSiguiente({ panel, verTodo, onVerTodo, onPedir }: Prop
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => onPedir(s ? `Ayúdame con esto: ${ref}. Prepárame lo necesario para que solo apruebe o envíe.` : PEDIDOS.queHago)}
+          onClick={() =>
+            onPedir(
+              !s
+                ? PEDIDOS.queHago
+                : s.tipo === "turno"
+                  ? "Arma mi entrega de turno para quien sigue: lo que dejo abierto, contactos esperando respuesta y citas de mañana. Déjale la tarea con el resumen y dame el texto para mandárselo."
+                  : s.tipo === "registro"
+                  ? `Ayúdame a registrar lo de hoy (${s.titulo.replace(/^Registrar lo de hoy: /, "")}). Pregúntame todo junto en una sola pregunta corta y regístralo con lo que te conteste.`
+                  : `Ayúdame con esto: ${ref}. Prepárame lo necesario para que solo apruebe o envíe.`
+            )
+          }
           className={cn("inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:brightness-110 active:scale-[0.98]", e.boton)}
         >
           <IsotipoLymbika className="h-4 w-4" />
@@ -121,11 +149,19 @@ export default function LoSiguiente({ panel, verTodo, onVerTodo, onPedir }: Prop
         {s && (
           <button
             type="button"
-            onClick={() => onPedir(`Ya quedó: ${ref}. Regístralo y dime qué sigue.`)}
+            onClick={() =>
+              onPedir(
+                s.tipo === "registro"
+                  ? "Hoy no hice nada de eso; déjalo así y dime qué sigue."
+                  : s.tipo === "turno"
+                    ? "Ya entregué mi turno por mi cuenta; no hace falta armarlo."
+                    : `Ya quedó: ${ref}. Regístralo y dime qué sigue.`
+              )
+            }
             className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-sm ring-1 ring-slate-200 transition hover:bg-emerald-50 hover:ring-emerald-300 active:scale-[0.98]"
           >
             <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden />
-            Ya quedó
+            {s.tipo === "registro" ? "Hoy no hubo" : s.tipo === "turno" ? "Ya lo entregué" : "Ya quedó"}
           </button>
         )}
         <button

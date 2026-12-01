@@ -18,6 +18,7 @@ import { IndicadorDelDia, ListaRosa } from "./panel-equipo";
 import MiJornada from "./mi-jornada";
 import LoSiguiente from "./lo-siguiente";
 import Herramientas from "./herramientas";
+import EquipoVistazo from "./equipo-vistazo";
 import type { Accion } from "./acciones-rapidas";
 import { ActivarAvisos } from "@/components/features/avisos/activar-avisos";
 import { useAvisos } from "@/components/features/avisos/avisos-store";
@@ -47,7 +48,7 @@ type Props = {
   /** "Mi jornada": manda el pedido al asistente (él prepara el trabajo). */
   onPedir: (texto: string) => void;
   /** "Tus herramientas": mensaje, plantilla o atender, con el mismo camino que los atajos del chat. */
-  onHerramienta: (h: Pick<Accion, "mensaje" | "plantilla" | "atender">) => void;
+  onHerramienta: (h: Pick<Accion, "mensaje" | "plantilla" | "atender" | "foto">) => void;
 };
 
 /** Punto por prioridad: urgente rojo, alta ámbar, normal azul (baja gris). */
@@ -489,6 +490,7 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
 
       <LoSiguiente panel={panel} verTodo={verTodo} onVerTodo={alternarVerTodo} onPedir={onPedir} />
       <Herramientas panel={panel} onHerramienta={onHerramienta} />
+      {(panel.direccion || panel.rosa) && <EquipoVistazo panel={panel} onPedir={onPedir} />}
 
       {verTodo && (
         <>

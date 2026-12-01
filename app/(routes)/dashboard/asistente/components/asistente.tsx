@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { CheckCheck, ClipboardPaste, Info, Loader2, Mic, MicOff, RotateCcw, SendHorizontal } from "lucide-react";
+import { Camera, CheckCheck, ClipboardPaste, Info, Loader2, Mic, MicOff, RotateCcw, SendHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { aplicarPropuesta, enviarMensaje, importarChatWhatsApp, enviarMensajeAsincrono, resultadoMensaje } from "@/app/data/actions/agente-actions";
 import type { AccionCaptura, CodigoErrorAgente, Entrante, RespuestaChat, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar, TarjetaAgente } from "@/types/agente";
 import BurbujaMensaje, { type Autor } from "./burbuja-mensaje";
+import SubirFoto from "./subir-foto";
 import ImportarChat from "./importar-chat";
 import AtenderMensaje from "./atender-mensaje";
 import TarjetaWhatsapp from "./tarjeta-whatsapp";
@@ -43,8 +44,8 @@ const ACCION_DE_CAPTURA: Record<AccionCaptura, Pick<Accion, "importar" | "atende
   atender_whatsapp: { atender: true },
   importar_chat: { importar: true },
   casos_sin_siguiente: { mensaje: "Prepárame el siguiente paso de los casos que no lo tienen (o sin responsable): propón próxima acción, responsable y fecha de 5 en 5 para que solo apruebe." },
-  registrar_cotizacion: { plantilla: "Cotización del caso LYM-: monto $, vigencia hasta " },
-  registrar_estudio: { plantilla: "Estudio pedido en el caso LYM-: tipo , laboratorio , fecha prometida " },
+  registrar_cotizacion: { plantilla: "Cotización de (paciente o folio) …: monto $, vigencia hasta " },
+  registrar_estudio: { plantilla: "Estudio pedido para (paciente o folio) …: tipo , laboratorio , fecha prometida " },
   bitacora: { plantilla: "Así quedó: " },
 };
 const SONDEO_MS = 1200;
@@ -142,6 +143,7 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
   const [texto, setTexto] = useState("");
   const [importando, setImportando] = useState(false);
   const [atendiendo, setAtendiendo] = useState(false);
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
   const [etapa, setEtapa] = useState<string | null>(null);
   const [pensando, startTransition] = useTransition();
   const [aprobandoTodas, setAprobandoTodas] = useState(false);
@@ -392,7 +394,13 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
     contextoPendiente.current = [];
   }
 
-  function accion(a: Pick<Accion, "importar" | "atender" | "plantilla" | "mensaje">) {
+  function accion(a: Pick<Accion, "importar" | "atender" | "plantilla" | "mensaje" | "foto">) {
+    if (a.foto) {
+      setImportando(false);
+      setAtendiendo(false);
+      setSubiendoFoto(true);
+      return mostrarHerramienta();
+    }
     if (a.importar) {
       setAtendiendo(false);
       setImportando(true);
@@ -409,10 +417,10 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
         const c = cajaRef.current;
         if (!c) return;
         c.focus();
-        // Con folio, el cursor queda después de "LYM-"; si no, al final.
-        const i = a.plantilla!.indexOf("LYM-");
-        const pos = i >= 0 ? i + 4 : a.plantilla!.length;
-        c.setSelectionRange(pos, pos);
+        // El cursor queda en el primer hueco "…" (seleccionado para escribir encima); si no hay, al final.
+        const i = a.plantilla!.indexOf("…");
+        if (i >= 0) c.setSelectionRange(i, i + 1);
+        else c.setSelectionRange(a.plantilla!.length, a.plantilla!.length);
       });
       return;
     }
@@ -459,6 +467,8 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
   }
 
   const acciones = accionesRapidas(hoy, administracion);
+  // Los botones de "Opciones:" solo valen en la última respuesta del asistente.
+  const ultimoAsistente = [...mensajes].reverse().find((m) => m.autor === "asistente")?.id;
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -494,10 +504,25 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
           </div>
 
           <div className="space-y-4 p-3 sm:p-4" aria-live="polite">
-            {mensajes.length === 0 && <Sugerencias acciones={acciones} deshabilitado={pensando} onAccion={accion} />}
+            {mensajes.length === 0 && (
+              <div className="space-y-3">
+                <p className="text-sm text-slate-600">
+                  Escríbeme como le escribirías a un compañero, o usa tus herramientas de arriba. Nada se guarda hasta que tú apruebas.
+                </p>
+                {/* Los atajos completos, plegados: arriba ya están "Tus herramientas" y no se repiten a la vista. */}
+                <details className="group rounded-2xl border bg-background/70 px-3 py-2">
+                  <summary className="cursor-pointer list-none text-sm font-semibold text-primary marker:hidden">
+                    Más atajos <span className="inline-block transition-transform group-open:rotate-180">▾</span>
+                  </summary>
+                  <div className="mt-3">
+                    <Sugerencias acciones={acciones} deshabilitado={pensando} onAccion={accion} />
+                  </div>
+                </details>
+              </div>
+            )}
             {mensajes.map((m) => (
               <div key={m.id} className="space-y-3">
-                <BurbujaMensaje autor={m.autor} texto={m.texto} />
+                <BurbujaMensaje autor={m.autor} texto={m.texto} onOpcion={m.id === ultimoAsistente && !pensando ? enviar : undefined} />
                 {m.propuestas?.map((id) => {
                   const s = propuestas[id];
                   if (!s) return null;
@@ -542,6 +567,11 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
           {importando && (
             <div id="herramienta-asistente" className="scroll-mt-24 px-3 pb-3 sm:px-4">
               <ImportarChat ocupado={pensando} onImportar={importar} onCerrar={() => setImportando(false)} />
+            </div>
+          )}
+          {subiendoFoto && (
+            <div id="herramienta-asistente" className="scroll-mt-24 px-3 pb-3 sm:px-4">
+              <SubirFoto onCerrar={() => setSubiendoFoto(false)} onListo={(m) => agregar("sistema", m)} />
             </div>
           )}
           {atendiendo && (
@@ -611,6 +641,17 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
                   </TooltipContent>
                 </Tooltip>
               )}
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-12 w-12 shrink-0"
+                onClick={() => accion({ foto: true })}
+                disabled={pensando}
+                aria-label="Foto al paciente"
+              >
+                <Camera className="h-5 w-5" aria-hidden />
+              </Button>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button

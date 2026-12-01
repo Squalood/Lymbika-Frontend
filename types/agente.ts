@@ -47,6 +47,8 @@ export type TarjetaAgente =
       folio: string | null;
     }
   | { tipo: "mensaje_medico"; id: string; doctor: string; enlace: string | null; texto: string }
+  /** Tarea que le dejaste a alguien: avisarle por WhatsApp con el mensaje listo. */
+  | { tipo: "aviso_tarea"; id: string; para: string; enlace: string | null; texto: string; folio: string | null; casoDocumentId: string | null }
   | {
       tipo: "escalado";
       id: string;

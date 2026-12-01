@@ -21,7 +21,24 @@ function tonoDeAviso(texto: string) {
  * por TextoSeguro (títulos, listas, tablas, avisos de color, montos y folios;
  * sin HTML). Lo del usuario se muestra tal cual en el color primario.
  */
-export default function BurbujaMensaje({ autor, texto }: { autor: Autor; texto: string }) {
+/**
+ * "Opciones: Sí, hazlo · Mañana · No" en la última línea de una respuesta: el
+ * asistente sugiere respuestas cortas y la interfaz las muestra como botones
+ * (así nadie tiene que escribir para contestar).
+ */
+export function separarOpciones(texto: string): { cuerpo: string; opciones: string[] } {
+  const lineas = texto.trimEnd().split("\n");
+  const m = /^\s*(?:\*\*)?opciones:(?:\*\*)?\s*(.+)$/i.exec(lineas[lineas.length - 1] ?? "");
+  if (!m) return { cuerpo: texto, opciones: [] };
+  const opciones = m[1]
+    .split(/\s*[·|•]\s*/)
+    .map((o) => o.replace(/\*\*/g, "").trim())
+    .filter((o) => o && o.length <= 60)
+    .slice(0, 4);
+  return { cuerpo: lineas.slice(0, -1).join("\n").trimEnd(), opciones };
+}
+
+export default function BurbujaMensaje({ autor, texto, onOpcion }: { autor: Autor; texto: string; onOpcion?: (t: string) => void }) {
   if (autor === "sistema") {
     const { clase, Icono } = tonoDeAviso(texto);
     return (
@@ -32,6 +49,7 @@ export default function BurbujaMensaje({ autor, texto }: { autor: Autor; texto: 
     );
   }
   const esUsuario = autor === "usuario";
+  const { cuerpo, opciones } = esUsuario ? { cuerpo: texto, opciones: [] as string[] } : separarOpciones(texto);
   return (
     <div className={cn("flex items-end gap-2 animate-in fade-in-0 slide-in-from-bottom-1", esUsuario ? "justify-end" : "justify-start")}>
       {!esUsuario && (
@@ -48,8 +66,25 @@ export default function BurbujaMensaje({ autor, texto }: { autor: Autor; texto: 
         )}
       >
         <span className="sr-only">{esUsuario ? "Tú: " : "Asistente: "}</span>
-        {esUsuario ? texto : <TextoSeguro texto={texto} />}
-        {!esUsuario && <AccionesWhatsapp texto={texto} />}
+        {esUsuario ? texto : <TextoSeguro texto={cuerpo} />}
+        {!esUsuario && onOpcion && opciones.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {opciones.map((o, i) => (
+              <button
+                key={o}
+                type="button"
+                onClick={() => onOpcion(o)}
+                className={cn(
+                  "rounded-full px-3.5 py-1.5 text-sm font-semibold shadow-sm transition active:scale-[0.98]",
+                  i === 0 ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:brightness-110" : "bg-white text-slate-800 ring-1 ring-slate-200 hover:bg-slate-50"
+                )}
+              >
+                {o}
+              </button>
+            ))}
+          </div>
+        )}
+        {!esUsuario && <AccionesWhatsapp texto={cuerpo} />}
       </div>
     </div>
   );

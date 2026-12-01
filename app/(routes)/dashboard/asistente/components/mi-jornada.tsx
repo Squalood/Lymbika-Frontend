@@ -39,7 +39,12 @@ type Props = {
 export function fraseAhora(r: RutinaHoy | null, fueraDeJornada: boolean): string {
   if (r?.ahora) return `Ahora te toca: ${r.ahora.que}`;
   if (r?.siguiente) return `Tu siguiente bloque empieza a las ${horaInicio(r.siguiente.hora)}: ${r.siguiente.que}`;
-  if (fueraDeJornada) return "Estás fuera de tu horario. Descansa; mañana te digo por dónde empezar.";
+  if (fueraDeJornada) {
+    const faltan = (r?.esperados ?? []).filter((e) => e.hoy === 0);
+    return faltan.length
+      ? `Ya terminó tu horario. Solo te faltó registrar ${faltan.map((e) => e.etiqueta.toLowerCase()).join(", ")}: cuéntamelo en un mensaje y queda listo.`
+      : "Ya terminó tu horario y no te falta nada. Descansa; mañana te digo por dónde empezar.";
+  }
   return "Pregúntame qué sigue y te lo dejo preparado.";
 }
 
