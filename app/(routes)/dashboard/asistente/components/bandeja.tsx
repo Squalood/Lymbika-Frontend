@@ -136,11 +136,35 @@ export type Perfil = "coordina" | "dirige" | "propio" | "medico";
 
 export function perfilDe(panel: PanelHoy | null): Perfil {
   const p = panel?.persona;
-  if (panel?.especialista) return "medico";
-  if (p?.nivel === "control" || p?.areas.includes("control")) return "coordina";
+  // Dirección primero: una directora que también es médica dirige, no solo ve a sus pacientes.
   if (p?.nivel === "direccion" || p?.nivel === "direccion_medica") return "dirige";
+  if (p?.nivel === "control" || p?.areas.includes("control")) return "coordina";
+  if (panel?.especialista) return "medico";
   return "propio";
 }
+
+/**
+ * Lo que supervisa dirección médica en "Equipo": cotizaciones, estudios,
+ * logística quirúrgica, administración y decisiones clínicas. Agenda, citas de
+ * especialidad y seguimiento son del equipo operativo (Marco, agenda), no suyos.
+ */
+const DOMINIO_DIRECCION_MEDICA = [
+  "cotizacion",
+  "estudio",
+  "logistica_quirurgica",
+  "facturacion",
+  "pagos",
+  "depositos",
+  "conciliacion",
+  "honorarios",
+  "nomina",
+  "contratos",
+  "administracion",
+  "decision_clinica",
+];
+
+/** Lo clínico que sí le toca al médico de sus pacientes (lo demás lo coordina el equipo). */
+const esClinica = (t: PendienteBandeja) => t.tipoTrabajo === "decision_clinica" || /^Cirugía en riesgo/i.test(t.titulo);
 
 const puedeAsignar = (perfil: Perfil) => perfil === "coordina" || perfil === "dirige";
 
@@ -668,13 +692,24 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
   // Médico: todo lo visible (Strapi ya lo limita a sus pacientes). Los demás: solo lo asignado a ellos.
   const esMia = useCallback(
     (t: PendienteBandeja) =>
-      perfil === "medico" ? true : perfil === "coordina" ? !t.responsable || t.responsable.documentId === yo || esAsignarCaso(t) : t.responsable?.documentId === yo,
+      perfil === "medico"
+        ? t.responsable?.documentId === yo || esClinica(t)
+        : perfil === "coordina"
+          ? !t.responsable || t.responsable.documentId === yo || esAsignarCaso(t)
+          : t.responsable?.documentId === yo,
     [yo, perfil]
   );
   const tuyas = abiertas.filter((t) => esMia(t) || estados[t.documentId]?.tipo === "ok");
-  const delEquipo = useMemo(() => (puedeAsignar(perfil) ? abiertas.filter((t) => !esMia(t)) : []), [abiertas, esMia, perfil]);
+  // Dirección médica supervisa solo su dominio; dirección general y coordinación, todo.
+  const nivel = panel?.persona?.nivel;
+  const delEquipo = useMemo(
+    () => (puedeAsignar(perfil) ? abiertas.filter((t) => !esMia(t) && (nivel !== "direccion_medica" || DOMINIO_DIRECCION_MEDICA.includes(t.tipoTrabajo))) : []),
+    [abiertas, esMia, perfil, nivel]
+  );
   // Lo resuelto hoy: todo, para quien reparte; lo propio, para los demás.
-  const resueltas = (datos?.resueltasHoy ?? []).filter((t) => puedeAsignar(perfil) || perfil === "medico" || t.responsable?.documentId === yo);
+  const resueltas = (datos?.resueltasHoy ?? []).filter(
+    (t) => perfil === "coordina" || (perfil === "dirige" && (nivel !== "direccion_medica" || DOMINIO_DIRECCION_MEDICA.includes(t.tipoTrabajo))) || t.responsable?.documentId === yo || (perfil === "medico" && esClinica(t))
+  );
   const [trabajando, setTrabajando] = useState<string | null>(null);
 
   // Personas del equipo con lo suyo (un bloque, no uno por fuente).
