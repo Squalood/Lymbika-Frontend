@@ -106,6 +106,14 @@ export async function guardarAgenda(documentId: string, form: Omit<FormAgenda, "
 
 // ── Triage y rutinas ─────────────────────────────────────────────────────────
 
+/** Quién coordina las citas de especialidad (y su respaldo fuera de horario). */
+export async function guardarCitas(form: { responsable: string; respaldo: string }): Promise<Resultado> {
+  if (!schemaDocumentId.safeParse(form?.responsable).success) return { ok: false, error: "Elige al responsable." };
+  if (form.respaldo && !schemaDocumentId.safeParse(form.respaldo).success) return { ok: false, error: "Respaldo inválido." };
+  const r = await llamar("PUT", "/citas", { responsable: form.responsable, respaldo: form.respaldo || null }, "No se pudo guardar.");
+  return r.ok ? { ok: true } : r;
+}
+
 export async function guardarTriage(form: FormTriage): Promise<Resultado> {
   const v = schemaTriage.safeParse(form);
   if (!v.success) return invalido(v.error);

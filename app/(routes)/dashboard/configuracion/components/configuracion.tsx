@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, ClipboardList, History, PhoneForwarded, Timer, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ClipboardList, History, PhoneForwarded, Stethoscope, Timer, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ConfiguracionOperacion, CorreoRutinas, RutinasCargadas } from "@/types/configuracion";
 import SeccionAgendas from "./seccion-agendas";
@@ -9,15 +9,17 @@ import SeccionEquipo from "./seccion-equipo";
 import SeccionFunciones from "./seccion-funciones";
 import SeccionRutinas from "./seccion-rutinas";
 import SeccionTriage from "./seccion-triage";
+import SeccionCitas from "./seccion-citas";
 import { fechaHoraJuarez } from "./campos";
 
-type Pestana = "equipo" | "funciones" | "agendas" | "triage" | "rutinas" | "bitacora";
+type Pestana = "equipo" | "funciones" | "agendas" | "citas" | "triage" | "rutinas" | "bitacora";
 
 const PESTANAS: Array<{ id: Pestana; etiqueta: string; icono: LucideIcon }> = [
   { id: "equipo", etiqueta: "Equipo", icono: Users },
   // Documento de rutinas individuales; "Rutinas" (abajo) es el correo de las rutinas automáticas.
   { id: "funciones", etiqueta: "Funciones y horarios", icono: ClipboardList },
   { id: "agendas", etiqueta: "Agenda de médicos", icono: CalendarDays },
+  { id: "citas", etiqueta: "Citas de especialidad", icono: Stethoscope },
   { id: "triage", etiqueta: "Triage", icono: PhoneForwarded },
   { id: "rutinas", etiqueta: "Rutinas", icono: Timer },
   { id: "bitacora", etiqueta: "Bitácora", icono: History },
@@ -79,6 +81,7 @@ export default function Configuracion({ datos }: { datos: ConfiguracionOperacion
         {pestana === "equipo" && <SeccionEquipo equipo={datos.equipo} roles={datos.roles} />}
         {pestana === "funciones" && <SeccionFunciones cargado={documentoCargado(datos)} tiposRegistro={datos.tiposRegistro ?? []} equipo={datos.equipo} />}
         {pestana === "agendas" && <SeccionAgendas agendas={datos.agendas} doctores={datos.doctores} />}
+        {pestana === "citas" && <SeccionCitas citas={datos.citas ?? null} equipo={datos.equipo} />}
         {pestana === "triage" && <SeccionTriage triage={datos.triage} equipo={datos.equipo} />}
         {pestana === "rutinas" &&
           (correo ? <SeccionRutinas rutinas={correo} /> : <p className="text-sm text-muted-foreground">No llegó la configuración del correo de las rutinas.</p>)}

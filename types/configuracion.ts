@@ -121,6 +121,8 @@ export type ConfiguracionOperacion = {
   agendas: AgendaMedico[];
   doctores: Array<{ documentId: string; nombre: string }>;
   triage: { responsable: string | null; respaldo: string | null; configurado: boolean };
+  /** Quién coordina las citas de especialidad (opcional: Strapi anterior no lo manda). */
+  citas?: { responsable: string | null; respaldo: string | null; configurado: boolean };
   rutinas: CorreoRutinas;
   bitacora: Array<{ texto: string; fecha: string; autor: string | null }>;
   /** Opcionales: un Strapi anterior no los manda. */
