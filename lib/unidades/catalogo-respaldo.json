@@ -23,8 +23,6 @@
   "destacado": true,
   "orden": 0,
   "sedes": [
-   "cirugia-especializada",
-   "hospital-ema",
    "star-medica",
    "ume"
   ]
@@ -77,11 +75,7 @@
   "destacado": true,
   "orden": 2,
   "sedes": [
-   "cirugia-especializada",
-   "hospital-angeles",
-   "hospital-ema",
-   "star-medica",
-   "ume"
+   "star-medica"
   ]
  },
  {
@@ -106,7 +100,6 @@
   "destacado": true,
   "orden": 3,
   "sedes": [
-   "cirugia-especializada",
    "star-medica",
    "ume"
   ]
@@ -131,7 +124,6 @@
   "destacado": false,
   "orden": 105,
   "sedes": [
-   "cirugia-especializada",
    "star-medica",
    "ume"
   ]
@@ -156,8 +148,6 @@
   "destacado": false,
   "orden": 106,
   "sedes": [
-   "cirugia-especializada",
-   "hospital-ema",
    "star-medica",
    "ume"
   ]
@@ -183,8 +173,6 @@
   "destacado": false,
   "orden": 107,
   "sedes": [
-   "cirugia-especializada",
-   "hospital-ema",
    "star-medica",
    "ume"
   ]
@@ -208,55 +196,8 @@
   "destacado": false,
   "orden": 111,
   "sedes": [
-   "cirugia-especializada",
    "star-medica",
    "ume"
-  ]
- },
- {
-  "clave": "hernia-inguinal-pediatrica",
-  "paciente": "Cirugía de hernia en niños",
-  "medico": "Herniorrafia inguinal pediátrica",
-  "sinonimos": [
-   "hernia",
-   "hernia en niños",
-   "hernia en bebé",
-   "hernia infantil",
-   "hernia inguinal infantil",
-   "bulto en la ingle del niño"
-  ],
-  "especialidad": {
-   "nombre": "Cirugía Pediatrica",
-   "slug": "cirugia-pediatrica"
-  },
-  "grupo": null,
-  "tecnica": null,
-  "destacado": false,
-  "orden": 121,
-  "sedes": [
-   "star-medica"
-  ]
- },
- {
-  "clave": "orquidopexia",
-  "paciente": "Cirugía de testículo no descendido",
-  "medico": "Orquidopexia",
-  "sinonimos": [
-   "testículo no descendido",
-   "criptorquidia",
-   "testículo en la ingle",
-   "orquidopexia"
-  ],
-  "especialidad": {
-   "nombre": "Cirugía Pediatrica",
-   "slug": "cirugia-pediatrica"
-  },
-  "grupo": null,
-  "tecnica": null,
-  "destacado": false,
-  "orden": 122,
-  "sedes": [
-   "star-medica"
   ]
  },
  {
@@ -278,7 +219,6 @@
   "destacado": false,
   "orden": 123,
   "sedes": [
-   "cirugia-especializada",
    "ume"
   ]
  },
@@ -308,36 +248,7 @@
   "destacado": true,
   "orden": 24,
   "sedes": [
-   "hospital-angeles",
-   "hospital-ema",
-   "star-medica",
-   "ume"
-  ]
- },
- {
-  "clave": "descompresion-lumbar",
-  "paciente": "Cirugía para estenosis lumbar",
-  "medico": "Descompresión lumbar",
-  "sinonimos": [
-   "estenosis lumbar",
-   "canal estrecho",
-   "columna lumbar",
-   "cirugía de columna",
-   "laminectomía",
-   "espalda baja",
-   "compresión de nervios"
-  ],
-  "especialidad": {
-   "nombre": "Neurocirugía",
-   "slug": "neurocirugia"
-  },
-  "grupo": null,
-  "tecnica": null,
-  "destacado": false,
-  "orden": 126,
-  "sedes": [
-   "star-medica",
-   "ume"
+   "star-medica"
   ]
  },
  {
@@ -362,7 +273,6 @@
   "destacado": false,
   "orden": 127,
   "sedes": [
-   "hospital-ema",
    "star-medica",
    "ume"
   ]
@@ -387,8 +297,6 @@
   "destacado": false,
   "orden": 132,
   "sedes": [
-   "hospital-angeles",
-   "hospital-ema",
    "star-medica",
    "ume"
   ]
@@ -413,7 +321,6 @@
   "destacado": true,
   "orden": 34,
   "sedes": [
-   "hospital-ema",
    "star-medica",
    "ume"
   ]
@@ -439,101 +346,6 @@
   "sedes": [
    "star-medica",
    "ume"
-  ]
- },
- {
-  "clave": "quiste-de-ovario-laparoscopico",
-  "paciente": "Cirugía de quiste de ovario",
-  "medico": "Quistectomía ovárica laparoscópica",
-  "sinonimos": [
-   "quiste de ovario",
-   "ovario",
-   "quistectomía",
-   "laparoscopia"
-  ],
-  "especialidad": {
-   "nombre": "Gineco - Obstetricia",
-   "slug": "gineco-obstetricia"
-  },
-  "grupo": "quiste-de-ovario",
-  "tecnica": "Laparoscópica",
-  "destacado": false,
-  "orden": 138,
-  "sedes": [
-   "star-medica"
-  ]
- },
- {
-  "clave": "ligadura-de-trompas",
-  "paciente": "Ligadura de trompas",
-  "medico": "Oclusión tubárica bilateral (OTB) laparoscópica",
-  "sinonimos": [
-   "OTB",
-   "salpingoclasia",
-   "ligar trompas",
-   "esterilización",
-   "no tener más hijos",
-   "operación para no tener hijos"
-  ],
-  "especialidad": {
-   "nombre": "Gineco - Obstetricia",
-   "slug": "gineco-obstetricia"
-  },
-  "grupo": null,
-  "tecnica": null,
-  "destacado": false,
-  "orden": 139,
-  "sedes": [
-   "star-medica"
-  ]
- },
- {
-  "clave": "legrado-uterino",
-  "paciente": "Legrado uterino",
-  "medico": "Legrado (dilatación y curetaje)",
-  "sinonimos": [
-   "legrado",
-   "raspado",
-   "D&C",
-   "curetaje",
-   "aborto incompleto"
-  ],
-  "especialidad": {
-   "nombre": "Gineco - Obstetricia",
-   "slug": "gineco-obstetricia"
-  },
-  "grupo": null,
-  "tecnica": null,
-  "destacado": false,
-  "orden": 140,
-  "sedes": [
-   "star-medica"
-  ]
- },
- {
-  "clave": "conizacion-cervical",
-  "paciente": "Conización del cuello del útero",
-  "medico": "Conización cervical",
-  "sinonimos": [
-   "cono",
-   "conización",
-   "cuello del útero",
-   "cérvix",
-   "papanicolaou alterado",
-   "displasia",
-   "NIC",
-   "VPH"
-  ],
-  "especialidad": {
-   "nombre": "Gineco - Obstetricia",
-   "slug": "gineco-obstetricia"
-  },
-  "grupo": null,
-  "tecnica": null,
-  "destacado": false,
-  "orden": 141,
-  "sedes": [
-   "star-medica"
   ]
  },
  {
@@ -579,7 +391,6 @@
   "destacado": true,
   "orden": 45,
   "sedes": [
-   "hospital-angeles",
    "star-medica",
    "ume"
   ]
@@ -651,9 +462,6 @@
   "destacado": false,
   "orden": 148,
   "sedes": [
-   "cirugia-especializada",
-   "hospital-angeles",
-   "hospital-ema",
    "star-medica",
    "ume"
   ]
@@ -681,7 +489,6 @@
   "destacado": false,
   "orden": 149,
   "sedes": [
-   "star-medica",
    "ume"
   ]
  },
@@ -708,8 +515,6 @@
   "destacado": false,
   "orden": 150,
   "sedes": [
-   "cirugia-especializada",
-   "hospital-ema",
    "star-medica",
    "ume"
   ]
@@ -732,8 +537,6 @@
   "destacado": false,
   "orden": 152,
   "sedes": [
-   "cirugia-especializada",
-   "star-medica",
    "ume"
   ]
  },
@@ -756,75 +559,8 @@
   "destacado": false,
   "orden": 154,
   "sedes": [
-   "cirugia-especializada",
-   "hospital-ema",
    "star-medica",
    "ume"
-  ]
- },
- {
-  "clave": "circuncision-convencional",
-  "paciente": "Circuncisión",
-  "medico": "Circuncisión convencional con sedación",
-  "sinonimos": [
-   "circuncisión",
-   "fimosis",
-   "prepucio",
-   "frenillo"
-  ],
-  "especialidad": {
-   "nombre": "Urología",
-   "slug": "urologia"
-  },
-  "grupo": "circuncision",
-  "tecnica": "Convencional con sedación",
-  "destacado": false,
-  "orden": 155,
-  "sedes": [
-   "cirugia-especializada"
-  ]
- },
- {
-  "clave": "cateter-jj-colocacion",
-  "paciente": "Colocación de catéter doble J",
-  "medico": "Colocación de catéter JJ",
-  "sinonimos": [
-   "catéter JJ",
-   "doble J",
-   "stent ureteral",
-   "catéter en el uréter"
-  ],
-  "especialidad": {
-   "nombre": "Urología",
-   "slug": "urologia"
-  },
-  "grupo": null,
-  "tecnica": null,
-  "destacado": false,
-  "orden": 156,
-  "sedes": [
-   "cirugia-especializada"
-  ]
- },
- {
-  "clave": "cateter-jj-retiro",
-  "paciente": "Retiro de catéter doble J",
-  "medico": "Retiro de catéter JJ",
-  "sinonimos": [
-   "catéter JJ",
-   "doble J",
-   "retiro de stent ureteral"
-  ],
-  "especialidad": {
-   "nombre": "Urología",
-   "slug": "urologia"
-  },
-  "grupo": null,
-  "tecnica": null,
-  "destacado": false,
-  "orden": 157,
-  "sedes": [
-   "cirugia-especializada"
   ]
  },
  {
@@ -846,7 +582,6 @@
   "destacado": false,
   "orden": 158,
   "sedes": [
-   "hospital-ema",
    "star-medica"
   ]
  },
@@ -869,7 +604,6 @@
   "destacado": false,
   "orden": 159,
   "sedes": [
-   "cirugia-especializada",
    "star-medica",
    "ume"
   ]
@@ -895,7 +629,6 @@
   "destacado": false,
   "orden": 160,
   "sedes": [
-   "cirugia-especializada",
    "star-medica",
    "ume"
   ]
@@ -919,7 +652,6 @@
   "destacado": false,
   "orden": 161,
   "sedes": [
-   "hospital-ema",
    "star-medica",
    "ume"
   ]
@@ -969,7 +701,6 @@
   "destacado": false,
   "orden": 163,
   "sedes": [
-   "cirugia-especializada",
    "ume"
   ]
  },
@@ -993,7 +724,6 @@
   "destacado": false,
   "orden": 164,
   "sedes": [
-   "cirugia-especializada",
    "ume"
   ]
  },
@@ -1017,7 +747,6 @@
   "destacado": false,
   "orden": 165,
   "sedes": [
-   "cirugia-especializada",
    "star-medica",
    "ume"
   ]
@@ -1042,8 +771,6 @@
   "destacado": false,
   "orden": 167,
   "sedes": [
-   "cirugia-especializada",
-   "hospital-ema",
    "star-medica"
   ]
  },
@@ -1069,7 +796,6 @@
   "destacado": false,
   "orden": 168,
   "sedes": [
-   "cirugia-especializada",
    "star-medica",
    "ume"
   ]
@@ -1116,8 +842,6 @@
   "destacado": false,
   "orden": 173,
   "sedes": [
-   "cirugia-especializada",
-   "hospital-ema",
    "star-medica"
   ]
  },
@@ -1236,9 +960,6 @@
   "destacado": false,
   "orden": 180,
   "sedes": [
-   "cirugia-especializada",
-   "hospital-del-sol",
-   "hospital-ema",
    "star-medica"
   ]
  },
@@ -1263,8 +984,6 @@
   "destacado": false,
   "orden": 182,
   "sedes": [
-   "cirugia-especializada",
-   "hospital-ema",
    "star-medica",
    "ume"
   ]
@@ -1287,8 +1006,6 @@
   "destacado": false,
   "orden": 183,
   "sedes": [
-   "cirugia-especializada",
-   "hospital-ema",
    "star-medica",
    "ume"
   ]
@@ -1313,8 +1030,6 @@
   "destacado": false,
   "orden": 189,
   "sedes": [
-   "hospital-del-sol",
-   "hospital-ema",
    "star-medica"
   ]
  },
@@ -1336,8 +1051,6 @@
   "destacado": false,
   "orden": 195,
   "sedes": [
-   "hospital-angeles",
-   "hospital-del-sol",
    "star-medica",
    "ume"
   ]
@@ -1361,8 +1074,6 @@
   "destacado": false,
   "orden": 196,
   "sedes": [
-   "hospital-angeles",
-   "hospital-del-sol",
    "star-medica",
    "ume"
   ]
