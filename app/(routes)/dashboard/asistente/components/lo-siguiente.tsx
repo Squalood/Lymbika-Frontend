@@ -1,0 +1,142 @@
+"use client";
+
+import Link from "next/link";
+import { AlarmClock, ArrowRight, CheckCircle2, ChevronDown, ClipboardList, PenLine, Siren, Sparkles, Sun, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { fechaCorta } from "@/lib/case/operations";
+import type { PanelHoy as Panel } from "@/types/agente";
+import { hrefCaso } from "./texto-seguro";
+import { PEDIDOS } from "./mi-jornada";
+
+/**
+ * "Una cosa a la vez": al abrir el asistente se ve solo lo siguiente que toca,
+ * con dos botones (Ayúdame / Ya quedó). Todo lo demás del panel queda detrás
+ * de "Ver todo" para que nadie se paralice frente a listas largas. Sale de los
+ * datos de GET /operacion/hoy, sin IA.
+ */
+
+type Tipo = "escalado" | "vencida" | "hoy" | "bloque" | "rutina" | "nada";
+
+export type Siguiente = {
+  titulo: string;
+  porque: string;
+  folio: string | null;
+  casoDocumentId: string | null;
+  urgente: boolean;
+  tipo: Tipo;
+};
+
+/** Color e ícono por tipo: que se entienda de un vistazo qué tan urgente es. Clases completas para Tailwind. */
+const ESTILO: Record<Tipo, { icono: LucideIcon; etiqueta: string; fondo: string; circulo: string; chip: string; boton: string }> = {
+  escalado: { icono: Siren, etiqueta: "Urgente", fondo: "from-rose-50 via-white to-orange-50 ring-rose-200", circulo: "from-rose-500 to-red-600", chip: "bg-rose-100 text-rose-800", boton: "from-rose-600 to-red-600" },
+  vencida: { icono: AlarmClock, etiqueta: "Atrasado", fondo: "from-amber-50 via-white to-orange-50 ring-amber-200", circulo: "from-amber-400 to-orange-500", chip: "bg-amber-100 text-amber-900", boton: "from-amber-500 to-orange-600" },
+  hoy: { icono: ClipboardList, etiqueta: "Para hoy", fondo: "from-blue-50 via-white to-indigo-50 ring-blue-200", circulo: "from-sky-500 to-blue-600", chip: "bg-blue-100 text-blue-800", boton: "from-blue-600 to-indigo-600" },
+  bloque: { icono: Sun, etiqueta: "Tu bloque", fondo: "from-violet-50 via-white to-fuchsia-50 ring-violet-200", circulo: "from-violet-500 to-fuchsia-500", chip: "bg-violet-100 text-violet-800", boton: "from-violet-600 to-fuchsia-600" },
+  rutina: { icono: PenLine, etiqueta: "Tu rutina", fondo: "from-teal-50 via-white to-emerald-50 ring-teal-200", circulo: "from-teal-500 to-emerald-500", chip: "bg-teal-100 text-teal-800", boton: "from-teal-600 to-emerald-600" },
+  nada: { icono: Sparkles, etiqueta: "Al día", fondo: "from-emerald-50 via-white to-sky-50 ring-emerald-200", circulo: "from-emerald-500 to-sky-500", chip: "bg-emerald-100 text-emerald-800", boton: "from-blue-600 to-indigo-600" },
+};
+
+/** Lo siguiente que toca, por prioridad: escalados, vencidas, para hoy, su bloque, lo que pide su rutina. */
+export function loSiguiente(p: Panel): Siguiente | null {
+  const deTarea = (t: Panel["vencidas"][number], porque: string, tipo: Tipo, urgente = false): Siguiente => ({
+    titulo: t.titulo,
+    porque,
+    folio: t.caso?.caseNumber ?? null,
+    casoDocumentId: t.caso?.documentId ?? null,
+    urgente,
+    tipo,
+  });
+  const escalado = p.escalados?.[0];
+  if (escalado) return deTarea(escalado, "Escalado: necesita a una persona ya.", "escalado", true);
+  const vencida = p.vencidas[0];
+  if (vencida) return deTarea(vencida, vencida.vencimiento ? `Venció el ${fechaCorta(vencida.vencimiento)}.` : "Está vencida.", "vencida", true);
+  const hoy = p.hoy.find((t) => t.aceptacion !== "pendiente_aceptacion" && t.estado !== "bloqueada");
+  if (hoy) return deTarea(hoy, "Es para hoy.", "hoy");
+  if (p.rutina?.ahora) return { titulo: p.rutina.ahora.que, porque: `Tu bloque de ${p.rutina.ahora.hora}.`, folio: null, casoDocumentId: null, urgente: false, tipo: "bloque" };
+  const captura = p.captura?.[0];
+  if (captura) return { titulo: captura.titulo, porque: "Lo pide tu rutina hoy.", folio: null, casoDocumentId: null, urgente: false, tipo: "rutina" };
+  return null;
+}
+
+/** Cuántas cosas hay detrás de "Ver todo". */
+export const pendientesDelPanel = (p: Panel) =>
+  (p.escalados?.length ?? 0) + p.vencidas.length + p.hoy.length + (p.bloqueadas?.length ?? 0) + p.porAceptar.length;
+
+type Props = {
+  panel: Panel;
+  verTodo: boolean;
+  onVerTodo: () => void;
+  onPedir: (texto: string) => void;
+};
+
+export default function LoSiguiente({ panel, verTodo, onVerTodo, onPedir }: Props) {
+  const s = loSiguiente(panel);
+  const ref = s ? `${s.titulo}${s.folio && !s.titulo.includes(s.folio) ? ` (${s.folio})` : ""}` : "";
+  const total = pendientesDelPanel(panel);
+  const e = ESTILO[s?.tipo ?? "nada"];
+  const Icono = e.icono;
+
+  return (
+    <div className={cn("relative overflow-hidden rounded-3xl bg-gradient-to-br p-4 shadow-sm ring-1 sm:p-5", e.fondo)}>
+      <div className="flex items-start gap-3 sm:gap-4">
+        <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-md sm:h-14 sm:w-14", e.circulo)} aria-hidden>
+          <Icono className="h-6 w-6 sm:h-7 sm:w-7" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">Lo siguiente</span>
+            <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold", e.chip)}>{e.etiqueta}</span>
+          </div>
+          {s ? (
+            <>
+              <p className="mt-1 text-lg font-bold leading-snug text-slate-900 sm:text-xl">
+                {s.folio && s.casoDocumentId && !s.titulo.includes(s.folio) && (
+                  <Link href={hrefCaso(s.folio, s.casoDocumentId)} className="mr-1 text-primary underline-offset-2 hover:underline">
+                    {s.folio}
+                  </Link>
+                )}
+                {s.titulo}
+              </p>
+              <p className="mt-0.5 text-sm text-slate-600">{s.porque}</p>
+            </>
+          ) : (
+            <>
+              <p className="mt-1 text-lg font-bold text-slate-900 sm:text-xl">Nada urgente por ahora 🎉</p>
+              <p className="mt-0.5 text-sm text-slate-600">Pregúntame qué sigue y te lo preparo.</p>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onPedir(s ? `Ayúdame con esto: ${ref}. Prepárame lo necesario para que solo apruebe o envíe.` : PEDIDOS.queHago)}
+          className={cn("inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:brightness-110 active:scale-[0.98]", e.boton)}
+        >
+          <Sparkles className="h-4 w-4" aria-hidden />
+          {s ? "Ayúdame" : "¿Qué hago ahora?"}
+        </button>
+        {s && (
+          <button
+            type="button"
+            onClick={() => onPedir(`Ya quedó: ${ref}. Regístralo y dime qué sigue.`)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-sm ring-1 ring-slate-200 transition hover:bg-emerald-50 hover:ring-emerald-300 active:scale-[0.98]"
+          >
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden />
+            Ya quedó
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onVerTodo}
+          aria-expanded={verTodo}
+          className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-white"
+        >
+          {verTodo ? "Ocultar" : "Ver todo"}
+          {!verTodo && total > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-slate-800 px-1.5 text-[11px] font-bold text-white">{total}</span>}
+          {verTodo ? <ChevronDown className="h-4 w-4 rotate-180" aria-hidden /> : <ArrowRight className="h-4 w-4" aria-hidden />}
+        </button>
+      </div>
+    </div>
+  );
+}
