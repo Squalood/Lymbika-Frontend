@@ -7,7 +7,7 @@ import IsotipoLymbika from "./isotipo-lymbika";
 import { cn } from "@/lib/utils";
 import { fechaCorta } from "@/lib/case/operations";
 import type { PanelHoy as Panel } from "@/types/agente";
-import { hrefCaso } from "./texto-seguro";
+import { conPaciente, hrefCaso } from "./texto-seguro";
 import { PEDIDOS } from "./mi-jornada";
 
 /**
@@ -43,7 +43,7 @@ const ESTILO: Record<Tipo, { icono: ComponentType<{ className?: string }>; etiqu
 /** Lo siguiente que toca, por prioridad: escalados, vencidas, para hoy, su bloque, lo que pide su rutina. */
 export function loSiguiente(p: Panel): Siguiente | null {
   const deTarea = (t: Panel["vencidas"][number], porque: string, tipo: Tipo, urgente = false): Siguiente => ({
-    titulo: t.titulo,
+    titulo: conPaciente(t.titulo, t.caso?.caseNumber, t.caso?.paciente),
     porque,
     folio: t.caso?.caseNumber ?? null,
     casoDocumentId: t.caso?.documentId ?? null,

@@ -308,3 +308,14 @@ export default function TextoSeguro({ texto }: { texto: string }) {
   cerrarTodo();
   return <div className="space-y-2.5">{bloques}</div>;
 }
+
+/**
+ * Título de una tarea con el nombre corto del paciente en lugar del folio:
+ * "Asignar responsable a LYM-2026-000141" → "Asignar responsable a María G.".
+ * Los títulos guardados llevan folio (los correos van solo con folio); el nombre
+ * se pone al mostrarlos en la plataforma. Sin nombre, el título queda igual.
+ */
+export function conPaciente(titulo: string, folio?: string | null, paciente?: string | null) {
+  if (!paciente || !folio || !titulo.includes(folio)) return titulo;
+  return titulo.replace(`(${folio})`, `(${paciente})`).replace(folio, paciente);
+}
