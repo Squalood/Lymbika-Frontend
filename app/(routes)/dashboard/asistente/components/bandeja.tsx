@@ -147,6 +147,8 @@ function SelectorPersona({
   modo,
   excluir,
   variante = "principal",
+  titulo,
+  explicacion,
   onElegir,
 }: {
   equipo: MiembroBandeja[];
@@ -154,6 +156,8 @@ function SelectorPersona({
   modo: Modo;
   excluir?: string | null;
   variante?: "principal" | "secundaria";
+  titulo?: string;
+  explicacion?: string;
   onElegir: (m: MiembroBandeja) => void;
 }) {
   const [abierto, setAbierto] = useState(false);
@@ -173,9 +177,9 @@ function SelectorPersona({
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0">
         <div className="border-b px-4 py-3">
-          <p className="text-[15px] font-semibold text-slate-900">{modo === "caso" ? "¿Quién coordina todo el caso?" : "¿Quién da seguimiento a esta tarea?"}</p>
+          <p className="text-[15px] font-semibold text-slate-900">{titulo ?? (modo === "caso" ? "¿Quién coordina todo el caso?" : "¿Quién da seguimiento a esta tarea?")}</p>
           <p className="mt-0.5 text-xs text-slate-500">
-            {modo === "caso" ? "Queda como responsable del caso, igual que en Operación." : "Solo esta tarea. La persona la acepta en su panel."}
+            {explicacion ?? (modo === "caso" ? "Queda como responsable del caso, igual que en Operación." : "Solo esta tarea. La persona la acepta en su panel.")}
           </p>
         </div>
         {equipo.length > 7 && (
@@ -234,7 +238,9 @@ function Fila({
   onAbrir,
   onAsignar,
   onDeshacer,
+  seleccion,
 }: {
+  seleccion?: { marcada: boolean; onCambiar: () => void } | null;
   t: PendienteBandeja;
   hoy: string;
   yo: string | null;
@@ -258,6 +264,20 @@ function Fila({
         aria-hidden
         className={cn("absolute bottom-4 left-0 top-4 w-1 rounded-r-full", tono === "bloqueo" ? "bg-red-500" : tono === "atencion" ? "bg-amber-400" : "bg-slate-200")}
       />
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+      {seleccion !== undefined && (
+        <span className="flex h-6 w-5 shrink-0 items-center">
+          {seleccion && (
+            <input
+              type="checkbox"
+              checked={seleccion.marcada}
+              onChange={seleccion.onCambiar}
+              aria-label={`Seleccionar ${q.nombre}`}
+              className="h-[18px] w-[18px] cursor-pointer rounded accent-blue-700"
+            />
+          )}
+        </span>
+      )}
       <div className="min-w-0 flex-1">
         <p className="text-[17px] leading-snug">
           {t.caso ? (
@@ -306,6 +326,7 @@ function Fila({
             </span>
           )}
         </div>
+      </div>
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-2 lg:max-w-[22rem] lg:justify-end">
@@ -519,6 +540,9 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
   const [busqueda, setBusqueda] = useState("");
   const [abierta, setAbierta] = useState<string | null>(null);
   const [estados, setEstados] = useState<Record<string, EstadoFila>>({});
+  // Selección para asignar varios pendientes a una persona de una vez.
+  const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
+  const [asignandoGrupo, setAsignandoGrupo] = useState(false);
   const [, startTransition] = useTransition();
 
   const yo = panel?.yo ?? null;
@@ -533,7 +557,10 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
   }, []);
 
   // Lo que se resolvió aquí se queda visible (con su resultado) hasta cambiar de vista.
-  useEffect(() => setEstados((e) => Object.fromEntries(Object.entries(e).filter(([, s]) => s.tipo !== "ok"))), [filtro, persona]);
+  useEffect(() => {
+    setEstados((e) => Object.fromEntries(Object.entries(e).filter(([, s]) => s.tipo !== "ok")));
+    setSeleccion(new Set());
+  }, [filtro, persona]);
 
   const abiertas = useMemo(() => datos?.abiertas ?? [], [datos]);
   const esMia = useCallback((t: PendienteBandeja) => !t.responsable || t.responsable.documentId === yo || esAsignarCaso(t), [yo]);
@@ -583,7 +610,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
     return peso(a) - peso(b) || (a.vencimiento ?? "9").localeCompare(b.vencimiento ?? "9");
   });
 
-  async function asignar(t: PendienteBandeja, m: MiembroBandeja, modo: Modo) {
+  async function asignar(t: PendienteBandeja, m: MiembroBandeja, modo: Modo): Promise<boolean> {
     setEstados((e) => ({ ...e, [t.documentId]: { tipo: "guardando", nombre: m.nombre, modo } }));
     const r = await asignarPendiente({ tarea: t.documentId, persona: m.documentId, nombre: m.nombre, modo, caso: t.caso?.documentId ?? null }).catch(() => ({
       ok: false as const,
@@ -591,7 +618,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
     }));
     if (!r.ok) {
       setEstados((e) => ({ ...e, [t.documentId]: { tipo: "error", nombre: m.nombre, modo, persona: m.documentId, error: r.error } }));
-      return;
+      return false;
     }
     setEstados((e) => ({ ...e, [t.documentId]: { tipo: "ok", nombre: m.nombre, modo, aviso: r.aviso, previa: t } }));
     // Refleja lo guardado sin recargar todo: la fila se queda con su resultado.
@@ -604,6 +631,28 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
       }
       return { ...d, abiertas: d.abiertas.map((x) => (x.documentId === t.documentId ? { ...x, responsable: miembro, aceptacion: "pendiente_aceptacion" } : x)) };
     });
+    return true;
+  }
+
+  /**
+   * Varios pendientes a una persona. Cada fila guarda lo que le corresponde:
+   * "Asignar responsable…" deja a la persona a cargo del caso; lo demás pasa
+   * como traspaso de esa tarea. De 3 en 3 para no saturar Strapi; cada fila
+   * muestra su resultado (y su "Reintentar" o "Deshacer").
+   */
+  async function asignarSeleccion(m: MiembroBandeja) {
+    const elegidas = abiertas.filter((t) => seleccion.has(t.documentId) && t.responsable?.documentId !== m.documentId);
+    setAsignandoGrupo(true);
+    let bien = 0;
+    for (let i = 0; i < elegidas.length; i += 3) {
+      const r = await Promise.all(elegidas.slice(i, i + 3).map((t) => asignar(t, m, esAsignarCaso(t) ? "caso" : "tarea")));
+      bien += r.filter(Boolean).length;
+    }
+    setAsignandoGrupo(false);
+    setSeleccion(new Set());
+    const fallaron = elegidas.length - bien;
+    if (fallaron) toast.error(`${bien} de ${elegidas.length} quedaron con ${primerNombre(m.nombre)}. ${fallaron} no se guardaron: usa "Reintentar" en la fila.`);
+    else toast.success(`${bien} ${bien === 1 ? "pendiente quedó" : "pendientes quedaron"} con ${primerNombre(m.nombre)}.`);
   }
 
   /** Vuelve a como estaba antes de asignar (responsable de la tarea y del caso). */
@@ -824,9 +873,71 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
               <p className="px-6 py-10 text-center text-[15px] text-slate-500">Todavía no hay nada resuelto hoy.</p>
             )
           ) : ordenadas.length ? (
+            <>
+            {(() => {
+              const disponibles = ordenadas.filter((t) => !estados[t.documentId] || estados[t.documentId].tipo === "error");
+              const marcadas = disponibles.filter((t) => seleccion.has(t.documentId));
+              const todas = disponibles.length > 0 && marcadas.length === disponibles.length;
+              const casos = marcadas.filter(esAsignarCaso).length;
+              const tareas = marcadas.length - casos;
+              return (
+                <div className={cn("sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-2.5 sm:px-6", marcadas.length ? "bg-blue-50/95 backdrop-blur" : "bg-white")}>
+                  <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-slate-600">
+                    <input
+                      type="checkbox"
+                      checked={todas}
+                      ref={(el) => {
+                        if (el) el.indeterminate = marcadas.length > 0 && !todas;
+                      }}
+                      onChange={() => setSeleccion(todas ? new Set() : new Set(disponibles.map((t) => t.documentId)))}
+                      className="h-[18px] w-[18px] cursor-pointer rounded accent-blue-700"
+                    />
+                    {marcadas.length ? <span className="text-blue-900"><b>{marcadas.length}</b> {marcadas.length === 1 ? "seleccionado" : "seleccionados"}</span> : "Seleccionar todo"}
+                  </label>
+                  {marcadas.length > 0 && (
+                    <div className="ml-auto flex items-center gap-2">
+                      <Button type="button" variant="ghost" className="h-10 rounded-full text-slate-600" onClick={() => setSeleccion(new Set())}>
+                        Cancelar
+                      </Button>
+                      {asignandoGrupo ? (
+                        <span className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-[15px] font-medium text-blue-800 ring-1 ring-blue-200">
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Asignando…
+                        </span>
+                      ) : (
+                        <SelectorPersona
+                          equipo={equipo}
+                          verbo={`Asignar ${marcadas.length} a…`}
+                          modo="tarea"
+                          titulo={`¿A quién le pasas ${marcadas.length === 1 ? "este pendiente" : `estos ${marcadas.length}`}?`}
+                          explicacion={[
+                            casos ? `${casos === 1 ? "1 caso queda" : `${casos} casos quedan`} a su cargo (responsable del caso).` : "",
+                            tareas ? `${tareas === 1 ? "1 tarea pasa" : `${tareas} tareas pasan`} como traspaso que acepta en su panel.` : "",
+                          ].filter(Boolean).join(" ")}
+                          onElegir={(m) => void asignarSeleccion(m)}
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
             <ul className="divide-y divide-slate-100">
               {ordenadas.map((t) => (
                 <Fila
+                  seleccion={
+                    !estados[t.documentId] || estados[t.documentId].tipo === "error"
+                      ? {
+                          marcada: seleccion.has(t.documentId),
+                          onCambiar: () =>
+                            setSeleccion((x) => {
+                              const n = new Set(x);
+                              if (n.has(t.documentId)) n.delete(t.documentId);
+                              else n.add(t.documentId);
+                              return n;
+                            }),
+                        }
+                      : null
+                  }
                   key={t.documentId}
                   t={t}
                   hoy={hoy}
@@ -839,6 +950,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
                 />
               ))}
             </ul>
+            </>
           ) : (
             <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
               <span className="grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-600">
