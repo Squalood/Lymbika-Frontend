@@ -86,6 +86,8 @@ export type Accion = {
   importar?: true;
   /** Abre "Atender mensaje de WhatsApp" (triage). */
   atender?: true;
+  /** Abre "Foto al paciente". */
+  foto?: true;
 };
 
 function semanaActual(hoy: string) {

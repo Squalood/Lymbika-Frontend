@@ -2,6 +2,8 @@
 
 import {
   AlarmClock,
+  ArrowRightLeft,
+  Camera,
   CalendarCheck,
   ClipboardCheck,
   FlaskConical,
@@ -30,7 +32,7 @@ import type { Accion } from "./acciones-rapidas";
  * al asistente (mensaje) o deja lista la frase para completar (plantilla).
  */
 
-type Herramienta = { etiqueta: string; icono: LucideIcon } & Pick<Accion, "mensaje" | "plantilla" | "atender">;
+type Herramienta = { etiqueta: string; icono: LucideIcon } & Pick<Accion, "mensaje" | "plantilla" | "atender" | "foto">;
 
 const MEDICO: Herramienta[] = [
   { etiqueta: "Mis pacientes hoy", icono: HeartPulse, mensaje: "¿Qué pacientes míos tienen algo hoy o mañana: consultas, estudios o cirugías?" },
@@ -48,14 +50,17 @@ const DIRECCION: Herramienta[] = [
 
 const POR_AREA: Record<string, Herramienta[]> = {
   agenda: [
+    { etiqueta: "Foto al paciente", icono: Camera, foto: true },
     { etiqueta: "Confirmar citas de mañana", icono: CalendarCheck, mensaje: "Prepárame los mensajes de WhatsApp para confirmar las citas de mañana." },
     { etiqueta: "Atender un mensaje", icono: MessageCircle, atender: true },
+    { etiqueta: "Entrega de turno", icono: ArrowRightLeft, mensaje: "Arma mi entrega de turno para quien sigue: lo que dejo abierto, contactos esperando respuesta y citas de mañana. Déjale la tarea con el resumen y dame el texto para mandárselo." },
     { etiqueta: "Recuperar contactos", icono: Undo2, mensaje: "¿Qué contactos no confirmaron o dejaron de contestar y conviene recuperar hoy? Prepárame los mensajes." },
   ],
   seguimiento: [
     { etiqueta: "Seguimiento de pacientes", icono: HeartPulse, mensaje: "¿A qué pacientes les toca seguimiento hoy? Prepárame los mensajes." },
     { etiqueta: "Mensaje a un médico", icono: Stethoscope, plantilla: "Mensaje para el Dr. : " },
     { etiqueta: "Médicos prospecto", icono: Megaphone, mensaje: "¿Qué médicos prospecto toca contactar esta semana y con qué material?" },
+    { etiqueta: "Entrega de turno", icono: ArrowRightLeft, mensaje: "Arma mi entrega de turno para quien sigue: lo que dejo abierto, contactos esperando respuesta y citas de mañana. Déjale la tarea con el resumen y dame el texto para mandárselo." },
   ],
   cotizaciones: [
     { etiqueta: "Pedir cotización", icono: HandCoins, plantilla: "Pide la cotización al hospital … para (paciente) " },
@@ -71,6 +76,7 @@ const POR_AREA: Record<string, Herramienta[]> = {
 };
 
 const COMUNES: Herramienta[] = [
+  { etiqueta: "Foto al paciente", icono: Camera, foto: true },
   { etiqueta: "Llena casos sin siguiente paso", icono: ClipboardCheck, mensaje: "Prepárame el siguiente paso de los casos que no lo tienen (o sin responsable): propón próxima acción, responsable y fecha de 5 en 5 para que solo apruebe." },
   { etiqueta: "Cuéntame qué hiciste", icono: PenLine, plantilla: "Así quedó: " },
 ];
@@ -95,7 +101,7 @@ const COLORES = [
   { fondo: "from-emerald-50 to-teal-100/60 ring-emerald-200 hover:ring-emerald-400", icono: "from-emerald-500 to-teal-500" },
 ];
 
-export default function Herramientas({ panel, onHerramienta }: { panel: Panel; onHerramienta: (h: Pick<Accion, "mensaje" | "plantilla" | "atender">) => void }) {
+export default function Herramientas({ panel, onHerramienta }: { panel: Panel; onHerramienta: (h: Pick<Accion, "mensaje" | "plantilla" | "atender" | "foto">) => void }) {
   const lista = herramientasDe(panel);
   if (!lista.length) return null;
   return (
@@ -109,7 +115,7 @@ export default function Herramientas({ panel, onHerramienta }: { panel: Panel; o
             <button
               key={h.etiqueta}
               type="button"
-              onClick={() => onHerramienta({ mensaje: h.mensaje, plantilla: h.plantilla, atender: h.atender })}
+              onClick={() => onHerramienta({ mensaje: h.mensaje, plantilla: h.plantilla, atender: h.atender, foto: h.foto })}
               className={cn("flex items-center gap-2.5 rounded-2xl bg-gradient-to-br p-3 text-left shadow-sm ring-1 transition active:scale-[0.98]", c.fondo)}
             >
               <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow", c.icono)} aria-hidden>

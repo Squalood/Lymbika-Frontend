@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { CheckCheck, ClipboardPaste, Info, Loader2, Mic, MicOff, RotateCcw, SendHorizontal } from "lucide-react";
+import { Camera, CheckCheck, ClipboardPaste, Info, Loader2, Mic, MicOff, RotateCcw, SendHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { aplicarPropuesta, enviarMensaje, importarChatWhatsApp, enviarMensajeAsincrono, resultadoMensaje } from "@/app/data/actions/agente-actions";
 import type { AccionCaptura, CodigoErrorAgente, Entrante, RespuestaChat, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar, TarjetaAgente } from "@/types/agente";
 import BurbujaMensaje, { type Autor } from "./burbuja-mensaje";
+import SubirFoto from "./subir-foto";
 import ImportarChat from "./importar-chat";
 import AtenderMensaje from "./atender-mensaje";
 import TarjetaWhatsapp from "./tarjeta-whatsapp";
@@ -142,6 +143,7 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
   const [texto, setTexto] = useState("");
   const [importando, setImportando] = useState(false);
   const [atendiendo, setAtendiendo] = useState(false);
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
   const [etapa, setEtapa] = useState<string | null>(null);
   const [pensando, startTransition] = useTransition();
   const [aprobandoTodas, setAprobandoTodas] = useState(false);
@@ -392,7 +394,13 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
     contextoPendiente.current = [];
   }
 
-  function accion(a: Pick<Accion, "importar" | "atender" | "plantilla" | "mensaje">) {
+  function accion(a: Pick<Accion, "importar" | "atender" | "plantilla" | "mensaje" | "foto">) {
+    if (a.foto) {
+      setImportando(false);
+      setAtendiendo(false);
+      setSubiendoFoto(true);
+      return mostrarHerramienta();
+    }
     if (a.importar) {
       setAtendiendo(false);
       setImportando(true);
@@ -561,6 +569,11 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
               <ImportarChat ocupado={pensando} onImportar={importar} onCerrar={() => setImportando(false)} />
             </div>
           )}
+          {subiendoFoto && (
+            <div id="herramienta-asistente" className="scroll-mt-24 px-3 pb-3 sm:px-4">
+              <SubirFoto onCerrar={() => setSubiendoFoto(false)} onListo={(m) => agregar("sistema", m)} />
+            </div>
+          )}
           {atendiendo && (
             <div id="herramienta-asistente" className="scroll-mt-24 px-3 pb-3 sm:px-4">
               <AtenderMensaje ocupado={pensando} onAtender={atender} onCerrar={() => setAtendiendo(false)} />
@@ -628,6 +641,17 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
                   </TooltipContent>
                 </Tooltip>
               )}
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-12 w-12 shrink-0"
+                onClick={() => accion({ foto: true })}
+                disabled={pensando}
+                aria-label="Foto al paciente"
+              >
+                <Camera className="h-5 w-5" aria-hidden />
+              </Button>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button

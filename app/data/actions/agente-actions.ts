@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { interpretarRespuesta, llamarAgente, type RespuestaAgente } from "@/app/data/services/agente-service";
 import { mutateData } from "@/app/data/services/mutate-data";
 import { cargarPanelHoy } from "@/app/data/services/operacion-service";
-import { estadoContactoDe } from "@/app/data/services/case-admin-service";
+import { estadoContactoDe, obtenerCaso } from "@/app/data/services/case-admin-service";
+import { getAuthToken } from "@/app/data/services/get-token";
 import type {
   Cambio,
   Entrante,
@@ -93,6 +94,15 @@ const schemaTarjeta = z.discriminatedUnion("tipo", [
     folio: z.string().max(40).nullable(),
     casoDocumentId: z.string().max(64).nullable(),
     automatico: z.boolean(),
+  }),
+  z.object({
+    tipo: z.literal("aviso_tarea"),
+    id: z.string().max(60),
+    para: z.string().max(120),
+    enlace: schemaEnlaceWhatsapp,
+    texto: z.string().max(1000),
+    folio: z.string().max(40).nullable(),
+    casoDocumentId: z.string().max(64).nullable(),
   }),
 ]);
 
@@ -430,3 +440,57 @@ export async function actualizarEstadoTarea(
     return { ok: false, error: "No se pudo actualizar la tarea. Intenta de nuevo." };
   }
 }
+
+// ── Foto al paciente ────────────────────────────────────────────────────────
+// Buscar al paciente por nombre o folio (Strapi aplica el alcance de quien
+// busca: un médico solo encuentra a los suyos) y el destino de subida de su
+// caso (la ruta de documentos del caso, la misma que usa Operación).
+
+export type PacienteParaFoto = { documentId: string; folio: string; nombre: string };
+
+/** "María Guadalupe Pérez López" → "María P." (lo justo para reconocerla). */
+function nombreCorto(n: unknown) {
+  const p = String(n ?? "").trim().split(/\s+/).filter(Boolean);
+  if (!p.length) return "Paciente";
+  return p.length > 2 ? `${p[0]} ${p[p.length - 2][0]}.` : p.length === 2 ? `${p[0]} ${p[1][0]}.` : p[0];
+}
+
+export async function buscarPacientes(texto: string): Promise<PacienteParaFoto[]> {
+  try {
+    const t = String(texto ?? "").trim().slice(0, 60);
+    if (t.length < 2) return [];
+    const token = await getAuthToken();
+    if (!token) return [];
+    const q = new URLSearchParams({
+      "filters[$or][0][fullName][$containsi]": t,
+      "filters[$or][1][caseNumber][$containsi]": t,
+      "fields[0]": "caseNumber",
+      "fields[1]": "fullName",
+      "pagination[pageSize]": "6",
+      "sort[0]": "updatedAt:desc",
+    });
+    const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/cases?${q}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+    if (!res.ok) return [];
+    const json = await res.json();
+    return ((json?.data ?? []) as Array<{ documentId: string; caseNumber: string; fullName: string }>).map((c) => ({
+      documentId: c.documentId,
+      folio: c.caseNumber,
+      nombre: nombreCorto(c.fullName),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function destinoFoto(documentId: string): Promise<{ ok: true; url: string; folio: string } | { ok: false; error: string }> {
+  try {
+    const caso = await obtenerCaso(documentId);
+    if (!caso) return { ok: false, error: "No encontré el caso." };
+    const token = (caso as { patientLink?: string | null }).patientLink?.split("/case/")[1] ?? null;
+    if (!token) return { ok: false, error: "Este caso no tiene enlace de Mi caso; súbela desde Operación." };
+    return { ok: true, url: `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/cases/by-token/${encodeURIComponent(token)}/documents`, folio: caso.caseNumber ?? "" };
+  } catch {
+    return { ok: false, error: "No se pudo preparar la subida. Intenta de nuevo." };
+  }
+}
+
