@@ -12,7 +12,7 @@ import { aceptarTarea, actualizarEstadoTarea, recargarPanelHoy, responderSeguimi
 import type { AccionCaptura, EntregaHoy, PanelHoy as Panel, TareaHoy } from "@/types/agente";
 import { fechaCorta } from "@/lib/case/operations";
 import Historias, { type Historia } from "./historias";
-import { enLinea, hrefCaso } from "./texto-seguro";
+import { conPaciente, enLinea, hrefCaso } from "./texto-seguro";
 import CapturaHoy, { BotonCaptura } from "./captura-hoy";
 import { IndicadorDelDia, ListaRosa } from "./panel-equipo";
 import MiJornada from "./mi-jornada";
@@ -145,14 +145,17 @@ function Tarea({ t, hoy, onAceptar, aceptando, onCambiada, onAccion }: PropsTare
             role="img"
           />
           <div className="min-w-0">
+            {/* Quién es primero (nombre corto); el folio queda chico, como enlace al caso. */}
             {t.caso && !t.titulo.includes(t.caso.caseNumber) && (
-              <Link href={hrefCaso(t.caso.caseNumber, t.caso.documentId)} className="mr-1 font-semibold text-primary underline-offset-2 hover:underline">
+              <span className="mr-1 font-semibold text-slate-900">{t.caso.paciente ? `${t.caso.paciente} ·` : null}</span>
+            )}
+            {t.confidencial && <Lock className="mr-1 inline h-3.5 w-3.5 text-slate-700" aria-label="Confidencial" />}
+            <span>{enLinea(conPaciente(t.titulo, t.caso?.caseNumber, t.caso?.paciente), t.documentId)}</span>
+            {t.caso && (t.caso.paciente || !t.titulo.includes(t.caso.caseNumber)) && (
+              <Link href={hrefCaso(t.caso.caseNumber, t.caso.documentId)} className="ml-1.5 whitespace-nowrap font-mono text-[11px] text-slate-400 underline-offset-2 hover:text-primary hover:underline">
                 {t.caso.caseNumber}
               </Link>
             )}
-            {t.confidencial && <Lock className="mr-1 inline h-3.5 w-3.5 text-slate-700" aria-label="Confidencial" />}
-            {/* Si el título ya trae el folio, ahí mismo se vuelve enlace (sin repetirlo). */}
-            <span>{enLinea(t.titulo, t.documentId)}</span>
             <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs">
               <span className={cn("whitespace-nowrap", vencida ? "font-medium text-red-700" : "text-muted-foreground")}>
                 {t.vencimiento ? (vencida ? `venció ${fechaCorta(t.vencimiento)}` : "hoy") : "sin fecha"}
@@ -464,8 +467,8 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
         cuerpo: (
           <>
             <p className="font-semibold text-white">
-              {t.caso && !t.titulo.includes(t.caso.caseNumber) && `${t.caso.caseNumber} · `}
-              {enLinea(t.titulo, `ht-${t.documentId}`)}
+              {t.caso && !t.titulo.includes(t.caso.caseNumber) && `${t.caso.paciente ?? t.caso.caseNumber} · `}
+              {enLinea(conPaciente(t.titulo, t.caso?.caseNumber, t.caso?.paciente), `ht-${t.documentId}`)}
             </p>
             <p className="mt-2 text-base text-white/80">{t.vencimiento ? `Vence ${fechaCorta(t.vencimiento)}` : "Sin fecha"}</p>
           </>
