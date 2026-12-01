@@ -280,3 +280,45 @@ export type AvisoNuevo = {
 };
 
 export type Avisos = { ahora: string; enJornada: boolean; pendientes: number; preguntas: number; nuevos: AvisoNuevo[] };
+
+// ── Bandeja (GET /tareas?detalle=caso) ──────────────────────────────────────
+
+/** Lo necesario para reconocer el caso sin el folio (Strapi `detallesDeCasos`). */
+export type DetalleCaso = {
+  /** "María P.": nombre y una inicial, nunca el nombre completo. */
+  paciente: string | null;
+  servicio: string | null;
+  hospital: string | null;
+  doctor: string | null;
+  estado: string | null;
+  siguientePaso: string | null;
+  fechaSiguiente: string | null;
+  responsableCaso: { documentId: string; nombre: string } | null;
+  cotizacion: { monto: number; presentada: boolean } | null;
+  cirugia: string | null;
+  /** Último registro real de la bitácora (nota, captura, cambio de etapa o resumen). */
+  ultimoMovimiento: { texto: string; fecha: string } | null;
+};
+
+export type MiembroBandeja = { documentId: string; nombre: string; areas?: string[]; horario?: string | null; disponible?: boolean | null };
+
+export type PendienteBandeja = {
+  documentId: string;
+  titulo: string;
+  estado: string;
+  prioridad: string;
+  vencimiento: string | null;
+  aceptacion: string;
+  tipoTrabajo: string;
+  origen: string | null;
+  evidencia: string | null;
+  completadaEn: string | null;
+  caso: { documentId: string; caseNumber: string } | null;
+  responsable: MiembroBandeja | null;
+  detalleCaso: DetalleCaso | null;
+};
+
+export type Bandeja = { abiertas: PendienteBandeja[]; resueltasHoy: PendienteBandeja[]; equipo: MiembroBandeja[] };
+
+/** Historial corto del caso para el panel de detalle. */
+export type MovimientoCaso = { tipo: string; texto: string; fecha: string };

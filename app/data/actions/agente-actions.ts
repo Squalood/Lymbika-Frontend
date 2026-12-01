@@ -4,7 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { interpretarRespuesta, llamarAgente, type RespuestaAgente } from "@/app/data/services/agente-service";
 import { mutateData } from "@/app/data/services/mutate-data";
-import { cargarPanelHoy } from "@/app/data/services/operacion-service";
+import { cargarBandeja, cargarHistorial, cargarPanelHoy } from "@/app/data/services/operacion-service";
 import { estadoContactoDe, obtenerCaso } from "@/app/data/services/case-admin-service";
 import { getAuthToken } from "@/app/data/services/get-token";
 import type {
@@ -17,6 +17,8 @@ import type {
   RespuestaImportar,
   ResultadoAplicar,
   TarjetaAgente,
+  Bandeja,
+  MovimientoCaso,
 } from "@/types/agente";
 
 /**
@@ -494,3 +496,57 @@ export async function destinoFoto(documentId: string): Promise<{ ok: true; url: 
   }
 }
 
+
+// ── Bandeja: asignar desde la fila ──────────────────────────────────────────
+// Dos cosas distintas, y el botón dice cuál:
+// - "Asignar caso": la persona queda como responsable de TODO el caso
+//   (`nextActionOwner`, lo mismo que el selector "Responsable" de Operación).
+//   La tarea de detección "Asignar responsable a …" se cierra con la evidencia.
+// - "Asignar seguimiento" / "Delegar": solo esa tarea pasa a la persona, como
+//   traspaso que ella acepta (PUT /tareas/:id { responsable }).
+// Strapi valida que la persona sea del equipo y el alcance de quien asigna.
+
+export async function recargarBandeja(): Promise<Bandeja | null> {
+  try {
+    return await cargarBandeja();
+  } catch {
+    return null;
+  }
+}
+
+export async function historialCaso(casoDocumentId: string): Promise<MovimientoCaso[] | null> {
+  if (!schemaDocumentId.safeParse(casoDocumentId).success) return null;
+  return cargarHistorial(casoDocumentId).catch(() => null);
+}
+
+export type ResultadoAsignar = { ok: true; aviso?: string } | { ok: false; error: string };
+
+export async function asignarPendiente(entrada: {
+  tarea: string;
+  persona: string;
+  nombre: string;
+  modo: "caso" | "tarea";
+  caso?: string | null;
+}): Promise<ResultadoAsignar> {
+  try {
+    const { tarea, persona, modo, caso } = entrada;
+    const nombre = typeof entrada.nombre === "string" ? entrada.nombre.trim().slice(0, 120) : "";
+    if (!schemaDocumentId.safeParse(tarea).success || !schemaDocumentId.safeParse(persona).success) return { ok: false, error: "Datos inválidos." };
+    if (modo === "caso") {
+      if (!caso || !schemaDocumentId.safeParse(caso).success) return { ok: false, error: "Esta tarea no tiene caso." };
+      const r = await mutateData("PUT", `/api/cases/${caso}`, { data: { nextActionOwner: persona } });
+      if (!r || r.error) return { ok: false, error: r?.error?.message ?? "No se pudo guardar el responsable del caso." };
+      const t = await mutateData("PUT", `/api/tareas/${tarea}`, { data: { estado: "hecha", evidencia: `Responsable del caso: ${nombre || "asignado"}` } });
+      // El caso ya quedó asignado: si solo falla cerrar la tarea, se avisa sin deshacer.
+      if (!t || t.error) return { ok: true, aviso: "El caso quedó asignado, pero la tarea sigue abierta. Ciérrala desde Más." };
+      return { ok: true };
+    }
+    if (modo !== "tarea") return { ok: false, error: "Modo inválido." };
+    const r = await mutateData("PUT", `/api/tareas/${tarea}`, { data: { responsable: persona } });
+    if (!r || r.error) return { ok: false, error: r?.error?.message ?? "No se pudo asignar la tarea." };
+    return { ok: true };
+  } catch (e) {
+    console.error("[bandeja] asignarPendiente falló", e);
+    return { ok: false, error: "No se pudo guardar. Revisa tu conexión e intenta de nuevo." };
+  }
+}

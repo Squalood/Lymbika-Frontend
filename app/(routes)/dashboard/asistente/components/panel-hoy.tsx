@@ -49,6 +49,8 @@ type Props = {
   onPedir: (texto: string) => void;
   /** "Tus herramientas": mensaje, plantilla o atender, con el mismo camino que los atajos del chat. */
   onHerramienta: (h: Pick<Accion, "mensaje" | "plantilla" | "atender" | "foto">) => void;
+  /** Dentro de la bandeja: sin encabezado ni "lo siguiente" (ya están arriba). */
+  compacto?: boolean;
 };
 
 /** Punto por prioridad: urgente rojo, alta ámbar, normal azul (baja gris). */
@@ -309,12 +311,14 @@ function Contador({
   );
 }
 
-export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuestas, onAccion, onPedir, onHerramienta }: Props) {
+export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuestas, onAccion, onPedir, onHerramienta, compacto = false }: Props) {
   const [panel, setPanel] = useState<Panel | null>(inicial);
   const [aceptando, setAceptando] = useState<string | null>(null);
   const [empezando, setEmpezando] = useState(false);
   // "Una cosa a la vez": lo demás del panel, cerrado hasta que se pida (se recuerda por cuenta).
-  const [verTodo, setVerTodo] = useState(false);
+  const [verTodoGuardado, setVerTodo] = useState(false);
+  // Dentro de la bandeja, este panel ya va plegado: se muestra completo.
+  const verTodo = compacto || verTodoGuardado;
   const claveVerTodo = inicial?.yo ? `asistente:ver-todo:${inicial.yo}` : null;
   useEffect(() => {
     try {
@@ -473,7 +477,8 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
   historias.push(GUIA);
 
   return (
-    <section aria-labelledby="titulo-hoy" className="space-y-3 rounded-2xl border bg-background p-4">
+    <section aria-label="Tu rutina e indicadores" className={compacto ? "space-y-3" : "space-y-3 rounded-2xl border bg-background p-4"}>
+      {!compacto && (
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 id="titulo-hoy" className="text-2xl font-extrabold tracking-tight text-slate-900">
           Hoy{panel.persona && (
@@ -487,11 +492,13 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
           {panel.persona && ` · ${panel.persona.horario}`}
         </span>
       </header>
+      )}
 
-      <LoSiguiente panel={panel} verTodo={verTodo} onVerTodo={alternarVerTodo} onPedir={onPedir} />
+      {/* En la bandeja, "lo siguiente" y el equipo ya están arriba (no repetir ni contradecir). */}
+      {!compacto && <LoSiguiente panel={panel} verTodo={verTodo} onVerTodo={alternarVerTodo} onPedir={onPedir} />}
       <Herramientas panel={panel} onHerramienta={onHerramienta} />
       {/* Quién no ha hecho qué: es de control (seguimiento al equipo) y de dirección general, no de dirección médica. */}
-      {(panel.persona?.areas.includes("control") || panel.persona?.nivel === "control" || panel.persona?.nivel === "direccion") && (panel.direccion || panel.rosa) && (
+      {!compacto && (panel.persona?.areas.includes("control") || panel.persona?.nivel === "control" || panel.persona?.nivel === "direccion") && (panel.direccion || panel.rosa) && (
         <EquipoVistazo panel={panel} onPedir={onPedir} />
       )}
 
