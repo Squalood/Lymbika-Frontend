@@ -503,11 +503,11 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="grid items-start gap-5 pb-24 lg:grid-cols-[minmax(0,1fr)_400px] lg:pb-2 xl:grid-cols-[minmax(0,1fr)_440px]">
+      <div className="grid items-start gap-5 pb-28 lg:grid-cols-[minmax(0,1fr)_400px] lg:pb-2 xl:grid-cols-[minmax(0,1fr)_440px]">
         <div className="min-w-0 space-y-4">
           <Bandeja panel={hoyInicial} inicial={bandejaInicial} onPreguntar={preguntarSobreCaso} onPedir={pedirDesdeJornada} />
           {/* Tu día: avance y atajos, ligero. El detalle (horario, reportes, indicadores) a un toque. */}
-          <TuDia panel={hoyInicial} onHerramienta={accion} />
+          <TuDia panel={hoyInicial} onHerramienta={accion} onAccion={accionDeCaptura} />
           <details className="group rounded-3xl bg-white/70 ring-1 ring-slate-200/70 [&_summary::-webkit-details-marker]:hidden">
             <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-3.5 sm:px-6">
               <span className="grid h-8 w-8 place-items-center rounded-xl bg-slate-100 text-slate-500" aria-hidden>
@@ -750,16 +750,21 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
           </div>
         </section>
       </div>
+      {/* Teléfono: barra fija abajo (con su propio espacio, no tapa texto) que abre el chat. */}
       {!chatAbierto && (
-        <button
-          type="button"
-          onClick={() => setChatAbierto(true)}
-          className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-40 flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 py-3 pl-4 pr-5 text-[15px] font-bold text-white shadow-xl shadow-blue-600/30 active:scale-95 lg:hidden"
-        >
-          <IsotipoLymbika className="h-5 w-5" />
-          Asistente
-          {pensando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-        </button>
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">
+          <button
+            type="button"
+            onClick={() => setChatAbierto(true)}
+            className="flex h-12 w-full items-center gap-3 rounded-full bg-slate-100 px-4 text-left text-[15px] text-slate-500 ring-1 ring-slate-200 active:scale-[0.99]"
+          >
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white">
+              <IsotipoLymbika className="h-4 w-4" />
+            </span>
+            <span className="min-w-0 flex-1 truncate">{pensando ? "El asistente está respondiendo…" : "Pregúntale al asistente…"}</span>
+            {pensando && <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden />}
+          </button>
+        </div>
       )}
     </TooltipProvider>
   );
