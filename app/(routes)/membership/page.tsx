@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getMembershipPage, getMemberships } from "@/lib/strapi/pages";
 import PlansMemberPage from "@/components/features/membership/plans";
 import { clean } from "@/lib/utils";
@@ -32,6 +33,18 @@ export default async function Page() {
 
   return (
     <div>
+      {/* Esta membresía es para pacientes; médicos y hospitales tienen su propia landing. */}
+      <div className="mx-auto max-w-6xl px-4 pt-6">
+        <Link
+          href="/for-doctors"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm hover:bg-primary/10"
+        >
+          <span>
+            <b>¿Eres médico u hospital?</b> Tus planes y beneficios están en otra página.
+          </span>
+          <span className="font-semibold text-primary">Ver planes para médicos y hospitales →</span>
+        </Link>
+      </div>
       <PlansMemberPage
         plans={plansToRender}
         title={clean(title)}
