@@ -108,6 +108,13 @@ export function accionesRapidas(hoy: string, administracion: boolean): Accion[] 
       mensaje: "¿Cuáles son mis pendientes de hoy?",
     },
     {
+      etiqueta: "¿Qué propones esta semana?",
+      descripcion: "2 o 3 acciones para crecer, con quién las hace.",
+      categoria: "dia",
+      icono: TrendingUp,
+      mensaje: "¿Qué propones esta semana para crecer? Dame 2 o 3 acciones con el dato que las justifica, quién las ejecuta y para cuándo.",
+    },
+    {
       etiqueta: "Resumen del día",
       descripcion: "Qué completaste y qué queda pendiente.",
       categoria: "dia",
