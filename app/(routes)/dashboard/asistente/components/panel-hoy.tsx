@@ -490,7 +490,10 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
 
       <LoSiguiente panel={panel} verTodo={verTodo} onVerTodo={alternarVerTodo} onPedir={onPedir} />
       <Herramientas panel={panel} onHerramienta={onHerramienta} />
-      {(panel.direccion || panel.rosa) && <EquipoVistazo panel={panel} onPedir={onPedir} />}
+      {/* Quién no ha hecho qué: es de control (seguimiento al equipo) y de dirección general, no de dirección médica. */}
+      {(panel.persona?.areas.includes("control") || panel.persona?.nivel === "control" || panel.persona?.nivel === "direccion") && (panel.direccion || panel.rosa) && (
+        <EquipoVistazo panel={panel} onPedir={onPedir} />
+      )}
 
       {verTodo && (
         <>

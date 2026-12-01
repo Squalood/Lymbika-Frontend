@@ -48,6 +48,14 @@ const DIRECCION: Herramienta[] = [
   { etiqueta: "Delegar algo", icono: Send, plantilla: "Pídele a  que  para el " },
 ];
 
+/** Dirección médica y administrativa (la Dra.): números, cotizaciones, registros y aseguradoras. */
+const DIRECCION_MEDICA: Herramienta[] = [
+  { etiqueta: "Cotizaciones pendientes", icono: HandCoins, mensaje: "¿Qué cotizaciones están pendientes, por vencer o sin respuesta del paciente? Con monto y folio, en 5 puntos." },
+  { etiqueta: "Números del mes", icono: TrendingUp, mensaje: "Dame los números del mes: casos nuevos, cotizaciones presentadas y ganadas, cirugías y lo pendiente de cobrar, en 5 puntos y con la fuente." },
+  { etiqueta: "Trámites de aseguradora", icono: ClipboardCheck, mensaje: "¿Qué trámites con aseguradoras están pendientes? Revisa tareas, registros y notas de los casos; dime responsable y siguiente paso." },
+  { etiqueta: "Pagos y facturas", icono: Receipt, mensaje: "¿Qué pagos y facturas están pendientes?" },
+];
+
 const POR_AREA: Record<string, Herramienta[]> = {
   agenda: [
     { etiqueta: "Foto al paciente", icono: Camera, foto: true },
@@ -86,9 +94,11 @@ export function herramientasDe(p: Panel): Herramienta[] {
   const nivel = p.persona?.nivel ?? "";
   const base = p.especialista
     ? MEDICO
-    : ["direccion", "direccion_medica"].includes(nivel)
+    : nivel === "direccion"
       ? DIRECCION
-      : (p.persona?.areas ?? []).flatMap((a) => POR_AREA[a] ?? []);
+      : nivel === "direccion_medica"
+        ? DIRECCION_MEDICA
+        : (p.persona?.areas ?? []).flatMap((a) => POR_AREA[a] ?? []);
   const vistas = new Set<string>();
   return [...base, ...COMUNES].filter((h) => !vistas.has(h.etiqueta) && vistas.add(h.etiqueta)).slice(0, 4);
 }
