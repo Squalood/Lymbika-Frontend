@@ -17,12 +17,13 @@ import {
   Search,
   Sparkles,
   Stethoscope,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn, sinAcentos } from "@/lib/utils";
-import { actualizarEstadoTarea, asignarPendiente, deshacerAsignacion, historialCaso, recargarBandeja } from "@/app/data/actions/agente-actions";
+import { actualizarEstadoTarea, asignarPendiente, deshacerAsignacion, historialCaso, recargarBandeja, sugerirReparto } from "@/app/data/actions/agente-actions";
 import type { Bandeja as DatosBandeja, MiembroBandeja, MovimientoCaso, PanelHoy, PendienteBandeja } from "@/types/agente";
 import { filasEquipo } from "./equipo-vistazo";
 
@@ -239,8 +240,11 @@ function Fila({
   onAsignar,
   onDeshacer,
   seleccion,
+  sugerencia,
 }: {
   seleccion?: { marcada: boolean; onCambiar: () => void } | null;
+  /** "Repartir por mí": a quién propone pasarla y por qué; se puede cambiar o quitar. */
+  sugerencia?: { persona: MiembroBandeja | null; motivo: string; onCambiar: (m: MiembroBandeja) => void; onQuitar: () => void } | null;
   t: PendienteBandeja;
   hoy: string;
   yo: string | null;
@@ -343,6 +347,28 @@ function Fila({
             </span>
             <button type="button" onClick={onDeshacer} className="ml-1 shrink-0 rounded-full px-2 py-1 text-sm font-semibold text-primary hover:bg-white hover:underline">
               Deshacer
+            </button>
+          </span>
+        ) : sugerencia ? (
+          <span className="flex min-h-11 items-center gap-2 rounded-2xl bg-blue-50 py-1.5 pl-3 pr-1.5 ring-1 ring-blue-200">
+            <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+            <span className="min-w-0 text-[15px] leading-tight text-slate-800">
+              {sugerencia.persona ? (
+                sugerencia.motivo === "ya la tiene" ? (
+                  <>Se queda con <b>{primerNombre(sugerencia.persona.nombre)}</b></>
+                ) : (
+                  <>
+                    Pasar a <b>{primerNombre(sugerencia.persona.nombre)}</b>
+                    <span className="block text-xs text-slate-500">{sugerencia.motivo}</span>
+                  </>
+                )
+              ) : (
+                <span className="text-slate-600">{sugerencia.motivo}</span>
+              )}
+            </span>
+            <SelectorPersona equipo={equipo} verbo={sugerencia.persona ? "Cambiar" : "Elegir"} modo={esAsignarCaso(t) ? "caso" : "tarea"} variante="secundaria" onElegir={sugerencia.onCambiar} />
+            <button type="button" onClick={sugerencia.onQuitar} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-white hover:text-slate-800" aria-label="No pasar este pendiente" title="No pasar este pendiente">
+              <X className="h-4 w-4" aria-hidden />
             </button>
           </span>
         ) : (
@@ -543,6 +569,9 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
   // Selección para asignar varios pendientes a una persona de una vez.
   const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
   const [asignandoGrupo, setAsignandoGrupo] = useState(false);
+  // "Repartir por mí": sugerencia por tarea (null = sin reparto en curso).
+  const [reparto, setReparto] = useState<Record<string, { persona: MiembroBandeja | null; motivo: string }> | null>(null);
+  const [preparando, setPreparando] = useState(false);
   const [, startTransition] = useTransition();
 
   const yo = panel?.yo ?? null;
@@ -560,6 +589,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
   useEffect(() => {
     setEstados((e) => Object.fromEntries(Object.entries(e).filter(([, s]) => s.tipo !== "ok")));
     setSeleccion(new Set());
+    setReparto(null);
   }, [filtro, persona]);
 
   const abiertas = useMemo(() => datos?.abiertas ?? [], [datos]);
@@ -653,6 +683,35 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
     const fallaron = elegidas.length - bien;
     if (fallaron) toast.error(`${bien} de ${elegidas.length} quedaron con ${primerNombre(m.nombre)}. ${fallaron} no se guardaron: usa "Reintentar" en la fila.`);
     else toast.success(`${bien} ${bien === 1 ? "pendiente quedó" : "pendientes quedaron"} con ${primerNombre(m.nombre)}.`);
+  }
+
+  /** Pide a Strapi a quién pasar cada pendiente visible; nada se guarda todavía. */
+  async function prepararReparto(lista: PendienteBandeja[]) {
+    setPreparando(true);
+    const r = await sugerirReparto(lista.map((t) => t.documentId)).catch(() => ({ ok: false as const, error: "No se pudo conectar." }));
+    setPreparando(false);
+    if (!r.ok) return void toast.error(r.error);
+    setSeleccion(new Set());
+    setReparto(Object.fromEntries(r.data.map((x) => [x.tarea, { persona: x.persona, motivo: x.motivo }])));
+  }
+
+  /** Aplica el reparto revisado: cada fila con lo que le corresponde (caso o tarea). */
+  async function aplicarReparto() {
+    if (!reparto) return;
+    const pares = abiertas
+      .filter((t) => reparto[t.documentId]?.persona && reparto[t.documentId].persona!.documentId !== t.responsable?.documentId)
+      .map((t) => ({ t, m: reparto[t.documentId].persona! }));
+    setAsignandoGrupo(true);
+    let bien = 0;
+    for (let i = 0; i < pares.length; i += 3) {
+      const r = await Promise.all(pares.slice(i, i + 3).map(({ t, m }) => asignar(t, m, esAsignarCaso(t) ? "caso" : "tarea")));
+      bien += r.filter(Boolean).length;
+    }
+    setAsignandoGrupo(false);
+    setReparto(null);
+    const fallaron = pares.length - bien;
+    if (fallaron) toast.error(`Se repartieron ${bien} de ${pares.length}. ${fallaron} no se guardaron: usa "Reintentar" en la fila.`);
+    else toast.success(`Listo: ${bien} ${bien === 1 ? "pendiente repartido" : "pendientes repartidos"}. Cada uno se puede deshacer en su fila.`);
   }
 
   /** Vuelve a como estaba antes de asignar (responsable de la tarea y del caso). */
@@ -880,6 +939,28 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
               const todas = disponibles.length > 0 && marcadas.length === disponibles.length;
               const casos = marcadas.filter(esAsignarCaso).length;
               const tareas = marcadas.length - casos;
+              if (reparto) {
+                const aplicar = disponibles.filter((t) => reparto[t.documentId]?.persona && reparto[t.documentId].persona!.documentId !== t.responsable?.documentId).length;
+                return (
+                  <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-blue-100 bg-blue-50/95 px-4 py-2.5 backdrop-blur sm:px-6">
+                    <p className="flex min-w-0 items-center gap-2 text-sm text-blue-950">
+                      <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                      <span>
+                        <b>Reparto sugerido.</b> Revisa, cambia lo que no te convenza y aplícalo.
+                      </span>
+                    </p>
+                    <div className="ml-auto flex items-center gap-2">
+                      <Button type="button" variant="ghost" className="h-10 rounded-full text-slate-600" onClick={() => setReparto(null)} disabled={asignandoGrupo}>
+                        Cancelar
+                      </Button>
+                      <Button type="button" className="h-11 rounded-full px-5 text-[15px] font-semibold" onClick={() => void aplicarReparto()} disabled={asignandoGrupo || !aplicar}>
+                        {asignandoGrupo ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden /> : <Check className="mr-1.5 h-4 w-4" aria-hidden />}
+                        Aplicar reparto ({aplicar})
+                      </Button>
+                    </div>
+                  </div>
+                );
+              }
               return (
                 <div className={cn("sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-2.5 sm:px-6", marcadas.length ? "bg-blue-50/95 backdrop-blur" : "bg-white")}>
                   <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-slate-600">
@@ -894,6 +975,18 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
                     />
                     {marcadas.length ? <span className="text-blue-900"><b>{marcadas.length}</b> {marcadas.length === 1 ? "seleccionado" : "seleccionados"}</span> : "Seleccionar todo"}
                   </label>
+                  {marcadas.length === 0 && disponibles.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void prepararReparto(disponibles)}
+                      disabled={preparando}
+                      className="ml-auto h-10 gap-1.5 rounded-full border-blue-200 bg-white px-4 font-semibold text-primary hover:bg-blue-50"
+                    >
+                      {preparando ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
+                      Repartir por mí
+                    </Button>
+                  )}
                   {marcadas.length > 0 && (
                     <div className="ml-auto flex items-center gap-2">
                       <Button type="button" variant="ghost" className="h-10 rounded-full text-slate-600" onClick={() => setSeleccion(new Set())}>
@@ -924,8 +1017,19 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
             <ul className="divide-y divide-slate-100">
               {ordenadas.map((t) => (
                 <Fila
+                  sugerencia={
+                    reparto && reparto[t.documentId] && (!estados[t.documentId] || estados[t.documentId].tipo === "error")
+                      ? {
+                          ...reparto[t.documentId],
+                          onCambiar: (m) => setReparto((r) => r && { ...r, [t.documentId]: { persona: m, motivo: "lo elegiste tú" } }),
+                          onQuitar: () => setReparto((r) => r && Object.fromEntries(Object.entries(r).filter(([k]) => k !== t.documentId))),
+                        }
+                      : null
+                  }
                   seleccion={
-                    !estados[t.documentId] || estados[t.documentId].tipo === "error"
+                    reparto
+                      ? undefined
+                      : !estados[t.documentId] || estados[t.documentId].tipo === "error"
                       ? {
                           marcada: seleccion.has(t.documentId),
                           onCambiar: () =>
