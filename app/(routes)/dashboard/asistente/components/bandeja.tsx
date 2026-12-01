@@ -1,0 +1,821 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import { toast } from "sonner";
+import {
+  AlertOctagon,
+  Building2,
+  Check,
+  ChevronDown,
+  Clock,
+  ExternalLink,
+  History,
+  Loader2,
+  MessageCircleQuestion,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Stethoscope,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { cn, sinAcentos } from "@/lib/utils";
+import { actualizarEstadoTarea, asignarPendiente, historialCaso, recargarBandeja } from "@/app/data/actions/agente-actions";
+import type { Bandeja as DatosBandeja, MiembroBandeja, MovimientoCaso, PanelHoy, PendienteBandeja } from "@/types/agente";
+import { filasEquipo } from "./equipo-vistazo";
+
+/**
+ * Bandeja de trabajo del asistente (la usa sobre todo coordinación/control):
+ * cada pendiente dice de qué paciente es, qué pasó y qué falta, con un verbo
+ * que corresponde a lo que guarda el sistema:
+ * - "Asignar caso": responsable de TODO el caso (`nextActionOwner`).
+ * - "Asignar seguimiento" / "Delegar" / "Reasignar": solo esa tarea (traspaso).
+ * Los textos salen de datos reales (tarea, caso y su último registro); nada se
+ * inventa. El folio queda en el detalle y en la búsqueda.
+ */
+
+export type CasoChat = { documentId: string; folio: string; nombre: string };
+
+type Props = {
+  panel: PanelHoy | null;
+  inicial: DatosBandeja | null;
+  onPreguntar: (caso: CasoChat, pregunta: string) => void;
+  onPedir: (texto: string) => void;
+};
+
+type Modo = "caso" | "tarea";
+type EstadoFila =
+  | { tipo: "guardando"; nombre: string; modo: Modo }
+  | { tipo: "ok"; nombre: string; modo: Modo; aviso?: string }
+  | { tipo: "error"; nombre: string; modo: Modo; persona: string; error: string };
+
+type Filtro = "tuyo" | "equipo" | "resuelto";
+
+// ── Texto de cada pendiente ─────────────────────────────────────────────────
+
+const FOLIO = /\s*\(?\bLYM-[\w-]+\)?:?/g;
+const pesos = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
+
+export const esAsignarCaso = (t: PendienteBandeja) => Boolean(t.caso) && /^Asignar responsable/i.test(t.titulo);
+const esCotizacion = (t: PendienteBandeja) => t.tipoTrabajo === "cotizacion" || /cotizaci/i.test(t.titulo);
+const primerNombre = (n: string) => n.trim().split(/\s+/)[0] ?? n;
+const conMayuscula = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+/** Quién es: nombre corto del paciente; si falta, el procedimiento o el folio. */
+export function quienEs(t: PendienteBandeja) {
+  const d = t.detalleCaso;
+  if (!t.caso) return { nombre: limpiarTitulo(t.titulo), motivo: null, sinNombre: false };
+  if (d?.paciente) return { nombre: d.paciente, motivo: d.servicio, sinNombre: false };
+  // Sin nombre en el caso: lo que haya (procedimiento) y el folio de respaldo.
+  return { nombre: "Paciente sin nombre", motivo: d?.servicio ?? null, sinNombre: true };
+}
+
+/** Qué ocurrió y qué falta, en una frase. Se basa en el título real de la tarea. */
+export function queFalta(t: PendienteBandeja): { texto: string; bloqueo: boolean } {
+  const ti = t.titulo;
+  let m: RegExpMatchArray | null;
+  if (t.estado === "bloqueada") return { texto: `Bloqueada: ${ti.replace(FOLIO, "").trim()}`, bloqueo: true };
+  if (/^Asignar responsable/i.test(ti)) return { texto: "Nadie coordina este caso todavía. Falta decidir quién lo lleva.", bloqueo: false };
+  if (/^Definir siguiente paso/i.test(ti)) return { texto: "El caso no tiene siguiente paso. Falta definir qué sigue y quién.", bloqueo: false };
+  if (/48 h sin movimiento/i.test(ti)) return { texto: "Lleva más de 2 días sin movimiento. Falta retomar el contacto.", bloqueo: false };
+  if ((m = ti.match(/^Cirugía en riesgo[^:]*:\s*(.+)$/i))) return { texto: `Cirugía en riesgo: ${m[1]}`, bloqueo: true };
+  if ((m = ti.match(/^Cirugía [^(]*\(([^)]+)\):[^—]*—\s*(.+)$/i))) return { texto: `Cirugía el ${m[1]}. Falta: ${m[2]}.`, bloqueo: false };
+  if ((m = ti.match(/^Seguimiento postoperatorio día (\d+)/i))) return { texto: `Toca su seguimiento del día ${m[1]} después de la cirugía.`, bloqueo: false };
+  if (esCotizacion(t) && t.detalleCaso?.cotizacion) {
+    const c = t.detalleCaso.cotizacion;
+    return { texto: `Hay cotización de ${pesos(c.monto)}${c.presentada ? " y ya se presentó al paciente. Falta su respuesta." : ". Falta revisarla y presentarla al paciente."}`, bloqueo: false };
+  }
+  return { texto: limpiarTitulo(ti), bloqueo: false };
+}
+
+/** El título sin folio ni la preposición que lo acompañaba ("… de LYM-…" → "…"). */
+function limpiarTitulo(ti: string) {
+  return conMayuscula(ti.replace(FOLIO, " ").replace(/\s+(de|a|para|con|del)\s*$/i, "").replace(/\s+/g, " ").trim());
+}
+
+function diasEntre(a: string, b: string) {
+  return Math.round((Date.parse(`${b}T12:00:00`) - Date.parse(`${a}T12:00:00`)) / 86_400_000);
+}
+
+function vence(t: PendienteBandeja, hoy: string): { texto: string; tarde: boolean } | null {
+  if (!t.vencimiento) return null;
+  const d = diasEntre(t.vencimiento, hoy);
+  if (d > 1) return { texto: `Venció hace ${d} días`, tarde: true };
+  if (d === 1) return { texto: "Venció ayer", tarde: true };
+  if (d === 0) return { texto: "Vence hoy", tarde: true };
+  if (d === -1) return { texto: "Vence mañana", tarde: false };
+  return { texto: `Vence el ${new Date(`${t.vencimiento}T12:00:00`).toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short" })}`, tarde: false };
+}
+
+export function hace(iso: string) {
+  const min = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
+  if (min < 60) return min <= 1 ? "hace un momento" : `hace ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `hace ${h} h`;
+  const d = Math.round(h / 24);
+  return d === 1 ? "ayer" : `hace ${d} días`;
+}
+
+/** El verbo de la fila según lo que guarda el sistema. */
+function accionDe(t: PendienteBandeja, yo: string | null): { verbo: string; modo: Modo } | { verbo: string; abrir: true } | null {
+  if (esAsignarCaso(t)) return { verbo: "Asignar caso", modo: "caso" };
+  if (!t.responsable) return { verbo: "Asignar seguimiento", modo: "tarea" };
+  if (t.responsable.documentId === yo) return esCotizacion(t) ? { verbo: "Revisar cotización", abrir: true } : { verbo: "Atender", abrir: true };
+  return null;
+}
+
+const COLORES_AVATAR = ["bg-sky-100 text-sky-800", "bg-violet-100 text-violet-800", "bg-emerald-100 text-emerald-800", "bg-amber-100 text-amber-900", "bg-rose-100 text-rose-800", "bg-teal-100 text-teal-800"];
+function Iniciales({ nombre, className }: { nombre: string; className?: string }) {
+  const partes = nombre.trim().split(/\s+/);
+  const ini = ((partes[0]?.[0] ?? "") + (partes[1]?.[0] ?? "")).toUpperCase();
+  const color = COLORES_AVATAR[[...nombre].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORES_AVATAR.length];
+  return (
+    <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-bold", color, className)} aria-hidden>
+      {ini}
+    </span>
+  );
+}
+
+// ── Selector de persona ─────────────────────────────────────────────────────
+
+function SelectorPersona({
+  equipo,
+  verbo,
+  modo,
+  excluir,
+  variante = "principal",
+  onElegir,
+}: {
+  equipo: MiembroBandeja[];
+  verbo: string;
+  modo: Modo;
+  excluir?: string | null;
+  variante?: "principal" | "secundaria";
+  onElegir: (m: MiembroBandeja) => void;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const [q, setQ] = useState("");
+  const lista = equipo.filter((m) => m.documentId !== excluir && (!q.trim() || sinAcentos(m.nombre).includes(sinAcentos(q.trim()))));
+  return (
+    <Popover open={abierto} onOpenChange={(v) => (setAbierto(v), v || setQ(""))}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant={variante === "principal" ? "default" : "outline"}
+          className={cn("h-11 gap-1.5 rounded-full px-5 text-[15px] font-semibold", variante === "principal" ? "bg-primary shadow-sm hover:bg-primary/90" : "border-slate-300 bg-white text-slate-700")}
+        >
+          {verbo}
+          <ChevronDown className="h-4 w-4 opacity-80" aria-hidden />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 p-0">
+        <div className="border-b px-4 py-3">
+          <p className="text-[15px] font-semibold text-slate-900">{modo === "caso" ? "¿Quién coordina todo el caso?" : "¿Quién da seguimiento a esta tarea?"}</p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {modo === "caso" ? "Queda como responsable del caso, igual que en Operación." : "Solo esta tarea. La persona la acepta en su panel."}
+          </p>
+        </div>
+        {equipo.length > 7 && (
+          <div className="border-b p-2">
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Buscar persona"
+              aria-label="Buscar persona"
+              className="h-9 w-full rounded-lg bg-slate-50 px-3 text-sm outline-none ring-1 ring-slate-200 focus:ring-primary"
+            />
+          </div>
+        )}
+        <ul className="max-h-72 overflow-y-auto py-1" role="listbox" aria-label="Integrantes del equipo">
+          {lista.map((m) => (
+            <li key={m.documentId}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={false}
+                onClick={() => {
+                  setAbierto(false);
+                  onElegir(m);
+                }}
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-blue-50 focus-visible:bg-blue-50 focus-visible:outline-none"
+              >
+                <Iniciales nombre={m.nombre} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-medium text-slate-900">{m.nombre}</span>
+                  {(m.areas?.length || m.horario) && (
+                    <span className="block truncate text-xs text-slate-500">
+                      {m.areas?.join(", ")}
+                      {m.horario && ` · ${m.horario}`}
+                    </span>
+                  )}
+                </span>
+                {m.disponible === false && <span className="shrink-0 text-[11px] font-medium text-slate-400">Fuera de horario</span>}
+              </button>
+            </li>
+          ))}
+          {!lista.length && <li className="px-4 py-3 text-sm text-slate-500">No hay a quién asignar.</li>}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// ── Fila ────────────────────────────────────────────────────────────────────
+
+function Fila({
+  t,
+  hoy,
+  yo,
+  equipo,
+  estado,
+  onAbrir,
+  onAsignar,
+}: {
+  t: PendienteBandeja;
+  hoy: string;
+  yo: string | null;
+  equipo: MiembroBandeja[];
+  estado?: EstadoFila;
+  onAbrir: () => void;
+  onAsignar: (m: MiembroBandeja, modo: Modo) => void;
+}) {
+  const q = quienEs(t);
+  const falta = queFalta(t);
+  const v = vence(t, hoy);
+  const d = t.detalleCaso;
+  const accion = accionDe(t, yo);
+  const ajena = t.responsable && t.responsable.documentId !== yo;
+  const tono = falta.bloqueo ? "bloqueo" : v?.tarde || !t.responsable || esAsignarCaso(t) ? "atencion" : "normal";
+
+  return (
+    <li className="group relative flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-slate-50/80 sm:px-6 lg:flex-row lg:items-center lg:gap-6">
+      <span
+        aria-hidden
+        className={cn("absolute bottom-4 left-0 top-4 w-1 rounded-r-full", tono === "bloqueo" ? "bg-red-500" : tono === "atencion" ? "bg-amber-400" : "bg-slate-200")}
+      />
+      <div className="min-w-0 flex-1">
+        <p className="text-[17px] leading-snug">
+          {t.caso ? (
+            <button
+              type="button"
+              onClick={onAbrir}
+              className={cn("font-bold decoration-slate-300 decoration-2 underline-offset-4 hover:text-primary hover:underline focus-visible:underline focus-visible:outline-none", q.sinNombre ? "text-slate-600" : "text-slate-900")}
+              title="Ver el caso y su historial"
+            >
+              {q.nombre}
+            </button>
+          ) : (
+            <span className="font-bold text-slate-900">{q.nombre}</span>
+          )}
+          {q.motivo && <span className="text-slate-500"> · {q.motivo}</span>}
+          {q.sinNombre && t.caso && <span className="ml-2 align-middle font-mono text-xs text-slate-500">{t.caso.caseNumber}</span>}
+        </p>
+        {t.caso && <p className={cn("mt-1 text-[15px] leading-snug", falta.bloqueo ? "font-medium text-red-700" : "text-slate-700")}>{falta.texto}</p>}
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-slate-500">
+          {falta.bloqueo && (
+            <span className="inline-flex items-center gap-1 font-semibold text-red-700">
+              <AlertOctagon className="h-3.5 w-3.5" aria-hidden /> Bloqueo
+            </span>
+          )}
+          {v && (
+            <span className={cn("inline-flex items-center gap-1", v.tarde ? "font-semibold text-amber-700" : "")}>
+              <Clock className="h-3.5 w-3.5" aria-hidden /> {v.texto}
+            </span>
+          )}
+          {d?.hospital && (
+            <span className="inline-flex items-center gap-1">
+              <Building2 className="h-3.5 w-3.5" aria-hidden /> {d.hospital}
+            </span>
+          )}
+          {d?.doctor && (
+            <span className="inline-flex items-center gap-1">
+              <Stethoscope className="h-3.5 w-3.5" aria-hidden /> {d.doctor}
+            </span>
+          )}
+          {d?.ultimoMovimiento && (
+            <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+              <History className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span className="truncate">
+                Último: “{d.ultimoMovimiento.texto}” · {hace(d.ultimoMovimiento.fecha)}
+              </span>
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="flex shrink-0 flex-wrap items-center gap-2 lg:max-w-[22rem] lg:justify-end">
+        {estado?.tipo === "guardando" ? (
+          <span className="inline-flex h-11 items-center gap-2 rounded-full bg-blue-50 px-4 text-[15px] font-medium text-blue-800">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Asignando a {primerNombre(estado.nombre)}…
+          </span>
+        ) : estado?.tipo === "ok" ? (
+          <span role="status" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-2 text-[15px] font-medium text-emerald-900 ring-1 ring-emerald-200">
+            <Check className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
+            <span>
+              {estado.modo === "caso" ? `${primerNombre(estado.nombre)} coordinará el caso` : `${primerNombre(estado.nombre)} dará seguimiento · falta que acepte`}
+              {estado.aviso && <span className="block text-xs font-normal text-amber-800">{estado.aviso}</span>}
+            </span>
+          </span>
+        ) : (
+          <>
+            {estado?.tipo === "error" && (
+              <span role="alert" className="flex w-full items-center gap-2 text-sm text-red-700 lg:justify-end">
+                No se guardó: {estado.error}
+                <Button type="button" size="sm" variant="outline" className="h-8 rounded-full border-red-200 text-red-700" onClick={() => onAsignar({ documentId: estado.persona, nombre: estado.nombre }, estado.modo)}>
+                  <RotateCcw className="mr-1 h-3.5 w-3.5" aria-hidden /> Reintentar
+                </Button>
+              </span>
+            )}
+            {ajena && (
+              <span className="inline-flex items-center gap-2 text-sm text-slate-600">
+                <Iniciales nombre={t.responsable!.nombre} className="h-7 w-7 text-[11px]" />
+                <span>
+                  <b className="font-semibold text-slate-800">{primerNombre(t.responsable!.nombre)}</b>
+                  {t.aceptacion === "pendiente_aceptacion" ? " · falta que acepte" : t.estado === "en_curso" ? " · trabajando" : " lo tiene"}
+                </span>
+              </span>
+            )}
+            {accion && "modo" in accion && <SelectorPersona equipo={equipo} verbo={accion.verbo} modo={accion.modo} onElegir={(m) => onAsignar(m, accion.modo)} />}
+            {accion && "abrir" in accion && (
+              <>
+                <Button type="button" onClick={onAbrir} className="h-11 rounded-full px-5 text-[15px] font-semibold">
+                  {accion.verbo}
+                </Button>
+                <SelectorPersona equipo={equipo} verbo="Delegar" modo="tarea" excluir={yo} variante="secundaria" onElegir={(m) => onAsignar(m, "tarea")} />
+              </>
+            )}
+            {ajena && !esAsignarCaso(t) && <SelectorPersona equipo={equipo} verbo="Reasignar" modo="tarea" excluir={t.responsable!.documentId} variante="secundaria" onElegir={(m) => onAsignar(m, "tarea")} />}
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
+
+// ── Detalle del caso ────────────────────────────────────────────────────────
+
+function Detalle({
+  t,
+  hoy,
+  yo,
+  equipo,
+  estado,
+  onCerrar,
+  onAsignar,
+  onPreguntar,
+  onHecha,
+}: {
+  t: PendienteBandeja | null;
+  hoy: string;
+  yo: string | null;
+  equipo: MiembroBandeja[];
+  estado?: EstadoFila;
+  onCerrar: () => void;
+  onAsignar: (m: MiembroBandeja, modo: Modo) => void;
+  onPreguntar: (pregunta: string) => void;
+  onHecha: () => void;
+}) {
+  const [historial, setHistorial] = useState<MovimientoCaso[] | null | "cargando">("cargando");
+  const casoId = t?.caso?.documentId ?? null;
+  useEffect(() => {
+    if (!casoId) return;
+    let vigente = true;
+    setHistorial("cargando");
+    historialCaso(casoId)
+      .then((h) => vigente && setHistorial(h))
+      .catch(() => vigente && setHistorial(null));
+    return () => {
+      vigente = false;
+    };
+  }, [casoId]);
+
+  if (!t) return null;
+  const q = quienEs(t);
+  const d = t.detalleCaso;
+  const falta = queFalta(t);
+  const v = vence(t, hoy);
+  const accion = accionDe(t, yo);
+  const datos: Array<[string, string | null | undefined]> = [
+    ["Procedimiento", d?.servicio],
+    ["Hospital", d?.hospital],
+    ["Médico", d?.doctor],
+    ["Responsable del caso", d?.responsableCaso?.nombre ?? "Sin asignar"],
+    ["Cotización", d?.cotizacion ? `${pesos(d.cotizacion.monto)} · ${d.cotizacion.presentada ? "presentada al paciente" : "sin presentar"}` : null],
+    ["Cirugía", d?.cirugia ? new Date(d.cirugia).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" }) : null],
+    ["Siguiente paso", d?.siguientePaso ? `${d.siguientePaso}${d.fechaSiguiente ? ` (${new Date(`${d.fechaSiguiente}T12:00:00`).toLocaleDateString("es-MX", { day: "numeric", month: "short" })})` : ""}` : null],
+  ];
+
+  return (
+    <Sheet open onOpenChange={(v) => !v && onCerrar()}>
+      <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-lg">
+        <SheetHeader className="space-y-1 border-b bg-gradient-to-br from-blue-50/80 to-white px-6 pb-5 pt-6 text-left">
+          <p className="font-mono text-xs text-slate-500">
+            {t.caso?.caseNumber}
+            {d?.estado && <span className="ml-2 rounded-full bg-white px-2 py-0.5 font-sans text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">{d.estado.replace(/_/g, " ")}</span>}
+          </p>
+          <SheetTitle className="text-2xl font-extrabold tracking-tight text-slate-900">{q.nombre}</SheetTitle>
+          <SheetDescription className="text-base text-slate-600">{q.motivo ?? (q.sinNombre ? "Sin nombre del paciente en el caso." : "")}</SheetDescription>
+        </SheetHeader>
+
+        <div className="space-y-6 px-6 py-5">
+          <section aria-label="Lo que falta" className={cn("rounded-2xl p-4", falta.bloqueo ? "bg-red-50 ring-1 ring-red-200" : "bg-amber-50/70 ring-1 ring-amber-200")}>
+            <p className={cn("text-[11px] font-bold uppercase tracking-[0.14em]", falta.bloqueo ? "text-red-700" : "text-amber-800")}>{falta.bloqueo ? "Bloqueo" : "Lo que falta"}</p>
+            <p className="mt-1 text-[16px] font-medium leading-snug text-slate-900">{falta.texto}</p>
+            {v && <p className="mt-1 text-sm text-slate-600">{v.texto}</p>}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {estado?.tipo === "ok" ? (
+                <p role="status" className="inline-flex items-center gap-2 text-[15px] font-medium text-emerald-800">
+                  <Check className="h-4 w-4" aria-hidden />
+                  {estado.modo === "caso" ? `${primerNombre(estado.nombre)} coordinará el caso` : `${primerNombre(estado.nombre)} dará seguimiento · falta que acepte`}
+                </p>
+              ) : (
+                <>
+                  {accion && "modo" in accion && <SelectorPersona equipo={equipo} verbo={accion.verbo} modo={accion.modo} onElegir={(m) => onAsignar(m, accion.modo)} />}
+                  {t.responsable?.documentId === yo && (
+                    <>
+                      <Button type="button" variant="outline" className="h-11 rounded-full border-slate-300 bg-white px-5 text-[15px]" onClick={onHecha}>
+                        <Check className="mr-1.5 h-4 w-4" aria-hidden /> Marcar hecha
+                      </Button>
+                      <SelectorPersona equipo={equipo} verbo="Delegar" modo="tarea" excluir={yo} variante="secundaria" onElegir={(m) => onAsignar(m, "tarea")} />
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          </section>
+
+          <Button type="button" onClick={() => onPreguntar("¿Qué falta en este caso y qué hago primero?")} className="h-12 w-full gap-2 rounded-full text-[15px] font-semibold">
+            <MessageCircleQuestion className="h-5 w-5" aria-hidden /> Preguntar al asistente: ¿qué falta?
+          </Button>
+
+          <dl className="divide-y divide-slate-100 rounded-2xl ring-1 ring-slate-200">
+            {datos
+              .filter(([, valor]) => valor)
+              .map(([etiqueta, valor]) => (
+                <div key={etiqueta} className="flex gap-4 px-4 py-2.5 text-[15px]">
+                  <dt className="w-40 shrink-0 text-slate-500">{etiqueta}</dt>
+                  <dd className="min-w-0 font-medium text-slate-900">{valor}</dd>
+                </div>
+              ))}
+          </dl>
+
+          <section aria-label="Historial">
+            <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+              <History className="h-3.5 w-3.5" aria-hidden /> Historial
+            </p>
+            {historial === "cargando" ? (
+              <p className="text-sm text-slate-500">Cargando…</p>
+            ) : historial === null ? (
+              <p className="text-sm text-slate-500">No se pudo cargar el historial.</p>
+            ) : historial.length ? (
+              <ol className="space-y-3 border-l-2 border-slate-100 pl-4">
+                {historial.map((h, i) => (
+                  <li key={i} className="relative">
+                    <span className="absolute -left-[1.4rem] top-1.5 h-2.5 w-2.5 rounded-full bg-slate-300 ring-4 ring-white" aria-hidden />
+                    <p className="text-[15px] leading-snug text-slate-800">{h.texto}</p>
+                    <p className="text-xs text-slate-500">{hace(h.fecha)}</p>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-sm text-slate-500">Sin movimientos registrados en la bitácora.</p>
+            )}
+          </section>
+
+          {t.caso && (
+            <Link href={`/dashboard/operations/${t.caso.documentId}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+              Abrir el expediente en Operación <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            </Link>
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+// ── Bandeja ─────────────────────────────────────────────────────────────────
+
+function horaDe(horario: string | undefined, cual: 0 | 1) {
+  return horario?.split(/[–-]/)[cual]?.trim() || null;
+}
+
+export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props) {
+  const [datos, setDatos] = useState<DatosBandeja | null>(inicial);
+  const [filtro, setFiltro] = useState<Filtro>("tuyo");
+  const [persona, setPersona] = useState<string | null>(null);
+  const [busqueda, setBusqueda] = useState("");
+  const [abierta, setAbierta] = useState<string | null>(null);
+  const [estados, setEstados] = useState<Record<string, EstadoFila>>({});
+  const [, startTransition] = useTransition();
+
+  const yo = panel?.yo ?? null;
+  const hoy = panel?.fecha ?? new Date().toISOString().slice(0, 10);
+  const equipo = useMemo(() => datos?.equipo ?? [], [datos]);
+
+  const recargar = useCallback(() => {
+    startTransition(async () => {
+      const b = await recargarBandeja().catch(() => null);
+      if (b) setDatos(b);
+    });
+  }, []);
+
+  // Lo que se resolvió aquí se queda visible (con su resultado) hasta cambiar de vista.
+  useEffect(() => setEstados((e) => Object.fromEntries(Object.entries(e).filter(([, s]) => s.tipo !== "ok"))), [filtro, persona]);
+
+  const abiertas = useMemo(() => datos?.abiertas ?? [], [datos]);
+  const esMia = useCallback((t: PendienteBandeja) => !t.responsable || t.responsable.documentId === yo || esAsignarCaso(t), [yo]);
+  const tuyas = abiertas.filter((t) => esMia(t) || estados[t.documentId]?.tipo === "ok");
+  const delEquipo = useMemo(() => abiertas.filter((t) => !esMia(t)), [abiertas, esMia]);
+  const resueltas = datos?.resueltasHoy ?? [];
+
+  // Personas del equipo con lo suyo (un bloque, no uno por fuente).
+  const semaforo = useMemo(() => (panel ? filasEquipo(panel) : []), [panel]);
+  const personas = useMemo(() => {
+    type P = { documentId: string; nombre: string; total: number; tarde: number; color: "rojo" | "ambar" | "verde" | null; frase: string | null };
+    const mapa = new Map<string, P>();
+    for (const t of delEquipo) {
+      const r = t.responsable!;
+      const p = mapa.get(r.documentId) ?? { documentId: r.documentId, nombre: r.nombre, total: 0, tarde: 0, color: null, frase: null };
+      p.total++;
+      if (vence(t, hoy)?.tarde) p.tarde++;
+      mapa.set(r.documentId, p);
+    }
+    // El semáforo de control/dirección (registro del día, avance) entra aquí, aunque la persona no tenga tareas abiertas.
+    for (const f of semaforo) {
+      const m = [...mapa.values()].find((p) => primerNombre(p.nombre) === primerNombre(f.persona)) ?? equipo.find((p) => primerNombre(p.nombre) === primerNombre(f.persona));
+      if (!m) continue;
+      const p = mapa.get(m.documentId) ?? { documentId: m.documentId, nombre: m.nombre, total: 0, tarde: 0, color: null, frase: null };
+      mapa.set(m.documentId, { ...p, color: f.color, frase: f.frase });
+    }
+    const orden = { rojo: 0, ambar: 1, verde: 2 };
+    return [...mapa.values()].sort((a, b) => (orden[a.color ?? "verde"] - orden[b.color ?? "verde"]) || b.tarde - a.tarde || b.total - a.total);
+  }, [delEquipo, hoy, semaforo, equipo]);
+
+  const termino = sinAcentos(busqueda.trim());
+  const coincide = (t: PendienteBandeja) =>
+    !termino ||
+    [t.titulo, t.caso?.caseNumber, t.detalleCaso?.paciente, t.detalleCaso?.servicio, t.detalleCaso?.hospital, t.detalleCaso?.doctor, t.responsable?.nombre]
+      .filter(Boolean)
+      .some((x) => sinAcentos(String(x)).includes(termino));
+
+  const visibles = termino
+    ? abiertas.filter(coincide)
+    : filtro === "tuyo"
+      ? tuyas
+      : filtro === "equipo"
+        ? delEquipo.filter((t) => !persona || t.responsable?.documentId === persona)
+        : [];
+  const ordenadas = [...visibles].sort((a, b) => {
+    const peso = (t: PendienteBandeja) => (queFalta(t).bloqueo ? 0 : esAsignarCaso(t) ? 1 : vence(t, hoy)?.tarde ? 2 : 3);
+    return peso(a) - peso(b) || (a.vencimiento ?? "9").localeCompare(b.vencimiento ?? "9");
+  });
+
+  async function asignar(t: PendienteBandeja, m: MiembroBandeja, modo: Modo) {
+    setEstados((e) => ({ ...e, [t.documentId]: { tipo: "guardando", nombre: m.nombre, modo } }));
+    const r = await asignarPendiente({ tarea: t.documentId, persona: m.documentId, nombre: m.nombre, modo, caso: t.caso?.documentId ?? null }).catch(() => ({
+      ok: false as const,
+      error: "No se pudo conectar.",
+    }));
+    if (!r.ok) {
+      setEstados((e) => ({ ...e, [t.documentId]: { tipo: "error", nombre: m.nombre, modo, persona: m.documentId, error: r.error } }));
+      return;
+    }
+    setEstados((e) => ({ ...e, [t.documentId]: { tipo: "ok", nombre: m.nombre, modo, aviso: r.aviso } }));
+    // Refleja lo guardado sin recargar todo: la fila se queda con su resultado.
+    setDatos((d) => {
+      if (!d) return d;
+      const miembro = { documentId: m.documentId, nombre: m.nombre };
+      if (modo === "caso") {
+        const cerrada = { ...t, estado: "hecha", evidencia: `Responsable del caso: ${m.nombre}`, completadaEn: new Date().toISOString(), detalleCaso: t.detalleCaso ? { ...t.detalleCaso, responsableCaso: miembro } : null };
+        return { ...d, abiertas: r.aviso ? d.abiertas : d.abiertas.map((x) => (x.documentId === t.documentId ? cerrada : x)), resueltasHoy: [cerrada, ...d.resueltasHoy] };
+      }
+      return { ...d, abiertas: d.abiertas.map((x) => (x.documentId === t.documentId ? { ...x, responsable: miembro, aceptacion: "pendiente_aceptacion" } : x)) };
+    });
+  }
+
+  async function marcarHecha(t: PendienteBandeja) {
+    const r = await actualizarEstadoTarea(t.documentId, "hecha").catch(() => ({ ok: false as const, error: "No se pudo conectar." }));
+    if (!r.ok) return void toast.error(r.error);
+    toast.success("Marcada como hecha.");
+    setAbierta(null);
+    recargar();
+  }
+
+  const tareaAbierta = abierta ? ([...abiertas, ...resueltas].find((t) => t.documentId === abierta) ?? null) : null;
+
+  // ── Encabezado: "Hoy, Carla" y qué le toca ──────────────────────────────
+  const nombre = panel?.persona ? primerNombre(panel.persona.nombre) : null;
+  const pendientesTuyos = tuyas.filter((t) => estados[t.documentId]?.tipo !== "ok").length;
+  const fuera = panel?.persona?.enJornada === false;
+  const inicio = horaDe(panel?.persona?.horario, 0);
+  const fin = horaDe(panel?.persona?.horario, 1);
+  const horaActual = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Ciudad_Juarez" });
+  const antesDeEmpezar = fuera && inicio && horaActual < inicio.padStart(5, "0");
+  const dia = new Date(`${hoy}T12:00:00`).getDay();
+  const retomar = antesDeEmpezar ? `hoy a las ${inicio}` : dia === 5 || dia === 6 ? `el lunes a las ${inicio}` : `mañana a las ${inicio}`;
+
+  return (
+    <section aria-labelledby="titulo-hoy" className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200/80">
+      <header className="relative overflow-hidden border-b border-slate-100 bg-gradient-to-br from-blue-50 via-white to-white px-5 pb-5 pt-6 sm:px-6">
+        <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-blue-100/50 blur-3xl" />
+        <p className="relative text-sm font-medium text-slate-500 first-letter:uppercase">
+          {new Date(`${hoy}T12:00:00`).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" })}
+          {panel?.persona?.horario && <span> · tu horario {panel.persona.horario}</span>}
+        </p>
+        <h1 id="titulo-hoy" className="relative mt-1 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+          Hoy{nombre && (
+            <>
+              , <span className="text-primary">{nombre}</span>
+            </>
+          )}
+        </h1>
+        <p className="relative mt-2 text-[16px] text-slate-600">
+          {datos === null
+            ? "No pude cargar la bandeja. El chat y tus herramientas siguen funcionando."
+            : pendientesTuyos
+              ? `${pendientesTuyos === 1 ? "1 decisión espera" : `${pendientesTuyos} decisiones esperan`} por ti. El equipo tiene ${delEquipo.length} ${delEquipo.length === 1 ? "pendiente" : "pendientes"} en curso.`
+              : `Nada espera tu decisión ahora. El equipo tiene ${delEquipo.length} ${delEquipo.length === 1 ? "pendiente" : "pendientes"} en curso.`}
+        </p>
+        {fuera && pendientesTuyos > 0 && inicio && (
+          <p role="status" className="relative mt-3 inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-900 ring-1 ring-amber-200">
+            <Clock className="h-4 w-4 text-amber-600" aria-hidden />
+            {antesDeEmpezar ? `Tu horario empieza a las ${inicio}.` : `Tu horario terminó${fin ? ` a las ${fin}` : ""}.`} Retoma lo pendiente {retomar}.
+          </p>
+        )}
+      </header>
+
+      {datos && (
+        <>
+          <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+            <div role="tablist" aria-label="Qué ver" className="flex gap-1 rounded-full bg-slate-100 p-1">
+              {(
+                [
+                  ["tuyo", "Para decidir tú", "Para ti", pendientesTuyos],
+                  ["equipo", "Equipo", "Equipo", delEquipo.length],
+                  ["resuelto", "Resuelto hoy", "Resuelto", resueltas.length],
+                ] as const
+              ).map(([clave, etiqueta, corta, n]) => (
+                <button
+                  key={clave}
+                  type="button"
+                  role="tab"
+                  aria-selected={filtro === clave && !termino}
+                  onClick={() => {
+                    setFiltro(clave);
+                    setBusqueda("");
+                    if (clave !== "equipo") setPersona(null);
+                  }}
+                  className={cn(
+                    "flex-1 whitespace-nowrap rounded-full px-2 py-2 text-sm font-semibold transition sm:flex-none sm:px-4",
+                    filtro === clave && !termino ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                  )}
+                >
+                  <span className="hidden sm:inline">{etiqueta}</span>
+                  <span className="sm:hidden">{corta}</span>
+                  <span className={cn("ml-1.5 rounded-full px-1.5 text-xs", clave === "tuyo" && n ? "bg-amber-100 text-amber-900" : "bg-slate-200/70 text-slate-600")}>{n}</span>
+                </button>
+              ))}
+            </div>
+            <div className="relative lg:w-80">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+              <input
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar paciente, folio o procedimiento"
+                aria-label="Buscar paciente, folio o procedimiento"
+                className="h-11 w-full rounded-full bg-slate-50 pl-9 pr-4 text-[15px] outline-none ring-1 ring-slate-200 transition focus:bg-white focus:ring-2 focus:ring-primary"
+              />
+            </div>
+          </div>
+
+          {filtro === "equipo" && !termino && personas.length > 0 && (
+            <div className="border-b border-slate-100 px-4 py-3 sm:px-6">
+              <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+                <button
+                  type="button"
+                  onClick={() => setPersona(null)}
+                  className={cn("shrink-0 rounded-full px-4 py-2 text-sm font-semibold ring-1 transition", !persona ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-200 hover:ring-slate-400")}
+                >
+                  Todos
+                </button>
+                {personas.map((p) => (
+                  <button
+                    key={p.documentId}
+                    type="button"
+                    aria-pressed={persona === p.documentId}
+                    onClick={() => setPersona(persona === p.documentId ? null : p.documentId)}
+                    className={cn(
+                      "flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm font-semibold ring-1 transition",
+                      persona === p.documentId ? "bg-blue-50 text-blue-900 ring-primary" : "bg-white text-slate-700 ring-slate-200 hover:ring-slate-400"
+                    )}
+                  >
+                    <span className="relative">
+                      <Iniciales nombre={p.nombre} className="h-7 w-7 text-[11px]" />
+                      {p.color && p.color !== "verde" && (
+                        <span className={cn("absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white", p.color === "rojo" ? "bg-red-500" : "bg-amber-400")} aria-hidden />
+                      )}
+                    </span>
+                    {primerNombre(p.nombre)}
+                    {p.color && p.color !== "verde" && <span className="sr-only">: {p.frase}</span>}
+                    <span className={cn("rounded-full px-1.5 text-xs", p.tarde ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-600")}>{p.total}</span>
+                  </button>
+                ))}
+              </div>
+              {persona &&
+                (() => {
+                  const p = personas.find((x) => x.documentId === persona);
+                  if (!p) return null;
+                  return (
+                    <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-slate-50 px-4 py-3">
+                      <p className="min-w-0 flex-1 text-[15px] text-slate-700">
+                        <b className="text-slate-900">{p.nombre}</b> {p.total ? `tiene ${p.total} ${p.total === 1 ? "pendiente" : "pendientes"}` : "no tiene pendientes abiertos"}
+                        {p.tarde ? `, ${p.tarde} para hoy o vencido${p.tarde === 1 ? "" : "s"}` : ""}.
+                        {p.color && p.color !== "verde" && p.frase && <span className={cn("ml-1 font-medium", p.color === "rojo" ? "text-red-700" : "text-amber-800")}>{p.frase}.</span>}
+                      </p>
+                      <Button type="button" variant="outline" className="h-10 gap-1.5 rounded-full bg-white" onClick={() => onPedir(`¿Qué le pido hoy a ${p.nombre}? Dime en 2 o 3 puntos y déjale la tarea si te digo que sí.`)}>
+                        <Sparkles className="h-4 w-4 text-primary" aria-hidden /> ¿Qué le pido?
+                      </Button>
+                    </div>
+                  );
+                })()}
+            </div>
+          )}
+
+          {filtro === "resuelto" && !termino ? (
+            resueltas.length ? (
+              <ul className="divide-y divide-slate-100">
+                {resueltas.map((t) => {
+                  const q = quienEs(t);
+                  return (
+                    <li key={t.documentId} className="flex items-start gap-3 px-4 py-3.5 sm:px-6">
+                      <Check className="mt-1 h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
+                      <p className="min-w-0 text-[15px] text-slate-700">
+                        {t.caso ? (
+                          <button type="button" onClick={() => setAbierta(t.documentId)} className="font-semibold text-slate-900 hover:text-primary hover:underline">
+                            {q.nombre}
+                          </button>
+                        ) : (
+                          <b className="text-slate-900">{q.nombre}</b>
+                        )}
+                        {q.motivo && <span className="text-slate-500"> · {q.motivo}</span>}
+                        <span className="block text-slate-600">{t.evidencia ?? queFalta(t).texto}</span>
+                        {t.completadaEn && <span className="text-xs text-slate-400">{hace(t.completadaEn)}</span>}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="px-6 py-10 text-center text-[15px] text-slate-500">Todavía no hay nada resuelto hoy.</p>
+            )
+          ) : ordenadas.length ? (
+            <ul className="divide-y divide-slate-100">
+              {ordenadas.map((t) => (
+                <Fila
+                  key={t.documentId}
+                  t={t}
+                  hoy={hoy}
+                  yo={yo}
+                  equipo={equipo}
+                  estado={estados[t.documentId]}
+                  onAbrir={() => setAbierta(t.documentId)}
+                  onAsignar={(m, modo) => void asignar(t, m, modo)}
+                />
+              ))}
+            </ul>
+          ) : (
+            <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+              <span className="grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-600">
+                {termino ? <Search className="h-5 w-5" aria-hidden /> : <Check className="h-6 w-6" aria-hidden />}
+              </span>
+              <p className="text-[16px] font-semibold text-slate-800">
+                {termino ? "No encontré ese paciente en los pendientes." : filtro === "tuyo" ? "Nada espera tu decisión ahora." : "El equipo no tiene pendientes abiertos."}
+              </p>
+              {termino && <p className="text-sm text-slate-500">Busca por nombre, folio, procedimiento, hospital o médico.</p>}
+            </div>
+          )}
+        </>
+      )}
+
+      <Detalle
+        key={tareaAbierta?.documentId ?? "ninguna"}
+        t={tareaAbierta}
+        hoy={hoy}
+        yo={yo}
+        equipo={equipo}
+        estado={tareaAbierta ? estados[tareaAbierta.documentId] : undefined}
+        onCerrar={() => setAbierta(null)}
+        onAsignar={(m, modo) => tareaAbierta && void asignar(tareaAbierta, m, modo)}
+        onHecha={() => tareaAbierta && void marcarHecha(tareaAbierta)}
+        onPreguntar={(pregunta) => {
+          if (!tareaAbierta?.caso) return;
+          const q = quienEs(tareaAbierta);
+          setAbierta(null);
+          onPreguntar({ documentId: tareaAbierta.caso.documentId, folio: tareaAbierta.caso.caseNumber, nombre: q.sinNombre ? tareaAbierta.caso.caseNumber : q.nombre }, pregunta);
+        }}
+      />
+    </section>
+  );
+}

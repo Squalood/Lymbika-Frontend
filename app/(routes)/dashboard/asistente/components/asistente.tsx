@@ -2,19 +2,21 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Camera, CheckCheck, ClipboardPaste, Info, Loader2, Mic, MicOff, RotateCcw, SendHorizontal } from "lucide-react";
+import { Camera, CheckCheck, ClipboardPaste, Info, Loader2, Mic, MicOff, RotateCcw, SendHorizontal, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { aplicarPropuesta, enviarMensaje, importarChatWhatsApp, enviarMensajeAsincrono, resultadoMensaje } from "@/app/data/actions/agente-actions";
-import type { AccionCaptura, CodigoErrorAgente, Entrante, RespuestaChat, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar, TarjetaAgente } from "@/types/agente";
+import type { AccionCaptura, Bandeja as DatosBandeja, CodigoErrorAgente, Entrante, RespuestaChat, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar, TarjetaAgente } from "@/types/agente";
 import BurbujaMensaje, { type Autor } from "./burbuja-mensaje";
 import SubirFoto from "./subir-foto";
 import ImportarChat from "./importar-chat";
 import AtenderMensaje from "./atender-mensaje";
 import TarjetaWhatsapp from "./tarjeta-whatsapp";
 import PanelHoy from "./panel-hoy";
+import Bandeja, { type CasoChat } from "./bandeja";
+import AvisosAgrupados from "./avisos-agrupados";
 import { CATEGORIAS, accionesRapidas, type Accion } from "./acciones-rapidas";
 import Sugerencias from "./sugerencias";
 import TarjetaPropuesta from "./tarjeta-propuesta";
@@ -133,9 +135,9 @@ function textoDeImportacion(r: Extract<RespuestaImportar, { ok: true }>): string
   return lineas.join("\n");
 }
 
-type Props = { hoyInicial: Panel | null; hoy: string; administracion: boolean };
+type Props = { hoyInicial: Panel | null; bandejaInicial: DatosBandeja | null; hoy: string; administracion: boolean };
 
-export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
+export default function Asistente({ hoyInicial, bandejaInicial, hoy, administracion }: Props) {
   const clave = `asistente:${hoy}:${hoyInicial?.persona?.nombre ?? "yo"}`;
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [propuestas, setPropuestas] = useState<Record<string, Seguimiento>>({});
@@ -148,6 +150,8 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
   const [pensando, startTransition] = useTransition();
   const [aprobandoTodas, setAprobandoTodas] = useState(false);
   const [restaurado, setRestaurado] = useState(false);
+  // Caso que se está viendo: el asistente lo recibe como contexto para no volver a explicarlo.
+  const [casoChat, setCasoChat] = useState<CasoChat | null>(null);
   const contextoPendiente = useRef<string[]>([]);
   const siguienteId = useRef(1);
   const finRef = useRef<HTMLDivElement>(null);
@@ -242,10 +246,14 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
     });
   }
 
-  function enviar(contenido: string, reemplaza?: PropuestaParaUI) {
+  function enviar(contenido: string, reemplaza?: PropuestaParaUI, caso?: CasoChat | null) {
     const limpio = contenido.trim();
     if (!limpio || pensando) return;
-    const avisos = contextoPendiente.current;
+    const enCaso = caso === undefined ? casoChat : caso;
+    const avisos = [
+      ...contextoPendiente.current,
+      ...(enCaso ? [`[Contexto de pantalla: estoy viendo el caso ${enCaso.folio} (${enCaso.nombre}). Si no nombro a otro paciente, hablo de este caso.]`] : []),
+    ];
     const conContexto = avisos.length ? `${avisos.join("\n")}\n\n${limpio}` : limpio;
     if (conContexto.length > MAX_MENSAJE) {
       toast.error(`El mensaje es demasiado largo (máximo ${MAX_MENSAJE} caracteres).`);
@@ -388,6 +396,7 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
 
   function nuevaConversacion() {
     if (pensando) return;
+    setCasoChat(null);
     setMensajes([]);
     setPropuestas({});
     setSesionId(null);
@@ -443,6 +452,13 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
     setTimeout(() => document.querySelector('[aria-label="Chat con el asistente"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   }
 
+  /** "¿Qué falta?" desde un caso de la bandeja: el chat queda sobre ese caso. */
+  function preguntarSobreCaso(caso: CasoChat, pregunta: string) {
+    setCasoChat(caso);
+    enviar(pregunta, undefined, caso);
+    setTimeout(() => document.querySelector('[aria-label="Chat con el asistente"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  }
+
   function irAPropuestas() {
     document.querySelector("[data-propuesta-pendiente]")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
@@ -472,13 +488,32 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="flex flex-col gap-4 pb-2">
-        <PanelHoy inicial={hoyInicial} propuestasPendientes={pendientes.length} onVerPropuestas={irAPropuestas} onAccion={accionDeCaptura} onPedir={pedirDesdeJornada} onHerramienta={accion} />
+      <div className="grid items-start gap-5 pb-2 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]">
+        <div className="min-w-0 space-y-4">
+          <Bandeja panel={hoyInicial} inicial={bandejaInicial} onPreguntar={preguntarSobreCaso} onPedir={pedirDesdeJornada} />
+          {/* Rutina, indicadores y herramientas: a la mano, sin empujar la bandeja. */}
+          <details className="group rounded-3xl bg-white shadow-sm ring-1 ring-slate-200/80 [&_summary::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-4 sm:px-6">
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-slate-600" aria-hidden>
+                <SlidersHorizontal className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold text-slate-900">Tu rutina, indicadores y herramientas</span>
+                <span className="block text-sm text-slate-500">Mi jornada, avance del día, reportes y atajos</span>
+              </span>
+              <span className="text-sm font-semibold text-primary group-open:hidden">Abrir</span>
+              <span className="hidden text-sm font-semibold text-primary group-open:inline">Cerrar</span>
+            </summary>
+            <div className="border-t border-slate-100 p-3 sm:p-4">
+              <PanelHoy compacto inicial={hoyInicial} propuestasPendientes={pendientes.length} onVerPropuestas={irAPropuestas} onAccion={accionDeCaptura} onPedir={pedirDesdeJornada} onHerramienta={accion} />
+            </div>
+          </details>
+        </div>
 
-        <section aria-label="Chat con el asistente" className="flex flex-col rounded-2xl border bg-muted/20">
-          <div className="flex items-center justify-between gap-2 rounded-t-2xl border-b bg-background px-3 py-2">
+        <section aria-label="Chat con el asistente" className="flex scroll-mt-4 flex-col overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200/80 lg:sticky lg:top-4 lg:h-[calc(100dvh-7rem)]">
+          <div className="flex items-center justify-between gap-2 border-b bg-background px-4 py-2.5">
             <div className="flex items-center gap-1.5">
-              <h2 className="text-sm font-semibold">Chat</h2>
+              <h2 className="text-[15px] font-bold text-slate-900">Asistente</h2>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button type="button" className="rounded-full p-1 text-muted-foreground hover:text-foreground" aria-label="Cómo funciona">
@@ -503,11 +538,11 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
             </div>
           </div>
 
-          <div className="space-y-4 p-3 sm:p-4" aria-live="polite">
+          <div className="space-y-4 p-3 sm:p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto" aria-live="polite">
             {mensajes.length === 0 && (
               <div className="space-y-3">
                 <p className="text-sm text-slate-600">
-                  Escríbeme como le escribirías a un compañero, o usa tus herramientas de arriba. Nada se guarda hasta que tú apruebas.
+                  Pregúntame por un paciente o pídeme algo como a un compañero. Nada se guarda hasta que tú apruebas.
                 </p>
                 {/* Los atajos completos, plegados: arriba ya están "Tus herramientas" y no se repiten a la vista. */}
                 <details className="group rounded-2xl border bg-background/70 px-3 py-2">
@@ -541,9 +576,17 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
                     </div>
                   );
                 })}
-                {m.tarjetas?.map((t) => (
-                  <TarjetaWhatsapp key={t.id} tarjeta={t} />
-                ))}
+                {(() => {
+                  // Avisos a varias personas: un resultado compacto por destinatario.
+                  const avisos = m.tarjetas?.filter((t) => t.tipo === "aviso_tarea") ?? [];
+                  const agrupar = avisos.length > 1;
+                  return (
+                    <>
+                      {agrupar && <AvisosAgrupados avisos={avisos} />}
+                      {m.tarjetas?.filter((t) => !agrupar || t.tipo !== "aviso_tarea").map((t) => <TarjetaWhatsapp key={t.id} tarjeta={t} />)}
+                    </>
+                  );
+                })()}
               </div>
             ))}
             {pensando && (
@@ -580,7 +623,17 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
             </div>
           )}
 
-          <div className="sticky bottom-0 z-10 space-y-2 rounded-b-2xl border-t bg-background p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3">
+          <div className="sticky bottom-0 z-10 space-y-2 border-t bg-background p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3">
+            {casoChat && (
+              <p className="flex w-fit max-w-full items-center gap-2 rounded-full bg-blue-50 py-1 pl-3 pr-1 text-sm text-blue-900 ring-1 ring-blue-200">
+                <span className="truncate">
+                  Sobre <b>{casoChat.nombre}</b> <span className="font-mono text-xs text-blue-700/70">{casoChat.folio}</span>
+                </span>
+                <button type="button" onClick={() => setCasoChat(null)} className="rounded-full p-1 hover:bg-blue-100" aria-label="Dejar de hablar de este caso">
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              </p>
+            )}
             {/* Con el chat vacío las preguntas están en "¿Qué necesitas?"; después, como atajos en una fila deslizable. */}
             {mensajes.length > 0 && (
               <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" aria-label="Atajos">
