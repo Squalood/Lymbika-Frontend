@@ -496,7 +496,22 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
           </div>
 
           <div className="space-y-4 p-3 sm:p-4" aria-live="polite">
-            {mensajes.length === 0 && <Sugerencias acciones={acciones} deshabilitado={pensando} onAccion={accion} />}
+            {mensajes.length === 0 && (
+              <div className="space-y-3">
+                <p className="text-sm text-slate-600">
+                  Escríbeme como le escribirías a un compañero, o usa tus herramientas de arriba. Nada se guarda hasta que tú apruebas.
+                </p>
+                {/* Los atajos completos, plegados: arriba ya están "Tus herramientas" y no se repiten a la vista. */}
+                <details className="group rounded-2xl border bg-background/70 px-3 py-2">
+                  <summary className="cursor-pointer list-none text-sm font-semibold text-primary marker:hidden">
+                    Más atajos <span className="inline-block transition-transform group-open:rotate-180">▾</span>
+                  </summary>
+                  <div className="mt-3">
+                    <Sugerencias acciones={acciones} deshabilitado={pensando} onAccion={accion} />
+                  </div>
+                </details>
+              </div>
+            )}
             {mensajes.map((m) => (
               <div key={m.id} className="space-y-3">
                 <BurbujaMensaje autor={m.autor} texto={m.texto} onOpcion={m.id === ultimoAsistente && !pensando ? enviar : undefined} />
