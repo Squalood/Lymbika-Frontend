@@ -5,19 +5,30 @@ import Link from "next/link";
 import { toast } from "sonner";
 import {
   AlertOctagon,
+  ArrowRight,
   Building2,
+  CalendarCheck,
   Check,
   ChevronDown,
+  ClipboardCheck,
   Clock,
   ExternalLink,
+  FlaskConical,
+  HandCoins,
+  HeartPulse,
   History,
+  List,
   Loader2,
+  MessageCircle,
   MessageCircleQuestion,
+  Phone,
   RotateCcw,
   Search,
   Sparkles,
   Stethoscope,
+  UserPlus,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -170,6 +181,46 @@ const puedeAsignar = (perfil: Perfil) => perfil === "coordina" || perfil === "di
 
 type AccionFila = { verbo: string; modo: Modo } | { verbo: string; estado: "aceptar" | "en_curso" | "hecha" };
 
+/**
+ * Qué clase de trabajo es (llamada, mensaje, cita, cotización…), para leerlo
+ * de un vistazo. Sale del tipo y del título de la tarea; nada se inventa.
+ */
+type Clase = { etiqueta: string; icono: LucideIcon; color: string };
+const CLASES: Record<string, Clase> = {
+  sinDueno: { etiqueta: "Sin responsable", icono: UserPlus, color: "bg-amber-100 text-amber-900" },
+  llamada: { etiqueta: "Llamada", icono: Phone, color: "bg-sky-100 text-sky-900" },
+  mensaje: { etiqueta: "Mensaje", icono: MessageCircle, color: "bg-emerald-100 text-emerald-900" },
+  cita: { etiqueta: "Cita", icono: CalendarCheck, color: "bg-violet-100 text-violet-900" },
+  cotizacion: { etiqueta: "Cotización", icono: HandCoins, color: "bg-orange-100 text-orange-900" },
+  estudio: { etiqueta: "Estudio", icono: FlaskConical, color: "bg-cyan-100 text-cyan-900" },
+  seguimiento: { etiqueta: "Seguimiento", icono: HeartPulse, color: "bg-rose-100 text-rose-900" },
+  tarea: { etiqueta: "Tarea", icono: ClipboardCheck, color: "bg-slate-100 text-slate-800" },
+};
+export function claseDe(t: PendienteBandeja): Clase {
+  const ti = t.titulo;
+  if (esAsignarCaso(t)) return CLASES.sinDueno;
+  if (/\bllam/i.test(ti)) return CLASES.llamada;
+  if (t.origen === "whatsapp" || /whatsapp|mensaje|contest|respond/i.test(ti)) return CLASES.mensaje;
+  if (t.tipoTrabajo === "cita_especialidad" || t.tipoTrabajo === "agenda" || /\bcita|agend|consulta/i.test(ti)) return CLASES.cita;
+  if (esCotizacion(t)) return CLASES.cotizacion;
+  if (t.tipoTrabajo === "estudio" || /estudio|laboratorio/i.test(ti)) return CLASES.estudio;
+  if (t.tipoTrabajo === "seguimiento" || /seguimiento|retomar/i.test(ti)) return CLASES.seguimiento;
+  return CLASES.tarea;
+}
+
+/** Creada en las últimas 24 h: "lo nuevo que hay que hacer". */
+const esNueva = (t: PendienteBandeja) => Boolean(t.createdAt && Date.now() - Date.parse(t.createdAt) < 86_400_000);
+
+function PastillaClase({ t, className }: { t: PendienteBandeja; className?: string }) {
+  const c = claseDe(t);
+  const Icono = c.icono;
+  return (
+    <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold", c.color, className)}>
+      <Icono className="h-3.5 w-3.5" aria-hidden /> {c.etiqueta}
+    </span>
+  );
+}
+
 /** El verbo de la fila según lo que guarda el sistema. */
 function accionDe(t: PendienteBandeja, yo: string | null, perfil: Perfil): AccionFila | null {
   const mia = Boolean(yo) && t.responsable?.documentId === yo;
@@ -204,8 +255,11 @@ function SelectorPersona({
   variante = "principal",
   titulo,
   explicacion,
+  ancho,
   onElegir,
 }: {
+  /** Botón a todo lo ancho en móvil (acción principal de la tarjeta o la fila). */
+  ancho?: boolean;
   equipo: MiembroBandeja[];
   verbo: string;
   modo: Modo;
@@ -224,7 +278,11 @@ function SelectorPersona({
         <Button
           type="button"
           variant={variante === "principal" ? "default" : "outline"}
-          className={cn("h-11 gap-1.5 rounded-full px-5 text-[15px] font-semibold", variante === "principal" ? "bg-primary shadow-sm hover:bg-primary/90" : "border-slate-300 bg-white text-slate-700")}
+          className={cn(
+            "h-11 gap-1.5 rounded-full px-5 text-[15px] font-semibold",
+            ancho && "w-full sm:w-auto",
+            variante === "principal" ? "bg-primary shadow-sm hover:bg-primary/90" : "border-slate-300 bg-white text-slate-700"
+          )}
         >
           {verbo}
           <ChevronDown className="h-4 w-4 opacity-80" aria-hidden />
@@ -378,6 +436,8 @@ function Fila({
           );
         })()}
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-slate-500">
+          <PastillaClase t={t} />
+          {esNueva(t) && <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">Nuevo</span>}
           {falta.bloqueo && (
             <span className="inline-flex items-center gap-1 font-semibold text-red-700">
               <AlertOctagon className="h-3.5 w-3.5" aria-hidden /> Bloqueo
@@ -389,17 +449,17 @@ function Fila({
             </span>
           )}
           {d?.hospital && (
-            <span className="inline-flex items-center gap-1">
+            <span className="hidden items-center gap-1 sm:inline-flex">
               <Building2 className="h-3.5 w-3.5" aria-hidden /> {d.hospital}
             </span>
           )}
           {d?.doctor && (
-            <span className="inline-flex items-center gap-1">
+            <span className="hidden items-center gap-1 sm:inline-flex">
               <Stethoscope className="h-3.5 w-3.5" aria-hidden /> {d.doctor}
             </span>
           )}
           {d?.ultimoMovimiento && (
-            <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+            <span className="hidden min-w-0 max-w-full items-center gap-1 sm:inline-flex">
               <History className="h-3.5 w-3.5 shrink-0" aria-hidden />
               <span className="truncate">
                 Último: “{d.ultimoMovimiento.texto}” · {hace(d.ultimoMovimiento.fecha)}
@@ -410,7 +470,7 @@ function Fila({
       </div>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2 lg:max-w-[22rem] lg:justify-end">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:[&>*]:w-full lg:max-w-[22rem] lg:justify-end">
         {estado?.tipo === "guardando" ? (
           <span className="inline-flex h-11 items-center gap-2 rounded-full bg-blue-50 px-4 text-[15px] font-medium text-blue-800">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {estado.texto ?? `Asignando a ${primerNombre(estado.nombre)}…`}
@@ -467,7 +527,7 @@ function Fila({
                 </span>
               </span>
             )}
-            {accion && "modo" in accion && <SelectorPersona equipo={equipo} verbo={accion.verbo} modo={accion.modo} onElegir={(m) => onAsignar(m, accion.modo)} />}
+            {accion && "modo" in accion && <SelectorPersona ancho equipo={equipo} verbo={accion.verbo} modo={accion.modo} onElegir={(m) => onAsignar(m, accion.modo)} />}
             {accion && "estado" in accion && (
               <>
                 <Button
@@ -479,7 +539,11 @@ function Fila({
                   {trabajando ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden /> : accion.estado === "hecha" ? <Check className="mr-1.5 h-4 w-4" aria-hidden /> : null}
                   {accion.verbo}
                 </Button>
-                {puedeAsignar(perfil) && <SelectorPersona equipo={equipo} verbo="Delegar" modo="tarea" excluir={yo} variante="secundaria" onElegir={(m) => onAsignar(m, "tarea")} />}
+                {puedeAsignar(perfil) && (
+                  <span className="hidden sm:inline-flex">
+                    <SelectorPersona equipo={equipo} verbo="Delegar" modo="tarea" excluir={yo} variante="secundaria" onElegir={(m) => onAsignar(m, "tarea")} />
+                  </span>
+                )}
               </>
             )}
             {ajena && !esAsignarCaso(t) && puedeAsignar(perfil) && <SelectorPersona equipo={equipo} verbo="Reasignar" modo="tarea" excluir={t.responsable!.documentId} variante="secundaria" onElegir={(m) => onAsignar(m, "tarea")} />}
@@ -638,6 +702,230 @@ function Detalle({
   );
 }
 
+// ── Una cosa a la vez ───────────────────────────────────────────────────────
+
+/**
+ * Lo siguiente, en grande: quién, qué falta y un solo botón. Al resolverlo
+ * aparece lo que sigue. La lista completa queda a un toque ("Ver todo").
+ */
+function Enfoque({
+  t,
+  extras,
+  posicion,
+  total,
+  hechas,
+  hoy,
+  yo,
+  perfil,
+  equipo,
+  estado,
+  trabajando,
+  ofertaReparto,
+  saltadas,
+  onRepartir,
+  onUnoPorUno,
+  onAsignar,
+  onEstado,
+  onDeshacer,
+  onSaltar,
+  onVerSaltadas,
+  onAbrir,
+  onLista,
+  onPedir,
+}: {
+  t: PendienteBandeja | null;
+  extras: PendienteBandeja[];
+  posicion: number;
+  total: number;
+  hechas: number;
+  hoy: string;
+  yo: string | null;
+  perfil: Perfil;
+  equipo: MiembroBandeja[];
+  estado?: EstadoFila;
+  trabajando: boolean;
+  ofertaReparto: number;
+  saltadas: number;
+  onRepartir: () => void;
+  onUnoPorUno: () => void;
+  onAsignar: (m: MiembroBandeja, modo: Modo) => void;
+  onEstado: (a: "aceptar" | "en_curso" | "hecha") => void;
+  onDeshacer: () => void;
+  onSaltar: () => void;
+  onVerSaltadas: () => void;
+  onAbrir: () => void;
+  onLista: () => void;
+  onPedir: (texto: string) => void;
+}) {
+  const progreso = hechas + total > 0 ? Math.round((hechas / (hechas + total)) * 100) : 100;
+  const barra = (
+    <div className="flex items-center gap-3">
+      <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100" aria-hidden>
+        <div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-500 transition-all duration-500" style={{ width: `${progreso}%` }} />
+      </div>
+      <span className="shrink-0 text-sm font-semibold text-slate-600">
+        {hechas ? `Llevas ${hechas}` : "Arranquemos"}
+        {total ? ` · faltan ${total}` : ""}
+      </span>
+    </div>
+  );
+
+  // Coordinación con varios pendientes sin dueño: primero, repartir de una vez.
+  if (ofertaReparto >= 3) {
+    return (
+      <div className="space-y-4 px-4 py-5 sm:px-6">
+        {barra}
+        <article className="rounded-3xl bg-gradient-to-br from-blue-600 to-indigo-600 p-6 text-white shadow-lg shadow-blue-600/20">
+          <Sparkles className="h-7 w-7 text-blue-100" aria-hidden />
+          <h2 className="mt-3 text-2xl font-extrabold leading-tight">Tienes {ofertaReparto} pendientes sin dueño</h2>
+          <p className="mt-2 text-[16px] text-blue-50">Te propongo a quién pasarle cada uno según quién lleva el caso y quién tiene espacio hoy. Tú lo revisas y lo aplicas.</p>
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+            <Button type="button" onClick={onRepartir} className="h-12 rounded-full bg-white px-6 text-[16px] font-bold text-blue-700 hover:bg-blue-50">
+              <Sparkles className="mr-2 h-5 w-5" aria-hidden /> Repartir por mí
+            </Button>
+            <Button type="button" variant="ghost" onClick={onUnoPorUno} className="h-12 rounded-full px-6 text-[16px] font-semibold text-white hover:bg-white/10 hover:text-white">
+              Mejor uno por uno
+            </Button>
+          </div>
+        </article>
+      </div>
+    );
+  }
+
+  if (!t) {
+    return (
+      <div className="space-y-4 px-4 py-6 sm:px-6">
+        {barra}
+        <div className="flex flex-col items-center gap-3 rounded-3xl bg-gradient-to-br from-emerald-50 via-white to-sky-50 px-6 py-10 text-center ring-1 ring-emerald-100">
+          <span className="grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 text-white shadow-lg shadow-emerald-500/30">
+            <Check className="h-8 w-8" aria-hidden />
+          </span>
+          <h2 className="text-2xl font-extrabold text-slate-900">{hechas ? "¡Bien hecho! Estás al día" : "Estás al día"}</h2>
+          <p className="max-w-sm text-[16px] text-slate-600">
+            {saltadas ? `Dejaste ${saltadas} para después.` : "No hay nada esperando por ti ahora."}
+          </p>
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+            {saltadas > 0 && (
+              <Button type="button" onClick={onVerSaltadas} className="h-11 rounded-full px-5 font-semibold">
+                Retomar las que dejé
+              </Button>
+            )}
+            <Button type="button" variant="outline" onClick={() => onPedir("¿Qué puedo adelantar hoy? Dame 2 ideas cortas con el paciente y el siguiente paso.")} className="h-11 rounded-full bg-white px-5 font-semibold">
+              <Sparkles className="mr-1.5 h-4 w-4 text-primary" aria-hidden /> ¿Qué adelanto?
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const q = quienEs(t);
+  const falta = queFalta(t);
+  const v = vence(t, hoy);
+  const d = t.detalleCaso;
+  const accion = accionDe(t, yo, perfil);
+  const ajena = t.responsable && t.responsable.documentId !== yo;
+
+  return (
+    <div className="space-y-4 px-4 py-5 sm:px-6">
+      {barra}
+      <article
+        key={t.documentId}
+        className={cn(
+          "rounded-3xl p-5 shadow-sm ring-1 animate-in fade-in-0 slide-in-from-right-4 sm:p-6",
+          falta.bloqueo ? "bg-gradient-to-br from-red-50 to-white ring-red-200" : "bg-gradient-to-br from-blue-50/80 via-white to-white ring-blue-100"
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <PastillaClase t={t} className="px-3 py-1 text-[13px]" />
+          {esNueva(t) && <span className="rounded-full bg-blue-600 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white">Nuevo</span>}
+          {falta.bloqueo && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-1 text-[13px] font-semibold text-red-800">
+              <AlertOctagon className="h-3.5 w-3.5" aria-hidden /> Bloqueo
+            </span>
+          )}
+          {v && <span className={cn("inline-flex items-center gap-1 text-[13px]", v.tarde ? "font-semibold text-amber-700" : "text-slate-500")}><Clock className="h-3.5 w-3.5" aria-hidden /> {v.texto}</span>}
+          <span className="ml-auto text-sm font-medium text-slate-400">
+            {posicion} de {total}
+          </span>
+        </div>
+
+        {t.caso ? (
+          <button type="button" onClick={onAbrir} className="mt-4 block text-left" title="Ver el caso y su historial">
+            <span className={cn("block text-[26px] font-extrabold leading-tight tracking-tight hover:text-primary", q.sinNombre ? "text-slate-600" : "text-slate-900")}>{q.nombre}</span>
+            {(q.motivo || q.sinNombre) && (
+              <span className="mt-0.5 block text-[16px] text-slate-500">
+                {q.motivo}
+                {q.sinNombre && <span className="ml-2 font-mono text-xs">{t.caso.caseNumber}</span>}
+              </span>
+            )}
+          </button>
+        ) : (
+          <p className="mt-4 text-[24px] font-extrabold leading-tight text-slate-900">{q.nombre}</p>
+        )}
+
+        {t.caso && <p className={cn("mt-3 text-[18px] leading-snug", falta.bloqueo ? "font-medium text-red-800" : "text-slate-800")}>{falta.texto}</p>}
+        {extras.length > 0 && <p className="mt-1 text-sm text-slate-500">Y {extras.length === 1 ? "1 pendiente más" : `${extras.length} pendientes más`} de este paciente: van juntos.</p>}
+        {(d?.hospital || d?.doctor) && (
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
+            {d?.hospital && <span className="inline-flex items-center gap-1"><Building2 className="h-4 w-4" aria-hidden /> {d.hospital}</span>}
+            {d?.doctor && <span className="inline-flex items-center gap-1"><Stethoscope className="h-4 w-4" aria-hidden /> {d.doctor}</span>}
+          </p>
+        )}
+        {d?.ultimoMovimiento && (
+          <p className="mt-2 line-clamp-2 text-sm text-slate-500">
+            <History className="mr-1 inline h-4 w-4" aria-hidden />
+            Último: “{d.ultimoMovimiento.texto}” · {hace(d.ultimoMovimiento.fecha)}
+          </p>
+        )}
+
+        <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center">
+          {estado?.tipo === "guardando" ? (
+            <span className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-blue-50 px-5 text-[16px] font-medium text-blue-800">
+              <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> {estado.texto ?? `Asignando a ${primerNombre(estado.nombre)}…`}
+            </span>
+          ) : estado?.tipo === "ok" ? (
+            <span role="status" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-emerald-50 px-5 text-[16px] font-semibold text-emerald-900 ring-1 ring-emerald-200">
+              <Check className="h-5 w-5 text-emerald-600" aria-hidden />
+              {estado.modo === "caso" ? `${primerNombre(estado.nombre)} coordinará el caso` : `${primerNombre(estado.nombre)} dará seguimiento`}
+              <button type="button" onClick={onDeshacer} className="ml-1 text-sm font-semibold text-primary hover:underline">
+                Deshacer
+              </button>
+            </span>
+          ) : (
+            <>
+              {estado?.tipo === "error" && <p role="alert" className="text-sm text-red-700">No se guardó: {estado.error}. Intenta otra vez.</p>}
+              {accion && "modo" in accion && <SelectorPersona ancho equipo={equipo} verbo={accion.verbo} modo={accion.modo} onElegir={(m) => onAsignar(m, accion.modo)} />}
+              {accion && "estado" in accion && (
+                <Button
+                  type="button"
+                  onClick={() => onEstado(accion.estado)}
+                  disabled={trabajando}
+                  className={cn("h-12 w-full rounded-full px-7 text-[16px] font-bold sm:w-auto", accion.estado === "hecha" && "bg-emerald-600 hover:bg-emerald-700")}
+                >
+                  {trabajando ? <Loader2 className="mr-2 h-5 w-5 animate-spin" aria-hidden /> : accion.estado === "hecha" ? <Check className="mr-2 h-5 w-5" aria-hidden /> : null}
+                  {accion.verbo}
+                </Button>
+              )}
+              {!accion && ajena && (
+                <span className="text-[15px] text-slate-600">
+                  Lo tiene <b>{primerNombre(t.responsable!.nombre)}</b>
+                </span>
+              )}
+              <Button type="button" variant="ghost" onClick={onSaltar} className="h-12 rounded-full px-5 text-[15px] text-slate-600">
+                Después <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden />
+              </Button>
+            </>
+          )}
+        </div>
+      </article>
+      <button type="button" onClick={onLista} className="mx-auto flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+        <List className="h-4 w-4" aria-hidden /> Ver la lista completa
+      </button>
+    </div>
+  );
+}
+
 // ── Bandeja ─────────────────────────────────────────────────────────────────
 
 /** La frase de arriba, sin contradicciones: lo tuyo primero y, a quien supervisa, el equipo. */
@@ -666,6 +954,19 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
   // "Repartir por mí": sugerencia por tarea (null = sin reparto en curso).
   const [reparto, setReparto] = useState<Record<string, { persona: MiembroBandeja | null; motivo: string }> | null>(null);
   const [preparando, setPreparando] = useState(false);
+  // "Una cosa a la vez" (por defecto) o la lista completa; se recuerda por cuenta.
+  const [vista, setVista] = useState<"foco" | "lista">("foco");
+  const claveVista = panel?.yo ? `asistente:vista:${panel.yo}` : null;
+  useEffect(() => {
+    try {
+      if (claveVista && localStorage.getItem(claveVista) === "lista") setVista("lista");
+    } catch {
+      /* sin almacenamiento */
+    }
+  }, [claveVista]);
+  const [saltadas, setSaltadas] = useState<Set<string>>(new Set());
+  const [avanzadas, setAvanzadas] = useState<Set<string>>(new Set());
+  const [sinOferta, setSinOferta] = useState(false);
   const [, startTransition] = useTransition();
 
   const yo = panel?.yo ?? null;
@@ -777,6 +1078,34 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
     return { filas, extras };
   };
   const { filas: ordenadas, extras: extrasDe } = agrupar(visibles);
+
+  // ── Una cosa a la vez ──
+  // Lo resuelto se queda un momento con su resultado (y su Deshacer) y luego pasa lo siguiente.
+  useEffect(() => {
+    const listos = Object.entries(estados).filter(([id, e]) => e.tipo === "ok" && !avanzadas.has(id)).map(([id]) => id);
+    if (!listos.length) return;
+    const t = setTimeout(() => setAvanzadas((x) => new Set([...x, ...listos])), 1600);
+    return () => clearTimeout(t);
+  }, [estados, avanzadas]);
+  const enFoco = vista === "foco" && !termino && filtro === "tuyo";
+  const cola = ordenadas.filter((t) => !saltadas.has(t.documentId) && !avanzadas.has(t.documentId));
+  const actual = cola[0] ?? null;
+  const hechas = resueltas.length + Object.values(estados).filter((e) => e.tipo === "ok" && e.modo === "tarea").length;
+  const sinDueno = perfil === "coordina" && !sinOferta && !reparto ? cola.filter((t) => { const a = accionDe(t, yo, perfil); return Boolean(a && "modo" in a); }).length : 0;
+  function cambiarVista(v: "foco" | "lista") {
+    setVista(v);
+    try {
+      if (claveVista) localStorage.setItem(claveVista, v);
+    } catch {
+      /* sin almacenamiento */
+    }
+    if (v === "foco") {
+      setFiltro("tuyo");
+      setBusqueda("");
+      setPersona(null);
+      setReparto(null);
+    }
+  }
 
   async function asignar(t: PendienteBandeja, m: MiembroBandeja, modo: Modo): Promise<boolean> {
     setEstados((e) => ({ ...e, [t.documentId]: { tipo: "guardando", nombre: m.nombre, modo } }));
@@ -898,6 +1227,11 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
       return void (silencioso || toast.error(`No se pudo deshacer: ${r.error}`));
     }
     setEstados((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== id)));
+    setAvanzadas((x) => {
+      const n = new Set(x);
+      n.delete(id);
+      return n;
+    });
     setDatos((d) =>
       d && {
         ...d,
@@ -989,7 +1323,36 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
         )}
       </header>
 
-      {datos && (
+      {datos && enFoco ? (
+        <Enfoque
+          t={actual}
+          extras={actual ? (extrasDe.get(actual.documentId) ?? []) : []}
+          posicion={actual ? ordenadas.filter((t) => !avanzadas.has(t.documentId)).indexOf(actual) + 1 : 0}
+          total={ordenadas.filter((t) => !avanzadas.has(t.documentId)).length}
+          hechas={hechas}
+          hoy={hoy}
+          yo={yo}
+          perfil={perfil}
+          equipo={equipo}
+          estado={actual ? estados[actual.documentId] : undefined}
+          trabajando={Boolean(actual && trabajando === actual.documentId)}
+          ofertaReparto={sinDueno}
+          saltadas={saltadas.size}
+          onRepartir={() => {
+            cambiarVista("lista");
+            void prepararReparto(ordenadas.filter((t) => !estados[t.documentId] || estados[t.documentId].tipo === "error"));
+          }}
+          onUnoPorUno={() => setSinOferta(true)}
+          onAsignar={(m, modo) => actual && void asignarPaciente(actual, m, modo)}
+          onEstado={(a) => actual && void cambiarEstado(actual, a)}
+          onDeshacer={() => actual && void deshacerPaciente(actual.documentId)}
+          onSaltar={() => actual && setSaltadas((x) => new Set([...x, actual.documentId]))}
+          onVerSaltadas={() => setSaltadas(new Set())}
+          onAbrir={() => actual && setAbierta(actual.documentId)}
+          onLista={() => cambiarVista("lista")}
+          onPedir={onPedir}
+        />
+      ) : datos && (
         <>
           <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
             <div role="tablist" aria-label="Qué ver" className="flex gap-1 rounded-full bg-slate-100 p-1">
@@ -1023,6 +1386,9 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
                 </button>
               ))}
             </div>
+            <Button type="button" variant="ghost" onClick={() => cambiarVista("foco")} className="h-10 self-start rounded-full px-4 text-sm font-semibold text-primary lg:ml-auto lg:self-auto">
+              <Sparkles className="mr-1.5 h-4 w-4" aria-hidden /> Una cosa a la vez
+            </Button>
             <div className="relative lg:w-80">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
               <input

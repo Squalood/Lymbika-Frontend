@@ -499,7 +499,8 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
 
       {/* En la bandeja, "lo siguiente" y el equipo ya están arriba (no repetir ni contradecir). */}
       {!compacto && <LoSiguiente panel={panel} verTodo={verTodo} onVerTodo={alternarVerTodo} onPedir={onPedir} />}
-      <Herramientas panel={panel} onHerramienta={onHerramienta} />
+      {/* En la bandeja, los atajos ya están en "Tu día". */}
+      {!compacto && <Herramientas panel={panel} onHerramienta={onHerramienta} />}
       {/* Quién no ha hecho qué: es de control (seguimiento al equipo) y de dirección general, no de dirección médica. */}
       {!compacto && (panel.persona?.areas.includes("control") || panel.persona?.nivel === "control" || panel.persona?.nivel === "direccion") && (panel.direccion || panel.rosa) && (
         <EquipoVistazo panel={panel} onPedir={onPedir} />

@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Camera, CheckCheck, ClipboardPaste, Info, Loader2, Mic, MicOff, RotateCcw, SendHorizontal, SlidersHorizontal, X } from "lucide-react";
+import { Camera, CheckCheck, ChevronDown, ClipboardPaste, Info, Loader2, Mic, MicOff, RotateCcw, SendHorizontal, SlidersHorizontal, X } from "lucide-react";
+import IsotipoLymbika from "./isotipo-lymbika";
+import TuDia from "./tu-dia";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -152,6 +154,16 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   const [restaurado, setRestaurado] = useState(false);
   // Caso que se está viendo: el asistente lo recibe como contexto para no volver a explicarlo.
   const [casoChat, setCasoChat] = useState<CasoChat | null>(null);
+  // En el teléfono el chat es un botón flotante que se abre a pantalla completa.
+  const [chatAbierto, setChatAbierto] = useState(false);
+  useEffect(() => {
+    if (!chatAbierto || window.matchMedia("(min-width: 1024px)").matches) return;
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = antes;
+    };
+  }, [chatAbierto]);
   const contextoPendiente = useRef<string[]>([]);
   const siguienteId = useRef(1);
   const finRef = useRef<HTMLDivElement>(null);
@@ -249,6 +261,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   function enviar(contenido: string, reemplaza?: PropuestaParaUI, caso?: CasoChat | null) {
     const limpio = contenido.trim();
     if (!limpio || pensando) return;
+    setChatAbierto(true);
     const enCaso = caso === undefined ? casoChat : caso;
     const avisos = [
       ...contextoPendiente.current,
@@ -421,6 +434,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
       return mostrarHerramienta();
     }
     if (a.plantilla) {
+      setChatAbierto(true);
       setTexto(a.plantilla);
       requestAnimationFrame(() => {
         const c = cajaRef.current;
@@ -438,6 +452,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
 
   /** Atender/importar se abren bajo el chat: se lleva la vista hasta ahí (desde el panel queda lejos). */
   function mostrarHerramienta() {
+    setChatAbierto(true);
     setTimeout(() => document.getElementById("herramienta-asistente")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
   }
 
@@ -488,21 +503,18 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="grid items-start gap-5 pb-2 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]">
+      <div className="grid items-start gap-5 pb-24 lg:grid-cols-[minmax(0,1fr)_400px] lg:pb-2 xl:grid-cols-[minmax(0,1fr)_440px]">
         <div className="min-w-0 space-y-4">
           <Bandeja panel={hoyInicial} inicial={bandejaInicial} onPreguntar={preguntarSobreCaso} onPedir={pedirDesdeJornada} />
-          {/* Rutina, indicadores y herramientas: a la mano, sin empujar la bandeja. */}
-          <details className="group rounded-3xl bg-white shadow-sm ring-1 ring-slate-200/80 [&_summary::-webkit-details-marker]:hidden">
-            <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-4 sm:px-6">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-slate-600" aria-hidden>
+          {/* Tu día: avance y atajos, ligero. El detalle (horario, reportes, indicadores) a un toque. */}
+          <TuDia panel={hoyInicial} onHerramienta={accion} />
+          <details className="group rounded-3xl bg-white/70 ring-1 ring-slate-200/70 [&_summary::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-3.5 sm:px-6">
+              <span className="grid h-8 w-8 place-items-center rounded-xl bg-slate-100 text-slate-500" aria-hidden>
                 <SlidersHorizontal className="h-4 w-4" />
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-semibold text-slate-900">Tu rutina, indicadores y herramientas</span>
-                <span className="block text-sm text-slate-500">Mi jornada, avance del día, reportes y atajos</span>
-              </span>
-              <span className="text-sm font-semibold text-primary group-open:hidden">Abrir</span>
-              <span className="hidden text-sm font-semibold text-primary group-open:inline">Cerrar</span>
+              <span className="min-w-0 flex-1 text-[15px] font-medium text-slate-700">Tu horario y reportes del día</span>
+              <ChevronDown className="h-4 w-4 text-slate-400 transition-transform group-open:rotate-180" aria-hidden />
             </summary>
             <div className="border-t border-slate-100 p-3 sm:p-4">
               <PanelHoy compacto inicial={hoyInicial} propuestasPendientes={pendientes.length} onVerPropuestas={irAPropuestas} onAccion={accionDeCaptura} onPedir={pedirDesdeJornada} onHerramienta={accion} />
@@ -510,8 +522,14 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
           </details>
         </div>
 
-        <section aria-label="Chat con el asistente" className="flex scroll-mt-4 flex-col overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200/80 lg:sticky lg:top-4 lg:h-[calc(100dvh-7rem)]">
-          <div className="flex items-center justify-between gap-2 border-b bg-background px-4 py-2.5">
+        <section
+          aria-label="Chat con el asistente"
+          className={cn(
+            "scroll-mt-4 flex-col overflow-hidden bg-white lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-7rem)] lg:rounded-3xl lg:shadow-sm lg:ring-1 lg:ring-slate-200/80",
+            chatAbierto ? "flex max-lg:fixed max-lg:inset-0 max-lg:z-50" : "hidden"
+          )}
+        >
+          <div className="flex items-center justify-between gap-2 border-b bg-background px-4 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))]">
             <div className="flex items-center gap-1.5">
               <h2 className="text-[15px] font-bold text-slate-900">Asistente</h2>
               <Tooltip>
@@ -530,6 +548,9 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
                   Aprobar todas ({pendientes.length})
                 </Button>
               )}
+              <Button type="button" variant="ghost" size="icon" onClick={() => setChatAbierto(false)} className="lg:hidden" aria-label="Cerrar el chat">
+                <X className="h-5 w-5" aria-hidden />
+              </Button>
               <Button type="button" variant="ghost" size="sm" onClick={nuevaConversacion} disabled={pensando || mensajes.length === 0}>
                 <RotateCcw className="mr-1 h-4 w-4" aria-hidden />
                 <span className="hidden sm:inline">Nueva conversación</span>
@@ -729,6 +750,17 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
           </div>
         </section>
       </div>
+      {!chatAbierto && (
+        <button
+          type="button"
+          onClick={() => setChatAbierto(true)}
+          className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-40 flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 py-3 pl-4 pr-5 text-[15px] font-bold text-white shadow-xl shadow-blue-600/30 active:scale-95 lg:hidden"
+        >
+          <IsotipoLymbika className="h-5 w-5" />
+          Asistente
+          {pensando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+        </button>
+      )}
     </TooltipProvider>
   );
 }

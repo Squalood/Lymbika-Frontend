@@ -121,7 +121,7 @@ export default function Herramientas({ panel, onHerramienta }: { panel: Panel; o
   if (!lista.length) return null;
   return (
     <section aria-label="Tus herramientas" className="space-y-2">
-      <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">Tus herramientas</p>
+      <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">Atajos de un toque</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {lista.map((h, i) => {
           const c = COLORES[i % COLORES.length];
