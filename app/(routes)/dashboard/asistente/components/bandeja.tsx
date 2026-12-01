@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn, sinAcentos } from "@/lib/utils";
-import { actualizarEstadoTarea, asignarPendiente, historialCaso, recargarBandeja } from "@/app/data/actions/agente-actions";
+import { actualizarEstadoTarea, asignarPendiente, deshacerAsignacion, historialCaso, recargarBandeja } from "@/app/data/actions/agente-actions";
 import type { Bandeja as DatosBandeja, MiembroBandeja, MovimientoCaso, PanelHoy, PendienteBandeja } from "@/types/agente";
 import { filasEquipo } from "./equipo-vistazo";
 
@@ -47,8 +47,9 @@ type Props = {
 
 type Modo = "caso" | "tarea";
 type EstadoFila =
-  | { tipo: "guardando"; nombre: string; modo: Modo }
-  | { tipo: "ok"; nombre: string; modo: Modo; aviso?: string }
+  | { tipo: "guardando"; nombre: string; modo: Modo; texto?: string }
+  // `previa`: la tarea como estaba, para "Deshacer" si se eligió mal.
+  | { tipo: "ok"; nombre: string; modo: Modo; aviso?: string; previa: PendienteBandeja }
   | { tipo: "error"; nombre: string; modo: Modo; persona: string; error: string };
 
 type Filtro = "tuyo" | "equipo" | "resuelto";
@@ -232,6 +233,7 @@ function Fila({
   estado,
   onAbrir,
   onAsignar,
+  onDeshacer,
 }: {
   t: PendienteBandeja;
   hoy: string;
@@ -240,6 +242,7 @@ function Fila({
   estado?: EstadoFila;
   onAbrir: () => void;
   onAsignar: (m: MiembroBandeja, modo: Modo) => void;
+  onDeshacer: () => void;
 }) {
   const q = quienEs(t);
   const falta = queFalta(t);
@@ -308,7 +311,7 @@ function Fila({
       <div className="flex shrink-0 flex-wrap items-center gap-2 lg:max-w-[22rem] lg:justify-end">
         {estado?.tipo === "guardando" ? (
           <span className="inline-flex h-11 items-center gap-2 rounded-full bg-blue-50 px-4 text-[15px] font-medium text-blue-800">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Asignando a {primerNombre(estado.nombre)}…
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {estado.texto ?? `Asignando a ${primerNombre(estado.nombre)}…`}
           </span>
         ) : estado?.tipo === "ok" ? (
           <span role="status" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-2 text-[15px] font-medium text-emerald-900 ring-1 ring-emerald-200">
@@ -317,6 +320,9 @@ function Fila({
               {estado.modo === "caso" ? `${primerNombre(estado.nombre)} coordinará el caso` : `${primerNombre(estado.nombre)} dará seguimiento · falta que acepte`}
               {estado.aviso && <span className="block text-xs font-normal text-amber-800">{estado.aviso}</span>}
             </span>
+            <button type="button" onClick={onDeshacer} className="ml-1 shrink-0 rounded-full px-2 py-1 text-sm font-semibold text-primary hover:bg-white hover:underline">
+              Deshacer
+            </button>
           </span>
         ) : (
           <>
@@ -366,6 +372,7 @@ function Detalle({
   onAsignar,
   onPreguntar,
   onHecha,
+  onDeshacer,
 }: {
   t: PendienteBandeja | null;
   hoy: string;
@@ -376,6 +383,7 @@ function Detalle({
   onAsignar: (m: MiembroBandeja, modo: Modo) => void;
   onPreguntar: (pregunta: string) => void;
   onHecha: () => void;
+  onDeshacer: () => void;
 }) {
   const [historial, setHistorial] = useState<MovimientoCaso[] | null | "cargando">("cargando");
   const casoId = t?.caso?.documentId ?? null;
@@ -429,6 +437,9 @@ function Detalle({
                 <p role="status" className="inline-flex items-center gap-2 text-[15px] font-medium text-emerald-800">
                   <Check className="h-4 w-4" aria-hidden />
                   {estado.modo === "caso" ? `${primerNombre(estado.nombre)} coordinará el caso` : `${primerNombre(estado.nombre)} dará seguimiento · falta que acepte`}
+                  <button type="button" onClick={onDeshacer} className="ml-1 text-sm font-semibold text-primary hover:underline">
+                    Deshacer
+                  </button>
                 </p>
               ) : (
                 <>
@@ -582,7 +593,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
       setEstados((e) => ({ ...e, [t.documentId]: { tipo: "error", nombre: m.nombre, modo, persona: m.documentId, error: r.error } }));
       return;
     }
-    setEstados((e) => ({ ...e, [t.documentId]: { tipo: "ok", nombre: m.nombre, modo, aviso: r.aviso } }));
+    setEstados((e) => ({ ...e, [t.documentId]: { tipo: "ok", nombre: m.nombre, modo, aviso: r.aviso, previa: t } }));
     // Refleja lo guardado sin recargar todo: la fila se queda con su resultado.
     setDatos((d) => {
       if (!d) return d;
@@ -593,6 +604,45 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
       }
       return { ...d, abiertas: d.abiertas.map((x) => (x.documentId === t.documentId ? { ...x, responsable: miembro, aceptacion: "pendiente_aceptacion" } : x)) };
     });
+  }
+
+  /** Vuelve a como estaba antes de asignar (responsable de la tarea y del caso). */
+  async function deshacer(id: string) {
+    const e = estados[id];
+    if (e?.tipo !== "ok") return;
+    const previa = e.previa;
+    setEstados((x) => ({ ...x, [id]: { tipo: "guardando", nombre: e.nombre, modo: e.modo, texto: "Deshaciendo…" } }));
+    const r = await deshacerAsignacion({
+      tarea: id,
+      modo: e.modo,
+      caso: previa.caso?.documentId ?? null,
+      responsableTarea: previa.responsable?.documentId ?? null,
+      responsableCaso: previa.detalleCaso?.responsableCaso?.documentId ?? null,
+    }).catch(() => ({ ok: false as const, error: "No se pudo conectar." }));
+    if (!r.ok) {
+      setEstados((x) => ({ ...x, [id]: e }));
+      return void toast.error(`No se pudo deshacer: ${r.error}`);
+    }
+    setEstados((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== id)));
+    setDatos((d) =>
+      d && {
+        ...d,
+        abiertas: d.abiertas.some((x) => x.documentId === id) ? d.abiertas.map((x) => (x.documentId === id ? previa : x)) : [previa, ...d.abiertas],
+        resueltasHoy: d.resueltasHoy.filter((x) => x.documentId !== id),
+      }
+    );
+    toast.success("Se deshizo. Ya puedes asignarlo a quien corresponde.");
+  }
+
+  /** Desde "Resuelto hoy": cambiar a quien quedó como responsable del caso. */
+  async function cambiarResponsable(t: PendienteBandeja, m: MiembroBandeja) {
+    const r = await asignarPendiente({ tarea: t.documentId, persona: m.documentId, nombre: m.nombre, modo: "caso", caso: t.caso?.documentId ?? null }).catch(() => ({
+      ok: false as const,
+      error: "No se pudo conectar.",
+    }));
+    if (!r.ok) return void toast.error(r.error);
+    setDatos((d) => d && { ...d, resueltasHoy: d.resueltasHoy.map((x) => (x.documentId === t.documentId ? { ...x, evidencia: `Responsable del caso: ${m.nombre}`, detalleCaso: x.detalleCaso ? { ...x.detalleCaso, responsableCaso: { documentId: m.documentId, nombre: m.nombre } } : null } : x)) });
+    toast.success(`${primerNombre(m.nombre)} queda a cargo del caso.`);
   }
 
   async function marcarHecha(t: PendienteBandeja) {
@@ -749,9 +799,9 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
                 {resueltas.map((t) => {
                   const q = quienEs(t);
                   return (
-                    <li key={t.documentId} className="flex items-start gap-3 px-4 py-3.5 sm:px-6">
+                    <li key={t.documentId} className="flex flex-wrap items-start gap-3 px-4 py-3.5 sm:px-6">
                       <Check className="mt-1 h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
-                      <p className="min-w-0 text-[15px] text-slate-700">
+                      <p className="min-w-0 flex-1 text-[15px] text-slate-700">
                         {t.caso ? (
                           <button type="button" onClick={() => setAbierta(t.documentId)} className="font-semibold text-slate-900 hover:text-primary hover:underline">
                             {q.nombre}
@@ -763,6 +813,9 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
                         <span className="block text-slate-600">{t.evidencia ?? queFalta(t).texto}</span>
                         {t.completadaEn && <span className="text-xs text-slate-400">{hace(t.completadaEn)}</span>}
                       </p>
+                      {t.caso && /^Responsable del caso:/.test(t.evidencia ?? "") && (
+                        <SelectorPersona equipo={equipo} verbo="Cambiar responsable" modo="caso" variante="secundaria" excluir={t.detalleCaso?.responsableCaso?.documentId} onElegir={(m) => void cambiarResponsable(t, m)} />
+                      )}
                     </li>
                   );
                 })}
@@ -782,6 +835,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
                   estado={estados[t.documentId]}
                   onAbrir={() => setAbierta(t.documentId)}
                   onAsignar={(m, modo) => void asignar(t, m, modo)}
+                  onDeshacer={() => void deshacer(t.documentId)}
                 />
               ))}
             </ul>
@@ -809,6 +863,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
         onCerrar={() => setAbierta(null)}
         onAsignar={(m, modo) => tareaAbierta && void asignar(tareaAbierta, m, modo)}
         onHecha={() => tareaAbierta && void marcarHecha(tareaAbierta)}
+        onDeshacer={() => tareaAbierta && void deshacer(tareaAbierta.documentId)}
         onPreguntar={(pregunta) => {
           if (!tareaAbierta?.caso) return;
           const q = quienEs(tareaAbierta);

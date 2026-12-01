@@ -550,3 +550,37 @@ export async function asignarPendiente(entrada: {
     return { ok: false, error: "No se pudo guardar. Revisa tu conexión e intenta de nuevo." };
   }
 }
+
+/**
+ * "Deshacer" de la bandeja: deja la tarea (y el caso) como estaban antes de
+ * asignar. En "caso", regresa el responsable anterior del caso (o ninguno) y
+ * reabre la tarea; en "tarea", regresa la tarea a quien la tenía (o a nadie).
+ */
+export async function deshacerAsignacion(entrada: {
+  tarea: string;
+  modo: "caso" | "tarea";
+  caso?: string | null;
+  responsableTarea: string | null;
+  responsableCaso: string | null;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const { tarea, modo, caso, responsableTarea, responsableCaso } = entrada;
+    const valido = (v: string | null | undefined) => v == null || schemaDocumentId.safeParse(v).success;
+    if (!schemaDocumentId.safeParse(tarea).success || !valido(responsableTarea) || !valido(responsableCaso)) return { ok: false, error: "Datos inválidos." };
+    if (modo === "caso") {
+      if (!caso || !schemaDocumentId.safeParse(caso).success) return { ok: false, error: "Esta tarea no tiene caso." };
+      const r = await mutateData("PUT", `/api/cases/${caso}`, { data: { nextActionOwner: responsableCaso } });
+      if (!r || r.error) return { ok: false, error: r?.error?.message ?? "No se pudo regresar el responsable del caso." };
+      const t = await mutateData("PUT", `/api/tareas/${tarea}`, { data: { estado: "pendiente", evidencia: "" } });
+      if (!t || t.error) return { ok: false, error: "El caso regresó como estaba, pero la tarea no se pudo reabrir." };
+      return { ok: true };
+    }
+    if (modo !== "tarea") return { ok: false, error: "Modo inválido." };
+    const r = await mutateData("PUT", `/api/tareas/${tarea}`, { data: { responsable: responsableTarea } });
+    if (!r || r.error) return { ok: false, error: r?.error?.message ?? "No se pudo regresar la tarea." };
+    return { ok: true };
+  } catch (e) {
+    console.error("[bandeja] deshacerAsignacion falló", e);
+    return { ok: false, error: "Revisa tu conexión e intenta de nuevo." };
+  }
+}
