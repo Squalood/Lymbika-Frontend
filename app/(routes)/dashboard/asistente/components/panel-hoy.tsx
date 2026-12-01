@@ -16,6 +16,7 @@ import { enLinea, hrefCaso } from "./texto-seguro";
 import CapturaHoy, { BotonCaptura } from "./captura-hoy";
 import { IndicadorDelDia, ListaRosa } from "./panel-equipo";
 import MiJornada from "./mi-jornada";
+import LoSiguiente from "./lo-siguiente";
 import { ActivarAvisos } from "@/components/features/avisos/activar-avisos";
 import { useAvisos } from "@/components/features/avisos/avisos-store";
 
@@ -307,6 +308,26 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
   const [panel, setPanel] = useState<Panel | null>(inicial);
   const [aceptando, setAceptando] = useState<string | null>(null);
   const [empezando, setEmpezando] = useState(false);
+  // "Una cosa a la vez": lo demás del panel, cerrado hasta que se pida (se recuerda por cuenta).
+  const [verTodo, setVerTodo] = useState(false);
+  const claveVerTodo = inicial?.yo ? `asistente:ver-todo:${inicial.yo}` : null;
+  useEffect(() => {
+    try {
+      if (claveVerTodo && localStorage.getItem(claveVerTodo) === "1") setVerTodo(true);
+    } catch {
+      /* sin almacenamiento */
+    }
+  }, [claveVerTodo]);
+  function alternarVerTodo() {
+    setVerTodo((v) => {
+      try {
+        if (claveVerTodo) localStorage.setItem(claveVerTodo, v ? "0" : "1");
+      } catch {
+        /* sin almacenamiento */
+      }
+      return !v;
+    });
+  }
   const [, startTransition] = useTransition();
   const escaladosRef = useRef<HTMLDivElement>(null);
   const vencidasRef = useRef<HTMLDivElement>(null);
@@ -462,6 +483,10 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
         </span>
       </header>
 
+      <LoSiguiente panel={panel} verTodo={verTodo} onVerTodo={alternarVerTodo} onPedir={onPedir} />
+
+      {verTodo && (
+        <>
       <Historias historias={historias} />
 
       <MiJornada
@@ -646,6 +671,8 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
             ))}
           </ol>
         </details>
+      )}
+        </>
       )}
     </section>
   );
