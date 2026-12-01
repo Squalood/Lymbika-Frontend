@@ -37,6 +37,20 @@ const AVISOS: Array<{ emoji: RegExp; clase: string }> = [
 ];
 const avisoDe = (linea: string) => AVISOS.find((a) => a.emoji.test(linea))?.clase ?? null;
 
+/**
+ * Color de una sección según el emoji de su título, para que las listas no se
+ * vean todas iguales: viñetas y barra del título del mismo color.
+ */
+type Seccion = { barra: string; titulo: string; vineta: string; borde: string };
+const SECCIONES: Array<{ emoji: RegExp } & Seccion> = [
+  { emoji: /🚨|⚠️?/u, barra: "from-amber-300 to-amber-500", titulo: "text-amber-800", vineta: "marker:text-amber-500", borde: "border-amber-200" },
+  { emoji: /💡|📌/u, barra: "from-indigo-300 to-indigo-600", titulo: "text-indigo-800", vineta: "marker:text-indigo-500", borde: "border-indigo-200" },
+  { emoji: /📅|⏰|🗓️?/u, barra: "from-violet-300 to-violet-600", titulo: "text-violet-800", vineta: "marker:text-violet-500", borde: "border-violet-200" },
+  { emoji: /✅/u, barra: "from-emerald-300 to-emerald-600", titulo: "text-emerald-800", vineta: "marker:text-emerald-500", borde: "border-emerald-200" },
+];
+const SECCION_BASE: Seccion = { barra: "from-sky-400 to-blue-600", titulo: "text-blue-800", vineta: "marker:text-sky-500", borde: "border-sky-200" };
+const seccionDe = (titulo: string): Seccion => SECCIONES.find((x) => x.emoji.test(titulo)) ?? SECCION_BASE;
+
 /** Enlace al caso: por documentId si se conoce; si no, búsqueda por folio en la bandeja. */
 export function hrefCaso(folio: string | null, documentId?: string | null): string {
   if (documentId) return `/dashboard/operations/${encodeURIComponent(documentId)}`;
@@ -151,6 +165,7 @@ export default function TextoSeguro({ texto }: { texto: string }) {
   let lista: { ordenada: boolean; items: string[] } | null = null;
   let parrafo: string[] = [];
   let tabla: string[][] | null = null;
+  let seccion: Seccion = SECCION_BASE;
   const en = (t: string, k: string) => enLinea(t, k, "chat");
 
   const cerrarParrafo = () => {
@@ -181,7 +196,7 @@ export default function TextoSeguro({ texto }: { texto: string }) {
             {items}
           </ol>
         ) : (
-          <ul key={k} className="list-disc space-y-1 pl-5 marker:text-sky-500">
+          <ul key={k} className={cn("list-disc space-y-1 border-l-2 pl-5", seccion.vineta, seccion.borde)}>
             {items}
           </ul>
         )
@@ -244,10 +259,11 @@ export default function TextoSeguro({ texto }: { texto: string }) {
 
     if (titulo) {
       cerrarTodo();
+      seccion = seccionDe(titulo[1]);
       const k = `h${bloques.length}`;
       bloques.push(
-        <p key={k} className="flex items-center gap-2 pt-1 font-bold text-blue-800">
-          <span className="h-4 w-1 shrink-0 rounded-full bg-gradient-to-b from-sky-400 to-blue-600" aria-hidden />
+        <p key={k} className={cn("flex items-center gap-2 pt-1 font-bold", seccion.titulo)}>
+          <span className={cn("h-4 w-1 shrink-0 rounded-full bg-gradient-to-b", seccion.barra)} aria-hidden />
           <span>{en(titulo[1].replace(/\*\*/g, ""), k)}</span>
         </p>
       );

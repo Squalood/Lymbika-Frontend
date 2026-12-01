@@ -42,7 +42,7 @@ const MAX_MENSAJE = 4000;
 const ACCION_DE_CAPTURA: Record<AccionCaptura, Pick<Accion, "importar" | "atender" | "plantilla" | "mensaje">> = {
   atender_whatsapp: { atender: true },
   importar_chat: { importar: true },
-  casos_sin_siguiente: { mensaje: "¿Qué casos activos no tienen siguiente paso? Dame los folios." },
+  casos_sin_siguiente: { mensaje: "Prepárame el siguiente paso de los casos que no lo tienen (o sin responsable): propón próxima acción, responsable y fecha de 5 en 5 para que solo apruebe." },
   registrar_cotizacion: { plantilla: "Cotización del caso LYM-: monto $, vigencia hasta " },
   registrar_estudio: { plantilla: "Estudio pedido en el caso LYM-: tipo , laboratorio , fecha prometida " },
   bitacora: { plantilla: "Así quedó: " },

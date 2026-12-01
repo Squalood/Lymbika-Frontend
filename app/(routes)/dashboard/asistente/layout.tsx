@@ -35,9 +35,14 @@ export default async function AsistenteLayout({ children }: { children: React.Re
     <div className="min-h-screen bg-muted/30">
       <div className="border-b bg-background">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-3 py-2.5 sm:px-4 sm:py-3">
-          <Link href="/dashboard/asistente" className="font-semibold">
-            Asistente <span className="font-normal text-muted-foreground">· Casos</span>
-          </Link>
+          <div className="flex min-w-0 items-center gap-3">
+            <Link href="/dashboard" className="shrink-0 text-sm text-primary underline-offset-4 hover:underline" aria-label="Volver al panel">
+              ← Panel
+            </Link>
+            <Link href="/dashboard/asistente" className="truncate font-semibold">
+              Asistente <span className="font-normal text-muted-foreground">· Casos</span>
+            </Link>
+          </div>
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
               href="/dashboard/operations"
