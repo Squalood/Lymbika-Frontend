@@ -11,12 +11,13 @@ import { fechaHoraJuarez } from "./campos";
 
 /** Nombres de `RUTINAS` de Strapi (operacion/utils/reloj.ts); una desconocida se muestra con su clave. */
 const NOMBRE_RUTINA: Record<string, { nombre: string; que: string }> = {
-  brief: { nombre: "Brief del día", que: "Al empezar la jornada de cada quien." },
-  excepciones: { nombre: "Excepciones", que: "Lo que se salió del plan, a quien le toca." },
-  pregunta_mediodia: { nombre: "Pregunta de seguimiento", que: "13:30." },
-  pregunta_tarde: { nombre: "Pregunta de seguimiento", que: "17:00." },
-  reporte_dia: { nombre: "Reporte del día", que: "Al final de la jornada de cada quien." },
-  supervision: { nombre: "Supervisión", que: "17:30, para control (Rosa)." },
+  brief: { nombre: "Tu día (correo de la mañana)", que: "Al empezar la jornada de cada quien: máximo 5 puntos y un botón." },
+  excepciones: { nombre: "Excepciones", que: "Solo en el panel, sin correo." },
+  pregunta_mediodia: { nombre: "Pregunta de seguimiento", que: "13:30, solo en el panel." },
+  pregunta_tarde: { nombre: "Pregunta de seguimiento", que: "17:00, solo en el panel." },
+  reporte_dia: { nombre: "Reporte del día", que: "Al final de la jornada, solo en el panel." },
+  supervision: { nombre: "Así va el equipo", que: "17:00, para control." },
+  recordatorio: { nombre: "Recordatorio para entrar", que: "2 h después de empezar, solo si no ha avanzado nada." },
   planeacion: { nombre: "Planeación semanal", que: "Lunes 09:00, control y dirección." },
   wbr: { nombre: "Revisión semanal", que: "Viernes 09:00, control y dirección." },
   cierre: { nombre: "Cierre del día", que: "% de cumplimiento por persona, para dirección." },

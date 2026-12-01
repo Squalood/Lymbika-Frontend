@@ -80,11 +80,22 @@ const POR_AREA: Record<string, Herramienta[]> = {
     { etiqueta: "Cirugías de la semana", icono: Stethoscope, mensaje: "¿Qué cirugías hay esta semana y qué les falta?" },
   ],
   control: [
+    { etiqueta: "Mis proyectos", icono: ClipboardCheck, mensaje: "¿Cómo van mis proyectos y encargos (tareas sin caso)? Lo atrasado primero, con responsable y siguiente paso, en 5 puntos." },
     { etiqueta: "Compromisos vencidos", icono: AlarmClock, mensaje: "¿Quién tiene compromisos vencidos y qué le pido a cada quien?" },
     { etiqueta: "Mis entregables", icono: ClipboardCheck, mensaje: "¿Qué entregables tengo pendientes y para cuándo?" },
     { etiqueta: "Preparar un anuncio", icono: Megaphone, plantilla: "Prepárame el texto de un anuncio para " },
   ],
   administracion: [{ etiqueta: "Pagos y facturas", icono: Receipt, mensaje: "¿Qué pagos y facturas están pendientes?" }],
+  // Prospectos (médicos y clientes) y visitas: trabajo comercial, no contacto con pacientes.
+  comercial: [
+    { etiqueta: "Médicos por visitar", icono: Stethoscope, mensaje: "¿Qué médicos conviene visitar o contactar esta semana para que nos refieran pacientes? Dame 3 con el porqué y qué llevarles." },
+    { etiqueta: "Registrar una visita", icono: NotebookPen, plantilla: "Visité al Dr. … (especialidad, hospital): acordamos " },
+    { etiqueta: "Clientes prospecto", icono: Megaphone, mensaje: "¿Qué médicos o clientes prospecto tengo pendientes y qué sigue con cada uno? En 5 puntos." },
+  ],
+  regulatorio: [
+    { etiqueta: "Pendientes regulatorios", icono: Scale, mensaje: "¿Qué pendientes de regulación sanitaria (COFEPRIS, avisos de funcionamiento, licencias, farmacia) hay abiertos y qué sigue con cada uno?" },
+    { etiqueta: "Registrar un trámite", icono: ClipboardCheck, plantilla: "Trámite sanitario: … · estado: " },
+  ],
 };
 
 const COMUNES: Herramienta[] = [
@@ -93,6 +104,13 @@ const COMUNES: Herramienta[] = [
   { etiqueta: "Llena casos sin siguiente paso", icono: ClipboardCheck, mensaje: "Prepárame el siguiente paso de los casos que no lo tienen (o sin responsable): propón próxima acción, responsable y fecha de 5 en 5 para que solo apruebe." },
   { etiqueta: "Cuéntame qué hiciste", icono: PenLine, plantilla: "Así quedó: " },
 ];
+
+/** Con varias áreas (p. ej. control + comercial + regulatorio), la primera de cada una antes que la segunda de cualquiera. */
+function intercalar(listas: Herramienta[][]): Herramienta[] {
+  const out: Herramienta[] = [];
+  for (let i = 0; listas.some((l) => i < l.length); i++) for (const l of listas) if (l[i]) out.push(l[i]);
+  return out;
+}
 
 /** Las 4 de esta persona: médico, dirección o sus áreas; se completa con las comunes. */
 export function herramientasDe(p: Panel): Herramienta[] {
@@ -103,7 +121,7 @@ export function herramientasDe(p: Panel): Herramienta[] {
       ? DIRECCION
       : nivel === "direccion_medica"
         ? DIRECCION_MEDICA
-        : (p.persona?.areas ?? []).flatMap((a) => POR_AREA[a] ?? []);
+        : intercalar((p.persona?.areas ?? []).map((a) => POR_AREA[a] ?? []));
   const vistas = new Set<string>();
   return [...base, ...COMUNES].filter((h) => !vistas.has(h.etiqueta) && vistas.add(h.etiqueta)).slice(0, 4);
 }
