@@ -35,8 +35,8 @@ type Herramienta = { etiqueta: string; icono: LucideIcon } & Pick<Accion, "mensa
 const MEDICO: Herramienta[] = [
   { etiqueta: "Mis pacientes hoy", icono: HeartPulse, mensaje: "¿Qué pacientes míos tienen algo hoy o mañana: consultas, estudios o cirugías?" },
   { etiqueta: "Mis cirugías", icono: Stethoscope, mensaje: "¿Qué cirugías tengo próximas y qué les falta a cada una?" },
-  { etiqueta: "Dejar indicación", icono: NotebookPen, plantilla: "Indicación para LYM-: " },
-  { etiqueta: "Pedir al equipo", icono: Send, plantilla: "Pídele al equipo que  para LYM-" },
+  { etiqueta: "Dejar indicación", icono: NotebookPen, plantilla: "Indicación para (paciente) …: " },
+  { etiqueta: "Pedir al equipo", icono: Send, plantilla: "Pídele al equipo que … (paciente: )" },
 ];
 
 const DIRECCION: Herramienta[] = [
@@ -58,7 +58,7 @@ const POR_AREA: Record<string, Herramienta[]> = {
     { etiqueta: "Médicos prospecto", icono: Megaphone, mensaje: "¿Qué médicos prospecto toca contactar esta semana y con qué material?" },
   ],
   cotizaciones: [
-    { etiqueta: "Pedir cotización", icono: HandCoins, plantilla: "Pide la cotización al hospital  para LYM-" },
+    { etiqueta: "Pedir cotización", icono: HandCoins, plantilla: "Pide la cotización al hospital … para (paciente) " },
     { etiqueta: "Estudios sin resultado", icono: FlaskConical, mensaje: "¿Qué estudios siguen sin resultado y a quién le pregunto?" },
     { etiqueta: "Cirugías de la semana", icono: Stethoscope, mensaje: "¿Qué cirugías hay esta semana y qué les falta?" },
   ],

@@ -43,8 +43,8 @@ const ACCION_DE_CAPTURA: Record<AccionCaptura, Pick<Accion, "importar" | "atende
   atender_whatsapp: { atender: true },
   importar_chat: { importar: true },
   casos_sin_siguiente: { mensaje: "Prepárame el siguiente paso de los casos que no lo tienen (o sin responsable): propón próxima acción, responsable y fecha de 5 en 5 para que solo apruebe." },
-  registrar_cotizacion: { plantilla: "Cotización del caso LYM-: monto $, vigencia hasta " },
-  registrar_estudio: { plantilla: "Estudio pedido en el caso LYM-: tipo , laboratorio , fecha prometida " },
+  registrar_cotizacion: { plantilla: "Cotización de (paciente o folio) …: monto $, vigencia hasta " },
+  registrar_estudio: { plantilla: "Estudio pedido para (paciente o folio) …: tipo , laboratorio , fecha prometida " },
   bitacora: { plantilla: "Así quedó: " },
 };
 const SONDEO_MS = 1200;
@@ -409,10 +409,10 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
         const c = cajaRef.current;
         if (!c) return;
         c.focus();
-        // Con folio, el cursor queda después de "LYM-"; si no, al final.
-        const i = a.plantilla!.indexOf("LYM-");
-        const pos = i >= 0 ? i + 4 : a.plantilla!.length;
-        c.setSelectionRange(pos, pos);
+        // El cursor queda en el primer hueco "…" (seleccionado para escribir encima); si no hay, al final.
+        const i = a.plantilla!.indexOf("…");
+        if (i >= 0) c.setSelectionRange(i, i + 1);
+        else c.setSelectionRange(a.plantilla!.length, a.plantilla!.length);
       });
       return;
     }
@@ -459,6 +459,8 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
   }
 
   const acciones = accionesRapidas(hoy, administracion);
+  // Los botones de "Opciones:" solo valen en la última respuesta del asistente.
+  const ultimoAsistente = [...mensajes].reverse().find((m) => m.autor === "asistente")?.id;
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -497,7 +499,7 @@ export default function Asistente({ hoyInicial, hoy, administracion }: Props) {
             {mensajes.length === 0 && <Sugerencias acciones={acciones} deshabilitado={pensando} onAccion={accion} />}
             {mensajes.map((m) => (
               <div key={m.id} className="space-y-3">
-                <BurbujaMensaje autor={m.autor} texto={m.texto} />
+                <BurbujaMensaje autor={m.autor} texto={m.texto} onOpcion={m.id === ultimoAsistente && !pensando ? enviar : undefined} />
                 {m.propuestas?.map((id) => {
                   const s = propuestas[id];
                   if (!s) return null;

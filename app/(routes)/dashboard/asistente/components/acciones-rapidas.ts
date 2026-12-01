@@ -161,7 +161,7 @@ export function accionesRapidas(hoy: string, administracion: boolean): Accion[] 
       descripcion: "Escribe la nota y te propongo los cambios.",
       categoria: "casos",
       icono: PenLine,
-      plantilla: "Nota del caso LYM-: ",
+      plantilla: "Nota de (paciente o folio) …: ",
     },
     {
       etiqueta: "Llena los casos sin siguiente paso",
