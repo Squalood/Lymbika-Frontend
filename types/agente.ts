@@ -318,6 +318,7 @@ export type PendienteBandeja = {
   origen: string | null;
   evidencia: string | null;
   completadaEn: string | null;
+  createdAt?: string | null;
   caso: { documentId: string; caseNumber: string } | null;
   responsable: MiembroBandeja | null;
   detalleCaso: DetalleCaso | null;
