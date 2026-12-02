@@ -115,3 +115,19 @@
 .editorial .home-search .action,.home-search .action:hover{background:#d7df22;color:#182032;font-weight:750}
 .editorial h1 em,.brand strong.partner{color:#3f69b2}.editorial::before{opacity:.22}
 .quote-paper .action:hover,.prep-panel .action:hover,.hero-actions .action:hover{background:#d7df22;color:#182032}
+
+/* Versión con fotos (Star-Medica-Lymbika-con-fotos.html, 2-dic-2026): accesos por cirugía, galería de la sede y ajustes del hero */
+.direct-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:480px}.direct-picks a{justify-content:center;text-align:center;padding:5px 7px;font-size:.84rem;line-height:1.2}.direct-picks a[href$="reconstructiva"]{grid-column:span 2}.hospital-gallery{padding-block:32px}.hospital-gallery>div{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}.hospital-gallery figure{margin:0;overflow:hidden;border:1px solid var(--line);background:white;border-radius:18px}.hospital-gallery img{display:block;width:100%;aspect-ratio:1.85;object-fit:cover}.hospital-gallery figcaption{padding:11px 14px;font-weight:650}@media(max-width:560px){.hospital-gallery>div{grid-template-columns:1fr}.hospital-gallery img{aspect-ratio:2}}
+.editorial-grid{grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);gap:clamp(20px,4vw,60px);padding-block:32px}
+.editorial-copy{padding-block:16px}
+.editorial-copy h1{font-size:clamp(2.65rem,5vw,4.7rem)}
+.editorial .operating{min-height:440px;border-radius:28px}
+.operating img{object-position:50% 46%}
+.surgery-shortcuts{padding-block:26px 14px}.surgery-shortcuts h2{font-size:1.24rem;margin:0 0 12px}
+.surgery-shortcuts .direct-picks{display:flex;max-width:none;gap:7px;margin:0}.surgery-shortcuts .direct-picks a{padding-inline:14px}
+@media(max-width:760px){
+.editorial-grid{grid-template-columns:minmax(0,1fr);gap:12px;padding-block:12px 16px}
+.editorial .operating{grid-row:1;min-height:0;height:clamp(174px,49vw,300px);aspect-ratio:auto;border-radius:18px}
+.editorial-copy{padding-block:3px 0}.editorial-copy h1{font-size:clamp(2.55rem,11vw,3.6rem)}
+.editorial .home-search{margin-top:13px}.editorial .hero-actions{margin-top:12px}
+}

@@ -320,6 +320,7 @@ function wireQuote(){
     showResults();
     const matches=results.querySelectorAll('[data-pick]');
     if(matches.length===1&&!reasonFor(input.value))matches[0].click();
+    else if(!matches.length&&['hombro','cirugia reconstructiva'].includes(normalizeTerm(input.value)))openMissing();
     else input.focus();
   }
 }
@@ -335,11 +336,25 @@ function insurance(){
   return page('Revisar mi póliza','¿Quieres usar tu seguro para una cirugía? Coordinación te ayuda a aclarar los documentos necesarios y qué gastos podrían quedar a tu cargo. Tu aseguradora confirma la cobertura.',`<form class="panel prep-wrap" id="insurance"><div class="upload-box"><label for="policy-file">Agregar póliza o tarjeta de ejemplo (opcional)</label><input id="policy-file" type="file" name="policy" accept=".pdf,.jpg,.jpeg,.png"><small>Demo privada. Usa solo un archivo ficticio, de hasta 10 MB. Se elimina al recargar.</small><button class="text-btn" type="button" id="policy-sample">Usar una póliza de ejemplo</button><span role="status" id="policy-status"></span></div>${elegida}<details ${sel?'open':''}><summary>${sel?'Revisar procedimiento y póliza':'Agregar contexto (opcional)'}</summary><label class="field">Procedimiento<select name="procedure"><option value="">Por definir</option>${options}</select></label><label class="field">País de la póliza<select name="country"><option>Por confirmar</option><option>México</option><option>Estados Unidos</option><option>Otro país</option></select></label></details><small>Prueba el envío y la recepción en una bandeja simulada, incluso sin adjuntar documentos.</small><button class="action">Solicitar revisión por escrito</button></form>`);
 
 }
+/* Accesos rápidos de "Encuentra tu cirugía": la clave va en la URL (#cotizar/<clave>) y el texto se busca en el catálogo. */
+const ACCESOS_CIRUGIA={vesicula:'Vesícula',hernia:'Hernia',cesarea:'Cesárea',columna:'Columna',rodilla:'Rodilla',hombro:'Hombro',reconstructiva:'Cirugía reconstructiva','hernia-hiatal':'Hernia hiatal'};
+/* "Conoce la sede": fotos de Star Médica (public/unidades/sede-*.jpg). UME no tiene fotos propias todavía, así que no la muestra. */
+const FOTOS_SEDE=[
+  ['sede-fachada.jpg','Fachada de Star Médica','Star Médica · Ciudad Juárez'],
+  ['sede-laboratorio.jpg','Entrada del área de laboratorio e imagenología','Laboratorio e imagenología'],
+  ['sede-consultorios.jpg','Área de consultorios','Área de consultorios'],
+  ['sede-interior.jpg','Interior del hospital','Interior del hospital'],
+];
+function galeriaSede(){
+  return `<section class="wrap hospital-gallery" aria-labelledby="hospital-photos"><h2 id="hospital-photos">Conoce la sede</h2><div>${FOTOS_SEDE.map(([archivo,alt,pie])=>`<figure><img loading="lazy" src="/unidades/${archivo}" alt="${alt}"><figcaption>${pie}</figcaption></figure>`).join('')}</div></section>`;
+}
 function home(){
   const choices = items => items.map(j=>`<button type="button" class="choice" data-intent="${j.id}" aria-pressed="${j===activeIntent}">${j.label}<b aria-hidden="true">›</b></button>`).join('');
-  return `<section class="editorial"><div class="wrap editorial-grid"><div class="editorial-copy"><span class="kicker">Cirugías en Ciudad Juárez</span><h1>¿Qué cirugía<br><em>te indicaron?</em></h1><p>Te ayudamos a saber cuánto pagarías, revisar tu seguro y organizar la fecha con tu hospital.</p><form id="home-search" class="home-search"><label for="home-procedure">Nombre de tu cirugía</label><div><input type="search" id="home-procedure" name="term" placeholder="Por ejemplo, hernia o vesícula" autocomplete="off"><button class="action">Cotizar</button></div></form><div class="direct-picks" aria-label="Buscar por procedimiento"><a href="#cotizar/vesicula">Vesícula</a><a href="#cotizar/hernia">Hernia</a><a href="#cotizar/cesarea">Cesárea</a></div><div class="hero-actions"><a href="#cotizar">Ver todas las cirugías</a><a href="#seguro">Revisar mi póliza</a></div></div><figure class="operating"><img src="${assets.team}" alt="Equipo quirúrgico durante una intervención">${isUme?'<figcaption>Imagen ilustrativa</figcaption>':''}</figure></div></section>
+  return `<section class="editorial"><div class="wrap editorial-grid"><div class="editorial-copy"><span class="kicker">Cirugías en Ciudad Juárez</span><h1>¿Qué cirugía<br><em>te indicaron?</em></h1><p>Te ayudamos a saber cuánto pagarías, revisar tu seguro y organizar la fecha con tu hospital.</p><form id="home-search" class="home-search"><label for="home-procedure">Nombre de tu cirugía</label><div><input type="search" id="home-procedure" name="term" placeholder="Por ejemplo, hernia o vesícula" autocomplete="off"><button class="action">Cotizar</button></div></form><div class="hero-actions"><a href="#cotizar">Ver todas las cirugías</a><a href="#seguro">Revisar mi póliza</a></div></div><figure class="operating"><img src="${assets.team}" fetchpriority="high" alt="Equipo quirúrgico durante una intervención">${isUme?'<figcaption>Imagen ilustrativa</figcaption>':''}</figure></div></section>
+  <section class="wrap surgery-shortcuts" aria-label="Accesos por cirugía"><h2>Encuentra tu cirugía</h2><div class="direct-picks" aria-label="Buscar por procedimiento">${Object.entries(ACCESOS_CIRUGIA).map(([id,nombre])=>`<a href="#cotizar/${id}">${nombre}</a>`).join('')}</div></section>
   <section class="wrap access-strip" aria-label="Otros accesos"><a href="#concierge">Aún no sé qué cirugía necesito →</a><a href="#mi-ruta">Retomar mi caso →</a></section>
   <section class="wrap clinic-index"><div><h2>Explorar por especialidad</h2></div><div class="clinic-links">${hospital.specialties.map(item=>row('#unidad/'+item.id,item.name)).join('')}</div></section>
+  ${isUme?'':galeriaSede()}
   <section class="wrap guide-area"><details><summary>Más formas de iniciar mi atención</summary><div class="choice-grid">${choices(journeys)}${choice('#orientacion/organizar/general-orientacion','Necesito ayuda de una persona')}</div><div class="intent-preview" id="intent-preview" aria-live="polite">${intentPreview(activeIntent)}</div></details><button class="listen" type="button" data-access="voice">Escuchar opciones</button><span role="status" id="voice-status"></span></section>`;
 
 }
@@ -474,7 +489,7 @@ function render(){
     const draft={jId:goal,unitId:reason?'columna':intake.elements.unit?.value||undefined,topic:reason?.label||(intake.elements.unit?.value==='red'?'Coordinar otra especialidad de la red':undefined),context:'Solicitud de coordinación de '+({especialista:'valoración',opinion:'segunda opinión',costo:'presupuesto'}[goal]),stage:0};draft.requests=[{especialista:'Coordinar cita',opinion:'Pedir segunda opinión',costo:'Pedir presupuesto'}[goal]];draft.prepIndex=preparationSteps(draft).length;setRoute(draft);
     location.hash='mi-ruta';
   };
-  if(view==='cotizar'&&['vesicula','hernia','cesarea'].includes(id))pendingSearch=id;
+  if(view==='cotizar'&&Object.hasOwn(ACCESOS_CIRUGIA,id))pendingSearch=ACCESOS_CIRUGIA[id];
   wireHomeSearch();
   wireQuote();
   wireCaseDesk();
