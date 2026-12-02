@@ -42,19 +42,30 @@ const MEDICO: Herramienta[] = [
   { etiqueta: "Pedir al equipo", icono: Send, plantilla: "Pídele al equipo que … (paciente: )" },
 ];
 
+/**
+ * "¿Qué decido hoy?": quién espera algo de esta persona (regla 40 del asistente).
+ * A dirección médica le llega el día a día del equipo; a dirección, el camino.
+ */
+const QUE_DECIDO: Herramienta = { etiqueta: "¿Qué decido hoy?", icono: Scale, mensaje: "¿Qué tengo que decidir o autorizar hoy? Cada uno con 2 opciones, el dato y tu recomendación, listo para aprobar." };
+
 const DIRECCION: Herramienta[] = [
   { etiqueta: "¿Qué propones?", icono: TrendingUp, mensaje: "¿Qué propones esta semana para crecer? Dame 2 o 3 acciones con el dato que las justifica y déjame listo el primer paso de cada una (mensaje o tarea con responsable y fecha) para aprobarlo." },
   { etiqueta: "¿Cómo va el equipo?", icono: Users, mensaje: "¿Cómo va el equipo hoy? Lo atrasado y quién necesita apoyo, y déjame listo lo que le pido a cada quien para mandarlo." },
-  { etiqueta: "¿Qué decido hoy?", icono: Scale, mensaje: "¿Qué tengo que decidir o autorizar hoy? Cada uno con 2 opciones, el dato y tu recomendación, listo para aprobar." },
+  QUE_DECIDO,
   { etiqueta: "Delegar algo", icono: Send, plantilla: "Pídele a  que  para el " },
 ];
 
-/** Dirección médica y administrativa (la Dra.): números, cotizaciones, registros y aseguradoras. */
+/**
+ * Dirección médica y administrativa (la Dra.): lo que el equipo espera de ella
+ * primero; luego cotizaciones, pagos, números y aseguradoras. Se muestran 4: con
+ * "¿Qué decido hoy?" al frente, "Trámites de aseguradora" queda para el chat.
+ */
 const DIRECCION_MEDICA: Herramienta[] = [
+  QUE_DECIDO,
   { etiqueta: "Cotizaciones pendientes", icono: HandCoins, mensaje: "¿Qué cotizaciones están pendientes, por vencer o sin respuesta del paciente? Con monto y folio, en 5 puntos." },
+  { etiqueta: "Pagos y facturas", icono: Receipt, mensaje: "¿Qué pagos y facturas están pendientes?" },
   { etiqueta: "Números del mes", icono: TrendingUp, mensaje: "Dame los números del mes: casos nuevos, cotizaciones presentadas y ganadas, cirugías y lo pendiente de cobrar, en 5 puntos y con la fuente." },
   { etiqueta: "Trámites de aseguradora", icono: ClipboardCheck, mensaje: "¿Qué trámites con aseguradoras están pendientes? Revisa tareas, registros y notas de los casos; dime responsable y siguiente paso." },
-  { etiqueta: "Pagos y facturas", icono: Receipt, mensaje: "¿Qué pagos y facturas están pendientes?" },
 ];
 
 const POR_AREA: Record<string, Herramienta[]> = {
