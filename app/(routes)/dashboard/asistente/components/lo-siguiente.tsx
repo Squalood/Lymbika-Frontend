@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { fechaCorta } from "@/lib/case/operations";
 import type { PanelHoy as Panel } from "@/types/agente";
 import { conPaciente, hrefCaso } from "./texto-seguro";
-import { PEDIDOS } from "./mi-jornada";
+import { PEDIDOS, esPorHitos } from "./mi-jornada";
 
 /**
  * "Una cosa a la vez": al abrir el asistente se ve solo lo siguiente que toca,
@@ -41,6 +41,18 @@ const ESTILO: Record<Tipo, { icono: ComponentType<{ className?: string }>; etiqu
 };
 
 /** Lo siguiente que toca, por prioridad: escalados, vencidas, para hoy, su bloque, lo que pide su rutina. */
+/** Ya pasó el fin de su jornada de hoy (hora de Ciudad Juárez). Sin horario, no se sabe: false. */
+function jornadaTerminada(p: Panel, ahora = new Date()): boolean {
+  if (p.persona?.enJornada) return false;
+  const fin = /[–-]\s*(\d{1,2}):(\d{2})\s*$/.exec(p.persona?.horario ?? "");
+  if (!fin) return false;
+  const [h, m] = ahora
+    .toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Ciudad_Juarez" })
+    .split(":")
+    .map(Number);
+  return h * 60 + m >= Number(fin[1]) * 60 + Number(fin[2]);
+}
+
 export function loSiguiente(p: Panel): Siguiente | null {
   const deTarea = (t: Panel["vencidas"][number], porque: string, tipo: Tipo, urgente = false): Siguiente => ({
     titulo: conPaciente(t.titulo, t.caso?.caseNumber, t.caso?.paciente),
@@ -68,9 +80,11 @@ export function loSiguiente(p: Panel): Siguiente | null {
   if (faltan.length) {
     return { titulo: `Registrar lo de hoy: ${faltan.join(", ")}`, porque: "Cuéntamelo en un mensaje y lo dejo registrado.", folio: null, casoDocumentId: null, urgente: false, tipo: "registro" };
   }
-  // Terminó su día y atiende un canal: entregar el turno a quien sigue.
+  // Terminó su día y atiende un canal: entregar el turno a quien sigue. Con
+  // rutina por hitos no hay horas que lo digan: cuenta el fin de su jornada.
   const atiendeCanal = (p.persona?.areas ?? []).some((a) => a === "agenda" || a === "seguimiento");
-  if (atiendeCanal && (p.rutina?.bloques?.length ?? 0) > 0 && !p.rutina?.ahora && !p.rutina?.siguiente) {
+  const termino = esPorHitos(p.rutina?.bloques) ? jornadaTerminada(p) : !p.rutina?.ahora && !p.rutina?.siguiente;
+  if (atiendeCanal && (p.rutina?.bloques?.length ?? 0) > 0 && termino) {
     return { titulo: "Entrega tu turno a quien sigue", porque: "Te armo el relevo y le aviso por WhatsApp.", folio: null, casoDocumentId: null, urgente: false, tipo: "turno" };
   }
   const captura = p.captura?.[0];

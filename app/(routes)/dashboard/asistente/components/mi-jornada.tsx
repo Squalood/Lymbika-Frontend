@@ -59,13 +59,22 @@ export function fraseAvance(a: AvanceDia | null, vencidas: number, fueraDeJornad
   return `Llevas ${c} de ${m}. Pídeme por dónde empezar y te lo dejo listo.${v}`;
 }
 
-/** Avance por bloques de la rutina (palomitas de "Tu día"), en una frase. */
-export function fraseBloques(hechos: number, total: number): string {
+/**
+ * Rutina por hitos: el documento de funciones trae "qué debe quedar hecho" en
+ * lugar de horarios (ningún renglón empieza con hora). Entonces no hay "bloque
+ * de ahora" y se habla de hitos, no de bloques.
+ */
+export function esPorHitos(bloques: Array<{ hora: string }> | null | undefined): boolean {
+  return Boolean(bloques?.length) && bloques!.every((b) => !/^\d{1,2}:\d{2}/.test(b.hora.trim()));
+}
+
+/** Avance por bloques (o hitos) de la rutina (palomitas de "Tu día"), en una frase. */
+export function fraseBloques(hechos: number, total: number, unidad: "bloques" | "hitos" = "bloques"): string {
   if (!total) return "";
   const p = Math.round((hechos / total) * 100);
-  if (hechos >= total) return `¡Completaste los ${total} bloques de tu día!`;
-  if (hechos === 0) return `Llevas 0 de ${total} bloques. Marca cada uno al terminarlo.`;
-  return `Llevas ${hechos} de ${total} bloques de tu día (${p}%).`;
+  if (hechos >= total) return `¡Completaste los ${total} ${unidad} de tu día!`;
+  if (hechos === 0) return `Llevas 0 de ${total} ${unidad}. Marca cada uno al ${unidad === "hitos" ? "cumplirlo" : "terminarlo"}.`;
+  return `Llevas ${hechos} de ${total} ${unidad} de tu día (${p}%).`;
 }
 
 /** Palomitas del día en el navegador, por cuenta y día. Si no se puede guardar, solo duran la visita. */
@@ -148,9 +157,10 @@ export default function MiJornada({ yo, fecha, rutina, avance, vencidas, fueraDe
   const est = rutina ? estados(rutina) : [];
   const hechosValidos = hechos.filter((i) => i < bloques.length).length;
   const porBloques = bloques.length > 0;
+  const unidad = esPorHitos(bloques) ? "hitos" : "bloques";
   const conMeta = Boolean(avance && avance.meta > 0 && !fueraDeJornada);
   const porcentaje = porBloques ? Math.round((hechosValidos / bloques.length) * 100) : conMeta ? avance!.porcentaje : null;
-  const avanceTexto = [porBloques ? fraseBloques(hechosValidos, bloques.length) : null, fraseAvance(porBloques ? null : avance, vencidas, fueraDeJornada)]
+  const avanceTexto = [porBloques ? fraseBloques(hechosValidos, bloques.length, unidad) : null, fraseAvance(porBloques ? null : avance, vencidas, fueraDeJornada)]
     .filter(Boolean)
     .join(" ");
 
@@ -199,7 +209,7 @@ export default function MiJornada({ yo, fecha, rutina, avance, vencidas, fueraDe
             <Anillo porcentaje={porcentaje} />
             {porBloques && (
               <span className="text-[11px] text-blue-100">
-                {hechosValidos} de {bloques.length} bloques
+                {hechosValidos} de {bloques.length} {unidad}
               </span>
             )}
           </div>
@@ -214,7 +224,7 @@ export default function MiJornada({ yo, fecha, rutina, avance, vencidas, fueraDe
             aria-expanded={verDia}
             className="flex w-full items-center justify-between gap-2 py-1 text-left text-sm font-semibold text-slate-800"
           >
-            <span>Tu día{bloques.length ? ` (${bloques.length} bloques)` : ""}</span>
+            <span>Tu día{bloques.length ? ` (${bloques.length} ${unidad})` : ""}</span>
             <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", verDia && "rotate-180")} aria-hidden />
           </button>
           {verDia && (
