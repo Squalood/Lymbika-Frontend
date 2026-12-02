@@ -4,6 +4,7 @@ import "./globals.css";
 import Navbar from "@/components/navbar";
 import { SessionErrorBanner } from "@/components/auth/session-error-banner";
 import WhatsAppButton from "@/components/whatsapp-button";
+import Recomendador from "@/components/features/recomendador/recomendador";
 import Footer from "@/components/footer";
 //import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
@@ -99,6 +100,8 @@ export default async function RootLayout({children,}: Readonly<{children: React.
           <Footer />
 
           <WhatsAppButton />
+          {/* Asistente de farmacia (Lymbika-Backend/docs/recomendador.md); apagado si no es "true". */}
+          {process.env.NEXT_PUBLIC_RECOMENDADOR === "true" && <Recomendador />}
         </SiteConfigProvider>
       </body>
     </html>
