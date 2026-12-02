@@ -43,9 +43,9 @@ const MEDICO: Herramienta[] = [
 ];
 
 const DIRECCION: Herramienta[] = [
-  { etiqueta: "¿Qué propones?", icono: TrendingUp, mensaje: "¿Qué propones esta semana para crecer? Dame 2 o 3 acciones con el dato que las justifica, quién las ejecuta y para cuándo." },
-  { etiqueta: "¿Cómo va el equipo?", icono: Users, mensaje: "¿Cómo va el equipo hoy? Lo atrasado y quién necesita apoyo, en 5 puntos." },
-  { etiqueta: "¿Qué decido hoy?", icono: Scale, mensaje: "¿Qué tengo que decidir o autorizar hoy?" },
+  { etiqueta: "¿Qué propones?", icono: TrendingUp, mensaje: "¿Qué propones esta semana para crecer? Dame 2 o 3 acciones con el dato que las justifica y déjame listo el primer paso de cada una (mensaje o tarea con responsable y fecha) para aprobarlo." },
+  { etiqueta: "¿Cómo va el equipo?", icono: Users, mensaje: "¿Cómo va el equipo hoy? Lo atrasado y quién necesita apoyo, y déjame listo lo que le pido a cada quien para mandarlo." },
+  { etiqueta: "¿Qué decido hoy?", icono: Scale, mensaje: "¿Qué tengo que decidir o autorizar hoy? Cada uno con 2 opciones, el dato y tu recomendación, listo para aprobar." },
   { etiqueta: "Delegar algo", icono: Send, plantilla: "Pídele a  que  para el " },
 ];
 
