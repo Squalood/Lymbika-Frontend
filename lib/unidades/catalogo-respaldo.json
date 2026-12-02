@@ -1,0 +1,1081 @@
+[
+ {
+  "clave": "colecistectomia-laparoscopica",
+  "paciente": "Cirugía de vesícula",
+  "medico": "Colecistectomía laparoscópica",
+  "sinonimos": [
+   "vesícula",
+   "vesícula biliar",
+   "piedras en la vesícula",
+   "cálculos biliares",
+   "colelitiasis",
+   "colecistitis",
+   "colecistectomía",
+   "quitar la vesícula",
+   "hiel"
+  ],
+  "especialidad": {
+   "nombre": "Cirugía General",
+   "slug": "cirugia-general"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": true,
+  "orden": 0,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "apendicectomia-laparoscopica",
+  "paciente": "Cirugía de apéndice",
+  "medico": "Apendicectomía laparoscópica",
+  "sinonimos": [
+   "apéndice",
+   "apendicitis",
+   "apendicectomía",
+   "apendicetomía"
+  ],
+  "especialidad": {
+   "nombre": "Cirugía General",
+   "slug": "cirugia-general"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 101,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "hernia-abdominal",
+  "paciente": "Cirugía de hernia abdominal",
+  "medico": "Hernioplastia de pared abdominal",
+  "sinonimos": [
+   "hernia",
+   "hernia abdominal",
+   "hernia ventral",
+   "hernia incisional",
+   "eventración",
+   "hernia de pared",
+   "plastía abdominal",
+   "hernioplastia",
+   "reparación de hernia",
+   "bulto en el abdomen"
+  ],
+  "especialidad": {
+   "nombre": "Cirugía General",
+   "slug": "cirugia-general"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": true,
+  "orden": 2,
+  "sedes": [
+   "star-medica"
+  ]
+ },
+ {
+  "clave": "hernia-inguinal-unilateral",
+  "paciente": "Cirugía de hernia inguinal",
+  "medico": "Plastía inguinal unilateral laparoscópica",
+  "sinonimos": [
+   "hernia",
+   "hernia inguinal",
+   "hernia en la ingle",
+   "bulto en la ingle",
+   "plastía inguinal",
+   "hernioplastia inguinal",
+   "herniorrafia"
+  ],
+  "especialidad": {
+   "nombre": "Cirugía General",
+   "slug": "cirugia-general"
+  },
+  "grupo": "hernia-inguinal",
+  "tecnica": "Laparoscópica, de un lado",
+  "destacado": true,
+  "orden": 3,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "hernia-umbilical",
+  "paciente": "Cirugía de hernia umbilical",
+  "medico": "Plastía umbilical",
+  "sinonimos": [
+   "hernia",
+   "hernia umbilical",
+   "hernia en el ombligo",
+   "ombligo salido",
+   "hernioplastia umbilical"
+  ],
+  "especialidad": {
+   "nombre": "Cirugía General",
+   "slug": "cirugia-general"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 105,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "tiroidectomia",
+  "paciente": "Cirugía de tiroides",
+  "medico": "Tiroidectomía",
+  "sinonimos": [
+   "tiroides",
+   "bocio",
+   "nódulo tiroideo",
+   "nódulo en la tiroides",
+   "quitar la tiroides"
+  ],
+  "especialidad": {
+   "nombre": "Cirugía General",
+   "slug": "cirugia-general"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 106,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "reseccion-de-lipoma",
+  "paciente": "Retiro de lipoma (bolita de grasa)",
+  "medico": "Resección de lipoma con anestesia local",
+  "sinonimos": [
+   "lipoma",
+   "bolita de grasa",
+   "bulto de grasa",
+   "quiste sebáceo",
+   "quiste en la piel",
+   "bolita debajo de la piel"
+  ],
+  "especialidad": {
+   "nombre": "Cirugía General",
+   "slug": "cirugia-general"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 107,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "hemorroidectomia",
+  "paciente": "Cirugía de hemorroides",
+  "medico": "Hemorroidectomía",
+  "sinonimos": [
+   "hemorroides",
+   "almorranas",
+   "hemorroidectomía",
+   "sangrado al evacuar"
+  ],
+  "especialidad": {
+   "nombre": "Proctología",
+   "slug": "proctologia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 111,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "circuncision-pediatrica",
+  "paciente": "Circuncisión en niños",
+  "medico": "Circuncisión pediátrica",
+  "sinonimos": [
+   "circuncisión",
+   "fimosis",
+   "prepucio",
+   "circuncisión infantil"
+  ],
+  "especialidad": {
+   "nombre": "Cirugía Pediatrica",
+   "slug": "cirugia-pediatrica"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 123,
+  "sedes": [
+   "ume"
+  ]
+ },
+ {
+  "clave": "hernia-discal-lumbar",
+  "paciente": "Cirugía de hernia de disco lumbar",
+  "medico": "Microdiscectomía lumbar",
+  "sinonimos": [
+   "hernia",
+   "hernia de disco",
+   "hernia discal",
+   "hernia lumbar",
+   "ciática",
+   "columna",
+   "columna lumbar",
+   "disco",
+   "discectomía",
+   "microdiscectomía",
+   "dolor de espalda baja"
+  ],
+  "especialidad": {
+   "nombre": "Neurocirugía",
+   "slug": "neurocirugia"
+  },
+  "grupo": "hernia-discal-lumbar",
+  "tecnica": "Microdiscectomía",
+  "destacado": true,
+  "orden": 24,
+  "sedes": [
+   "star-medica"
+  ]
+ },
+ {
+  "clave": "hernia-discal-cervical",
+  "paciente": "Cirugía de hernia de disco en el cuello",
+  "medico": "Discectomía cervical",
+  "sinonimos": [
+   "hernia",
+   "hernia cervical",
+   "hernia de disco",
+   "cuello",
+   "columna cervical",
+   "hormigueo en brazos",
+   "cervicalgia"
+  ],
+  "especialidad": {
+   "nombre": "Neurocirugía",
+   "slug": "neurocirugia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 127,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "miomectomia-laparoscopica",
+  "paciente": "Cirugía de miomas",
+  "medico": "Miomectomía laparoscópica",
+  "sinonimos": [
+   "miomas",
+   "mioma",
+   "fibromas",
+   "mioma uterino",
+   "miomectomía"
+  ],
+  "especialidad": {
+   "nombre": "Gineco - Obstetricia",
+   "slug": "gineco-obstetricia"
+  },
+  "grupo": "miomectomia",
+  "tecnica": "Laparoscópica",
+  "destacado": false,
+  "orden": 132,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "histerectomia-abdominal",
+  "paciente": "Cirugía para retirar la matriz",
+  "medico": "Histerectomía abdominal",
+  "sinonimos": [
+   "matriz",
+   "útero",
+   "quitar la matriz",
+   "quitar el útero",
+   "histerectomía"
+  ],
+  "especialidad": {
+   "nombre": "Gineco - Obstetricia",
+   "slug": "gineco-obstetricia"
+  },
+  "grupo": "histerectomia",
+  "tecnica": "Abierta (abdominal)",
+  "destacado": true,
+  "orden": 34,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "quiste-de-ovario",
+  "paciente": "Cirugía de quiste de ovario",
+  "medico": "Resección de quiste de ovario",
+  "sinonimos": [
+   "quiste de ovario",
+   "quiste en el ovario",
+   "ovario",
+   "quistectomía"
+  ],
+  "especialidad": {
+   "nombre": "Gineco - Obstetricia",
+   "slug": "gineco-obstetricia"
+  },
+  "grupo": "quiste-de-ovario",
+  "tecnica": null,
+  "destacado": false,
+  "orden": 137,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "embarazo-ectopico",
+  "paciente": "Cirugía de embarazo fuera del útero",
+  "medico": "Manejo laparoscópico de embarazo ectópico",
+  "sinonimos": [
+   "embarazo ectópico",
+   "ectópico",
+   "embarazo en la trompa",
+   "salpingectomía"
+  ],
+  "especialidad": {
+   "nombre": "Gineco - Obstetricia",
+   "slug": "gineco-obstetricia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 144,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "cesarea",
+  "paciente": "Cesárea",
+  "medico": "Operación cesárea",
+  "sinonimos": [
+   "cesárea",
+   "cesarea",
+   "nacimiento",
+   "parto por cesárea",
+   "bebé"
+  ],
+  "especialidad": {
+   "nombre": "Gineco - Obstetricia",
+   "slug": "gineco-obstetricia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": true,
+  "orden": 45,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "parto-natural",
+  "paciente": "Parto natural",
+  "medico": "Atención de parto vaginal",
+  "sinonimos": [
+   "parto",
+   "parto normal",
+   "nacimiento",
+   "bebé"
+  ],
+  "especialidad": {
+   "nombre": "Gineco - Obstetricia",
+   "slug": "gineco-obstetricia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 146,
+  "sedes": [
+   "ume"
+  ]
+ },
+ {
+  "clave": "parto-sin-dolor",
+  "paciente": "Parto sin dolor",
+  "medico": "Parto vaginal con analgesia epidural",
+  "sinonimos": [
+   "parto",
+   "epidural",
+   "bloqueo",
+   "nacimiento",
+   "bebé"
+  ],
+  "especialidad": {
+   "nombre": "Gineco - Obstetricia",
+   "slug": "gineco-obstetricia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 147,
+  "sedes": [
+   "ume"
+  ]
+ },
+ {
+  "clave": "rtu-prostata",
+  "paciente": "Cirugía de próstata",
+  "medico": "Resección transuretral de próstata (RTU)",
+  "sinonimos": [
+   "próstata",
+   "próstata crecida",
+   "hiperplasia prostática",
+   "HPB",
+   "RTU",
+   "RTUP",
+   "orinar con dificultad"
+  ],
+  "especialidad": {
+   "nombre": "Urología",
+   "slug": "urologia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 148,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "ureteroscopia-rigida",
+  "paciente": "Cirugía de piedras en el riñón o uréter",
+  "medico": "Ureteroscopía rígida",
+  "sinonimos": [
+   "piedras",
+   "piedras en el riñón",
+   "cálculos",
+   "cálculos renales",
+   "litiasis",
+   "uréter",
+   "ureteroscopía",
+   "cólico renal"
+  ],
+  "especialidad": {
+   "nombre": "Urología",
+   "slug": "urologia"
+  },
+  "grupo": "calculos-urinarios",
+  "tecnica": "Ureteroscopía rígida",
+  "destacado": false,
+  "orden": 149,
+  "sedes": [
+   "ume"
+  ]
+ },
+ {
+  "clave": "ureteroscopia-flexible",
+  "paciente": "Cirugía de piedras en el riñón o uréter",
+  "medico": "Ureteroscopía flexible",
+  "sinonimos": [
+   "piedras",
+   "piedras en el riñón",
+   "cálculos",
+   "cálculos renales",
+   "litiasis",
+   "uréter",
+   "ureteroscopía",
+   "láser"
+  ],
+  "especialidad": {
+   "nombre": "Urología",
+   "slug": "urologia"
+  },
+  "grupo": "calculos-urinarios",
+  "tecnica": "Ureteroscopía flexible",
+  "destacado": false,
+  "orden": 150,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "vasectomia",
+  "paciente": "Vasectomía",
+  "medico": "Vasectomía",
+  "sinonimos": [
+   "vasectomía",
+   "esterilización masculina",
+   "operación para no tener hijos"
+  ],
+  "especialidad": {
+   "nombre": "Urología",
+   "slug": "urologia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 152,
+  "sedes": [
+   "ume"
+  ]
+ },
+ {
+  "clave": "circuncision-laser",
+  "paciente": "Circuncisión",
+  "medico": "Circuncisión láser",
+  "sinonimos": [
+   "circuncisión",
+   "fimosis",
+   "prepucio",
+   "frenillo"
+  ],
+  "especialidad": {
+   "nombre": "Urología",
+   "slug": "urologia"
+  },
+  "grupo": "circuncision",
+  "tecnica": "Láser",
+  "destacado": false,
+  "orden": 154,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "nefrectomia-laparoscopica",
+  "paciente": "Cirugía para retirar un riñón",
+  "medico": "Nefrectomía laparoscópica",
+  "sinonimos": [
+   "riñón",
+   "nefrectomía",
+   "quitar el riñón",
+   "tumor de riñón"
+  ],
+  "especialidad": {
+   "nombre": "Urología",
+   "slug": "urologia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 158,
+  "sedes": [
+   "star-medica"
+  ]
+ },
+ {
+  "clave": "cateterismo-diagnostico",
+  "paciente": "Cateterismo cardiaco",
+  "medico": "Cateterismo cardiaco diagnóstico",
+  "sinonimos": [
+   "cateterismo",
+   "corazón",
+   "coronarias",
+   "angiografía coronaria"
+  ],
+  "especialidad": {
+   "nombre": "Cardiología",
+   "slug": "cardiologia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 159,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "cateterismo-con-stent",
+  "paciente": "Colocación de stent en el corazón",
+  "medico": "Angioplastia coronaria con stent",
+  "sinonimos": [
+   "stent",
+   "cateterismo",
+   "angioplastia",
+   "arteria tapada",
+   "infarto",
+   "corazón"
+  ],
+  "especialidad": {
+   "nombre": "Cardiología",
+   "slug": "cardiologia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 160,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "marcapasos",
+  "paciente": "Marcapasos",
+  "medico": "Implante de marcapasos",
+  "sinonimos": [
+   "marcapasos",
+   "corazón lento",
+   "bradicardia",
+   "arritmia"
+  ],
+  "especialidad": {
+   "nombre": "Cardiología",
+   "slug": "cardiologia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 161,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "safenectomia-unilateral",
+  "paciente": "Cirugía de várices",
+  "medico": "Safenectomía convencional, una pierna",
+  "sinonimos": [
+   "várices",
+   "varices",
+   "venas varicosas",
+   "safena",
+   "safenectomía",
+   "safenólisis",
+   "insuficiencia venosa"
+  ],
+  "especialidad": {
+   "nombre": "Angiología / Vascular",
+   "slug": "angiologia-vascular"
+  },
+  "grupo": "varices",
+  "tecnica": "Convencional, una pierna",
+  "destacado": false,
+  "orden": 162,
+  "sedes": [
+   "ume"
+  ]
+ },
+ {
+  "clave": "safenectomia-bilateral",
+  "paciente": "Cirugía de várices",
+  "medico": "Safenectomía convencional, ambas piernas",
+  "sinonimos": [
+   "várices",
+   "varices",
+   "venas varicosas",
+   "safena",
+   "safenectomía"
+  ],
+  "especialidad": {
+   "nombre": "Angiología / Vascular",
+   "slug": "angiologia-vascular"
+  },
+  "grupo": "varices",
+  "tecnica": "Convencional, ambas piernas",
+  "destacado": false,
+  "orden": 163,
+  "sedes": [
+   "ume"
+  ]
+ },
+ {
+  "clave": "safenectomia-laser-unilateral",
+  "paciente": "Cirugía de várices",
+  "medico": "Safenólisis láser, una pierna",
+  "sinonimos": [
+   "várices",
+   "varices",
+   "láser endovenoso",
+   "safena",
+   "safenólisis"
+  ],
+  "especialidad": {
+   "nombre": "Angiología / Vascular",
+   "slug": "angiologia-vascular"
+  },
+  "grupo": "varices",
+  "tecnica": "Láser, una pierna",
+  "destacado": false,
+  "orden": 164,
+  "sedes": [
+   "ume"
+  ]
+ },
+ {
+  "clave": "safenectomia-laser-bilateral",
+  "paciente": "Cirugía de várices",
+  "medico": "Safenólisis láser, ambas piernas",
+  "sinonimos": [
+   "várices",
+   "varices",
+   "láser endovenoso",
+   "safena",
+   "safenólisis"
+  ],
+  "especialidad": {
+   "nombre": "Angiología / Vascular",
+   "slug": "angiologia-vascular"
+  },
+  "grupo": "varices",
+  "tecnica": "Láser, ambas piernas",
+  "destacado": false,
+  "orden": 165,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "amigdalectomia",
+  "paciente": "Cirugía de amígdalas",
+  "medico": "Amigdalectomía",
+  "sinonimos": [
+   "amígdalas",
+   "anginas",
+   "amigdalitis",
+   "quitar las anginas",
+   "amigdalectomía"
+  ],
+  "especialidad": {
+   "nombre": "Otorrinolaringología",
+   "slug": "otorrinolaringologia-1"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 167,
+  "sedes": [
+   "star-medica"
+  ]
+ },
+ {
+  "clave": "adenoamigdalectomia-tubos",
+  "paciente": "Cirugía de amígdalas y adenoides con tubos en los oídos",
+  "medico": "Adenoamigdalectomía con tubos de ventilación",
+  "sinonimos": [
+   "amígdalas",
+   "anginas",
+   "adenoides",
+   "tubos",
+   "tubos de ventilación",
+   "oídos",
+   "otitis"
+  ],
+  "especialidad": {
+   "nombre": "Otorrinolaringología",
+   "slug": "otorrinolaringologia-1"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 168,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "adenoidectomia",
+  "paciente": "Cirugía de adenoides",
+  "medico": "Adenoidectomía",
+  "sinonimos": [
+   "adenoides",
+   "carnosidad",
+   "vegetaciones",
+   "ronquido en niños"
+  ],
+  "especialidad": {
+   "nombre": "Otorrinolaringología",
+   "slug": "otorrinolaringologia-1"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 169,
+  "sedes": [
+   "ume"
+  ]
+ },
+ {
+  "clave": "artroscopia-de-rodilla",
+  "paciente": "Artroscopia de rodilla",
+  "medico": "Artroscopia de rodilla",
+  "sinonimos": [
+   "rodilla",
+   "menisco",
+   "ligamento",
+   "lesión de rodilla",
+   "artroscopía"
+  ],
+  "especialidad": {
+   "nombre": "Ortopedia",
+   "slug": "ortopedia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 173,
+  "sedes": [
+   "star-medica"
+  ]
+ },
+ {
+  "clave": "protesis-de-rodilla",
+  "paciente": "Prótesis de rodilla",
+  "medico": "Reemplazo total de rodilla",
+  "sinonimos": [
+   "prótesis",
+   "rodilla",
+   "reemplazo de rodilla",
+   "artroplastia",
+   "desgaste de rodilla",
+   "artrosis"
+  ],
+  "especialidad": {
+   "nombre": "Ortopedia",
+   "slug": "ortopedia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 174,
+  "sedes": [
+   "star-medica"
+  ]
+ },
+ {
+  "clave": "protesis-de-cadera",
+  "paciente": "Prótesis de cadera",
+  "medico": "Reemplazo total de cadera",
+  "sinonimos": [
+   "prótesis",
+   "cadera",
+   "reemplazo de cadera",
+   "artroplastia",
+   "desgaste de cadera",
+   "artrosis"
+  ],
+  "especialidad": {
+   "nombre": "Ortopedia",
+   "slug": "ortopedia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 175,
+  "sedes": [
+   "ume"
+  ]
+ },
+ {
+  "clave": "rafi-cerrada",
+  "paciente": "Cirugía de fractura sin abrir",
+  "medico": "Reducción cerrada y fijación (RAFI cerrada)",
+  "sinonimos": [
+   "fractura",
+   "hueso roto",
+   "clavos",
+   "fijación",
+   "RAFI"
+  ],
+  "especialidad": {
+   "nombre": "Ortopedia",
+   "slug": "ortopedia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 178,
+  "sedes": [
+   "ume"
+  ]
+ },
+ {
+  "clave": "tenodesis",
+  "paciente": "Cirugía de tendón",
+  "medico": "Tenodesis",
+  "sinonimos": [
+   "tendón",
+   "tenodesis",
+   "bíceps",
+   "lesión de tendón"
+  ],
+  "especialidad": {
+   "nombre": "Ortopedia",
+   "slug": "ortopedia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 179,
+  "sedes": [
+   "star-medica"
+  ]
+ },
+ {
+  "clave": "aumento-mamario",
+  "paciente": "Aumento de busto",
+  "medico": "Mamoplastia de aumento",
+  "sinonimos": [
+   "implantes",
+   "busto",
+   "senos",
+   "pechos",
+   "aumento de senos",
+   "mamoplastia",
+   "prótesis mamarias"
+  ],
+  "especialidad": {
+   "nombre": "Cirugía Plastica",
+   "slug": "cirugia-plastica"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 180,
+  "sedes": [
+   "star-medica"
+  ]
+ },
+ {
+  "clave": "lipoabdominoplastia",
+  "paciente": "Lipo y abdominoplastia",
+  "medico": "Lipoabdominoplastia",
+  "sinonimos": [
+   "abdomen",
+   "panza",
+   "abdominoplastia",
+   "tummy tuck",
+   "quitar piel del abdomen",
+   "lipo"
+  ],
+  "especialidad": {
+   "nombre": "Cirugía Plastica",
+   "slug": "cirugia-plastica"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 182,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "lipopapada",
+  "paciente": "Lipo de papada",
+  "medico": "Liposucción de papada",
+  "sinonimos": [
+   "papada",
+   "lipo de papada",
+   "cuello"
+  ],
+  "especialidad": {
+   "nombre": "Cirugía Plastica",
+   "slug": "cirugia-plastica"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 183,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "abdominoplastia-implantes",
+  "paciente": "Abdomen e implantes de busto",
+  "medico": "Abdominoplastia + implantes mamarios",
+  "sinonimos": [
+   "abdominoplastia",
+   "implantes",
+   "busto",
+   "abdomen",
+   "combinada"
+  ],
+  "especialidad": {
+   "nombre": "Cirugía Plastica",
+   "slug": "cirugia-plastica"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 189,
+  "sedes": [
+   "star-medica"
+  ]
+ },
+ {
+  "clave": "biopsia-renal",
+  "paciente": "Biopsia de riñón",
+  "medico": "Biopsia renal percutánea",
+  "sinonimos": [
+   "biopsia renal",
+   "riñón",
+   "daño renal"
+  ],
+  "especialidad": {
+   "nombre": "Nefrología",
+   "slug": "nefrologia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 195,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ },
+ {
+  "clave": "cateter-hemodialisis",
+  "paciente": "Catéter para hemodiálisis",
+  "medico": "Colocación de catéter para hemodiálisis",
+  "sinonimos": [
+   "catéter",
+   "hemodiálisis",
+   "diálisis",
+   "acceso vascular"
+  ],
+  "especialidad": {
+   "nombre": "Nefrología",
+   "slug": "nefrologia"
+  },
+  "grupo": null,
+  "tecnica": null,
+  "destacado": false,
+  "orden": 196,
+  "sedes": [
+   "star-medica",
+   "ume"
+  ]
+ }
+]
