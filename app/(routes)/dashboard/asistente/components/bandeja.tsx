@@ -39,6 +39,7 @@ import type { Bandeja as DatosBandeja, MiembroBandeja, MovimientoCaso, PanelHoy,
 import { ESTADO_COORDINADOR, ETAPAS } from "@/lib/case/labels";
 import { filasEquipo } from "./equipo-vistazo";
 import { conPaciente } from "./texto-seguro";
+import JornadaGuiada, { type ResultadoJornada } from "./jornada-guiada";
 
 /**
  * Bandeja de trabajo del asistente (la usa sobre todo coordinación/control):
@@ -991,6 +992,19 @@ function resumenDe(perfil: Perfil, tuyos: number, equipo: number) {
   return perfil === "dirige" ? `${propio} ${delEquipo}` : propio;
 }
 
+/** La jornada guiada (LOS-002 v1.5) sustituye a "una cosa a la vez" en "Lo tuyo". En false vuelve el enfoque anterior. */
+const JORNADA_GUIADA = true;
+
+/** Texto de "qué necesita" estable entre renders (lo usa la jornada para memoizar). */
+const necesitaDe = (t: PendienteBandeja) => queFalta(t).texto;
+
+/** "18:00" menos n minutos, en "HH:MM" (para avisar del relevo antes de la salida). */
+function restarHora(hhmm: string, min: number) {
+  const [h, m] = hhmm.split(":").map(Number);
+  const total = Math.max(0, h * 60 + (m || 0) - min);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
 function horaDe(horario: string | undefined, cual: 0 | 1) {
   return horario?.split(/[–-]/)[cual]?.trim() || null;
 }
@@ -1001,6 +1015,22 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
   const [persona, setPersona] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [abierta, setAbierta] = useState<string | null>(null);
+  // Jornada guiada: qué pasó con lo último que registró la persona (quién sigue y para cuándo).
+  const [resultado, setResultado] = useState<ResultadoJornada | null>(null);
+  /** Arma el resultado con lo que ya se sabe del caso; sin datos inventados. */
+  function registrarResultado(t: PendienteBandeja, quePaso: string, quien?: string | null, sig?: { titulo: string } | null) {
+    const d = t.detalleCaso;
+    const fecha = d?.fechaSiguiente?.slice(0, 10) ?? null;
+    setResultado({
+      titulo: queFalta(t).texto,
+      quePaso,
+      quienSigue: quien ?? d?.responsableCaso?.nombre ?? (sig ? "Tú" : "Nadie asignado: decide quién sigue"),
+      paraCuando: sig ? `Ahora: ${limpiarTitulo(sig.titulo)}` : fecha ? new Date(`${fecha}T12:00:00`).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" }) : "Sin fecha: defínela en el caso",
+    });
+    try {
+      localStorage.removeItem(`lymbika:jornada:${yo ?? "anon"}:${hoy}`);
+    } catch {}
+  }
   const [estados, setEstados] = useState<Record<string, EstadoFila>>({});
   // Selección para asignar varios pendientes a una persona de una vez.
   const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
@@ -1210,6 +1240,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
       (x) => !estados[x.documentId] && x.responsable?.documentId !== m.documentId && (esAsignarCaso(x) || !x.responsable || x.responsable.documentId === yo)
     );
     const ok = await asignar(t, m, modo);
+    if (ok) registrarResultado(t, modo === "caso" ? `Asignaste el caso a ${primerNombre(m.nombre)}.` : `Pasaste el pendiente a ${primerNombre(m.nombre)}.`, m.nombre);
     if (!ok || !extras.length) return ok;
     const r = await Promise.all(extras.map((x) => asignar(x, m, esAsignarCaso(x) ? "caso" : "tarea")));
     const fallaron = r.filter((x) => !x).length;
@@ -1333,6 +1364,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
     if (!r.ok) return void toast.error(r.error);
     if (accion === "hecha") {
       const sig = (r as { siguiente?: { documentId: string; titulo: string } | null }).siguiente ?? null;
+      registrarResultado(t, "Marcaste el pendiente como hecho.", null, sig);
       if (sig) toast.success("Hecha. Te toca:", { description: sig.titulo, duration: 8000 });
       else toast.success("Hecha.");
       setDatos((d) => d && { ...d, abiertas: d.abiertas.filter((x) => x.documentId !== t.documentId), resueltasHoy: [{ ...t, estado: "hecha", completadaEn: new Date().toISOString() }, ...d.resueltasHoy] });
@@ -1347,6 +1379,9 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
     const r = await actualizarEstadoTarea(t.documentId, "hecha").catch(() => ({ ok: false as const, error: "No se pudo conectar." }));
     if (!r.ok) return void toast.error(r.error);
     toast.success("Marcada como hecha.");
+    registrarResultado(t, "Marcaste el pendiente como hecho.", null, (r as { siguiente?: { titulo: string } | null }).siguiente ?? null);
+    // Se quita ya de "Lo tuyo" para que la jornada muestre la siguiente prioridad sin esperar la recarga.
+    setDatos((d) => d && { ...d, abiertas: d.abiertas.filter((x) => x.documentId !== t.documentId), resueltasHoy: [{ ...t, estado: "hecha", completadaEn: new Date().toISOString() }, ...d.resueltasHoy] });
     setAbierta(null);
     recargar();
   }
@@ -1392,7 +1427,22 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
         )}
       </header>
 
-      {datos && enFoco ? (
+      {datos && filtro === "tuyo" && (
+        <JornadaGuiada
+          tareas={tuyas.filter((t) => estados[t.documentId]?.tipo !== "ok")}
+          hoy={hoy}
+          yo={yo}
+          nombre={nombre}
+          cierreCerca={Boolean(fuera && !antesDeEmpezar) || Boolean(fin && horaActual >= restarHora(fin, 60))}
+          necesitaDe={necesitaDe}
+          resultado={resultado}
+          onResolver={(t) => setAbierta(t.documentId)}
+          onSeguir={() => setResultado(null)}
+        />
+      )}
+
+      {/* La jornada guiada ocupa el lugar de "una cosa a la vez" en "Lo tuyo"; la lista queda debajo. */}
+      {datos && enFoco && !JORNADA_GUIADA ? (
         <Enfoque
           t={actual}
           extras={actual ? (extrasDe.get(actual.documentId) ?? []) : []}
