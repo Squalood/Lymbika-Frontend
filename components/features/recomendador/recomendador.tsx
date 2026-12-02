@@ -112,7 +112,7 @@ export default function Recomendador() {
       className="flex items-center gap-2 rounded-full bg-primary p-3 text-sm font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 md:px-4"
     >
       <MessageCircleHeart className="h-5 w-5 shrink-0" />
-      <span className="hidden md:inline">¿Qué necesitas?</span>
+      <span className="hidden md:inline">Asistente de farmacia</span>
     </button>
   );
 
