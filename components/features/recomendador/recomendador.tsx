@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { Loader2, MessageCircleHeart, RotateCcw, SendHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { useIsDesktop } from "@/hooks/use-is-desktop";
 import {
   enviarAlRecomendador,
   FalloRecomendador,
@@ -26,6 +28,8 @@ import { TarjetaProductoChat } from "./tarjeta-producto-chat";
  *   el backend recibe el historial en cada mensaje y no lo almacena (son datos de salud).
  * - Va encima del botón de WhatsApp y se oculta donde estorba o no aplica (carrito, pago,
  *   dashboard, casos de pacientes).
+ * - Abierto: en escritorio, panel flotante en la esquina; en el celular, Drawer de shadcn
+ *   (vaul) que sube desde abajo, se cierra deslizando y se acomoda al teclado.
  */
 
 // Acepta "true" con mayúsculas o espacios, como se escribe a veces en la consola de Amplify.
@@ -40,6 +44,8 @@ const MAX_TEXTO = 1000;
 const RUTAS_OCULTAS = ["/cart", "/success", "/successError", "/dashboard", "/case/", "/schedules", "/login", "/signup"];
 
 const SUGERENCIAS = ["Tengo gripa", "Me duele la cabeza", "Tengo acidez", "¿La loratadina da sueño?"];
+
+const AVISO = "Orientación general, no sustituye una consulta médica. En una urgencia llama al 911.";
 
 const BIENVENIDA =
   "¡Hola! Soy el asistente de la farmacia. Cuéntame qué molestia tienes o qué producto buscas y te ayudo a encontrar opciones de venta libre.";
@@ -56,13 +62,14 @@ function leerGuardado(): MensajeChat[] {
 
 export default function Recomendador() {
   const pathname = usePathname();
+  const esEscritorio = useIsDesktop();
   const [montado, setMontado] = useState(false);
   const [abierto, setAbierto] = useState(false);
   const [mensajes, setMensajes] = useState<MensajeChat[]>([]);
   const [texto, setTexto] = useState("");
   const [pensando, setPensando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const finRef = useRef<HTMLDivElement>(null);
+  const listaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMontado(true);
@@ -78,9 +85,23 @@ export default function Recomendador() {
     }
   }, [mensajes, montado]);
 
+  // Baja al último mensaje moviendo solo la lista: scrollIntoView también movía la página o el
+  // Drawer en el celular. El frame de espera deja que el Drawer termine de montarse al abrir.
   useEffect(() => {
-    finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const id = requestAnimationFrame(() => {
+      const lista = listaRef.current;
+      lista?.scrollTo({ top: lista.scrollHeight, behavior: "smooth" });
+    });
+    return () => cancelAnimationFrame(id);
   }, [mensajes, pensando, abierto]);
+
+  // El botón de WhatsApp se esconde mientras el chat está abierto (escucha esta clase del body,
+  // la misma que usa el flujo de agendar): en el celular quedaba encima del Drawer.
+  useEffect(() => {
+    if (!abierto) return;
+    document.body.classList.add("booking-open");
+    return () => document.body.classList.remove("booking-open");
+  }, [abierto]);
 
   if (!ACTIVO || !montado || RUTAS_OCULTAS.some((r) => pathname?.startsWith(r))) return null;
 
@@ -125,33 +146,23 @@ export default function Recomendador() {
     </button>
   );
 
-  const panel = (
-    <div
-      role="dialog"
-      aria-label="Asistente de farmacia"
-      style={{ zIndex: 10000 }}
-      className="fixed inset-0 flex flex-col bg-background md:inset-auto md:bottom-6 md:right-3 md:h-[min(620px,calc(100vh-48px))] md:w-[400px] md:rounded-xl md:border md:shadow-2xl"
-    >
-      <header className="flex items-start justify-between gap-2 border-b px-4 py-3">
-        <div>
-          <p className="font-semibold">Asistente de farmacia</p>
-          <p className="text-xs text-muted-foreground">
-            Orientación general, no sustituye una consulta médica. En una urgencia llama al 911.
-          </p>
-        </div>
-        <div className="flex shrink-0 gap-1">
-          {mensajes.length > 0 && (
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={nuevaConversacion} aria-label="Nueva conversación" title="Nueva conversación">
-              <RotateCcw className="h-4 w-4" />
-            </Button>
-          )}
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setAbierto(false)} aria-label="Cerrar">
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      </header>
+  const botones = (
+    <div className="flex shrink-0 gap-1">
+      {mensajes.length > 0 && (
+        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={nuevaConversacion} aria-label="Nueva conversación" title="Nueva conversación">
+          <RotateCcw className="h-4 w-4" />
+        </Button>
+      )}
+      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setAbierto(false)} aria-label="Cerrar">
+        <X className="h-4 w-4" />
+      </Button>
+    </div>
+  );
 
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3 text-sm">
+  // Mensajes y caja de texto: iguales en el panel de escritorio y en el Drawer del celular.
+  const conversacion = (
+    <>
+      <div ref={listaRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3 text-sm">
         <div className="max-w-[90%] rounded-2xl rounded-tl-sm bg-muted px-3 py-2">{BIENVENIDA}</div>
         {mensajes.length === 0 && (
           <div className="flex flex-wrap gap-2">
@@ -190,11 +201,11 @@ export default function Recomendador() {
           </div>
         )}
         {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
-        <div ref={finRef} />
       </div>
 
       <form
-        className="flex items-end gap-2 border-t p-3"
+        // En el iPhone, el espacio de la barra de inicio (safe area) para que la caja no quede pegada al borde.
+        className="flex items-end gap-2 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         onSubmit={(e) => {
           e.preventDefault();
           enviar(texto);
@@ -211,15 +222,60 @@ export default function Recomendador() {
           }}
           placeholder="Escribe tu molestia o el producto que buscas…"
           rows={1}
-          className="max-h-32 min-h-10 resize-none text-sm"
+          // 16 px en el celular: con menos, Safari de iPhone hace zoom a la página al escribir.
+          className="max-h-32 min-h-10 resize-none text-base md:text-sm"
           disabled={pensando}
         />
         <Button type="submit" size="icon" disabled={pensando || !texto.trim()} aria-label="Enviar">
           <SendHorizontal className="h-4 w-4" />
         </Button>
       </form>
-    </div>
+    </>
   );
 
-  return createPortal(abierto ? panel : burbuja, document.body);
+  if (!esEscritorio) {
+    // Celular: Drawer (vaul) que sube desde abajo. Se cierra deslizando hacia abajo, bloquea el
+    // scroll de la página de atrás y se reacomoda cuando aparece el teclado.
+    return (
+      <>
+        {!abierto && createPortal(burbuja, document.body)}
+        <Drawer open={abierto} onOpenChange={setAbierto} shouldScaleBackground={false}>
+          <DrawerContent className="h-[88dvh] max-h-[88dvh]">
+            <div className="flex items-start justify-between gap-2 border-b px-4 pb-3 pt-2">
+              <div className="text-left">
+                <DrawerTitle className="text-base">Asistente de farmacia</DrawerTitle>
+                <DrawerDescription className="text-xs">{AVISO}</DrawerDescription>
+              </div>
+              {botones}
+            </div>
+            {conversacion}
+          </DrawerContent>
+        </Drawer>
+      </>
+    );
+  }
+
+  // Escritorio: panel flotante en la esquina, sin tapar la página.
+  return createPortal(
+    abierto ? (
+      <div
+        role="dialog"
+        aria-label="Asistente de farmacia"
+        style={{ zIndex: 10000 }}
+        className="fixed bottom-6 right-3 flex h-[min(620px,calc(100vh-48px))] w-[400px] flex-col rounded-xl border bg-background shadow-2xl"
+      >
+        <header className="flex items-start justify-between gap-2 border-b px-4 py-3">
+          <div>
+            <p className="font-semibold">Asistente de farmacia</p>
+            <p className="text-xs text-muted-foreground">{AVISO}</p>
+          </div>
+          {botones}
+        </header>
+        {conversacion}
+      </div>
+    ) : (
+      burbuja
+    ),
+    document.body
+  );
 }
