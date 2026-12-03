@@ -4,6 +4,11 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
   },
+  // Solo en `npm run dev`: deja abrir el sitio desde el teléfono con la IP de la PC en la
+  // red local (http://192.168.x.x:3000). Next 16 bloquea con 403 el JavaScript de /_next/*
+  // pedido desde otro origen que no sea localhost, y en el teléfono la página cargaba sin
+  // sus partes interactivas (dic-2026). El build y producción no usan esta opción.
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.*.*.*"],
   experimental: {
     // Sin caché persistente de Turbopack en dev (Next 16 la trae activa). En
     // esta máquina se corrompió dos veces al cerrarse el dev server a media
