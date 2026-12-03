@@ -100,8 +100,9 @@ export default async function RootLayout({children,}: Readonly<{children: React.
           <Footer />
 
           <WhatsAppButton />
-          {/* Asistente de farmacia (Lymbika-Backend/docs/recomendador.md); apagado si no es "true". */}
-          {process.env.NEXT_PUBLIC_RECOMENDADOR === "true" && <Recomendador />}
+          {/* Asistente de farmacia (Lymbika-Backend/docs/recomendador.md). Se enciende con
+              NEXT_PUBLIC_RECOMENDADOR, que se revisa dentro del componente (en el navegador). */}
+          <Recomendador />
         </SiteConfigProvider>
       </body>
     </html>

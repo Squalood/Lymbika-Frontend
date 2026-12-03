@@ -18,12 +18,18 @@ import { TarjetaProductoChat } from "./tarjeta-producto-chat";
 /**
  * Burbuja de chat del recomendador de productos (asistente de farmacia).
  *
- * - Se monta en el layout solo con NEXT_PUBLIC_RECOMENDADOR=true.
+ * - Se muestra solo con NEXT_PUBLIC_RECOMENDADOR=true. La variable se lee aquí, en el
+ *   navegador, y no en el layout: Next fija las NEXT_PUBLIC_* en el código del cliente al
+ *   compilar, pero en el servidor de Amplify no llegan, y leída en el layout daba siempre
+ *   falso (dic-2026: la burbuja no salía en producción con la variable puesta).
  * - La conversación vive en sessionStorage (esta pestaña) y no se guarda en ningún servidor:
  *   el backend recibe el historial en cada mensaje y no lo almacena (son datos de salud).
  * - Va encima del botón de WhatsApp y se oculta donde estorba o no aplica (carrito, pago,
  *   dashboard, casos de pacientes).
  */
+
+// Acepta "true" con mayúsculas o espacios, como se escribe a veces en la consola de Amplify.
+const ACTIVO = process.env.NEXT_PUBLIC_RECOMENDADOR?.trim().toLowerCase() === "true";
 
 const CLAVE = "lymbika:recomendador";
 const MAX_TEXTO = 1000;
@@ -73,7 +79,7 @@ export default function Recomendador() {
     finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [mensajes, pensando, abierto]);
 
-  if (!montado || RUTAS_OCULTAS.some((r) => pathname?.startsWith(r))) return null;
+  if (!ACTIVO || !montado || RUTAS_OCULTAS.some((r) => pathname?.startsWith(r))) return null;
 
   async function enviar(contenido: string) {
     const limpio = contenido.trim().slice(0, MAX_TEXTO);
