@@ -29,7 +29,10 @@ import { TarjetaProductoChat } from "./tarjeta-producto-chat";
  */
 
 // Acepta "true" con mayúsculas o espacios, como se escribe a veces en la consola de Amplify.
-const ACTIVO = process.env.NEXT_PUBLIC_RECOMENDADOR?.trim().toLowerCase() === "true";
+// Se lee como `process.env.X` simple, sin `?.`: es la forma que Next sustituye por el valor
+// al compilar.
+const VALOR_ACTIVO: string = process.env.NEXT_PUBLIC_RECOMENDADOR ?? "";
+const ACTIVO = VALOR_ACTIVO.trim().toLowerCase() === "true";
 
 const CLAVE = "lymbika:recomendador";
 const MAX_TEXTO = 1000;
