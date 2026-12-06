@@ -465,7 +465,7 @@ const FOTOS_POR_SEDE={
     ['sede-fachada.jpg','Fachada de Star Médica','Star Médica · Ciudad Juárez'],
     ['sede-laboratorio.jpg','Entrada del área de laboratorio e imagenología','Laboratorio e imagenología'],
     ['sede-consultorios.jpg','Área de consultorios','Área de consultorios'],
-    ['sede-interior.jpg','Interior del hospital','Interior del hospital'],
+    ['sede-consultorio-631.jpg','Recepción del consultorio de Lymbika en la Torre Médica','Consultorio 631 · Torre Médica'],
   ],
   ume:[]
 };

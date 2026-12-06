@@ -325,3 +325,8 @@ a.price-row:hover span{color:var(--brand)}
 /* Pie legal */
 .footer .legal{font-size:.8rem;color:#5b6477}.footer .legal a{color:var(--brand);font-weight:650}
 @media(max-width:700px){.renal-grid{grid-template-columns:1fr}.renal-card{min-height:0}.price-groups{grid-template-columns:1fr}}
+/* Farmacia: aviso discreto, aparte del bloque de atención presencial */
+.pharmacy-note{margin:0;padding:12px 0;background:#f7f8fb;border-top:1px solid #eceff5;font-size:.84rem;color:#5b6477}
+.pharmacy-note .wrap{display:block}
+.pharmacy-note strong{color:var(--ink-2);font-weight:700}
+.pharmacy-note a{color:var(--brand);font-weight:650}
