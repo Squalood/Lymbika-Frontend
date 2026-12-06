@@ -1,4 +1,4 @@
-import { getCatalogoSede, getPreciosSede, type CirugiaCatalogo, type PreciosUnidad } from "@/lib/strapi/catalogo-cirugias";
+import { getCatalogoSede, getPreciosSede, type CirugiaCatalogo, type DoctorUnidad, type PreciosUnidad } from "@/lib/strapi/catalogo-cirugias";
 import { SITE_URL } from "@/lib/seo";
 
 /**
@@ -122,7 +122,18 @@ function porEspecialidad(items: CirugiaCatalogo[], precios: PreciosUnidad) {
     .sort((a, b) => a[0].localeCompare(b[0], "es"));
 }
 
-function inicioEstatico(u: Unidad, items: CirugiaCatalogo[], precios: PreciosUnidad) {
+/** "Quién te atiende": médicos de la red en la sede, con enlace a su perfil en lymbika.com. */
+function doctoresEstatico(u: Unidad, doctores: DoctorUnidad[]) {
+  if (!doctores.length) return "";
+  return `<section class="wrap doctors" aria-labelledby="doctores-titulo"><h2 id="doctores-titulo">Quién te atiende en ${u.nombre}</h2><div class="doctor-grid">${doctores
+    .map(
+      (d) =>
+        `<a class="doctor-card" href="/doctor/${encodeURIComponent(d.slug)}"><img loading="lazy" src="${html(d.foto ?? "")}" alt="${html(d.nombre)}"><strong>${html(d.nombre)}</strong>${d.especialidad ? `<small>${html(d.especialidad)}</small>` : ""}</a>`
+    )
+    .join("")}</div></section>`;
+}
+
+function inicioEstatico(u: Unidad, items: CirugiaCatalogo[], precios: PreciosUnidad & { doctores: DoctorUnidad[] }) {
   const grupos = porEspecialidad(items, precios);
   const acciones = ACCIONES.map(
     ([id, etiqueta, objetivo], i) =>
@@ -136,7 +147,7 @@ function inicioEstatico(u: Unidad, items: CirugiaCatalogo[], precios: PreciosUni
         )
         .join("")}</div><p class="small muted">¿Tu cirugía no aparece? Escríbenos o llama al ${TEL_VISIBLE} y revisamos si se puede realizar en ${u.nombre}.</p></section>`
     : "";
-  return `<section class="editorial"><div class="wrap editorial-grid"><div class="editorial-copy"><h1><span class="kicker">Cirugías en ${u.nombre} · Ciudad Juárez</span>¿Qué cirugía <em>te indicaron?</em></h1><p>Precios en pesos, consulta con el especialista, estudios y laboratorios en ${u.nombre}. Un asesor te acompaña.</p><div class="concierge-actions">${acciones}</div><p class="hero-call">Prefieres hablar: <a href="tel:+${TELEFONO}">llama al ${TEL_VISIBLE}</a></p></div><figure class="operating"><img src="${u.foto}" fetchpriority="high" alt="${u.fotoAlt}">${u.fotoIlustrativa ? "<figcaption>Imagen ilustrativa</figcaption>" : ""}</figure></div></section>${lista}`;
+  return `<section class="editorial"><div class="wrap editorial-grid"><div class="editorial-copy"><h1><span class="kicker">Cirugías en ${u.nombre} · Ciudad Juárez</span>¿Qué cirugía <em>te indicaron?</em></h1><p>Precios en pesos, consulta con el especialista, estudios y laboratorios en ${u.nombre}. Un asesor te acompaña.</p><div class="concierge-actions">${acciones}</div><p class="hero-call">Prefieres hablar: <a href="tel:+${TELEFONO}">llama al ${TEL_VISIBLE}</a></p></div><figure class="operating"><img src="${u.foto}" fetchpriority="high" alt="${u.fotoAlt}">${u.fotoIlustrativa ? "<figcaption>Imagen ilustrativa</figcaption>" : ""}</figure></div></section>${doctoresEstatico(u, precios.doctores)}${lista}`;
 }
 
 function datosEstructurados(u: Unidad, items: CirugiaCatalogo[]) {

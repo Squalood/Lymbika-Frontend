@@ -1,5 +1,6 @@
 import { strapiGet, strapiLista } from "./client";
 import { sinAcentos } from "@/lib/utils";
+import { imgUrl, urlImagen } from "@/lib/media";
 import respaldo from "@/lib/unidades/catalogo-respaldo.json";
 
 /** Cirugía tal como la usa el selector de las unidades (`public/unidades/app.js`). */
@@ -118,12 +119,23 @@ export type PreciosUnidad = {
   hemodialisis: PrecioUnidad | null;
 };
 
+/** Médico de la red que atiende en la sede ("Quién te atiende"). */
+export type DoctorUnidad = { nombre: string; slug: string; foto: string | null; especialidad: string | null };
+
+type DoctorStrapi = {
+  doctorName: string;
+  slug: string;
+  image?: { url: string }[] | null;
+  services?: { serviceName: string }[] | null;
+};
+
 type TarifaStrapi = {
   id: number;
   price: number | null;
   package_label: string | null;
   items?: { text: string | null }[] | null;
   medical_service: { name: string; slug: string; specialty?: { slug: string } | null } | null;
+  doctor?: DoctorStrapi | null;
 };
 
 const CAMPOS_TARIFA = [
@@ -133,6 +145,10 @@ const CAMPOS_TARIFA = [
   "populate[medical_service][fields][1]=slug",
   "populate[medical_service][populate][specialty][fields][0]=slug",
   "populate[items][fields][0]=text",
+  "populate[doctor][fields][0]=doctorName",
+  "populate[doctor][fields][1]=slug",
+  "populate[doctor][populate][image][fields][0]=url",
+  "populate[doctor][populate][services][fields][0]=serviceName",
   "pagination[pageSize]=500",
 ].join("&");
 
@@ -242,7 +258,10 @@ function servicioPorSlugONombre(porServicio: Map<string, TarifaStrapi[]>, slugs:
  * o un procedimiento no tiene tarifa, ese precio queda fuera y la página ofrece cotizar por
  * WhatsApp; nunca se inventa un precio.
  */
-export async function getPreciosSede(sede: string, cirugias: CirugiaCatalogo[]): Promise<PreciosUnidad> {
+export async function getPreciosSede(
+  sede: string,
+  cirugias: CirugiaCatalogo[]
+): Promise<PreciosUnidad & { doctores: DoctorUnidad[] }> {
   const tarifas = await tarifasPublicadas();
   const porServicio = new Map<string, TarifaStrapi[]>();
   for (const t of tarifas) {
@@ -258,6 +277,7 @@ export async function getPreciosSede(sede: string, cirugias: CirugiaCatalogo[]):
     if (precio) precios[c.clave] = precio;
   }
   return {
+    doctores: await doctoresDeSede(sede, tarifas),
     cirugias: precios,
     consultaRenal: precioEnSede(
       servicioPorSlugONombre(porServicio, ["consulta-nefrologica", "consulta-de-nefrologia", "consulta-nefrologia"], ["consulta", "nefrolog"]),
@@ -268,4 +288,37 @@ export async function getPreciosSede(sede: string, cirugias: CirugiaCatalogo[]):
       sede
     ),
   };
+}
+
+/** Palabra con la que el campo `location` del doctor nombra la sede. */
+const UBICACION: Record<string, string> = { "star-medica": "star", ume: "ume" };
+
+const aDoctorUnidad = (d: DoctorStrapi): DoctorUnidad => {
+  const foto = d.image?.[0]?.url;
+  return {
+    nombre: d.doctorName.trim(),
+    slug: d.slug,
+    // image[0] es el retrato (mainImage suele ser una portada); variante de 384 px.
+    foto: foto ? urlImagen(imgUrl(foto), { width: 384 }) : null,
+    especialidad: d.services?.[0]?.serviceName?.trim() || null,
+  };
+};
+
+/**
+ * Médicos que atienden en la sede: los que tienen tarifas publicadas de esa sede y los que
+ * la mencionan en su ubicación. Solo se muestran los que tienen retrato.
+ */
+async function doctoresDeSede(sede: string, tarifas: TarifaStrapi[]): Promise<DoctorUnidad[]> {
+  const mapa = new Map<string, DoctorUnidad>();
+  const deSede = esDeSede[sede] ?? (() => false);
+  for (const t of tarifas) if (t.doctor?.slug && deSede(t)) mapa.set(t.doctor.slug, aDoctorUnidad(t.doctor));
+  const palabra = UBICACION[sede];
+  if (palabra) {
+    const porUbicacion = await strapiLista<DoctorStrapi>(
+      `doctors?filters[location][$containsi]=${encodeURIComponent(palabra)}&fields[0]=doctorName&fields[1]=slug&populate[image][fields][0]=url&populate[services][fields][0]=serviceName&pagination[pageSize]=50`,
+      "doctores-unidades"
+    );
+    for (const d of porUbicacion) if (d.slug && !mapa.has(d.slug)) mapa.set(d.slug, aDoctorUnidad(d));
+  }
+  return [...mapa.values()].filter((d) => d.foto).sort((a, b) => a.nombre.localeCompare(b.nombre, "es")).slice(0, 12);
 }

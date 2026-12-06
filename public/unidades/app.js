@@ -445,6 +445,12 @@ const RENAL={
   hemodialisis:['Hemodiálisis','pedir información de hemodiálisis','asesor'],
   otro:['Otro servicio de nefrología','consultar otro servicio de nefrología','asesor']
 };
+// "Quién te atiende": médicos de la red con tarifas o consultorio en la sede (los pone el servidor).
+const DOCTORES = (typeof window!=='undefined'&&window.LYMBIKA_CATALOGO&&Array.isArray(window.LYMBIKA_CATALOGO.precios?.doctores))?window.LYMBIKA_CATALOGO.precios.doctores:[];
+function bloqueDoctores(){
+  if(!DOCTORES.length)return '';
+  return `<section class="wrap doctors" aria-labelledby="doctores-titulo"><h2 id="doctores-titulo">Quién te atiende en ${escapar(hospital.name)}</h2><p class="muted">Especialistas de la red Lymbika. Toca a tu médico para ver su perfil.</p><div class="doctor-grid">${DOCTORES.map(d=>`<a class="doctor-card" href="/doctor/${encodeURIComponent(d.slug)}"><img loading="lazy" src="${escapar(d.foto)}" alt="${escapar(d.nombre)}" onerror="this.closest('a').remove()"><strong>${escapar(d.nombre)}</strong>${d.especialidad?`<small>${escapar(d.especialidad)}</small>`:''}</a>`).join('')}</div></section>`;
+}
 function bloqueRenal(){
   const c=PRECIOS.consultaRenal,h=PRECIOS.hemodialisis;
   const tarjeta=(id,titulo,precio,nota)=>`<a class="renal-card" href="#renal/${id}"><strong>${titulo}</strong>${precio?`<span class="price-tag">${precio}</span>`:''}<small>${nota}</small></a>`;
@@ -465,7 +471,6 @@ const FOTOS_POR_SEDE={
     ['sede-fachada.jpg','Fachada de Star Médica','Star Médica · Ciudad Juárez'],
     ['sede-laboratorio.jpg','Entrada del área de laboratorio e imagenología','Laboratorio e imagenología'],
     ['sede-consultorios.jpg','Área de consultorios','Área de consultorios'],
-    ['sede-consultorio-631.jpg','Recepción del consultorio de Lymbika en la Torre Médica','Consultorio 631 · Torre Médica'],
   ],
   ume:[]
 };
@@ -486,6 +491,7 @@ function home(){
   return `<section class="editorial"><div class="wrap editorial-grid"><div class="editorial-copy"><h1><span class="kicker">Cirugías en ${escapar(hospital.name)} · Ciudad Juárez</span>¿Qué cirugía <em>te indicaron?</em></h1><p>Precio en pesos, consulta con el especialista, estudios y laboratorios. Un asesor te acompaña en cada paso.</p><form id="home-search" class="home-search" role="search" autocomplete="off"><label for="home-procedure">Escribe el nombre de tu cirugía</label><div class="combo"><span class="combo-icon" aria-hidden="true"></span><input type="search" id="home-procedure" name="term" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="home-suggest" placeholder="Vesícula, hernia, rodilla…" enterkeyhint="search"><button class="action">Buscar</button></div><ul id="home-suggest" class="suggest" role="listbox" aria-label="Cirugías sugeridas" hidden></ul></form><div class="direct-picks" aria-label="Búsquedas frecuentes">${Object.entries(ACCESOS_CIRUGIA).map(([id,nombre])=>`<a href="#cotizar/${id}">${nombre}</a>`).join('')}</div>${previa?`<a class="resume-card" href="#mi-ruta"><small>Continuar con</small><strong>${escapar(previa.paciente)}</strong><span aria-hidden="true">→</span></a>`:''}</div><figure class="operating"><img src="${assets.team}" fetchpriority="high" alt="Equipo quirúrgico durante una intervención">${isUme?'<figcaption>Imagen ilustrativa</figcaption>':''}</figure></div></section>
   <section class="wrap home-actions" aria-labelledby="home-actions-title"><h2 id="home-actions-title">¿Qué necesitas hoy?</h2><div class="concierge-actions grid">${ACCIONES.map(([id,etiqueta,,sub],i)=>`<a class="concierge-action${i===0?' primary':''}" href="#accion/${id}"><strong>${etiqueta}</strong><small>${sub}</small></a>`).join('')}</div></section>
   <section class="wrap access-strip" aria-label="Otros accesos"><a href="#concierge">Aún no sé qué cirugía necesito →</a><a href="#cotizar">Ver todas las cirugías de ${escapar(hospital.name)} →</a></section>
+  ${bloqueDoctores()}
   ${specialty('nefrologia')?`<div class="wrap">${bloqueRenal()}</div>`:''}
   ${catalogoSede()}
   ${FOTOS_SEDE.length?galeriaSede():''}

@@ -330,3 +330,13 @@ a.price-row:hover span{color:var(--brand)}
 .pharmacy-note .wrap{display:block}
 .pharmacy-note strong{color:var(--ink-2);font-weight:700}
 .pharmacy-note a{color:var(--brand);font-weight:650}
+/* Quién te atiende */
+.doctors{padding:clamp(32px,5vw,64px) 0 8px}
+.doctors h2{font-size:clamp(1.6rem,3vw,2.3rem);color:var(--ink-2);margin:0 0 4px}
+.doctor-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin-top:16px}
+.doctor-card{display:flex;flex-direction:column;gap:4px;padding:12px 12px 16px;border-radius:20px;background:#fff;border:1px solid #e1e6f0;text-decoration:none;color:var(--ink-2);transition:transform .2s var(--ease),box-shadow .2s}
+.doctor-card img{width:100%;aspect-ratio:4/5;object-fit:cover;object-position:top;border-radius:14px;background:var(--soft);margin-bottom:8px}
+.doctor-card strong{font-size:1rem;line-height:1.25}
+.doctor-card small{color:var(--c2);font-weight:650}
+.doctor-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-1)}
+@media(max-width:700px){.doctor-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding-bottom:6px}.doctor-card{flex:0 0 62%;scroll-snap-align:start}}
