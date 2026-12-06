@@ -426,8 +426,8 @@ function costs(){
   const grupos=new Map();
   entradas.filter(e=>!e.opciones[0].red).forEach(e=>{const k=e.especialidad?.nombre||'Otras cirugías';if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(e);});
   const filas=lista=>lista.map(e=>{const p=precioEntrada(e);return `<a class="price-row" href="#cirugia/${encodeURIComponent(e.id)}"><span>${escapar(e.paciente)}</span><strong>${p?(p.desde?'Desde ':'')+pesos(p.precio):'Precio por WhatsApp'}</strong></a>`;}).join('');
-  const cirugias=[...grupos.entries()].sort((a,b)=>a[0].localeCompare(b[0],'es')).map(([esp,lista])=>`<section class="panel price-group"><h2>${escapar(esp)}</h2>${filas(lista)}</section>`).join('');
-  return page('Precios en pesos',`Precios en ${escapar(hospital.name)} en pesos mexicanos (MXN), los mismos que publica Lymbika en cada procedimiento. Se confirman después de la consulta con el especialista.`,`${specialty('nefrologia')?bloqueRenal():''}<div class="price-groups">${cirugias}</div><p class="small muted">Estudios de imagen y laboratorios se cotizan aparte. ${link('#accion/costo','Pedir mi presupuesto',true)}</p>`);
+  const cirugias=[...grupos.entries()].sort(ordenEsp).map(([esp,lista])=>`<section class="panel price-group"><h2>${escapar(esp)}</h2>${filas(lista)}</section>`).join('');
+  return page('Precios en pesos',`Precios en ${escapar(hospital.name)} en pesos mexicanos (MXN), los mismos que publica Lymbika en cada procedimiento. Se confirman después de la consulta con el especialista.`,`<div class="price-groups">${cirugias}</div>${specialty('nefrologia')?bloqueRenal():''}<p class="small muted">Estudios de imagen y laboratorios se cotizan aparte. ${link('#accion/costo','Pedir mi presupuesto',true)}</p>`);
 }
 const enlaceWhatsapp = objetivo => 'https://wa.me/'+TEL+'?text=' + encodeURIComponent('Hola, quiero ' + objetivo + ' en ' + hospital.name + ', Ciudad Juárez.');
 function contacto(objetivo, tema, preferencia='') {
@@ -446,11 +446,24 @@ const RENAL={
   otro:['Otro servicio de nefrología','consultar otro servicio de nefrología','asesor']
 };
 // "Quién te atiende": médicos de la red con tarifas o consultorio en la sede (los pone el servidor).
-const DOCTORES = (typeof window!=='undefined'&&window.LYMBIKA_CATALOGO&&Array.isArray(window.LYMBIKA_CATALOGO.precios?.doctores))?window.LYMBIKA_CATALOGO.precios.doctores:[];
+const DOCTORES = (typeof window!=='undefined'&&window.LYMBIKA_CATALOGO&&Array.isArray(window.LYMBIKA_CATALOGO.precios?.doctores))?window.LYMBIKA_CATALOGO.precios.doctores.slice().sort((a,b)=>(/neuro|columna/i.test(b.especialidad||'')?1:0)-(/neuro|columna/i.test(a.especialidad||'')?1:0)):[];
 function bloqueDoctores(){
   if(!DOCTORES.length)return '';
-  return `<section class="wrap doctors" aria-labelledby="doctores-titulo"><h2 id="doctores-titulo">Quién te atiende en ${escapar(hospital.name)}</h2><p class="muted">Especialistas de la red Lymbika. Toca a tu médico para ver su perfil.</p><div class="doctor-grid">${DOCTORES.map(d=>`<a class="doctor-card" href="/doctor/${encodeURIComponent(d.slug)}"><img loading="lazy" src="${escapar(d.foto)}" alt="${escapar(d.nombre)}" onerror="this.closest('a').remove()"><strong>${escapar(d.nombre)}</strong>${d.especialidad?`<small>${escapar(d.especialidad)}</small>`:''}</a>`).join('')}</div></section>`;
+  return `<section class="wrap doctors" aria-labelledby="doctores-titulo"><h2 id="doctores-titulo">Quién te atiende en ${escapar(hospital.name)}</h2><p class="muted">Especialistas de la red Lymbika. Toca a tu médico para ver su perfil.</p><div class="doctor-grid">${DOCTORES.map(tarjetaDoctor).join('')}</div></section>`;
 }
+// Neurocirugía es la especialidad principal en ambas sedes: va justo después del buscador.
+const esNeuro = esp => /neuro|columna/.test(normalizeTerm((esp?.slug||'')+' '+(esp?.nombre||'')));
+const tarjetaDoctor = d => `<a class="doctor-card" href="/doctor/${encodeURIComponent(d.slug)}"><img loading="lazy" src="${escapar(d.foto)}" alt="${escapar(d.nombre)}" onerror="this.closest('a').remove()"><strong>${escapar(d.nombre)}</strong>${d.especialidad?`<small>${escapar(d.especialidad)}</small>`:''}</a>`;
+function bloqueNeuro(){
+  const cirugias=entradas.filter(e=>!e.opciones[0].red&&esNeuro(e.especialidad)).slice(0,6);
+  const docs=DOCTORES.filter(d=>/neuro|columna/i.test(d.especialidad||'')).slice(0,2);
+  const tarjeta=e=>{const p=precioEntrada(e);return `<a class="neuro-card" href="#cirugia/${encodeURIComponent(e.id)}"><strong>${escapar(e.paciente)}</strong>${p?`<span class="price-tag">${p.desde?'Desde ':''}${pesos(p.precio)}</span>`:'<small>Precio por WhatsApp</small>'}</a>`;};
+  return `<section class="wrap neuro" aria-labelledby="neuro-titulo"><div class="neuro-main"><div class="neuro-head"><span class="kicker">Especialidad principal</span><h2 id="neuro-titulo">Neurocirugía y columna en ${escapar(hospital.name)}</h2><p>Hernia de disco, ciática, dolor de espalda o cuello, estenosis lumbar, tumores cerebrales y neuralgia del trigémino. Empieza con una consulta con el neurocirujano.</p><div class="neuro-actions"><a class="action" href="#neuro/consulta">Agendar consulta de neurocirugía</a><a class="secondary" href="#neuro/estudios">Que revisen mis estudios</a></div></div>${docs.length?`<div class="neuro-docs">${docs.map(tarjetaDoctor).join('')}</div>`:''}</div>${cirugias.length?`<div class="neuro-grid">${cirugias.map(tarjeta).join('')}</div>`:''}</section>`;
+}
+const NEURO={
+  consulta:['Consulta de neurocirugía','agendar una consulta de neurocirugía','valoracion'],
+  estudios:['Revisión de estudios de columna','que un neurocirujano revise mis estudios','estudios']
+};
 function bloqueRenal(){
   const c=PRECIOS.consultaRenal,h=PRECIOS.hemodialisis;
   const tarjeta=(id,titulo,precio,nota)=>`<a class="renal-card" href="#renal/${id}"><strong>${titulo}</strong>${precio?`<span class="price-tag">${precio}</span>`:''}<small>${nota}</small></a>`;
@@ -462,7 +475,7 @@ function insurance(){
   return myRoute();
 }
 /* Accesos rápidos de "Encuentra tu cirugía": solo los que tienen resultados en el catálogo de esta sede. */
-const TERMINOS_ACCESO=['Vesícula','Hernia','Cesárea','Columna','Rodilla','Matriz','Próstata','Várices','Apéndice','Cadera','Tiroides','Hemorroides','Hombro'];
+const TERMINOS_ACCESO=['Columna','Vesícula','Hernia','Cesárea','Rodilla','Matriz','Próstata','Várices','Apéndice','Cadera','Tiroides','Hemorroides','Hombro'];
 const ACCESOS_CIRUGIA=Object.fromEntries(TERMINOS_ACCESO.filter(t=>matchingProcedures(t).length).slice(0,8).map(t=>[normalizeTerm(t).replace(/ /g,'-'),t]));
 /* "Conoce la sede": fotos propias de cada hospital en public/unidades/. UME: poner las de su
    perfil de Google Business (con permiso de UME) como ume-*.jpg y listarlas aquí; sin fotos no se muestra. */
@@ -478,21 +491,22 @@ const FOTOS_SEDE=FOTOS_POR_SEDE[isUme?'ume':'star'];
 function galeriaSede(){
   return `<section class="wrap hospital-gallery" aria-labelledby="hospital-photos"><h2 id="hospital-photos">Conoce la sede</h2><div>${FOTOS_SEDE.map(([archivo,alt,pie])=>`<figure><img loading="lazy" src="/unidades/${archivo}" alt="${alt}"><figcaption>${pie}</figcaption></figure>`).join('')}</div></section>`;
 }
+const ordenEsp=(a,b)=>(esNeuro({nombre:b[0]})?1:0)-(esNeuro({nombre:a[0]})?1:0)||a[0].localeCompare(b[0],'es');
 // Todas las cirugías de la sede, por especialidad: selector visual y contenido para buscadores.
 function catalogoSede(){
   const grupos=new Map();
   entradas.filter(e=>!e.opciones[0].red).forEach(e=>{const k=e.especialidad?.nombre||'Otras cirugías';if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(e);});
   if(!grupos.size)return '';
-  return `<section class="wrap seo-catalog" aria-labelledby="catalogo-titulo"><h2 id="catalogo-titulo">Cirugías que coordinamos en ${escapar(hospital.name)}</h2><p class="muted">Elige la tuya para ver qué sigue. Si no aparece, <a href="#cotizar">pide información</a>.</p><div class="seo-catalog-grid">${[...grupos.entries()].sort((a,b)=>a[0].localeCompare(b[0],'es')).map(([esp,lista])=>`<div><h3>${escapar(esp)}</h3><ul>${lista.map(e=>`<li><a href="#cirugia/${encodeURIComponent(e.id)}">${escapar(e.paciente)}${etiquetaPrecio(e)}</a></li>`).join('')}</ul></div>`).join('')}</div></section>`;
+  return `<section class="wrap seo-catalog" aria-labelledby="catalogo-titulo"><h2 id="catalogo-titulo">Cirugías que coordinamos en ${escapar(hospital.name)}</h2><p class="muted">Elige la tuya para ver qué sigue. Si no aparece, <a href="#cotizar">pide información</a>.</p><div class="seo-catalog-grid">${[...grupos.entries()].sort(ordenEsp).map(([esp,lista])=>`<div><h3>${escapar(esp)}</h3><ul>${lista.map(e=>`<li><a href="#cirugia/${encodeURIComponent(e.id)}">${escapar(e.paciente)}${etiquetaPrecio(e)}</a></li>`).join('')}</ul></div>`).join('')}</div></section>`;
 }
 function home(){
   const choices = items => items.map(j=>`<button type="button" class="choice" data-intent="${j.id}" aria-pressed="${j===activeIntent}">${j.label}<b aria-hidden="true">›</b></button>`).join('');
   const previa=leerSeleccion();
   return `<section class="editorial"><div class="wrap editorial-grid"><div class="editorial-copy"><h1><span class="kicker">Cirugías en ${escapar(hospital.name)} · Ciudad Juárez</span>¿Qué cirugía <em>te indicaron?</em></h1><p>Precio en pesos, consulta con el especialista, estudios y laboratorios. Un asesor te acompaña en cada paso.</p><form id="home-search" class="home-search" role="search" autocomplete="off"><label for="home-procedure">Escribe el nombre de tu cirugía</label><div class="combo"><span class="combo-icon" aria-hidden="true"></span><input type="search" id="home-procedure" name="term" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="home-suggest" placeholder="Vesícula, hernia, rodilla…" enterkeyhint="search"><button class="action">Buscar</button></div><ul id="home-suggest" class="suggest" role="listbox" aria-label="Cirugías sugeridas" hidden></ul></form><div class="direct-picks" aria-label="Búsquedas frecuentes">${Object.entries(ACCESOS_CIRUGIA).map(([id,nombre])=>`<a href="#cotizar/${id}">${nombre}</a>`).join('')}</div>${previa?`<a class="resume-card" href="#mi-ruta"><small>Continuar con</small><strong>${escapar(previa.paciente)}</strong><span aria-hidden="true">→</span></a>`:''}</div><figure class="operating"><img src="${assets.team}" fetchpriority="high" alt="Equipo quirúrgico durante una intervención">${isUme?'<figcaption>Imagen ilustrativa</figcaption>':''}</figure></div></section>
+  ${bloqueNeuro()}
   <section class="wrap home-actions" aria-labelledby="home-actions-title"><h2 id="home-actions-title">¿Qué necesitas hoy?</h2><div class="concierge-actions grid">${ACCIONES.map(([id,etiqueta,,sub],i)=>`<a class="concierge-action${i===0?' primary':''}" href="#accion/${id}"><strong>${etiqueta}</strong><small>${sub}</small></a>`).join('')}</div></section>
   <section class="wrap access-strip" aria-label="Otros accesos"><a href="#concierge">Aún no sé qué cirugía necesito →</a><a href="#cotizar">Ver todas las cirugías de ${escapar(hospital.name)} →</a></section>
   ${bloqueDoctores()}
-  ${specialty('nefrologia')?`<div class="wrap">${bloqueRenal()}</div>`:''}
   ${catalogoSede()}
   ${FOTOS_SEDE.length?galeriaSede():''}
   <section class="wrap guide-area"><button class="listen" type="button" data-access="voice">Escuchar opciones</button><span role="status" id="voice-status"></span></section>`;
@@ -552,6 +566,7 @@ function render(){
   const builders={
     concierge:()=>concierge(neuroReasons.find(r=>r.id===id)), seguro:insurance, cotizar:quotePage, cirugia:quotePage,
     accion:()=>{const sel=leerSeleccion();setRoute({goal:accion(id)?id:'asesor',unitId:sel?.unitId,topic:sel?.paciente,seleccion:sel||undefined});return myRoute();}, inicio:home, precios:costs,
+    neuro:()=>{const r=NEURO[id]||NEURO.consulta;guardarSeleccion(null);setRoute({goal:r[2],unitId:'columna',topic:r[0],titulo:r[0],objetivo:r[1]});return myRoute();},
     renal:()=>{const r=RENAL[id]||RENAL.otro;guardarSeleccion(null);setRoute({goal:r[2],unitId:'nefrologia',topic:r[0],titulo:r[0],objetivo:r[1]});return myRoute();}, apartar:()=>appointment(item),
     especialidades:()=>page('Especialidades','Elige la unidad que quieres explorar. Cada una tiene su equipo de atención, biblioteca y recorridos.',`<div class="rows">${unitRows()}</div>`),
     biblioteca:library,
@@ -565,7 +580,7 @@ function render(){
   if(view==='cirugia'&&id)pendingPick=decodeURIComponent(id);
   main.innerHTML=(builders[view]||home)();
   main.classList.remove('view-in');void main.offsetWidth;main.classList.add('view-in');
-  const section=['unidad','perfil','tema','biblioteca'].includes(view)?'especialidades':view==='cirugia'?'cotizar':view==='accion'||view==='seguro'||view==='renal'?'mi-ruta':view;
+  const section=['unidad','perfil','tema','biblioteca'].includes(view)?'especialidades':view==='cirugia'?'cotizar':view==='accion'||view==='seguro'||view==='renal'||view==='neuro'?'mi-ruta':view;
   document.querySelectorAll('header nav a').forEach(a=>a.hash==='#'+section?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   const intake=document.querySelector('#concierge-form');
   if(intake)intake.onsubmit=e=>{
