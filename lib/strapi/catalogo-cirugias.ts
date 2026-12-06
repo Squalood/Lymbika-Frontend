@@ -320,5 +320,10 @@ async function doctoresDeSede(sede: string, tarifas: TarifaStrapi[]): Promise<Do
     );
     for (const d of porUbicacion) if (d.slug && !mapa.has(d.slug)) mapa.set(d.slug, aDoctorUnidad(d));
   }
-  return [...mapa.values()].filter((d) => d.foto).sort((a, b) => a.nombre.localeCompare(b.nombre, "es")).slice(0, 12);
+  // Neurocirugía es la especialidad principal de las sedes: sus médicos van primero.
+  const neuro = (d: DoctorUnidad) => (/neuro|columna/i.test(d.especialidad ?? "") ? 0 : 1);
+  return [...mapa.values()]
+    .filter((d) => d.foto)
+    .sort((a, b) => neuro(a) - neuro(b) || a.nombre.localeCompare(b.nombre, "es"))
+    .slice(0, 12);
 }

@@ -119,8 +119,11 @@ function porEspecialidad(items: CirugiaCatalogo[], precios: PreciosUnidad) {
   }
   return [...grupos.entries()]
     .map(([esp, m]) => [esp, [...m.values()]] as const)
-    .sort((a, b) => a[0].localeCompare(b[0], "es"));
+    // Neurocirugía es la especialidad principal: va primero.
+    .sort((a, b) => esNeuro(b[0]) - esNeuro(a[0]) || a[0].localeCompare(b[0], "es"));
 }
+
+const esNeuro = (nombre: string) => (/neuro|columna/i.test(nombre) ? 1 : 0);
 
 /** "Quién te atiende": médicos de la red en la sede, con enlace a su perfil en lymbika.com. */
 function doctoresEstatico(u: Unidad, doctores: DoctorUnidad[]) {

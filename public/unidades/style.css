@@ -340,3 +340,21 @@ a.price-row:hover span{color:var(--brand)}
 .doctor-card small{color:var(--c2);font-weight:650}
 .doctor-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-1)}
 @media(max-width:700px){.doctor-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding-bottom:6px}.doctor-card{flex:0 0 62%;scroll-snap-align:start}}
+/* Neurocirugía: especialidad principal */
+.neuro{margin-top:clamp(28px,4vw,48px);padding:clamp(20px,3.5vw,36px);border-radius:28px;background:linear-gradient(135deg,#182a5c 0%,#2a4f9e 60%,#3f69b2 100%);color:#fff}
+.neuro-main{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:center}
+.neuro .kicker{color:#d7df22}.neuro .kicker:before{background:#d7df22}
+.neuro h2{font-size:clamp(1.7rem,3.4vw,2.6rem);line-height:1.08;letter-spacing:-.03em;margin:10px 0 10px;color:#fff}
+.neuro p{color:#dfe6f7;max-width:46ch}
+.neuro-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.neuro-actions .action{background:#d7df22;color:#182032;border-radius:999px;padding:14px 22px;font-weight:800}
+.neuro-actions .secondary{background:transparent;color:#fff;border:1px solid #ffffff66;border-radius:999px;padding:13px 20px}
+.neuro-docs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.neuro-docs .doctor-card{background:#ffffff14;border-color:#ffffff2e;color:#fff}
+.neuro-docs .doctor-card small{color:#d7df22}
+.neuro-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:20px}
+.neuro-card{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:16px;background:#fff;color:var(--ink-2);text-decoration:none;transition:transform .2s var(--ease)}
+.neuro-card small{color:#5b6477}.neuro-card .price-tag{align-self:flex-start}
+.neuro-card:hover{transform:translateY(-2px)}
+@media(max-width:820px){.neuro-main{grid-template-columns:1fr}}
+@media(max-width:820px){.neuro-docs .doctor-card{flex-direction:row;align-items:center;gap:12px;padding:10px}.neuro-docs .doctor-card img{width:72px;aspect-ratio:1;margin:0;border-radius:50%;flex:none}}
