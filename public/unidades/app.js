@@ -1,7 +1,27 @@
 const main = document.querySelector('main');
-const navItems = [['inicio','Inicio'],['especialidades','Especialidades'],['precios','Precios'],['mi-ruta','Mi ruta']];
+const navItems = [['inicio','Inicio'],['cotizar','Cirugías'],['especialidades','Especialidades'],['precios','Precios'],['mi-ruta','Mi solicitud']];
+// ── Concierge: contacto real por WhatsApp o llamada (sin envíos simulados) ──
+// El mensaje de WhatsApp lleva solo la sede y el tipo de solicitud; nada clínico. Lo envía la persona.
+const TEL = '526561100446';
+const TEL_VISIBLE = '656 110 0446';
+const ACCIONES = [
+  ['costo','Cotizar mi cirugía','cotizar una cirugía','Precio de referencia y presupuesto con el hospital'],
+  ['seguro','Usar mi seguro médico','usar mi seguro médico para una cirugía','Requisitos de tu aseguradora'],
+  ['valoracion','Solicitar valoración','solicitar una valoración','Consulta con el especialista'],
+  ['fecha','Solicitar fecha','consultar fechas para cirugía','Disponibilidad sujeta a valoración'],
+  ['opinion','Pedir una segunda opinión','pedir una segunda opinión','Revisión de tu indicación'],
+  ['asesor','Hablar con un asesor','hablar con un asesor','Una persona te orienta']
+];
+const accion = id => ACCIONES.find(a=>a[0]===id);
+function pasos(actual){
+  const nombres=['Tu cirugía','Qué necesitas','Contacto'];
+  return `<ol class="progress-steps" aria-label="Progreso de tu solicitud">${nombres.map((n,i)=>`<li class="${i<actual?'done':i===actual?'current':''}" ${i===actual?'aria-current="step"':''}><span aria-hidden="true">${i<actual?'✓':i+1}</span>${n}</li>`).join('')}</ol>`;
+}
+function botonesAcciones(estilo='grid'){
+  return `<div class="concierge-actions ${estilo}" role="group" aria-label="¿Qué necesitas?">${ACCIONES.map(([id,etiqueta,,sub],i)=>`<button type="submit" class="concierge-action${i===0?' primary':''}" name="goal" value="${id}"><strong>${etiqueta}</strong><small>${sub}</small></button>`).join('')}</div>`;
+}
 const nav = () => navItems.map(([id,label]) => `<a href="#${id}">${label}</a>`).join('');
-document.querySelectorAll('nav').forEach(el => el.innerHTML = nav());
+document.querySelectorAll('header nav').forEach(el => el.innerHTML = nav());
 const specialty = id => hospital.specialties.find(item => item.id === id);
 const href = (id, unit) => '#orientacion/' + id + (unit ? '/' + unit : '');
 const link = (url,label,primary=false) => `<a class="${primary?'action':'secondary'}" href="${url}">${label}</a>`;
@@ -11,20 +31,17 @@ const photo = (src,alt,caption='') => `<figure class="photo"><img alt="${alt}" s
 const unitRows = () => hospital.specialties.map(item => row('#unidad/'+item.id,item.name,item.lead)).join('');
 const page = (title,desc,body,back='#inicio',backText='Inicio') => `<section class="wrap page"><a class="crumb" href="${back}">← ${backText}</a><h1>${title}</h1><p class="intro">${desc}</p>${body}</section>`;
 const flowOptions = (list,unit) => list.map(j => choice(href(j.id,unit),j.label)).join('');
-const demoNote = 'Utiliza solo las opciones de ejemplo. Esta demo no admite datos personales ni archivos clínicos.';
 const isUme = hospital.name==='UME';
-const routeKey = isUme?'lymbika-ume-v1':'lymbika-hospital-demo-v1';
+const routeKey = 'lymbika-public-v1-' + (isUme ? 'ume' : 'star');
+const inicioTitulo = document.title;
 let currentRoute = null;
-let caseFiles = [];
 try { currentRoute = JSON.parse(sessionStorage.getItem(routeKey)); } catch {}
-function setRoute(value){
-  if(!value || !value.caseKey){
-    caseFiles.forEach(entry=>URL.revokeObjectURL(entry.url));
-    caseFiles=[];
-    if(value)value.caseKey=Date.now().toString(36);
-  }
-  currentRoute=value;
-  try { value ? sessionStorage.setItem(routeKey,JSON.stringify(value)) : sessionStorage.removeItem(routeKey); } catch {}
+function setRoute(value) {
+  currentRoute = value;
+  try {
+    if (value) sessionStorage.setItem(routeKey, JSON.stringify(value));
+    else sessionStorage.removeItem(routeKey);
+  } catch {}
 }
 let activeIntent = journeys[0];
 function intentPreview(j){
@@ -34,7 +51,7 @@ function appointment(unit){
   const sel=leerSeleccion();
   if(!unit&&sel?.unitId)unit=specialty(sel.unitId);
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Ciudad_Juarez'}).format(new Date());
-  return page('Apartar cita','Elige cuándo te gustaría acudir. El equipo tendría que confirmar el horario contigo.',`<form class="panel" id="appointment">${sel?`<div class="folder-summary"><span class="eyebrow">Valoración para</span><strong>${escapar(sel.paciente)}</strong><p>${escapar(describirSeleccion(sel))}</p></div>`:''}<label class="field">Especialidad<select name="unit" required><option value="">Elige una especialidad</option>${hospital.specialties.map(s=>`<option value="${s.id}" ${unit?.id===s.id?"selected":""}>${s.name}</option>`).join('')}</select></label><p class="muted" id="booking-price" aria-live="polite">${unit?consultationPrice(unit):""}</p><label class="field">Fecha preferida<input type="date" name="day" min="${today}" required></label><label class="field">Turno preferido<select name="shift"><option>Mañana</option><option>Tarde</option><option>Sin preferencia</option></select></label><p class="notice">Demostración. La solicitud se guarda en esta sesión. La agenda del hospital está pendiente de conexión.</p><button class="action">Guardar solicitud de cita</button></form>`);
+  return page('Solicitar cita','Elige cuándo te gustaría acudir. El equipo tendría que confirmar el horario contigo.',`<form class="panel" id="appointment">${sel?`<div class="folder-summary"><span class="eyebrow">Valoración para</span><strong>${escapar(sel.paciente)}</strong><p>${escapar(describirSeleccion(sel))}</p></div>`:''}<label class="field">Especialidad<select name="unit" required><option value="">Elige una especialidad</option>${hospital.specialties.map(s=>`<option value="${s.id}" ${unit?.id===s.id?"selected":""}>${s.name}</option>`).join('')}</select></label><p class="muted" id="booking-price" aria-live="polite">${unit?consultationPrice(unit):""}</p><label class="field">Fecha preferida<input type="date" name="day" min="${today}" required></label><label class="field">Turno preferido<select name="shift"><option>Mañana</option><option>Tarde</option><option>Sin preferencia</option></select></label><p class="notice">Tu fecha es una preferencia. Confirma el horario con un asesor.</p><button class="action">Revisar mi solicitud</button></form>`);
 }
 function consultationPrice(item){
   return item.clinical?'Consulta de nefrología + perfil renal · 2,299 MXN. Precio de referencia de Lymbika. Consulta sola y tarifa en esta sede por confirmar.':'Consulta de '+item.name.toLowerCase()+' · Precio por confirmar con coordinación.';
@@ -125,18 +142,37 @@ function contiene(texto,t){
   if(t.length>4&&t.endsWith('es')&&texto.includes(t.slice(0,-2)))return true;
   return t.length>3&&t.endsWith('s')&&texto.includes(t.slice(0,-1));
 }
+// Palabras de uso común que no siempre están en los sinónimos de Strapi. Solo amplían la
+// búsqueda (cualquiera de las alternativas cuenta); nunca agregan cirugías al catálogo.
+const TERMINOS_COMUNES = {
+  columna:['disco','lumbar','cervical','cuello','espalda'], espalda:['disco','lumbar'], ciatica:['disco','lumbar'],
+  matriz:['histerectomia','utero'], utero:['matriz','histerectomia','miomas'], ovario:['quiste'],
+  piedras:['calculos','litiasis'], rinon:['renal','ureter','nefrectomia'], renal:['rinon'],
+  corazon:['cardiaco','stent','marcapasos','cateterismo'], venas:['varices'], varices:['venas'],
+  parto:['cesarea','parto'], embarazo:['cesarea','parto','ectopico'], bebe:['cesarea','parto'],
+  busto:['mamas','implantes','senos'], senos:['busto','implantes','mamas'], pechos:['busto','implantes'],
+  ombligo:['umbilical'], ingle:['inguinal'], hiel:['vesicula'], biliar:['vesicula'],
+  anginas:['amigdalas'], almorranas:['hemorroides'], panza:['abdominoplastia','abdomen','lipo'],
+  grasa:['lipo','lipoma'], bolita:['lipoma'], prostata:['prostata'], tiroides:['tiroides'],
+  rodilla:['rodilla','artroscopia'], cadera:['cadera'], hueso:['fractura','protesis'], fractura:['fractura']
+};
+const alternativas = t => [t,...(TERMINOS_COMUNES[t]||[])];
+const contieneAlguna = (texto,t) => alternativas(t).some(a=>contiene(texto,a));
 // Busca por nombre del paciente, nombre médico, técnica, sinónimos y especialidad, sin acentos.
 function matchingProcedures(query,esp){
   const todos=normalizeTerm(query).split(' ').filter(Boolean);
   const terms=todos.filter(t=>!VACIAS.has(t));
   const usar=terms.length?terms:todos;
+  if(!usar.length)return [];
   return entradas.filter(e=>!esp||e.especialidad?.slug===esp).map(e=>{
     const b=e.buscar,todo=b.paciente+' '+b.medico+' '+b.sinonimos+' '+b.especialidad;
-    if(!usar.every(t=>contiene(todo,t)))return null;
-    const puntos=usar.reduce((s,t)=>s+(contiene(b.paciente,t)?3:contiene(b.medico,t)?2:1),0)+(e.destacado?1:0);
+    if(!usar.every(t=>contieneAlguna(todo,t)))return null;
+    const puntos=usar.reduce((s,t)=>s+(contiene(b.paciente,t)?4:contiene(b.medico,t)?3:contiene(b.sinonimos,t)?2:1),0)+(e.destacado?1:0);
     return {e,puntos};
   }).filter(Boolean).sort((a,b)=>b.puntos-a.puntos).map(x=>x.e);
 }
+// Una búsqueda solo elige sola una cirugía si hay exactamente un resultado.
+const unicoResultado = q => { const r=matchingProcedures(q); return r.length===1?r[0]:null; };
 function quoteRows(items){
   return items.map(e=>`<button type="button" class="procedure-row" data-pick="${escapar(e.id)}"><span><strong>${escapar(e.paciente)}</strong><small>${e.opciones[0].red?'Red Lymbika · Sede por confirmar · ':''}${escapar(e.medico)}${e.especialidad?' · '+escapar(e.especialidad.nombre):''}</small></span><span aria-hidden="true">›</span></button>`).join('');
 }
@@ -146,7 +182,7 @@ function specialtyFilter(){
   return `<div class="filter-row" role="group" aria-label="Filtrar por especialidad"><button type="button" class="filter-chip" data-esp="" aria-pressed="true">Todas</button>${especialidadesCatalogo.map(s=>`<button type="button" class="filter-chip" data-esp="${escapar(s.slug)}" aria-pressed="false">${escapar(s.nombre)}</button>`).join('')}</div>`;
 }
 function quotePage(){
-  return `<section class="quote-shell"><div class="quote-intro"><span class="kicker">Presupuesto quirúrgico</span><h1>¿Qué cirugía<br>te indicaron?</h1><p>Busca por el nombre que conoces o por el que aparece en tu indicación médica.</p></div><div class="quote-paper"><label for="procedure-search">Buscar cirugía</label><div class="search-box"><span aria-hidden="true">⚲</span><input id="procedure-search" type="search" placeholder="Por ejemplo, vesícula o hernia" autocomplete="off" enterkeyhint="search"></div>${specialtyFilter()}<div id="quote-results"></div><button type="button" class="text-btn" id="all-procedures">Ver todos los procedimientos</button><div id="quote-selection" hidden></div></div><a class="quote-help" href="#concierge">Hablar con coordinación</a></section>`;
+  return `<section class="quote-shell">${pasos(0)}<div class="quote-intro"><span class="kicker">Cirugías en ${escapar(hospital.name)}</span><h1>¿Qué cirugía<br>te indicaron?</h1><p>Busca por el nombre que conoces o por el que aparece en tu indicación médica.</p></div><div class="quote-paper"><label for="procedure-search">Buscar cirugía</label><div class="search-box"><span aria-hidden="true">⚲</span><input id="procedure-search" type="search" placeholder="Por ejemplo, vesícula, hernia o rodilla" autocomplete="off" enterkeyhint="search"></div>${specialtyFilter()}<div id="quote-results" aria-live="polite"></div><button type="button" class="text-btn" id="all-procedures">Ver todas las cirugías de ${escapar(hospital.name)}</button><div id="quote-selection" class="stage-in" hidden></div></div><a class="quote-help" href="#accion/asesor">Prefiero hablar con un asesor</a></section>`;
 }
 // ── Selección (se conserva al pasar a presupuesto, seguro o valoración) ──
 const selKey = routeKey+'-seleccion';
@@ -172,14 +208,8 @@ function referenciaPrecio(sel){
 }
 function continuarCon(sel,goal){
   guardarSeleccion(sel);
-  if(goal==='fecha'){
-    const draft={jId:'cirugia',unitId:sel.unitId,topic:sel.paciente,seleccion:sel,stage:0,dateRequest:true,context:'Solicitud de fecha quirúrgica sujeta a valoración y confirmación del hospital.'};
-    draft.prepIndex=preparationSteps(draft).length;
-    setRoute(draft);location.hash='mi-ruta';return;
-  }
-  const quote=goal!=='cirugia';
-  setRoute({jId:quote?'costo':'cirugia',unitId:sel.unitId||undefined,topic:sel.paciente,seleccion:sel,stage:0,
-    context:(quote?'Solicito presupuesto desglosado y opciones de pago disponibles.':'Solicito valoración para revisar mi indicación de cirugía.')+(sel.libre?' Procedimiento indicado: '+sel.paciente+'.':'')});
+  const id=accion(goal)?goal:'costo';
+  setRoute({goal:id,unitId:sel.unitId||undefined,topic:sel.paciente,seleccion:sel});
   location.hash='mi-ruta';
 }
 const neuroReasons=[
@@ -190,20 +220,62 @@ specialty('columna').topics.push(...neuroReasons.map(r=>r.label));
 function reasonFor(q){return neuroReasons.find(r=>r.match.test(normalizeTerm(q)));}
 function concierge(reason){
   const motivo=reason?reason.label:'Orientación de especialidad';
-  return page(reason?motivo:'Hablar con coordinación',reason?'Elige cómo quieres revisar tu caso con neurocirugía. Si tienes estudios, podrás agregarlos después.':'Te ayudamos a encontrar especialista y organizar estudios, cita, seguro y presupuesto.',`<section class="panel concise"><h2>¿Qué necesitas ahora?</h2><form id="concierge-form"><label class="field">${reason?'':'Especialidad (opcional)'}${reason?'':`<select name="unit"><option value="">Ayúdame a elegir</option><option value="red">Otra especialidad de la red</option>${hospital.specialties.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select>`}</label><div class="option-list"><button class="action" name="goal" value="especialista">Organizar una valoración</button><button class="secondary" name="goal" value="opinion">Pedir una segunda opinión</button><button class="secondary" name="goal" value="costo">Revisar un presupuesto</button></div></form><a class="text-btn" href="tel:+526561100446">Llamar al asesor de Farmacia Lymbika</a><p class="small muted">Demostración: las solicitudes se preparan en esta sesión.</p></section>`);
+  return page(reason?motivo:'Hablar con coordinación',reason?'Elige cómo quieres revisar tu caso con neurocirugía. Pregunta cómo compartir tus estudios de forma segura.':'Te ayudamos a encontrar especialista y organizar estudios, cita, seguro y presupuesto.',`<section class="panel concise"><h2>¿Qué necesitas ahora?</h2><form id="concierge-form"><label class="field">${reason?'':'Especialidad (opcional)'}${reason?'':`<select name="unit"><option value="">Ayúdame a elegir</option><option value="red">Otra especialidad de la red</option>${hospital.specialties.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select>`}</label><div class="option-list"><button class="action" name="goal" value="especialista">Organizar una valoración</button><button class="secondary" name="goal" value="opinion">Pedir una segunda opinión</button><button class="secondary" name="goal" value="costo">Revisar un presupuesto</button></div></form><a class="text-btn" href="tel:+526561100446">Llamar al asesor de Farmacia Lymbika</a><p class="small muted">Elige una opción para contactar al equipo.</p></section>`);
 }
 let pendingSearch='';
+let pendingPick='';
+const irACirugia = e => { location.hash='cirugia/'+encodeURIComponent(e.id); };
+// Autocompletado predictivo (combobox ARIA): sugiere mientras escribes; con teclado,
+// flechas + Enter; Esc cierra. Si la búsqueda es ambigua, muestra la lista y no elige.
 function wireHomeSearch(){
   const form=document.querySelector('#home-search');
   if(!form)return;
+  const input=form.elements.term;
+  const lista=form.querySelector('#home-suggest');
+  let opciones=[];let activa=-1;
+  const cerrar=()=>{lista.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');activa=-1;};
+  const marcar=i=>{
+    activa=i;
+    lista.querySelectorAll('[role=option]').forEach((li,j)=>li.setAttribute('aria-selected',String(j===i)));
+    if(i>=0)input.setAttribute('aria-activedescendant','sug-'+i);else input.removeAttribute('aria-activedescendant');
+  };
+  const pintar=()=>{
+    const q=input.value.trim();
+    if(normalizeTerm(q).length<2){opciones=[];cerrar();return;}
+    const r=matchingProcedures(q).slice(0,6);
+    opciones=[...r.map(e=>({e})),{missing:true}];
+    lista.innerHTML=(r.length?'':`<li class="suggest-empty" role="presentation">No encontramos “${escapar(q)}” en ${escapar(hospital.name)}.</li>`)+opciones.map((o,i)=>o.missing
+      ?`<li id="sug-${i}" role="option" aria-selected="false" class="suggest-missing" data-i="${i}"><strong>${r.length?'No encuentro mi cirugía':'Solicitar información de esta cirugía'}</strong><small>Te ayudamos a confirmar si se realiza en ${escapar(hospital.name)}</small></li>`
+      :`<li id="sug-${i}" role="option" aria-selected="false" data-i="${i}"><strong>${escapar(o.e.paciente)}</strong><small>${escapar(o.e.medico)}${o.e.especialidad?' · '+escapar(o.e.especialidad.nombre):''}</small></li>`).join('');
+    lista.hidden=false;input.setAttribute('aria-expanded','true');marcar(-1);
+  };
+  const elegir=i=>{
+    const o=opciones[i];if(!o)return;
+    if(o.missing){pendingSearch=input.value.trim();pendingPick='__missing';location.hash='cotizar';return;}
+    irACirugia(o.e);
+  };
+  input.addEventListener('input',pintar);
+  input.addEventListener('focus',()=>{if(input.value.trim())pintar();});
+  input.addEventListener('keydown',ev=>{
+    if(lista.hidden&&ev.key==='ArrowDown'){pintar();}
+    if(ev.key==='ArrowDown'){ev.preventDefault();marcar(Math.min(activa+1,opciones.length-1));}
+    else if(ev.key==='ArrowUp'){ev.preventDefault();marcar(Math.max(activa-1,-1));}
+    else if(ev.key==='Escape'){cerrar();}
+    else if(ev.key==='Enter'&&activa>=0){ev.preventDefault();elegir(activa);}
+  });
+  lista.addEventListener('mousedown',ev=>ev.preventDefault());
+  lista.addEventListener('click',ev=>{const li=ev.target.closest('[data-i]');if(li)elegir(Number(li.dataset.i));});
+  input.addEventListener('blur',()=>setTimeout(cerrar,120));
   form.onsubmit=event=>{
     event.preventDefault();
-    pendingSearch=form.elements.term.value.trim();
-    const reason=reasonFor(pendingSearch);
-    if(reason){pendingSearch='';location.hash='concierge/'+reason.id;return;}
-    const q=normalizeTerm(pendingSearch);
-    const unit=q&&hospital.specialties.find(s=>normalizeTerm(s.name).includes(q)||normalizeTerm(s.id)===q);
-    if(unit){pendingSearch='';location.hash='unidad/'+unit.id;return;}
+    const q=input.value.trim();
+    if(!q){input.focus();return;}
+    const reason=reasonFor(q);
+    if(reason){location.hash='concierge/'+reason.id;return;}
+    const unico=unicoResultado(q);
+    if(unico){irACirugia(unico);return;}
+    pendingSearch=q;
+    if(!matchingProcedures(q).length)pendingPick='__missing';
     location.hash='cotizar';
   };
 }
@@ -235,6 +307,7 @@ function wireQuote(){
   }
   const filtros=document.querySelector('.filter-row');
   function showResults(){
+    quoteShell()?.querySelector('.progress-steps')?.replaceWith(htmlANodo(pasos(0)));
     if(filtros)filtros.hidden=false;
     detail.hidden=true;
     detail.innerHTML='';
@@ -268,7 +341,8 @@ function wireQuote(){
     let sel=seleccionDe(entrada,opciones.length?'no-se':null);
     if(previa?.entrada===entrada.id&&!previa.libre)sel=previa;
     const tecnicas=opciones.length?`<fieldset class="technique-list"><legend>¿Qué técnica te indicaron?</legend>${opciones.map(o=>`<label class="technique"><input type="radio" name="tecnica" value="${escapar(o.clave)}" ${sel.clave===o.clave&&previa?.entrada===entrada.id&&sel.tecnica===o.tecnica?'checked':''}><span><strong>${escapar(o.tecnica)}</strong><small>${escapar(o.medico)}</small></span></label>`).join('')}<label class="technique"><input type="radio" name="tecnica" value="no-se" ${sel.tecnica==='No sé qué técnica me indicaron'?'checked':''}><span><strong>No sé qué técnica me indicaron</strong><small>Coordinación lo confirma con tu médico</small></span></label></fieldset>`:'';
-    detail.innerHTML=`<p class="list-label">${escapar(entrada.especialidad?.nombre||'Procedimiento')}</p><h2 tabindex="-1">${escapar(entrada.paciente)}</h2><p class="medical-name">${escapar(entrada.medico)}</p>${entrada.opciones[0].fuente?'<a class="quote-help" target="_blank" rel="noopener" href="'+escapar(entrada.opciones[0].fuente)+'">Ver ficha en Lymbika</a>':''}<form class="surgery-form" id="pick-form">${tecnicas}<p class="surgery-price" aria-live="polite"></p><div class="toolbar"><button class="action" name="goal" value="costo">Preparar mi presupuesto</button><button class="secondary" name="goal" value="fecha">Solicitar fecha</button></div></form><div class="pick-links"><a href="#seguro">Usar mi seguro con esta cirugía</a><button class="text-btn" type="button" id="change-procedure">Cambiar procedimiento</button></div>`;
+    detail.innerHTML=`<div class="picked-card"><p class="list-label">${escapar(entrada.especialidad?.nombre||'Procedimiento')} · ${escapar(hospital.name)}</p><h2 tabindex="-1">${escapar(entrada.paciente)}</h2><p class="medical-name">${escapar(entrada.medico)}</p></div><form class="surgery-form" id="pick-form">${tecnicas}<p class="surgery-price" aria-live="polite"></p><p class="next-label">¿Qué necesitas ahora?</p>${botonesAcciones()}</form><div class="pick-links"><button class="text-btn" type="button" id="change-procedure">Cambiar de cirugía</button></div>`;
+    quoteShell()?.querySelector('.progress-steps')?.replaceWith(htmlANodo(pasos(1)));
     const form=detail.querySelector('#pick-form');
     const actual=()=>{
       const v=form.elements.tecnica?.value;
@@ -284,7 +358,8 @@ function wireQuote(){
   function openMissing(){
     const texto=input.value.trim();
     hideResults();
-    detail.innerHTML=`<p class="list-label">Mi cirugía no aparece</p><h2 tabindex="-1">Cuéntanos qué te indicaron</h2><p>Escríbelo como aparece en tu indicación o como te lo explicó tu médico. Coordinación lo revisa y confirma si se puede realizar en ${escapar(hospital.name)}.</p><form class="surgery-form" id="missing-form"><label class="field">Lo que dice tu indicación<textarea name="texto" rows="3" maxlength="160" required placeholder="Por ejemplo, hernioplastia inguinal derecha">${escapar(texto)}</textarea></label><label class="field">Especialidad, si la sabes<select name="esp"><option value="">No lo sé</option>${especialidadesCatalogo.map(s=>`<option value="${escapar(s.slug)}" ${s.slug===esp?'selected':''}>${escapar(s.nombre)}</option>`).join('')}</select></label><p class="small muted">No escribas nombres ni datos personales.</p><div class="toolbar"><button class="action" name="goal" value="costo">Continuar con mi presupuesto</button><button class="secondary" name="goal" value="fecha">Solicitar fecha</button></div></form><div class="pick-links"><button class="text-btn" type="button" id="change-procedure">Volver a buscar</button></div>`;
+    detail.innerHTML=`<p class="list-label">Mi cirugía no aparece</p><h2 tabindex="-1">Cuéntanos qué te indicaron</h2><p>Escríbelo como aparece en tu indicación o como te lo explicó tu médico. Coordinación lo revisa y confirma si se puede realizar en ${escapar(hospital.name)}.</p><form class="surgery-form" id="missing-form"><label class="field">Lo que dice tu indicación<textarea name="texto" rows="3" maxlength="160" required placeholder="Por ejemplo, hernioplastia inguinal derecha">${escapar(texto)}</textarea></label><label class="field">Especialidad, si la sabes<select name="esp"><option value="">No lo sé</option>${especialidadesCatalogo.map(s=>`<option value="${escapar(s.slug)}" ${s.slug===esp?'selected':''}>${escapar(s.nombre)}</option>`).join('')}</select></label><p class="small muted">No escribas nombres ni datos personales.</p><p class="next-label">¿Qué necesitas ahora?</p>${botonesAcciones()}</form><div class="pick-links"><button class="text-btn" type="button" id="change-procedure">Volver a buscar</button></div>`;
+    quoteShell()?.querySelector('.progress-steps')?.replaceWith(htmlANodo(pasos(1)));
     const form=detail.querySelector('#missing-form');
     form.addEventListener('submit',event=>{
       event.preventDefault();
@@ -314,30 +389,44 @@ function wireQuote(){
     if(chosen)openEntry(chosen);
   });
   list();
+  const elegida=pendingPick&&pendingPick!=='__missing'?entradas.find(e=>e.id===pendingPick):null;
+  const faltante=pendingPick==='__missing';
+  pendingPick='';
+  if(elegida){pendingSearch='';openEntry(elegida);return;}
   if(pendingSearch){
     input.value=pendingSearch;
     pendingSearch='';
     showResults();
-    const matches=results.querySelectorAll('[data-pick]');
-    if(matches.length===1&&!reasonFor(input.value))matches[0].click();
-    else if(!matches.length&&['hombro','cirugia reconstructiva'].includes(normalizeTerm(input.value)))openMissing();
+    // Ambigua: se muestra la lista y la persona elige. Sin resultados: puede pedir información.
+    if(faltante)openMissing();
     else input.focus();
   }
 }
+const quoteShell = () => document.querySelector('.quote-shell');
+function htmlANodo(s){const t=document.createElement('template');t.innerHTML=s.trim();return t.content.firstChild;}
 function costs(){
   if(isUme)return page('Consultas y presupuestos','Las tarifas de esta sede están pendientes de validación.',hospital.specialties.map(s=>row('#apartar/'+s.id,s.name,'Preparar valoración')).join('')+link('#cotizar','Explorar procedimientos',true));
   return page('Precios y cotizaciones','Referencias de Lymbika en dólares estadounidenses. El equipo debe confirmar la tarifa de Star Médica y lo que incluye antes de programar.',`<section class="panel"><h2>Consultas por especialidad</h2><div class="rows">${hospital.specialties.map(item=>row(href('especialista',item.id),item.name,consultationPrice(item))).join('')}</div></section><section class="panel"><h2>Cirugía general</h2><div class="price-row">Cirugía de vesícula <strong>3,199 USD</strong></div><div class="price-row">Reparación laparoscópica de hernia <strong>4,099 USD</strong></div><p>Para consultas y otros procedimientos, el precio se confirma por especialidad.</p>${surgeryForm()}</section>`);
 }
+const enlaceWhatsapp = objetivo => 'https://wa.me/'+TEL+'?text=' + encodeURIComponent('Hola, quiero ' + objetivo + ' en ' + hospital.name + ', Ciudad Juárez.');
+function contacto(objetivo, tema, preferencia='') {
+  return `<section class="panel prep-wrap contact-card">
+    <div class="contact-head"><span class="eyebrow">Siguiente paso</span><h2>Escríbenos o llámanos</h2>
+    <p>Un asesor de Lymbika en ${escapar(hospital.name)} te responde para ${escapar(objetivo)}${tema?' de <strong>'+escapar(tema)+'</strong>':''}.</p>
+    ${preferencia ? '<p class="muted">' + escapar(preferencia) + '</p>' : ''}</div>
+    <div class="contact-buttons"><a class="action wa" href="${enlaceWhatsapp(objetivo)}" target="_blank" rel="noopener noreferrer">Continuar por WhatsApp</a>
+    <a class="secondary" href="tel:+${TEL}">Llamar al ${TEL_VISIBLE}</a></div>
+    <p class="small muted">El mensaje solo lleva la sede y lo que necesitas; tú decides cuándo enviarlo. Pide al asesor un canal seguro antes de compartir estudios o documentos.</p>
+  </section>`;
+}
 function insurance(){
   const sel=leerSeleccion();
-  const grupos=[...new Set(entradas.map(e=>e.especialidad?.nombre||'Otros procedimientos'))];
-  const options=(sel?.libre?`<option value="libre" selected>${escapar(sel.paciente)} (no está en el catálogo)</option>`:'')+grupos.map(g=>`<optgroup label="${escapar(g)}">${entradas.filter(e=>(e.especialidad?.nombre||'Otros procedimientos')===g).map(e=>`<option value="${escapar(e.id)}" ${sel?.entrada===e.id?'selected':''}>${escapar(e.paciente)}</option>`).join('')}</optgroup>`).join('');
-  const elegida=sel?`<div class="folder-summary"><span class="eyebrow">Cirugía elegida</span><strong>${escapar(sel.paciente)}</strong><p>${escapar(describirSeleccion(sel))}</p></div>`:'';
-  return page('Revisar mi póliza','¿Quieres usar tu seguro para una cirugía? Coordinación te ayuda a aclarar los documentos necesarios y qué gastos podrían quedar a tu cargo. Tu aseguradora confirma la cobertura.',`<form class="panel prep-wrap" id="insurance"><div class="upload-box"><label for="policy-file">Agregar póliza o tarjeta de ejemplo (opcional)</label><input id="policy-file" type="file" name="policy" accept=".pdf,.jpg,.jpeg,.png"><small>Demo privada. Usa solo un archivo ficticio, de hasta 10 MB. Se elimina al recargar.</small><button class="text-btn" type="button" id="policy-sample">Usar una póliza de ejemplo</button><span role="status" id="policy-status"></span></div>${elegida}<details ${sel?'open':''}><summary>${sel?'Revisar procedimiento y póliza':'Agregar contexto (opcional)'}</summary><label class="field">Procedimiento<select name="procedure"><option value="">Por definir</option>${options}</select></label><label class="field">País de la póliza<select name="country"><option>Por confirmar</option><option>México</option><option>Estados Unidos</option><option>Otro país</option></select></label></details><small>Prueba el envío y la recepción en una bandeja simulada, incluso sin adjuntar documentos.</small><button class="action">Solicitar revisión por escrito</button></form>`);
-
+  setRoute({goal:'seguro',unitId:sel?.unitId,topic:sel?.paciente,seleccion:sel||undefined});
+  return myRoute();
 }
-/* Accesos rápidos de "Encuentra tu cirugía": la clave va en la URL (#cotizar/<clave>) y el texto se busca en el catálogo. */
-const ACCESOS_CIRUGIA={vesicula:'Vesícula',hernia:'Hernia',cesarea:'Cesárea',columna:'Columna',rodilla:'Rodilla',hombro:'Hombro',reconstructiva:'Cirugía reconstructiva','hernia-hiatal':'Hernia hiatal'};
+/* Accesos rápidos de "Encuentra tu cirugía": solo los que tienen resultados en el catálogo de esta sede. */
+const TERMINOS_ACCESO=['Vesícula','Hernia','Cesárea','Columna','Rodilla','Matriz','Próstata','Várices','Apéndice','Cadera','Tiroides','Hemorroides','Hombro'];
+const ACCESOS_CIRUGIA=Object.fromEntries(TERMINOS_ACCESO.filter(t=>matchingProcedures(t).length).slice(0,8).map(t=>[normalizeTerm(t).replace(/ /g,'-'),t]));
 /* "Conoce la sede": fotos de Star Médica (public/unidades/sede-*.jpg). UME no tiene fotos propias todavía, así que no la muestra. */
 const FOTOS_SEDE=[
   ['sede-fachada.jpg','Fachada de Star Médica','Star Médica · Ciudad Juárez'],
@@ -348,21 +437,30 @@ const FOTOS_SEDE=[
 function galeriaSede(){
   return `<section class="wrap hospital-gallery" aria-labelledby="hospital-photos"><h2 id="hospital-photos">Conoce la sede</h2><div>${FOTOS_SEDE.map(([archivo,alt,pie])=>`<figure><img loading="lazy" src="/unidades/${archivo}" alt="${alt}"><figcaption>${pie}</figcaption></figure>`).join('')}</div></section>`;
 }
+// Todas las cirugías de la sede, por especialidad: selector visual y contenido para buscadores.
+function catalogoSede(){
+  const grupos=new Map();
+  entradas.filter(e=>!e.opciones[0].red).forEach(e=>{const k=e.especialidad?.nombre||'Otras cirugías';if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(e);});
+  if(!grupos.size)return '';
+  return `<section class="wrap seo-catalog" aria-labelledby="catalogo-titulo"><h2 id="catalogo-titulo">Cirugías que coordinamos en ${escapar(hospital.name)}</h2><p class="muted">Elige la tuya para ver qué sigue. Si no aparece, <a href="#cotizar">pide información</a>.</p><div class="seo-catalog-grid">${[...grupos.entries()].sort((a,b)=>a[0].localeCompare(b[0],'es')).map(([esp,lista])=>`<div><h3>${escapar(esp)}</h3><ul>${lista.map(e=>`<li><a href="#cirugia/${encodeURIComponent(e.id)}">${escapar(e.paciente)}</a></li>`).join('')}</ul></div>`).join('')}</div></section>`;
+}
 function home(){
   const choices = items => items.map(j=>`<button type="button" class="choice" data-intent="${j.id}" aria-pressed="${j===activeIntent}">${j.label}<b aria-hidden="true">›</b></button>`).join('');
-  return `<section class="editorial"><div class="wrap editorial-grid"><div class="editorial-copy"><span class="kicker">Cirugías en Ciudad Juárez</span><h1>¿Qué cirugía<br><em>te indicaron?</em></h1><p>Te ayudamos a saber cuánto pagarías, revisar tu seguro y organizar la fecha con tu hospital.</p><form id="home-search" class="home-search"><label for="home-procedure">Nombre de tu cirugía</label><div><input type="search" id="home-procedure" name="term" placeholder="Por ejemplo, hernia o vesícula" autocomplete="off"><button class="action">Cotizar</button></div></form><div class="hero-actions"><a href="#cotizar">Ver todas las cirugías</a><a href="#seguro">Revisar mi póliza</a></div></div><figure class="operating"><img src="${assets.team}" fetchpriority="high" alt="Equipo quirúrgico durante una intervención">${isUme?'<figcaption>Imagen ilustrativa</figcaption>':''}</figure></div></section>
-  <section class="wrap surgery-shortcuts" aria-label="Accesos por cirugía"><h2>Encuentra tu cirugía</h2><div class="direct-picks" aria-label="Buscar por procedimiento">${Object.entries(ACCESOS_CIRUGIA).map(([id,nombre])=>`<a href="#cotizar/${id}">${nombre}</a>`).join('')}</div></section>
-  <section class="wrap access-strip" aria-label="Otros accesos"><a href="#concierge">Aún no sé qué cirugía necesito →</a><a href="#mi-ruta">Retomar mi caso →</a></section>
+  const previa=leerSeleccion();
+  return `<section class="editorial"><div class="wrap editorial-grid"><div class="editorial-copy"><h1><span class="kicker">Cirugías en ${escapar(hospital.name)} · Ciudad Juárez</span>¿Qué cirugía <em>te indicaron?</em></h1><p>Conoce el costo, usa tu seguro médico y solicita valoración o fecha. Un asesor te acompaña en cada paso.</p><form id="home-search" class="home-search" role="search" autocomplete="off"><label for="home-procedure">Escribe el nombre de tu cirugía</label><div class="combo"><span class="combo-icon" aria-hidden="true"></span><input type="search" id="home-procedure" name="term" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="home-suggest" placeholder="Vesícula, hernia, rodilla…" enterkeyhint="search"><button class="action">Buscar</button></div><ul id="home-suggest" class="suggest" role="listbox" aria-label="Cirugías sugeridas" hidden></ul></form><div class="direct-picks" aria-label="Búsquedas frecuentes">${Object.entries(ACCESOS_CIRUGIA).map(([id,nombre])=>`<a href="#cotizar/${id}">${nombre}</a>`).join('')}</div>${previa?`<a class="resume-card" href="#mi-ruta"><small>Continuar con</small><strong>${escapar(previa.paciente)}</strong><span aria-hidden="true">→</span></a>`:''}</div><figure class="operating"><img src="${assets.team}" fetchpriority="high" alt="Equipo quirúrgico durante una intervención">${isUme?'<figcaption>Imagen ilustrativa</figcaption>':''}</figure></div></section>
+  <section class="wrap home-actions" aria-labelledby="home-actions-title"><h2 id="home-actions-title">¿Qué necesitas hoy?</h2><div class="concierge-actions grid">${ACCIONES.map(([id,etiqueta,,sub],i)=>`<a class="concierge-action${i===0?' primary':''}" href="#accion/${id}"><strong>${etiqueta}</strong><small>${sub}</small></a>`).join('')}</div></section>
+  <section class="wrap access-strip" aria-label="Otros accesos"><a href="#concierge">Aún no sé qué cirugía necesito →</a><a href="#cotizar">Ver todas las cirugías de ${escapar(hospital.name)} →</a></section>
   <section class="wrap clinic-index"><div><h2>Explorar por especialidad</h2></div><div class="clinic-links">${hospital.specialties.map(item=>row('#unidad/'+item.id,item.name)).join('')}</div></section>
+  ${catalogoSede()}
   ${isUme?'':galeriaSede()}
   <section class="wrap guide-area"><details><summary>Más formas de iniciar mi atención</summary><div class="choice-grid">${choices(journeys)}${choice('#orientacion/organizar/general-orientacion','Necesito ayuda de una persona')}</div><div class="intent-preview" id="intent-preview" aria-live="polite">${intentPreview(activeIntent)}</div></details><button class="listen" type="button" data-access="voice">Escuchar opciones</button><span role="status" id="voice-status"></span></section>`;
 
 }
 function unit(item){
-  return page(item.name,item.lead,`<div class="split"><div class="stack"><section class="panel"><h2>¿Qué quieres consultar?</h2><div class="rows">${[...item.topics,...item.procedures].map((topic,index)=>row('#tema/'+item.id+'/'+index,topic,index<item.topics.length?'Motivo de valoración':'Procedimiento')).join('')}</div></section><section class="panel"><span class="eyebrow">Equipo de atención</span>${row('#perfil/'+item.id,item.doctor || 'Perfil de especialidad',item.doctor?'Profesional de la red Lymbika · Participación por validar':'Profesional por confirmar')}</section></div><aside class="panel"><span class="eyebrow">Orientación guiada</span><h2>Inicia tu atención</h2><p>${consultationPrice(item)}</p>${surgeryForm(item)}<div class="option-list">${link('#apartar/'+item.id,'Apartar cita')}<details><summary>Otras opciones de atención</summary>${flowOptions(journeys,item.id)}</details></div></aside></div>`,'#especialidades','Especialidades');
+  return page(item.name,item.lead,`<div class="split"><div class="stack"><section class="panel"><h2>¿Qué quieres consultar?</h2><div class="rows">${[...item.topics,...item.procedures].map((topic,index)=>row('#tema/'+item.id+'/'+index,topic,index<item.topics.length?'Motivo de valoración':'Procedimiento')).join('')}</div></section><section class="panel"><span class="eyebrow">Equipo de atención</span>${row('#perfil/'+item.id,item.doctor || 'Perfil de especialidad',item.doctor?'Profesional de la red Lymbika · Participación en esta sede por confirmar':'Profesional por confirmar')}</section></div><aside class="panel"><span class="eyebrow">Orientación guiada</span><h2>Inicia tu atención</h2><p>${consultationPrice(item)}</p>${surgeryForm(item)}<div class="option-list">${link('#apartar/'+item.id,'Solicitar cita')}<details><summary>Otras opciones de atención</summary>${flowOptions(journeys,item.id)}</details></div></aside></div>`,'#especialidades','Especialidades');
 }
 function profile(item){
-  return page(item.doctor||'Perfil de especialidad',item.name,`<div class="split"><section class="panel"><span class="eyebrow">Ficha de presentación</span><h2>Áreas de atención</h2><p>${item.lead}</p><p>${item.topics.join(' · ')}</p><details><summary>Procedimientos para consultar</summary><p>${item.procedures.join(' · ')}</p></details><details><summary>Experiencia y credenciales</summary><p>Pendientes de validación para esta unidad digital.</p></details><details><summary>Agenda y sede de valoración</summary><p>Coordinación confirmaría agenda, profesional y sede para cada caso.</p></details></section><aside class="panel"><h2>Solicita una valoración</h2><p>${consultationPrice(item)}</p><p>Revisa qué información preparar y cómo continuaría tu solicitud.</p>${link(href('especialista',item.id),'Probar solicitud de valoración',true)}</aside></div>`,'#unidad/'+item.id,item.name);
+  return page(item.doctor||'Perfil de especialidad',item.name,`<div class="split"><section class="panel"><span class="eyebrow">Ficha de presentación</span><h2>Áreas de atención</h2><p>${item.lead}</p><p>${item.topics.join(' · ')}</p><details><summary>Procedimientos para consultar</summary><p>${item.procedures.join(' · ')}</p></details><details><summary>Agenda y sede de valoración</summary><p>Coordinación confirmaría agenda, profesional y sede para cada caso.</p></details></section><aside class="panel"><h2>Solicita una valoración</h2><p>${consultationPrice(item)}</p><p>Revisa qué información preparar y cómo continuaría tu solicitud.</p>${link('#accion/valoracion','Solicitar valoración',true)}</aside></div>`,'#unidad/'+item.id,item.name);
 }
 function library(){
   return page('Biblioteca de atención','Conoce los temas que puedes llevar a una valoración y prepara tus preguntas.',`<div class="stack">${hospital.specialties.map(item=>`<section class="panel"><h2>${item.name}</h2><div class="rows">${[...item.topics,...item.procedures].map((topic,index)=>row('#tema/'+item.id+'/'+index,topic,index<item.topics.length?'Motivo de valoración':'Procedimiento')).join('')}</div></section>`).join('')}</div>`);
@@ -389,86 +487,28 @@ function orient(j,item,selected){
     costo:['Ya conozco el procedimiento','También quiero consultar opciones de pago'],
     organizar:['Estudios o agenda','Trámites o preparación','Seguimiento después de la cirugía','Dudas administrativas']
   };
-  return page('Asistente de orientación','Conversación de demostración con respuestas guiadas. Para una emergencia, llama al 911 en México.',`<div class="split"><section class="panel"><div class="dialogue"><div class="message mine">${j.label}</div><div class="message">${j.question}</div>${item||general?`<div class="message mine">${title}</div><div class="message">¿Qué opción describe mejor lo que necesitas?</div>`:''}</div>
-  ${item||general?`<form id="route-form"><label class="field"><strong>Tu situación</strong><select name="context"><option value="">Lo indicaré después</option>${questions[j.id].map((q,i)=>`<option value="${i}">${q}</option>`).join('')}</select></label>${item&&['diagnostico','opinion','cirugia','costo'].includes(j.id)?`<label class="field">Tema de ejemplo<select name="topic"><option value="">Sin especificar</option>${(j.id==='cirugia'||j.id==='costo'?item.procedures:item.topics).map(v=>`<option>${v}</option>`).join('')}</select></label>`:''}<button class="action">Preparar mi ruta</button></form><div class="toolbar">${link(href(j.id),'Cambiar especialidad')}</div>`:`<div class="option-list">${options}</div>`}<div class="notice">${demoNote}</div></section><aside class="panel"><span class="eyebrow">Tu siguiente paso</span><h2>${j.step}</h2><p>${j.next}</p>${j.id==='estudios'?'<div class="notice">Compartir estudios requerirá un canal seguro habilitado por el equipo. Puedes simular qué documentación tendrías disponible.</div>':''}${item?link('#unidad/'+item.id,'Explorar '+item.name):''}</aside></div>`,item?'#unidad/'+item.id:'#inicio',item?item.name:'Inicio');
+  return page('Asistente de orientación','Selecciona lo que necesitas. Para una emergencia, llama al 911 en México.',`<div class="split"><section class="panel"><div class="dialogue"><div class="message mine">${j.label}</div><div class="message">${j.question}</div>${item||general?`<div class="message mine">${title}</div><div class="message">¿Qué opción describe mejor lo que necesitas?</div>`:''}</div>
+  ${item||general?`<form id="route-form"><label class="field"><strong>Tu situación</strong><select name="context"><option value="">Lo indicaré después</option>${questions[j.id].map((q,i)=>`<option value="${i}">${q}</option>`).join('')}</select></label>${item&&['diagnostico','opinion','cirugia','costo'].includes(j.id)?`<label class="field">Tema<select name="topic"><option value="">Sin especificar</option>${(j.id==='cirugia'||j.id==='costo'?item.procedures:item.topics).map(v=>`<option>${v}</option>`).join('')}</select></label>`:''}<button class="action">Preparar mi ruta</button></form><div class="toolbar">${link(href(j.id),'Cambiar especialidad')}</div>`:`<div class="option-list">${options}</div>`}</section><aside class="panel"><span class="eyebrow">Tu siguiente paso</span><h2>${j.step}</h2><p>${j.next}</p>${j.id==='estudios'?'<div class="notice">Compartir estudios requerirá un canal seguro habilitado por el equipo. </div>':''}${item?link('#unidad/'+item.id,'Explorar '+item.name):''}</aside></div>`,item?'#unidad/'+item.id:'#inicio',item?item.name:'Inicio');
 }
-const caseActions=['Solicitar revisión de estudios','Pedir presupuesto','Coordinar cita','Revisar seguro','Pedir segunda opinión','Solicitar fecha quirúrgica'];
-function preparationSteps(route){
-  const surgical=['costo','cirugia','opinion'].includes(route.jId);
-  const study={key:'estudio',title:'¿Ya tienes estudios?',copy:'Si tienes imágenes o un informe, puedes adjuntarlos aquí. También puedes seguir con lo que tienes hoy.'};
-  const order={key:'indicacion',title:surgical?'¿Tienes la indicación de tu médico?':'¿Tienes una orden o nota de consulta?',copy:'Puedes agregarla a la misma carpeta para tenerla a mano junto con tus estudios.'};
-  if(route.insurance)return [{key:'seguro',title:'¿Tienes el resumen de tu cobertura?',copy:'Puedes agregar una versión ficticia para preparar las preguntas que harías a tu aseguradora.'},order];
-  return surgical?[study,order]:[study];
-}
-function insuranceReceipt(){
-  if(!currentRoute.insuranceInbox)return '';
-  const taken=currentRoute.insuranceInbox==='assigned';
-  return `<section class="panel"><span class="eyebrow">Revisión de seguro · Demo</span><h2>${taken?'Coordinación tomó tu caso':'Tu caso está en la bandeja de coordinación'}</h2><p>${taken?'El siguiente paso sería revisar tus documentos y responder aquí qué información falta.':'Puedes seguir aquí la revisión por escrito. La cobertura y el importe a tu cargo quedan por confirmar.'}</p><details><summary>Ver cómo lo recibe el equipo (demo)</summary><p>${currentRoute.context} · ${caseFiles.length} documento(s) en la carpeta · Respuesta en el portal.</p>${taken?'<strong>Asignado a coordinación de ejemplo</strong>':'<button class="secondary" type="button" data-act="takeInsurance">Tomar este caso de ejemplo</button>'}</details></section>`;
-}
-function myRoute(){
-  if(!currentRoute)return page('Mi ruta','Aquí puedes preparar tu atención.',`<section class="panel"><h2>¿Cómo quieres empezar?</h2><div class="toolbar">${link('#inicio','Elegir mi situación',true)}<button class="secondary" data-act="sample">Cargar caso ficticio</button></div></section>`);
-  if(!currentRoute.caseKey)setRoute({...currentRoute});
-  const steps=preparationSteps(currentRoute);
-  const pos=Math.max(0,Math.min(currentRoute.prepIndex||0,steps.length));
-  const step=steps[pos];
-  const item=specialty(currentRoute.unitId);
-  const stage=currentRoute.stage||0;
-  const request=currentRoute.dateRequest?'Solicitar fecha quirúrgica':currentRoute.insurance?'Revisar seguro':currentRoute.booking?'Coordinar cita':currentRoute.jId==='opinion'?'Pedir segunda opinión':currentRoute.jId==='costo'?'Pedir presupuesto':currentRoute.jId==='estudios'&&caseFiles.length?'Solicitar revisión de estudios':'Coordinar cita';
-  const submitted=currentRoute.requests?.includes(request);
-  const sel=currentRoute.seleccion;
-  const subject=sel?.paciente||patientTerms[currentRoute.topic]||currentRoute.topic||item?.name||'Orientación general';
-  return page('Mi ruta',escapar(subject),`<div class="prep-wrap">${insuranceReceipt()}<section class="panel prep-panel"><span class="eyebrow">${step?'Prepara tu carpeta · '+(pos+1)+' de '+steps.length:'Tu carpeta de atención'}</span>${step?`<h2>${step.title}</h2><p>${step.copy}</p><div class="upload-box"><label for="case-files">Adjuntar archivo de ejemplo</label><input type="file" id="case-files" multiple accept=".pdf,.png,.jpg,.jpeg"><small>Solo archivos ficticios. PDF, JPG o PNG de hasta 10 MB. Se eliminan al recargar o cerrar.</small><button type="button" class="text-btn" id="use-sample">Probar con un documento ficticio</button></div><div id="file-list"></div><p id="file-feedback" role="status"></p><div class="toolbar"><button class="action" id="prep-next">Continuar sin adjuntar</button></div>`:`<h2>${submitted?'Solicitud preparada':request==='Pedir presupuesto'?'Tu presupuesto es el siguiente paso':'Elige tu siguiente paso'}</h2><p>${currentRoute.dateRequest&&!submitted?'El equipo revisaría tu indicación y la disponibilidad del hospital antes de proponerte una fecha.':submitted?'El resumen queda disponible en esta sesión. En esta demo no se envía al equipo.':'Tu selección ya está en el resumen. Puedes preparar tu solicitud con los documentos que tengas.'}</p><div class="folder-summary"><strong>${escapar(subject)}</strong><p>${escapar(sel?describirSeleccion(sel):item?.name||'Orientación general')}</p><div id="file-list"></div></div>${submitted?'':`<button class="action" id="send-prep">${request}</button>`}<details><summary>Otras gestiones</summary><div class="toolbar">${caseActions.filter(t=>t!==request&&t!=='Solicitar fecha quirúrgica'&&(t!==caseActions[0]||caseFiles.length)).map(t=>`<button class="secondary" data-request="${t}">${t}</button>`).join('')}</div></details>${(currentRoute.requests||[]).filter(t=>caseActions.includes(t)).map(t=>`<p>${t} · Solicitud de ejemplo preparada</p>`).join('')}`}${pos>0?'<button class="text-btn" id="prep-back">Revisar documentos opcionales</button>':''}</section><details class="panel"><summary>Ver recorrido de atención</summary><p class="eyebrow">Etapa actual · ${stage+1} de ${stages.length}</p><h3>${stages[stage][0]}</h3><p>${stages[stage][1]}</p>${stage===1&&!isUme?'<p>Para una visita presencial, confirma con coordinación el consultorio 631.</p>':''}<p>${escapar(currentRoute.context||'')}</p><div class="toolbar">${stage<stages.length-1?'<button class="secondary" data-act="advance">Explorar siguiente etapa</button>':''}${stage?'<button class="secondary" data-act="previous">Etapa anterior</button>':''}<button class="text-btn" data-act="clear">Reiniciar demo</button></div></details></div>`);
-}
-function wireCaseDesk(){
-  const list=document.querySelector('#file-list');
-  if(!list)return;
-  const steps=preparationSteps(currentRoute);
-  const index=currentRoute.prepIndex||0,step=steps[index];
-  const next=document.querySelector('#prep-next');
-  const draw=()=>{
-    const files=caseFiles.filter(f=>!step||f.key===step.key);
-    list.replaceChildren();
-    files.forEach(entry=>{
-      const row=document.createElement('div');row.className='row';
-      const label=document.createElement('a');label.textContent=entry.file.name;label.href=entry.url;label.download=entry.file.name;
-      const remove=document.createElement('button');remove.className='text-btn';remove.textContent='Quitar';
-      remove.onclick=()=>{URL.revokeObjectURL(entry.url);caseFiles.splice(caseFiles.indexOf(entry),1);if(step)draw();else render();};
-      row.append(label,remove);list.append(row);
-    });
-    if(next)next.textContent=files.length?'Continuar con mi documento':'Continuar sin adjuntar';
-    if(!step&&files.length){const note=document.createElement('p');note.textContent='Ya reuniste '+files.length+(files.length===1?' documento. Lo puedes usar':' documentos. Los puedes usar')+' para las gestiones de esta sesión sin volver a subirlos.';list.append(note);}
-    if(!step&&!files.length)list.textContent='Puedes continuar sin documentos.';
-  };
-  draw();
-  const move=offset=>{setRoute({...currentRoute,prepIndex:index+offset});render();main.focus({preventScroll:true});window.scrollTo({top:0});};
-  if(next)next.onclick=()=>move(1);
-  const back=document.querySelector('#prep-back');
-  if(back)back.onclick=()=>move(-1);
-  const picker=document.querySelector('#case-files');
-  if(picker){
-    const feedback=document.querySelector('#file-feedback');
-    const add=files=>{
-      let skipped=0;
-      for(const file of files){
-        if(caseFiles.length>=10||caseFiles.some(f=>f.key===step.key&&f.file.name===file.name&&f.file.size===file.size)){skipped++;continue;}
-        caseFiles.push({key:step.key,file,url:URL.createObjectURL(file)});
-      }
-      draw();feedback.textContent=skipped?'La carpeta admite diez archivos y evita duplicados en el mismo paso.':'Listo. El documento queda en tu carpeta para la siguiente gestión.';
-    };
-    picker.onchange=()=>{const files=Array.from(picker.files);const valid=files.filter(f=>/\.(pdf|jpe?g|png)$/i.test(f.name)&&f.size<=10485760);if(valid.length)add(valid);if(valid.length<files.length)feedback.textContent='Algunos archivos no cumplen el formato o el tamaño permitido.';picker.value='';};
-    document.querySelector('#use-sample').onclick=()=>add([new File(['Documento ficticio para demostración.'],step.key+'-de-ejemplo.txt',{type:'text/plain'})]);
-  }
-  const register=t=>{if(!caseActions.includes(t))return;setRoute({...currentRoute,requests:[...new Set([...(currentRoute.requests||[]),t])]});render();};
-  const send=document.querySelector('#send-prep');
-  if(send)send.onclick=()=>register(send.textContent);
-  document.querySelectorAll('[data-request]').forEach(button=>button.onclick=()=>register(button.dataset.request));
+function myRoute() {
+  if (!currentRoute) return page('Mi solicitud','Busca tu cirugía o elige lo que necesitas.',`<div class="concierge-actions grid">${ACCIONES.map(([id,etiqueta,,sub],i)=>`<a class="concierge-action${i===0?' primary':''}" href="#accion/${id}"><strong>${etiqueta}</strong><small>${sub}</small></a>`).join('')}</div><p>${link('#cotizar','Buscar mi cirugía',true)}</p>`);
+  const motivos = {costo:'solicitar un presupuesto',opinion:'pedir una segunda opinión',especialista:'solicitar una valoración',estudios:'consultar cómo entregar mis estudios',cirugia:'revisar mi indicación de cirugía'};
+  const a = accion(currentRoute.goal);
+  const objetivo = a ? a[2] : currentRoute.dateRequest ? 'consultar fechas para cirugía' : motivos[currentRoute.jId] || 'pedir orientación';
+  const titulo = a ? a[1] : 'Tu solicitud';
+  const sel = currentRoute.seleccion;
+  const tema = sel?.paciente || currentRoute.topic || specialty(currentRoute.unitId)?.name;
+  const resumen = sel ? `<div class="picked-card summary"><p class="list-label">Tu cirugía · ${escapar(hospital.name)}</p><strong>${escapar(sel.paciente)}</strong>${describirSeleccion(sel)?`<p class="medical-name">${escapar(describirSeleccion(sel))}</p>`:''}${currentRoute.goal==='costo'||currentRoute.goal==='seguro'?`<p class="surgery-price">${escapar(referenciaPrecio(sel))}</p>`:''}<div class="pick-links"><a href="#cirugia/${encodeURIComponent(sel.entrada||'')}" ${sel.entrada?'':'hidden'}>Cambiar técnica</a><a href="#cotizar">Cambiar de cirugía</a></div></div>` : '';
+  const otras = ACCIONES.filter(x=>x[0]!==currentRoute.goal).map(([id,etiqueta])=>`<a class="chip" href="#accion/${id}">${etiqueta}</a>`).join('');
+  return `<section class="wrap page route-page">${pasos(2)}<h1>${escapar(titulo)}</h1><p class="intro">Ya casi: ${escapar(objetivo)} en ${escapar(hospital.name)}. El equipo confirma costos y disponibilidad contigo.</p><div class="route-grid"><div>${resumen}${contacto(objetivo,tema,currentRoute.booking ? currentRoute.context : '')}</div><aside class="panel other-actions"><h2>¿Necesitas algo más?</h2><div class="chips">${otras}</div><button class="text-btn" data-act="clear">Borrar mi selección</button></aside></div></section>`;
 }
 function render(){
   const [view, id, key]=(location.hash.slice(1)||'inicio').split('/');
   const item=specialty(id);
   const j=journeys.find(x=>x.id===id);
   const builders={
-    concierge:()=>concierge(neuroReasons.find(r=>r.id===id)), seguro:insurance, cotizar:quotePage, inicio:home, precios:costs, apartar:()=>appointment(item),
+    concierge:()=>concierge(neuroReasons.find(r=>r.id===id)), seguro:insurance, cotizar:quotePage, cirugia:quotePage,
+    accion:()=>{const sel=leerSeleccion();setRoute({goal:accion(id)?id:'asesor',unitId:sel?.unitId,topic:sel?.paciente,seleccion:sel||undefined});return myRoute();}, inicio:home, precios:costs, apartar:()=>appointment(item),
     especialidades:()=>page('Especialidades','Elige la unidad que quieres explorar. Cada una tiene su equipo de atención, biblioteca y recorridos.',`<div class="rows">${unitRows()}</div>`),
     biblioteca:library,
     unidad:()=>item?unit(item):home(),
@@ -477,45 +517,25 @@ function render(){
     orientacion:()=>j?orient(j,specialty(key),key):home(),
     'mi-ruta':myRoute
   };
+  if(view==='cotizar'&&id&&Object.hasOwn(ACCESOS_CIRUGIA,id))pendingSearch=ACCESOS_CIRUGIA[id];
+  if(view==='cirugia'&&id)pendingPick=decodeURIComponent(id);
   main.innerHTML=(builders[view]||home)();
-  const section=['unidad','perfil','tema','biblioteca'].includes(view)?'especialidades':view;
-  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+section?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  main.classList.remove('view-in');void main.offsetWidth;main.classList.add('view-in');
+  const section=['unidad','perfil','tema','biblioteca'].includes(view)?'especialidades':view==='cirugia'?'cotizar':view==='accion'||view==='seguro'?'mi-ruta':view;
+  document.querySelectorAll('header nav a').forEach(a=>a.hash==='#'+section?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   const intake=document.querySelector('#concierge-form');
   if(intake)intake.onsubmit=e=>{
     e.preventDefault();
     const reason=neuroReasons.find(r=>r.id===id);
     const goal=e.submitter?.value||'especialista';
     guardarSeleccion(null);
-    const draft={jId:goal,unitId:reason?'columna':intake.elements.unit?.value||undefined,topic:reason?.label||(intake.elements.unit?.value==='red'?'Coordinar otra especialidad de la red':undefined),context:'Solicitud de coordinación de '+({especialista:'valoración',opinion:'segunda opinión',costo:'presupuesto'}[goal]),stage:0};draft.requests=[{especialista:'Coordinar cita',opinion:'Pedir segunda opinión',costo:'Pedir presupuesto'}[goal]];draft.prepIndex=preparationSteps(draft).length;setRoute(draft);
+    setRoute({jId:goal,unitId:reason?'columna':intake.elements.unit?.value,topic:reason?.label});
     location.hash='mi-ruta';
   };
-  if(view==='cotizar'&&Object.hasOwn(ACCESOS_CIRUGIA,id))pendingSearch=ACCESOS_CIRUGIA[id];
   wireHomeSearch();
   wireQuote();
-  wireCaseDesk();
+
   wireSurgery();
-  const insuranceForm=document.querySelector('#insurance');
-  if(insuranceForm){
-    let sample=false;
-    const status=document.querySelector('#policy-status');
-    const input=insuranceForm.elements.policy;
-    document.querySelector('#policy-sample').onclick=()=>{input.value='';sample=true;status.textContent='Póliza ficticia lista para adjuntar.';};
-    input.onchange=()=>{sample=false;status.textContent='';};
-    insuranceForm.onsubmit=e=>{
-      e.preventDefault();
-      const file=sample?new File(['Póliza ficticia para presentación'], 'poliza-de-ejemplo.txt',{type:'text/plain'}):input.files[0];
-      if(file&&!sample&&(!/\.(pdf|jpe?g|png)$/i.test(file.name)||file.size>10485760)){status.textContent='Elige un PDF, JPG o PNG de hasta 10 MB.';return;}
-      const valor=insuranceForm.elements.procedure.value;
-      const previa=leerSeleccion();
-      const entrada=entradas.find(x=>x.id===valor);
-      const sel=valor==='libre'?previa:entrada?(previa?.entrada===entrada.id?previa:seleccionDe(entrada,entrada.tecnicas.length>1?'no-se':null)):null;
-      if(sel)guardarSeleccion(sel);
-      const previous=currentRoute||{};
-      setRoute({...previous,jId:'costo',unitId:sel?.unitId||previous.unitId,topic:sel?.paciente||previous.topic,seleccion:sel||previous.seleccion,stage:0,insurance:true,insuranceInbox:'pending',prepIndex:2,requests:[...new Set([...(previous.requests||[]),'Revisar seguro'])],context:'Revisión por escrito · Póliza: '+insuranceForm.elements.country.value});
-      if(file)caseFiles.push({key:'seguro',file,url:URL.createObjectURL(file)});
-      location.hash='mi-ruta';
-    };
-  }
   const booking=document.querySelector('#appointment');
   if(booking) booking.elements.unit.addEventListener('change',()=>{
     const item=specialty(booking.elements.unit.value);
@@ -526,7 +546,7 @@ function render(){
     const values=new FormData(booking);
     const day=new Date(values.get('day')+'T12:00:00').toLocaleDateString('es-MX',{dateStyle:'long'});
     const sel=leerSeleccion();
-    setRoute({jId:'especialista',unitId:values.get('unit'),topic:sel?.paciente,seleccion:sel||undefined,context:'Solicitud de cita para el '+day+' · '+values.get('shift')+' · Pendiente de confirmación (demo).',stage:0,booking:true});
+    setRoute({jId:'especialista',unitId:values.get('unit'),topic:sel?.paciente,seleccion:sel||undefined,context:'Solicitud de cita para el '+day+' · '+values.get('shift')+' · Pendiente de confirmación.',stage:0,booking:true});
     location.hash='mi-ruta';
   });
   const form=document.querySelector('#route-form');
@@ -536,14 +556,14 @@ function render(){
     setRoute({jId:id,unitId:key,context:select.options[select.selectedIndex].text,topic:form.elements.topic?.value,stage:0});
     location.hash='mi-ruta';
   });
-  document.title=(main.querySelector('h1')?.textContent||'Inicio')+' | '+hospital.name+' · Lymbika';
+  document.title = view === 'inicio' ? inicioTitulo : (main.querySelector('h1')?.innerText || 'Inicio').replace(/\s+/g,' ') + ' | ' + hospital.name + ' · Lymbika';
 }
 main.addEventListener('click',event=>{
   const access=event.target.closest('[data-access]');
   if(access){
     if(window.speechSynthesis){
       window.speechSynthesis.cancel();
-      const speech=new SpeechSynthesisUtterance('¿Qué necesitas atender hoy? Elige Cotizar mi cirugía, Revisar mi seguro o Agendar con un especialista. También puedes elegir Apartar cita, Tengo síntomas, Busco un especialista, Ver precios o Necesito ayuda de una persona. Para repetir, vuelve a tocar Escuchar opciones.');
+      const speech=new SpeechSynthesisUtterance('¿Qué cirugía te indicaron? Escribe su nombre en el buscador. También puedes elegir: Cotizar mi cirugía, Usar mi seguro médico, Solicitar valoración, Solicitar fecha, Pedir una segunda opinión o Hablar con un asesor. Para hablar con una persona, llama al 6 5 6, 1 1 0, 0 4 4 6.');
       speech.lang='es-MX';speech.rate=.85;window.speechSynthesis.speak(speech);
     }else{document.querySelector('#voice-status').textContent='Este navegador no tiene lectura en voz alta.';}
     return;
@@ -557,14 +577,9 @@ main.addEventListener('click',event=>{
   }
   const target=event.target.closest('[data-act]');
   if(!target)return;
-  const actions={
-    takeInsurance:()=>setRoute({...currentRoute,insuranceInbox:'assigned'}),
-    sample:()=>setRoute({jId:'cirugia',unitId:'general',context:'Caso ficticio con indicación escrita',topic:'Colecistectomía',seleccion:{clave:null,paciente:'Cirugía de vesícula',medico:'Colecistectomía',tecnica:null,especialidad:'Cirugía general',unitId:'general',libre:false},stage:0}),
-    clear:()=>{setRoute(null);guardarSeleccion(null);},
-    advance:()=>setRoute({...currentRoute,stage:Math.min(currentRoute.stage+1,stages.length-1)}),
-    previous:()=>setRoute({...currentRoute,stage:Math.max(currentRoute.stage-1,0)})
-  };
-  actions[target.dataset.act]();
+  if(target.dataset.act!=='clear')return;
+  setRoute(null);
+  guardarSeleccion(null);
   render();
   main.focus({preventScroll:true});
 });

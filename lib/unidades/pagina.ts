@@ -1,44 +1,79 @@
-import { getCatalogoSede } from "@/lib/strapi/catalogo-cirugias";
+import { getCatalogoSede, type CirugiaCatalogo } from "@/lib/strapi/catalogo-cirugias";
+import { SITE_URL } from "@/lib/seo";
 
 /**
  * Subsitios de las unidades en hospital (Star Médica y UME).
  *
  * Son el diseño del doctor (HTML + JS sin framework, con su propia hoja de estilos y
- * fotografías; versión vigente: `Star-Medica-concierge.html`, dic-2026, que sustituyó a la de
- * `unidades-lymbika.zip`), así que no pasan por el layout de Next: se sirven tal cual
- * desde un route handler para no mezclar su CSS con Tailwind ni cambiar el diseño. Su JS y CSS
- * viven en `public/unidades/`; aquí solo se arma el documento y se inyecta el catálogo de
- * cirugías de la sede, leído de Strapi en el servidor (caché 1 h, como el resto del sitio).
+ * fotografías), así que no pasan por el layout de Next: se sirven tal cual desde un route
+ * handler para no mezclar su CSS con Tailwind. Su JS y CSS viven en `public/unidades/`; aquí
+ * se arma el documento, se inyecta el catálogo de cirugías de la sede (Strapi, caché 1 h) y
+ * se pinta un HTML inicial completo (H1, foto, contacto y cirugías de la sede) para buscadores
+ * y para quien abre la página sin JavaScript. `app.js` lo vuelve a pintar al cargar.
+ *
+ * Indexación: solo en lymbika.com. Previews de Amplify y localhost siguen con noindex.
+ * Contacto: WhatsApp y llamada al 656 110 0446; el mensaje lleva solo la sede y el tipo de
+ * solicitud (nada clínico) y lo envía la persona.
  */
 type Unidad = {
   /** slug del hospital en Strapi */
   sede: string;
+  ruta: string;
   nombre: string;
   /** marca en la barra superior (HTML de confianza, no viene de Strapi) */
   marca: string;
   dataUnit: "star" | "ume";
   scripts: string[];
   assets: Record<string, string>;
+  /** foto principal del HTML inicial y de Open Graph */
+  foto: string;
+  fotoAlt: string;
+  fotoIlustrativa: boolean;
 };
 
 const UNIDADES: Record<string, Unidad> = {
   "star-medica": {
     sede: "star-medica",
+    ruta: "/star-medica-juarez",
     nombre: "Star Médica",
     marca: "<strong>Star Médica</strong>",
     dataUnit: "star",
     scripts: ["config.js", "app.js"],
     assets: { hero: "/unidades/fachada.jpg", team: "/unidades/equipo.jpg" },
+    foto: "/unidades/equipo.jpg",
+    fotoAlt: "Equipo quirúrgico durante una intervención",
+    fotoIlustrativa: false,
   },
   ume: {
     sede: "ume",
+    ruta: "/ume-juarez",
     nombre: "UME",
     marca: '<strong>UM<span class="ume-accent">E</span></strong>',
     dataUnit: "ume",
     scripts: ["config.js", "ume.js", "app.js"],
     assets: { team: "/unidades/equipo.jpg" },
+    foto: "/unidades/equipo.jpg",
+    fotoAlt: "Equipo quirúrgico durante una intervención",
+    fotoIlustrativa: true,
   },
 };
+
+export const TELEFONO = "526561100446";
+const TEL_VISIBLE = "656 110 0446";
+
+/** Acciones del concierge. El mismo texto usa `app.js` (ACCIONES). */
+export const ACCIONES: Array<[id: string, etiqueta: string, objetivo: string]> = [
+  ["costo", "Cotizar mi cirugía", "cotizar una cirugía"],
+  ["seguro", "Usar mi seguro médico", "usar mi seguro médico para una cirugía"],
+  ["valoracion", "Solicitar valoración", "solicitar una valoración"],
+  ["fecha", "Solicitar fecha", "consultar fechas para cirugía"],
+  ["opinion", "Pedir una segunda opinión", "pedir una segunda opinión"],
+  ["asesor", "Hablar con un asesor", "hablar con un asesor"],
+];
+
+export const enlaceWhatsapp = (objetivo: string, nombre: string) =>
+  `https://wa.me/${TELEFONO}?text=` +
+  encodeURIComponent(`Hola, quiero ${objetivo} en ${nombre}, Ciudad Juárez.`);
 
 /** JSON seguro dentro de <script>: sin "</script>" ni separadores de línea de JS. */
 const SEPARADORES = new RegExp("[\\u2028\\u2029]", "g");
@@ -47,39 +82,129 @@ const jsonEnScript = (valor: unknown) =>
     .replace(/</g, "\\u003c")
     .replace(SEPARADORES, (c) => "\\u" + c.charCodeAt(0).toString(16));
 
-export async function paginaUnidad(clave: keyof typeof UNIDADES): Promise<Response> {
+const html = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** Producción = lymbika.com (con o sin www). Todo lo demás es preview o local. */
+export function esProduccion(request?: Request) {
+  if (process.env.LYMBIKA_UNIDADES_INDEXAR === "1") return true;
+  if (!request) return false;
+  const host = (request.headers.get("x-forwarded-host") || request.headers.get("host") || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, "");
+  return host === "lymbika.com" || host === "www.lymbika.com";
+}
+
+/** Cirugías de la sede agrupadas por especialidad, un renglón por procedimiento. */
+function porEspecialidad(items: CirugiaCatalogo[]) {
+  const grupos = new Map<string, Map<string, string>>();
+  for (const c of items) {
+    const esp = c.especialidad?.nombre?.trim() || "Otras cirugías";
+    if (!grupos.has(esp)) grupos.set(esp, new Map());
+    const id = c.grupo || c.clave;
+    if (!grupos.get(esp)!.has(id)) grupos.get(esp)!.set(id, c.paciente);
+  }
+  return [...grupos.entries()]
+    .map(([esp, m]) => [esp, [...new Set(m.values())]] as const)
+    .sort((a, b) => a[0].localeCompare(b[0], "es"));
+}
+
+function inicioEstatico(u: Unidad, items: CirugiaCatalogo[]) {
+  const grupos = porEspecialidad(items);
+  const acciones = ACCIONES.map(
+    ([id, etiqueta, objetivo], i) =>
+      `<a class="concierge-action${i === 0 ? " primary" : ""}" data-goal="${id}" href="${html(enlaceWhatsapp(objetivo, u.nombre))}" target="_blank" rel="noopener noreferrer"><strong>${etiqueta}</strong></a>`
+  ).join("");
+  const lista = grupos.length
+    ? `<section class="wrap seo-catalog" aria-labelledby="catalogo-titulo"><h2 id="catalogo-titulo">Cirugías que coordinamos en ${u.nombre}</h2><div class="seo-catalog-grid">${grupos
+        .map(
+          ([esp, nombres]) =>
+            `<div><h3>${html(esp)}</h3><ul>${nombres.map((n) => `<li>${html(n)}</li>`).join("")}</ul></div>`
+        )
+        .join("")}</div><p class="small muted">¿Tu cirugía no aparece? Escríbenos o llama al ${TEL_VISIBLE} y revisamos si se puede realizar en ${u.nombre}.</p></section>`
+    : "";
+  return `<section class="editorial"><div class="wrap editorial-grid"><div class="editorial-copy"><h1><span class="kicker">Cirugías en ${u.nombre} · Ciudad Juárez</span>¿Qué cirugía <em>te indicaron?</em></h1><p>Te ayudamos a conocer el costo, usar tu seguro médico y solicitar valoración o fecha en ${u.nombre}.</p><div class="concierge-actions">${acciones}</div><p class="hero-call">Prefieres hablar: <a href="tel:+${TELEFONO}">llama al ${TEL_VISIBLE}</a></p></div><figure class="operating"><img src="${u.foto}" fetchpriority="high" alt="${u.fotoAlt}">${u.fotoIlustrativa ? "<figcaption>Imagen ilustrativa</figcaption>" : ""}</figure></div></section>${lista}`;
+}
+
+function datosEstructurados(u: Unidad, items: CirugiaCatalogo[]) {
+  const url = SITE_URL + u.ruta;
+  const nombres = [...new Set(items.map((c) => c.paciente))];
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "MedicalBusiness",
+        "@id": url + "#lymbika",
+        name: `Lymbika en ${u.nombre} Ciudad Juárez`,
+        description: `Coordinación de cirugías en ${u.nombre}, Ciudad Juárez: presupuesto, seguro médico, valoración y fecha.`,
+        url,
+        telephone: "+" + TELEFONO,
+        image: SITE_URL + u.foto,
+        areaServed: { "@type": "City", name: "Ciudad Juárez" },
+        parentOrganization: { "@type": "Organization", name: "Lymbika", url: SITE_URL },
+        availableService: nombres.map((name) => ({ "@type": "MedicalProcedure", name })),
+      },
+      {
+        "@type": "WebPage",
+        "@id": url,
+        url,
+        name: `Cirugías en ${u.nombre} Ciudad Juárez | Lymbika`,
+        inLanguage: "es-MX",
+        about: { "@id": url + "#lymbika" },
+      },
+    ],
+  };
+}
+
+export async function paginaUnidad(clave: keyof typeof UNIDADES, request?: Request): Promise<Response> {
   const u = UNIDADES[clave];
   const catalogo = await getCatalogoSede(u.sede);
   const scripts = u.scripts.map((s) => `<script src="/unidades/${s}"></script>`).join("");
+  const indexar = esProduccion(request);
+  const url = SITE_URL + u.ruta;
+  const titulo = `Cirugías en ${u.nombre} Ciudad Juárez: costo, seguro y valoración | Lymbika`;
+  const descripcion = `¿Qué cirugía te indicaron? Cotiza tu cirugía en ${u.nombre}, Ciudad Juárez, usa tu seguro médico y solicita valoración o fecha. WhatsApp o llamada al ${TEL_VISIBLE}.`;
 
-  const html = `<!doctype html>
+  const documento = `<!doctype html>
 <html lang="es-MX">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex,nofollow">
-<meta name="description" content="Cirugías en Ciudad Juárez con Lymbika en ${u.nombre}. Busca tu procedimiento, prepara un presupuesto o solicita la revisión de tu póliza.">
-<title>Cirugías en Ciudad Juárez | Lymbika en ${u.nombre}</title>
+<meta name="robots" content="${indexar ? "index,follow,max-image-preview:large" : "noindex,nofollow"}">
+<title>${titulo}</title>
+<meta name="description" content="${html(descripcion)}">
+<link rel="canonical" href="${url}">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_MX">
+<meta property="og:site_name" content="Lymbika">
+<meta property="og:title" content="${html(titulo)}">
+<meta property="og:description" content="${html(descripcion)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${SITE_URL}${u.foto}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<link rel="preload" as="image" href="${u.foto}">
 <link rel="stylesheet" href="/unidades/style.css">
+<script type="application/ld+json">${jsonEnScript(datosEstructurados(u, catalogo.items))}</script>
 </head>
 <body data-unit="${u.dataUnit}">
-<div class="demo"><div class="wrap"><a href="tel:911">Emergencias 911</a></div></div>
-<header class="top"><div class="wrap"><a class="brand" href="#inicio" aria-label="${u.nombre} Ciudad Juárez y Lymbika, inicio">${u.marca} <i aria-hidden="true">|</i> <strong class="partner">Lymbika</strong> <small>Ciudad Juárez</small></a><nav aria-label="Navegación principal"></nav></div></header>
-<main tabindex="-1"></main><noscript><p class="wrap">Activa JavaScript en tu navegador para usar las citas y cotizaciones.</p></noscript>
-<aside class="advisor" aria-labelledby="advisor-title"><div class="wrap advisor-inner"><div><span class="eyebrow">Centro de atención presencial</span><h2 id="advisor-title">Farmacia Lymbika</h2><p>¿Prefieres hablar con alguien? Trae tu indicación de cirugía o tu póliza. Un asesor te ayuda a organizar el siguiente paso.</p><p class="pharm-address">Av. Paseo de la Victoria 9350, Partido Senecú<br>Ciudad Juárez, Chihuahua · C. P. 32545</p><a class="pharm-map" href="https://www.google.com/maps/search/?api=1&amp;query=Av.%20Paseo%20de%20la%20Victoria%209350%2C%20Partido%20Senec%C3%BA%2C%20Ciudad%20Ju%C3%A1rez%2C%20Chihuahua" target="_blank" rel="noopener">Cómo llegar ↗</a></div><div class="advisor-call"><strong>Atención para pacientes de ${u.nombre}</strong><p>Pregunta por el precio preferencial de tus medicamentos.</p><a class="action" href="tel:+526561100446">Llamar al 656 110 0446</a></div></div></aside>
-<footer class="footer"><div class="wrap"><span><strong>Lymbika</strong> · Unidad Digital de Especialidades</span><span>Demostración privada de producto · Atención y agenda simuladas</span></div></footer>
-<nav class="mobile-nav" aria-label="Navegación móvil"></nav>
+<div class="alert-bar"><div class="wrap"><span>¿Es una emergencia?</span><a href="tel:911">Llama al 911</a></div></div>
+<header class="top"><div class="wrap"><a class="brand" href="#inicio" aria-label="${u.nombre} Ciudad Juárez y Lymbika, inicio">${u.marca} <i aria-hidden="true">|</i> <strong class="partner">Lymbika</strong> <small>Ciudad Juárez</small></a><nav aria-label="Navegación principal"></nav><a class="top-call" href="tel:+${TELEFONO}">${TEL_VISIBLE}</a></div></header>
+<main tabindex="-1">${inicioEstatico(u, catalogo.items)}</main>
+<aside class="advisor" aria-labelledby="advisor-title"><div class="wrap advisor-inner"><div><span class="eyebrow">Centro de atención presencial</span><h2 id="advisor-title">Farmacia Lymbika</h2><p>¿Prefieres hablar con alguien en persona? Trae tu indicación de cirugía o tu póliza. Un asesor te ayuda a organizar el siguiente paso.</p><p class="pharm-address">Av. Paseo de la Victoria 9350, Partido Senecú<br>Ciudad Juárez, Chihuahua · C. P. 32545</p><a class="pharm-map" href="https://www.google.com/maps/search/?api=1&amp;query=Av.%20Paseo%20de%20la%20Victoria%209350%2C%20Partido%20Senec%C3%BA%2C%20Ciudad%20Ju%C3%A1rez%2C%20Chihuahua" target="_blank" rel="noopener">Cómo llegar ↗</a></div><div class="advisor-call"><strong>Beneficio para pacientes de ${u.nombre}</strong><p>Pregunta por el precio preferencial de tus medicamentos.</p><a class="action" href="tel:+${TELEFONO}">Llamar al ${TEL_VISIBLE}</a></div></div></aside>
+<footer class="footer"><div class="wrap"><span><strong>Lymbika</strong> · Coordinación quirúrgica en ${u.nombre}, Ciudad Juárez</span><span>Presupuestos y fechas sujetos a confirmación del equipo y del hospital.</span></div></footer>
+<nav class="mobile-cta" aria-label="Contacto rápido"><a class="mobile-cta-wa" href="${html(enlaceWhatsapp("cotizar una cirugía", u.nombre))}" target="_blank" rel="noopener noreferrer">WhatsApp</a><a class="mobile-cta-call" href="tel:+${TELEFONO}">Llamar</a></nav>
 <script>window.LYMBIKA_CATALOGO=${jsonEnScript({ sede: u.sede, ...catalogo })};const assets=${jsonEnScript(u.assets)};</script>
 ${scripts}
 </body>
 </html>`;
 
-  return new Response(html, {
-    headers: {
-      "Content-Type": "text/html; charset=utf-8",
-      "X-Robots-Tag": "noindex, nofollow",
-    },
-  });
+  const headers: Record<string, string> = { "Content-Type": "text/html; charset=utf-8" };
+  if (!indexar) headers["X-Robots-Tag"] = "noindex, nofollow";
+  return new Response(documento, { headers });
 }

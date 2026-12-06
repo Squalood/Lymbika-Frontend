@@ -15,6 +15,8 @@ const PAGINAS_FIJAS = [
   ['/doctor-catalog', 0.8],
   ['/clinics', 0.8],
   ['/hospitals', 0.6],
+  ['/star-medica-juarez', 0.8],
+  ['/ume-juarez', 0.8],
   ['/schedules', 0.8],
   ['/vive-lymbika', 0.7],
   ['/for-doctors', 0.6],
