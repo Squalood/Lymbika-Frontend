@@ -1,4 +1,6 @@
-import { strapiLista } from "./client";
+import { strapiGet, strapiLista } from "./client";
+import { sinAcentos } from "@/lib/utils";
+import { imgUrl, urlImagen } from "@/lib/media";
 import respaldo from "@/lib/unidades/catalogo-respaldo.json";
 
 /** Cirugía tal como la usa el selector de las unidades (`public/unidades/app.js`). */
@@ -95,4 +97,228 @@ export async function getCatalogoSede(
         orden: c.orden,
       })),
   };
+}
+
+// ── Precios de las unidades ──────────────────────────────────────────────────
+
+/** Precio que muestra el subsitio: el mismo `service_rate` que pintan las landings de procedimiento. */
+export type PrecioUnidad = {
+  /** MXN. */
+  precio: number;
+  /** Hay más de un paquete: se muestra como "desde". */
+  desde: boolean;
+  /** Landing del procedimiento en lymbika.com (con `?paquete=` cuando el precio es de la sede). */
+  url: string | null;
+  paquete: string | null;
+};
+
+export type PreciosUnidad = {
+  /** Por `clave` de catalogo-cirugia. */
+  cirugias: Record<string, PrecioUnidad>;
+  consultaRenal: PrecioUnidad | null;
+  hemodialisis: PrecioUnidad | null;
+};
+
+/** Médico de la red que atiende en la sede ("Quién te atiende"). */
+export type DoctorUnidad = { nombre: string; slug: string; foto: string | null; especialidad: string | null };
+
+type DoctorStrapi = {
+  doctorName: string;
+  slug: string;
+  image?: { url: string }[] | null;
+  services?: { serviceName: string }[] | null;
+};
+
+type TarifaStrapi = {
+  id: number;
+  price: number | null;
+  package_label: string | null;
+  items?: { text: string | null }[] | null;
+  medical_service: { name: string; slug: string; specialty?: { slug: string } | null } | null;
+  doctor?: DoctorStrapi | null;
+};
+
+const CAMPOS_TARIFA = [
+  "fields[0]=price",
+  "fields[1]=package_label",
+  "populate[medical_service][fields][0]=name",
+  "populate[medical_service][fields][1]=slug",
+  "populate[medical_service][populate][specialty][fields][0]=slug",
+  "populate[items][fields][0]=text",
+  "populate[doctor][fields][0]=doctorName",
+  "populate[doctor][fields][1]=slug",
+  "populate[doctor][populate][image][fields][0]=url",
+  "populate[doctor][populate][services][fields][0]=serviceName",
+  "pagination[pageSize]=500",
+].join("&");
+
+/** Todas las tarifas publicadas (las de servicios sin publicar llegan sin medical_service). */
+async function tarifasPublicadas(): Promise<TarifaStrapi[]> {
+  const todas: TarifaStrapi[] = [];
+  for (let pagina = 1; pagina <= 10; pagina++) {
+    const res = await strapiGet<TarifaStrapi[]>(
+      `service-rates?${CAMPOS_TARIFA}&pagination[page]=${pagina}`,
+      "precios-unidades"
+    );
+    if (!Array.isArray(res?.data)) break;
+    todas.push(...res.data);
+    if (pagina >= (res.meta?.pagination?.pageCount ?? 1)) break;
+  }
+  return todas.filter((t) => t.medical_service?.slug && (t.price ?? 0) > 0);
+}
+
+const VACIAS = new Set(["de", "del", "la", "el", "los", "las", "y", "con", "en", "para", "un", "una", "por", "a", "o", "al"]);
+
+/**
+ * Palabras comparables de un nombre: sin acentos, sin lo que va entre paréntesis y truncadas
+ * a 7 letras, para que "laparoscópica"/"laparoscópico" o "piernas"/"pierna" cuenten igual.
+ */
+function palabras(nombre: string): Set<string> {
+  return new Set(
+    sinAcentos(nombre)
+      .replace(/\([^)]*\)/g, " ")
+      .replace(/[^a-z0-9]+/g, " ")
+      .split(" ")
+      .filter((p) => p && !VACIAS.has(p))
+      .map((p) => p.slice(0, 7))
+  );
+}
+
+const contenido = (chico: Set<string>, grande: Set<string>) =>
+  chico.size > 0 && [...chico].every((p) => grande.has(p));
+
+/**
+ * catalogo-cirugia no tiene relación con medical_service, así que se empata por nombre:
+ * el nombre del servicio cabe completo en el nombre médico, el del paciente o un sinónimo,
+ * o el nombre médico (de 2+ palabras) cabe completo en el del servicio. Gana el empate más
+ * exacto; la misma especialidad desempata.
+ */
+function servicioDe(cirugia: CirugiaCatalogo, servicios: TarifaStrapi["medical_service"][]) {
+  const medico = palabras(cirugia.medico);
+  const nombres = [cirugia.medico, cirugia.paciente, ...cirugia.sinonimos].map(palabras);
+  let mejor: { slug: string; puntos: number } | null = null;
+  for (const s of servicios) {
+    if (!s) continue;
+    const ps = palabras(s.name);
+    let puntos = 0;
+    for (const n of nombres) {
+      if (contenido(ps, n)) puntos = Math.max(puntos, ps.size === n.size ? 3 : 2 - (n.size - ps.size) * 0.1);
+    }
+    if (!puntos && medico.size >= 2 && contenido(medico, ps)) puntos = 2 - (ps.size - medico.size) * 0.1;
+    if (!puntos) continue;
+    if (cirugia.especialidad?.slug && s.specialty?.slug === cirugia.especialidad.slug) puntos += 0.5;
+    if (!mejor || puntos > mejor.puntos) mejor = { slug: s.slug, puntos };
+  }
+  return mejor?.slug ?? null;
+}
+
+const textoTarifa = (t: TarifaStrapi) => (t.items ?? []).map((i) => sinAcentos(i.text ?? "")).join(" | ");
+const esDeHospital = (t: TarifaStrapi) => (t.items ?? []).some((i) => /^\s*paciente\s/.test(sinAcentos(i.text ?? "")));
+const esDeSede: Record<string, (t: TarifaStrapi) => boolean> = {
+  "star-medica": (t) => textoTarifa(t).includes("star medica"),
+  ume: (t) => /\bume\b/.test(textoTarifa(t)),
+};
+
+/**
+ * Precio de un servicio en la sede. Las tarifas quirúrgicas llevan el hospital como concepto
+ * ("Paciente Star Médica"): si hay de esta sede, se usa la más barata de ellas; si solo hay de
+ * otros hospitales, no se muestra precio (sería de otro lugar). Las que no son de ningún
+ * hospital (consulta, hemodiálisis) valen para cualquier sede.
+ */
+function precioEnSede(tarifas: TarifaStrapi[], sede: string): PrecioUnidad | null {
+  if (!tarifas.length) return null;
+  const deSede = tarifas.filter(esDeSede[sede] ?? (() => false));
+  const usables = deSede.length ? deSede : tarifas.some(esDeHospital) ? [] : tarifas;
+  if (!usables.length) return null;
+  const barata = usables.reduce((a, b) => ((b.price ?? 0) < (a.price ?? 0) ? b : a));
+  const ms = barata.medical_service!;
+  const base = ms.specialty?.slug ? `/specialty/${ms.specialty.slug}/${ms.slug}` : null;
+  return {
+    precio: barata.price ?? 0,
+    desde: usables.length > 1,
+    url: base && deSede.length ? `${base}?paquete=${barata.id}` : base,
+    paquete: barata.package_label?.trim() || null,
+  };
+}
+
+/** Primer servicio que existe de una lista de slugs, o el primero cuyo nombre trae todas las palabras. */
+function servicioPorSlugONombre(porServicio: Map<string, TarifaStrapi[]>, slugs: string[], palabrasClave: string[]) {
+  const slug = slugs.find((s) => porServicio.has(s));
+  if (slug) return porServicio.get(slug)!;
+  for (const tarifas of porServicio.values()) {
+    const nombre = sinAcentos(tarifas[0].medical_service!.name);
+    if (palabrasClave.every((p) => nombre.includes(p))) return tarifas;
+  }
+  return [];
+}
+
+/**
+ * Precios en MXN de las cirugías de la sede y de los servicios de nefrología, tomados de las
+ * mismas tarifas (`service_rate`) que muestran las landings de procedimiento. Si Strapi falla
+ * o un procedimiento no tiene tarifa, ese precio queda fuera y la página ofrece cotizar por
+ * WhatsApp; nunca se inventa un precio.
+ */
+export async function getPreciosSede(
+  sede: string,
+  cirugias: CirugiaCatalogo[]
+): Promise<PreciosUnidad & { doctores: DoctorUnidad[] }> {
+  const tarifas = await tarifasPublicadas();
+  const porServicio = new Map<string, TarifaStrapi[]>();
+  for (const t of tarifas) {
+    const slug = t.medical_service!.slug;
+    porServicio.set(slug, [...(porServicio.get(slug) ?? []), t]);
+  }
+  const servicios = [...porServicio.values()].map((lista) => lista[0].medical_service);
+
+  const precios: Record<string, PrecioUnidad> = {};
+  for (const c of cirugias) {
+    const slug = servicioDe(c, servicios);
+    const precio = slug ? precioEnSede(porServicio.get(slug) ?? [], sede) : null;
+    if (precio) precios[c.clave] = precio;
+  }
+  return {
+    doctores: await doctoresDeSede(sede, tarifas),
+    cirugias: precios,
+    consultaRenal: precioEnSede(
+      servicioPorSlugONombre(porServicio, ["consulta-nefrologica", "consulta-de-nefrologia", "consulta-nefrologia"], ["consulta", "nefrolog"]),
+      sede
+    ),
+    hemodialisis: precioEnSede(
+      servicioPorSlugONombre(porServicio, ["sesion-de-hemodialisis", "hemodialisis"], ["sesion", "hemodialisis"]),
+      sede
+    ),
+  };
+}
+
+/** Palabra con la que el campo `location` del doctor nombra la sede. */
+const UBICACION: Record<string, string> = { "star-medica": "star", ume: "ume" };
+
+const aDoctorUnidad = (d: DoctorStrapi): DoctorUnidad => {
+  const foto = d.image?.[0]?.url;
+  return {
+    nombre: d.doctorName.trim(),
+    slug: d.slug,
+    // image[0] es el retrato (mainImage suele ser una portada); variante de 384 px.
+    foto: foto ? urlImagen(imgUrl(foto), { width: 384 }) : null,
+    especialidad: d.services?.[0]?.serviceName?.trim() || null,
+  };
+};
+
+/**
+ * Médicos que atienden en la sede: los que tienen tarifas publicadas de esa sede y los que
+ * la mencionan en su ubicación. Solo se muestran los que tienen retrato.
+ */
+async function doctoresDeSede(sede: string, tarifas: TarifaStrapi[]): Promise<DoctorUnidad[]> {
+  const mapa = new Map<string, DoctorUnidad>();
+  const deSede = esDeSede[sede] ?? (() => false);
+  for (const t of tarifas) if (t.doctor?.slug && deSede(t)) mapa.set(t.doctor.slug, aDoctorUnidad(t.doctor));
+  const palabra = UBICACION[sede];
+  if (palabra) {
+    const porUbicacion = await strapiLista<DoctorStrapi>(
+      `doctors?filters[location][$containsi]=${encodeURIComponent(palabra)}&fields[0]=doctorName&fields[1]=slug&populate[image][fields][0]=url&populate[services][fields][0]=serviceName&pagination[pageSize]=50`,
+      "doctores-unidades"
+    );
+    for (const d of porUbicacion) if (d.slug && !mapa.has(d.slug)) mapa.set(d.slug, aDoctorUnidad(d));
+  }
+  return [...mapa.values()].filter((d) => d.foto).sort((a, b) => a.nombre.localeCompare(b.nombre, "es")).slice(0, 12);
 }

@@ -282,3 +282,61 @@ p{color:#3e4759}
 main.view-in>*{animation:aparecer .32s var(--ease) both}
 .stage-in:not([hidden]){animation:aparecer .28s var(--ease) both}
 @media(prefers-reduced-motion:reduce){main.view-in>*,.stage-in,.suggest{animation:none}.concierge-action,.direct-picks a,.operating img{transition:none}}
+
+/* ── Color y precios (dic-2026) ──────────────────────────────────────────────
+   Una pasada: fondo con tinte en el hero, cada acción con su color, precios en verde. */
+:root{--ok:#0f7a4f;--ok-soft:#e5f5ec;--c1:#3f69b2;--c2:#0e8a7e;--c3:#7a4fc0;--c4:#0f7a4f;--c5:#c27a12;--c6:#c2410c}
+.editorial{background:linear-gradient(160deg,#eef3ff 0%,#f3fbf7 55%,#ffffff 100%)}
+.editorial h1 .kicker{color:var(--c2)}
+.editorial h1 .kicker:before{background:var(--c2)}
+.concierge-action{position:relative;overflow:hidden;padding-left:24px}
+.concierge-action:before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--acento,var(--c1))}
+.concierge-action:nth-child(1){--acento:var(--c1)}
+.concierge-action:nth-child(2){--acento:var(--c2);background:#ecf8f6;border-color:#cdebe6}
+.concierge-action:nth-child(3){--acento:var(--c3);background:#f3eefb;border-color:#e2d6f4}
+.concierge-action:nth-child(4){--acento:var(--c4);background:#ebf7f0;border-color:#cfe9da}
+.concierge-action:nth-child(5){--acento:var(--c5);background:#fdf5e8;border-color:#f3e0bf}
+.concierge-action:nth-child(6){--acento:var(--c6);background:#fdf0ea;border-color:#f6d9cb}
+.concierge-action.primary:before{background:#d7df22}
+.concierge-action:not(.primary):after{color:var(--acento)}
+.price-tag{display:inline-block;background:var(--ok-soft);color:var(--ok);font-weight:800;border-radius:999px;padding:3px 12px;letter-spacing:-.01em}
+.surgery-price small{display:block;margin-top:6px;color:#5b6477}
+.surgery-price a{color:var(--brand);font-weight:700}
+.row-price{display:block;font-style:normal;font-weight:750;color:var(--ok);font-size:.9rem;margin-top:2px}
+.seo-catalog li .row-price{display:inline;margin-left:6px;font-size:.85rem}
+.seo-catalog li small{color:var(--ok);font-weight:700}
+.seo-catalog-grid>div:nth-child(6n+1) h3{color:var(--c1)}.seo-catalog-grid>div:nth-child(6n+2) h3{color:var(--c2)}
+.seo-catalog-grid>div:nth-child(6n+3) h3{color:var(--c3)}.seo-catalog-grid>div:nth-child(6n+4) h3{color:var(--c4)}
+.seo-catalog-grid>div:nth-child(6n+5) h3{color:var(--c5)}.seo-catalog-grid>div:nth-child(6n+6) h3{color:var(--c6)}
+/* Nefrología */
+.renal{margin:clamp(28px,4vw,48px) 0 0;padding:clamp(18px,3vw,28px);border-radius:24px;background:linear-gradient(135deg,#eaf6f4,#eef3ff)}
+.renal h2{margin:0 0 12px;font-size:clamp(1.4rem,2.4vw,1.9rem);color:var(--ink-2)}
+.renal-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.renal-card{display:flex;flex-direction:column;gap:8px;padding:18px;border-radius:18px;background:#fff;border:1px solid #d6e6e3;text-decoration:none;color:var(--ink-2);min-height:120px;transition:transform .2s var(--ease),box-shadow .2s}
+.renal-card strong{font-size:1.08rem}.renal-card small{color:#5b6477}
+.renal-card .price-tag{align-self:flex-start}
+.renal-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-1)}
+/* Precios */
+.price-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:18px}
+.price-group h2{font-size:1.05rem;margin:0 0 4px}
+a.price-row{text-decoration:none;color:var(--ink-2);align-items:center}
+a.price-row strong{color:var(--ok);white-space:nowrap}
+a.price-row:hover span{color:var(--brand)}
+/* Pie legal */
+.footer .legal{font-size:.8rem;color:#5b6477}.footer .legal a{color:var(--brand);font-weight:650}
+@media(max-width:700px){.renal-grid{grid-template-columns:1fr}.renal-card{min-height:0}.price-groups{grid-template-columns:1fr}}
+/* Farmacia: aviso discreto, aparte del bloque de atención presencial */
+.pharmacy-note{margin:0;padding:12px 0;background:#f7f8fb;border-top:1px solid #eceff5;font-size:.84rem;color:#5b6477}
+.pharmacy-note .wrap{display:block}
+.pharmacy-note strong{color:var(--ink-2);font-weight:700}
+.pharmacy-note a{color:var(--brand);font-weight:650}
+/* Quién te atiende */
+.doctors{padding:clamp(32px,5vw,64px) 0 8px}
+.doctors h2{font-size:clamp(1.6rem,3vw,2.3rem);color:var(--ink-2);margin:0 0 4px}
+.doctor-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin-top:16px}
+.doctor-card{display:flex;flex-direction:column;gap:4px;padding:12px 12px 16px;border-radius:20px;background:#fff;border:1px solid #e1e6f0;text-decoration:none;color:var(--ink-2);transition:transform .2s var(--ease),box-shadow .2s}
+.doctor-card img{width:100%;aspect-ratio:4/5;object-fit:cover;object-position:top;border-radius:14px;background:var(--soft);margin-bottom:8px}
+.doctor-card strong{font-size:1rem;line-height:1.25}
+.doctor-card small{color:var(--c2);font-weight:650}
+.doctor-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-1)}
+@media(max-width:700px){.doctor-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding-bottom:6px}.doctor-card{flex:0 0 62%;scroll-snap-align:start}}
