@@ -1,15 +1,17 @@
 const main = document.querySelector('main');
-const navItems = [['inicio','Inicio'],['cotizar','Cirugías'],['especialidades','Especialidades'],['precios','Precios'],['mi-ruta','Mi solicitud']];
+const navItems = [['inicio','Inicio'],['cotizar','Cirugías'],['precios','Precios'],['mi-ruta','Mi solicitud']];
 // ── Concierge: contacto real por WhatsApp o llamada (sin envíos simulados) ──
 // El mensaje de WhatsApp lleva solo la sede y el tipo de solicitud; nada clínico. Lo envía la persona.
 const TEL = '526561100446';
 const TEL_VISIBLE = '656 110 0446';
+// Antes de una cirugía todo empieza por consulta, estudios o laboratorios: van primero.
+// Mismo texto que ACCIONES en lib/unidades/pagina.ts (HTML inicial).
 const ACCIONES = [
-  ['costo','Cotizar mi cirugía','cotizar una cirugía','Precio de referencia y presupuesto con el hospital'],
+  ['valoracion','Agendar consulta','agendar una consulta con el especialista','Primer paso antes de tu cirugía'],
+  ['estudios','Estudios de imagen','hacerme estudios de imagen antes de mi cirugía','Ultrasonido, rayos X, tomografía, resonancia'],
+  ['laboratorios','Laboratorios','hacerme laboratorios antes de mi cirugía','Análisis prequirúrgicos'],
+  ['costo','Precio de mi cirugía','conocer el precio de una cirugía','En pesos, con lo que incluye'],
   ['seguro','Usar mi seguro médico','usar mi seguro médico para una cirugía','Requisitos de tu aseguradora'],
-  ['valoracion','Solicitar valoración','solicitar una valoración','Consulta con el especialista'],
-  ['fecha','Solicitar fecha','consultar fechas para cirugía','Disponibilidad sujeta a valoración'],
-  ['opinion','Pedir una segunda opinión','pedir una segunda opinión','Revisión de tu indicación'],
   ['asesor','Hablar con un asesor','hablar con un asesor','Una persona te orienta']
 ];
 const accion = id => ACCIONES.find(a=>a[0]===id);
@@ -54,14 +56,15 @@ function appointment(unit){
   return page('Solicitar cita','Elige cuándo te gustaría acudir. El equipo tendría que confirmar el horario contigo.',`<form class="panel" id="appointment">${sel?`<div class="folder-summary"><span class="eyebrow">Valoración para</span><strong>${escapar(sel.paciente)}</strong><p>${escapar(describirSeleccion(sel))}</p></div>`:''}<label class="field">Especialidad<select name="unit" required><option value="">Elige una especialidad</option>${hospital.specialties.map(s=>`<option value="${s.id}" ${unit?.id===s.id?"selected":""}>${s.name}</option>`).join('')}</select></label><p class="muted" id="booking-price" aria-live="polite">${unit?consultationPrice(unit):""}</p><label class="field">Fecha preferida<input type="date" name="day" min="${today}" required></label><label class="field">Turno preferido<select name="shift"><option>Mañana</option><option>Tarde</option><option>Sin preferencia</option></select></label><p class="notice">Tu fecha es una preferencia. Confirma el horario con un asesor.</p><button class="action">Revisar mi solicitud</button></form>`);
 }
 function consultationPrice(item){
-  return item.clinical?'Consulta de nefrología + perfil renal · 2,299 MXN. Precio de referencia de Lymbika. Consulta sola y tarifa en esta sede por confirmar.':'Consulta de '+item.name.toLowerCase()+' · Precio por confirmar con coordinación.';
+  if(item.clinical){const c=PRECIOS.consultaRenal;return c?'Consulta renal · '+pesos(c.precio)+'. Estudios y laboratorios se cotizan aparte.':'Consulta renal · te damos el precio en pesos por WhatsApp. Estudios y laboratorios aparte.';}
+  return 'Consulta de '+item.name.toLowerCase()+' · te damos el precio en pesos por WhatsApp.';
 }
 function surgeryForm(unit,procedure){
   if(unit&&!unit.procedures.length)return link(href('especialista',unit.id),'Preparar valoración',true);
   if(unit?.clinical)return link(href('especialista',unit.id),'Solicitar consulta de nefrología',true);
 
   const groups=(unit?[unit]:hospital.specialties.filter(item=>!item.clinical)).map(s=>`<optgroup label="${s.name}">${s.procedures.map((name,i)=>`<option value="${s.id}/${i}" ${name===procedure?'selected':''}>${name}</option>`).join('')}</optgroup>`).join('');
-  return `<form class="surgery-form" id="surgery-form"><label class="field"><strong>¿Qué cirugía te indicaron?</strong><select required name="procedure"><option value="">Elige el procedimiento</option>${groups}</select></label><p class="surgery-price" aria-live="polite"></p><div class="toolbar"><button class="action" name="goal" value="costo">Cotizar mi cirugía</button><button class="secondary" name="goal" value="fecha">Solicitar fecha</button></div></form>`;
+  return `<form class="surgery-form" id="surgery-form"><label class="field"><strong>¿Qué cirugía te indicaron?</strong><select required name="procedure"><option value="">Elige el procedimiento</option>${groups}</select></label><p class="surgery-price" aria-live="polite"></p><div class="toolbar"><button class="action" name="goal" value="valoracion">Agendar consulta</button><button class="secondary" name="goal" value="costo">Precio de mi cirugía</button></div></form>`;
 }
 function wireSurgery(){
   const form=document.querySelector('#surgery-form');
@@ -74,7 +77,8 @@ function wireSurgery(){
   const update=()=>{
     const {name}=selection();
 
-    form.querySelector('.surgery-price').textContent=!name?'':isUme?'Presupuesto y disponibilidad en UME pendientes de confirmación.':name==='Colecistectomía'?'Vesícula · Referencia Lymbika: 3,199 USD. Tarifa hospitalaria por confirmar.':name==='Reparación de hernia'?'Para reparación laparoscópica: referencia Lymbika de 4,099 USD. Tarifa hospitalaria por confirmar.':'Coordinación debe confirmar disponibilidad en Star Médica y presupuesto individual.';
+    const e=name?matchingProcedures(name)[0]:null;
+    form.querySelector('.surgery-price').innerHTML=!name?'':textoPrecio(e?precioEntrada(e):null);
   };
   form.elements.procedure.addEventListener('change',update);
   update();
@@ -106,6 +110,21 @@ const patientTerms = {
 const escapar = value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const normalizeTerm = value=>String(value??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const UNIDAD_POR_ESPECIALIDAD = {'neurocirugia':'columna','gineco-obstetricia':'ginecologia','cirugia-general':'general','proctologia':'general','cirugia-pediatrica':'pediatrica','urologia':'urologia','nefrologia':'nefrologia','ortopedia':'ortopedia'};
+// Precios en MXN: mismas tarifas (service_rate) que las landings de procedimiento de lymbika.com.
+const PRECIOS = (typeof window!=='undefined'&&window.LYMBIKA_CATALOGO&&window.LYMBIKA_CATALOGO.precios)||{cirugias:{},consultaRenal:null,hemodialisis:null};
+const pesos = n => '$'+Number(n).toLocaleString('es-MX',{maximumFractionDigits:0})+' MXN';
+const precioDe = clave => (clave&&PRECIOS.cirugias&&PRECIOS.cirugias[clave])||null;
+// El más barato de las técnicas de un procedimiento (se muestra como "desde").
+function precioEntrada(e){
+  const lista=e.opciones.map(o=>precioDe(o.clave)).filter(Boolean);
+  if(!lista.length)return null;
+  const p=lista.reduce((a,b)=>b.precio<a.precio?b:a);
+  return {...p,desde:p.desde||lista.length>1};
+}
+function textoPrecio(p){
+  if(!p)return 'Te damos el precio total en pesos por WhatsApp o llamada.';
+  return `<strong class="price-tag">${p.desde?'Desde ':''}${pesos(p.precio)}</strong> en ${escapar(hospital.name)}${p.paquete?' · '+escapar(p.paquete):''}.${p.url?` <a href="${escapar(p.url)}" target="_blank" rel="noopener">Ver qué incluye</a>`:''}<br><small>Antes de operarte: consulta con el especialista y, según tu caso, estudios de imagen y laboratorios.</small>`;
+}
 const datosCatalogo = typeof window!=='undefined'&&window.LYMBIKA_CATALOGO&&Array.isArray(window.LYMBIKA_CATALOGO.items)&&window.LYMBIKA_CATALOGO.items.length?window.LYMBIKA_CATALOGO.items:null;
 const catalogue = datosCatalogo || hospital.specialties.filter(s=>!s.clinical).flatMap(s=>s.procedures.map(name=>({
   clave:s.id+'-'+normalizeTerm(name).replace(/ /g,'-'), paciente:patientTerms[name]||name, medico:name, sinonimos:[],
@@ -173,8 +192,9 @@ function matchingProcedures(query,esp){
 }
 // Una búsqueda solo elige sola una cirugía si hay exactamente un resultado.
 const unicoResultado = q => { const r=matchingProcedures(q); return r.length===1?r[0]:null; };
+const etiquetaPrecio = e => { const p=precioEntrada(e); return p?`<em class="row-price">desde ${pesos(p.precio)}</em>`:''; };
 function quoteRows(items){
-  return items.map(e=>`<button type="button" class="procedure-row" data-pick="${escapar(e.id)}"><span><strong>${escapar(e.paciente)}</strong><small>${e.opciones[0].red?'Red Lymbika · Sede por confirmar · ':''}${escapar(e.medico)}${e.especialidad?' · '+escapar(e.especialidad.nombre):''}</small></span><span aria-hidden="true">›</span></button>`).join('');
+  return items.map(e=>`<button type="button" class="procedure-row" data-pick="${escapar(e.id)}"><span><strong>${escapar(e.paciente)}</strong>${etiquetaPrecio(e)}<small>${e.opciones[0].red?'Red Lymbika · Sede por confirmar · ':''}${escapar(e.medico)}${e.especialidad?' · '+escapar(e.especialidad.nombre):''}</small></span><span aria-hidden="true">›</span></button>`).join('');
 }
 const missingButton = '<button type="button" class="procedure-row missing-row" data-missing><span><strong>Mi cirugía no aparece</strong><small>Continúa con lo que dice tu indicación médica</small></span><span aria-hidden="true">›</span></button>';
 function specialtyFilter(){
@@ -199,12 +219,10 @@ function describirSeleccion(sel){
 }
 function referenciaPrecio(sel){
   if(!sel)return '';
-  if(entradas.find(e=>e.id===sel.entrada)?.opciones[0].red)return 'Catálogo de la red Lymbika. Coordinación debe confirmar en qué hospital se realiza y preparar el presupuesto.';
-  if(isUme)return 'Presupuesto y disponibilidad en UME pendientes de confirmación.';
-  if(sel.libre)return 'Coordinación revisará la indicación para confirmar disponibilidad en Star Médica y presupuesto individual.';
-  if(sel.clave==='colecistectomia-laparoscopica'||sel.medico==='Colecistectomía')return 'Vesícula · Referencia Lymbika: 3,199 USD. Tarifa hospitalaria por confirmar.';
-  if(sel.clave==='hernia-abdominal'||sel.entrada==='g-hernia-inguinal'||sel.medico==='Reparación de hernia')return 'Para reparación laparoscópica: referencia Lymbika de 4,099 USD. Tarifa hospitalaria por confirmar.';
-  return 'Coordinación debe confirmar disponibilidad en Star Médica y presupuesto individual.';
+  if(sel.libre)return 'Revisamos tu indicación y te damos el precio total en pesos por WhatsApp o llamada.';
+  const e=entradas.find(x=>x.id===sel.entrada);
+  const p=precioDe(sel.clave)||(e?precioEntrada(e):null);
+  return textoPrecio(p);
 }
 function continuarCon(sel,goal){
   guardarSeleccion(sel);
@@ -348,7 +366,7 @@ function wireQuote(){
       const v=form.elements.tecnica?.value;
       return v?seleccionDe(entrada,v==='no-se'?'no-se':opciones.find(o=>o.clave===v)):sel;
     };
-    const update=()=>{sel=actual();guardarSeleccion(sel);form.querySelector('.surgery-price').textContent=referenciaPrecio(sel);};
+    const update=()=>{sel=actual();guardarSeleccion(sel);form.querySelector('.surgery-price').innerHTML=referenciaPrecio(sel);};
     form.addEventListener('change',update);
     update();
     form.addEventListener('submit',event=>{event.preventDefault();continuarCon(actual(),event.submitter?.value);});
@@ -405,8 +423,11 @@ function wireQuote(){
 const quoteShell = () => document.querySelector('.quote-shell');
 function htmlANodo(s){const t=document.createElement('template');t.innerHTML=s.trim();return t.content.firstChild;}
 function costs(){
-  if(isUme)return page('Consultas y presupuestos','Las tarifas de esta sede están pendientes de validación.',hospital.specialties.map(s=>row('#apartar/'+s.id,s.name,'Preparar valoración')).join('')+link('#cotizar','Explorar procedimientos',true));
-  return page('Precios y cotizaciones','Referencias de Lymbika en dólares estadounidenses. El equipo debe confirmar la tarifa de Star Médica y lo que incluye antes de programar.',`<section class="panel"><h2>Consultas por especialidad</h2><div class="rows">${hospital.specialties.map(item=>row(href('especialista',item.id),item.name,consultationPrice(item))).join('')}</div></section><section class="panel"><h2>Cirugía general</h2><div class="price-row">Cirugía de vesícula <strong>3,199 USD</strong></div><div class="price-row">Reparación laparoscópica de hernia <strong>4,099 USD</strong></div><p>Para consultas y otros procedimientos, el precio se confirma por especialidad.</p>${surgeryForm()}</section>`);
+  const grupos=new Map();
+  entradas.filter(e=>!e.opciones[0].red).forEach(e=>{const k=e.especialidad?.nombre||'Otras cirugías';if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(e);});
+  const filas=lista=>lista.map(e=>{const p=precioEntrada(e);return `<a class="price-row" href="#cirugia/${encodeURIComponent(e.id)}"><span>${escapar(e.paciente)}</span><strong>${p?(p.desde?'Desde ':'')+pesos(p.precio):'Precio por WhatsApp'}</strong></a>`;}).join('');
+  const cirugias=[...grupos.entries()].sort((a,b)=>a[0].localeCompare(b[0],'es')).map(([esp,lista])=>`<section class="panel price-group"><h2>${escapar(esp)}</h2>${filas(lista)}</section>`).join('');
+  return page('Precios en pesos',`Precios en ${escapar(hospital.name)} en pesos mexicanos (MXN), los mismos que publica Lymbika en cada procedimiento. Se confirman después de la consulta con el especialista.`,`${specialty('nefrologia')?bloqueRenal():''}<div class="price-groups">${cirugias}</div><p class="small muted">Estudios de imagen y laboratorios se cotizan aparte. ${link('#accion/costo','Pedir mi presupuesto',true)}</p>`);
 }
 const enlaceWhatsapp = objetivo => 'https://wa.me/'+TEL+'?text=' + encodeURIComponent('Hola, quiero ' + objetivo + ' en ' + hospital.name + ', Ciudad Juárez.');
 function contacto(objetivo, tema, preferencia='') {
@@ -419,6 +440,16 @@ function contacto(objetivo, tema, preferencia='') {
     <p class="small muted">El mensaje solo lleva la sede y lo que necesitas; tú decides cuándo enviarlo. Pide al asesor un canal seguro antes de compartir estudios o documentos.</p>
   </section>`;
 }
+const RENAL={
+  consulta:['Consulta renal','agendar una consulta renal','valoracion'],
+  hemodialisis:['Hemodiálisis','pedir información de hemodiálisis','asesor'],
+  otro:['Otro servicio de nefrología','consultar otro servicio de nefrología','asesor']
+};
+function bloqueRenal(){
+  const c=PRECIOS.consultaRenal,h=PRECIOS.hemodialisis;
+  const tarjeta=(id,titulo,precio,nota)=>`<a class="renal-card" href="#renal/${id}"><strong>${titulo}</strong>${precio?`<span class="price-tag">${precio}</span>`:''}<small>${nota}</small></a>`;
+  return `<section class="renal" aria-labelledby="renal-titulo"><h2 id="renal-titulo">Nefrología</h2><div class="renal-grid">${tarjeta('consulta','Consulta renal',c?pesos(c.precio):'','Estudios y laboratorios se cotizan aparte')}${tarjeta('hemodialisis','Hemodiálisis',h?(h.desde?'Desde ':'')+pesos(h.precio)+' por sesión':'','Sesión o programa mensual')}${tarjeta('otro','Otro','','Catéter, biopsia u otra indicación de tu nefrólogo')}</div></section>`;
+}
 function insurance(){
   const sel=leerSeleccion();
   setRoute({goal:'seguro',unitId:sel?.unitId,topic:sel?.paciente,seleccion:sel||undefined});
@@ -427,13 +458,18 @@ function insurance(){
 /* Accesos rápidos de "Encuentra tu cirugía": solo los que tienen resultados en el catálogo de esta sede. */
 const TERMINOS_ACCESO=['Vesícula','Hernia','Cesárea','Columna','Rodilla','Matriz','Próstata','Várices','Apéndice','Cadera','Tiroides','Hemorroides','Hombro'];
 const ACCESOS_CIRUGIA=Object.fromEntries(TERMINOS_ACCESO.filter(t=>matchingProcedures(t).length).slice(0,8).map(t=>[normalizeTerm(t).replace(/ /g,'-'),t]));
-/* "Conoce la sede": fotos de Star Médica (public/unidades/sede-*.jpg). UME no tiene fotos propias todavía, así que no la muestra. */
-const FOTOS_SEDE=[
-  ['sede-fachada.jpg','Fachada de Star Médica','Star Médica · Ciudad Juárez'],
-  ['sede-laboratorio.jpg','Entrada del área de laboratorio e imagenología','Laboratorio e imagenología'],
-  ['sede-consultorios.jpg','Área de consultorios','Área de consultorios'],
-  ['sede-interior.jpg','Interior del hospital','Interior del hospital'],
-];
+/* "Conoce la sede": fotos propias de cada hospital en public/unidades/. UME: poner las de su
+   perfil de Google Business (con permiso de UME) como ume-*.jpg y listarlas aquí; sin fotos no se muestra. */
+const FOTOS_POR_SEDE={
+  star:[
+    ['sede-fachada.jpg','Fachada de Star Médica','Star Médica · Ciudad Juárez'],
+    ['sede-laboratorio.jpg','Entrada del área de laboratorio e imagenología','Laboratorio e imagenología'],
+    ['sede-consultorios.jpg','Área de consultorios','Área de consultorios'],
+    ['sede-interior.jpg','Interior del hospital','Interior del hospital'],
+  ],
+  ume:[]
+};
+const FOTOS_SEDE=FOTOS_POR_SEDE[isUme?'ume':'star'];
 function galeriaSede(){
   return `<section class="wrap hospital-gallery" aria-labelledby="hospital-photos"><h2 id="hospital-photos">Conoce la sede</h2><div>${FOTOS_SEDE.map(([archivo,alt,pie])=>`<figure><img loading="lazy" src="/unidades/${archivo}" alt="${alt}"><figcaption>${pie}</figcaption></figure>`).join('')}</div></section>`;
 }
@@ -442,21 +478,22 @@ function catalogoSede(){
   const grupos=new Map();
   entradas.filter(e=>!e.opciones[0].red).forEach(e=>{const k=e.especialidad?.nombre||'Otras cirugías';if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(e);});
   if(!grupos.size)return '';
-  return `<section class="wrap seo-catalog" aria-labelledby="catalogo-titulo"><h2 id="catalogo-titulo">Cirugías que coordinamos en ${escapar(hospital.name)}</h2><p class="muted">Elige la tuya para ver qué sigue. Si no aparece, <a href="#cotizar">pide información</a>.</p><div class="seo-catalog-grid">${[...grupos.entries()].sort((a,b)=>a[0].localeCompare(b[0],'es')).map(([esp,lista])=>`<div><h3>${escapar(esp)}</h3><ul>${lista.map(e=>`<li><a href="#cirugia/${encodeURIComponent(e.id)}">${escapar(e.paciente)}</a></li>`).join('')}</ul></div>`).join('')}</div></section>`;
+  return `<section class="wrap seo-catalog" aria-labelledby="catalogo-titulo"><h2 id="catalogo-titulo">Cirugías que coordinamos en ${escapar(hospital.name)}</h2><p class="muted">Elige la tuya para ver qué sigue. Si no aparece, <a href="#cotizar">pide información</a>.</p><div class="seo-catalog-grid">${[...grupos.entries()].sort((a,b)=>a[0].localeCompare(b[0],'es')).map(([esp,lista])=>`<div><h3>${escapar(esp)}</h3><ul>${lista.map(e=>`<li><a href="#cirugia/${encodeURIComponent(e.id)}">${escapar(e.paciente)}${etiquetaPrecio(e)}</a></li>`).join('')}</ul></div>`).join('')}</div></section>`;
 }
 function home(){
   const choices = items => items.map(j=>`<button type="button" class="choice" data-intent="${j.id}" aria-pressed="${j===activeIntent}">${j.label}<b aria-hidden="true">›</b></button>`).join('');
   const previa=leerSeleccion();
-  return `<section class="editorial"><div class="wrap editorial-grid"><div class="editorial-copy"><h1><span class="kicker">Cirugías en ${escapar(hospital.name)} · Ciudad Juárez</span>¿Qué cirugía <em>te indicaron?</em></h1><p>Conoce el costo, usa tu seguro médico y solicita valoración o fecha. Un asesor te acompaña en cada paso.</p><form id="home-search" class="home-search" role="search" autocomplete="off"><label for="home-procedure">Escribe el nombre de tu cirugía</label><div class="combo"><span class="combo-icon" aria-hidden="true"></span><input type="search" id="home-procedure" name="term" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="home-suggest" placeholder="Vesícula, hernia, rodilla…" enterkeyhint="search"><button class="action">Buscar</button></div><ul id="home-suggest" class="suggest" role="listbox" aria-label="Cirugías sugeridas" hidden></ul></form><div class="direct-picks" aria-label="Búsquedas frecuentes">${Object.entries(ACCESOS_CIRUGIA).map(([id,nombre])=>`<a href="#cotizar/${id}">${nombre}</a>`).join('')}</div>${previa?`<a class="resume-card" href="#mi-ruta"><small>Continuar con</small><strong>${escapar(previa.paciente)}</strong><span aria-hidden="true">→</span></a>`:''}</div><figure class="operating"><img src="${assets.team}" fetchpriority="high" alt="Equipo quirúrgico durante una intervención">${isUme?'<figcaption>Imagen ilustrativa</figcaption>':''}</figure></div></section>
+  return `<section class="editorial"><div class="wrap editorial-grid"><div class="editorial-copy"><h1><span class="kicker">Cirugías en ${escapar(hospital.name)} · Ciudad Juárez</span>¿Qué cirugía <em>te indicaron?</em></h1><p>Precio en pesos, consulta con el especialista, estudios y laboratorios. Un asesor te acompaña en cada paso.</p><form id="home-search" class="home-search" role="search" autocomplete="off"><label for="home-procedure">Escribe el nombre de tu cirugía</label><div class="combo"><span class="combo-icon" aria-hidden="true"></span><input type="search" id="home-procedure" name="term" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="home-suggest" placeholder="Vesícula, hernia, rodilla…" enterkeyhint="search"><button class="action">Buscar</button></div><ul id="home-suggest" class="suggest" role="listbox" aria-label="Cirugías sugeridas" hidden></ul></form><div class="direct-picks" aria-label="Búsquedas frecuentes">${Object.entries(ACCESOS_CIRUGIA).map(([id,nombre])=>`<a href="#cotizar/${id}">${nombre}</a>`).join('')}</div>${previa?`<a class="resume-card" href="#mi-ruta"><small>Continuar con</small><strong>${escapar(previa.paciente)}</strong><span aria-hidden="true">→</span></a>`:''}</div><figure class="operating"><img src="${assets.team}" fetchpriority="high" alt="Equipo quirúrgico durante una intervención">${isUme?'<figcaption>Imagen ilustrativa</figcaption>':''}</figure></div></section>
   <section class="wrap home-actions" aria-labelledby="home-actions-title"><h2 id="home-actions-title">¿Qué necesitas hoy?</h2><div class="concierge-actions grid">${ACCIONES.map(([id,etiqueta,,sub],i)=>`<a class="concierge-action${i===0?' primary':''}" href="#accion/${id}"><strong>${etiqueta}</strong><small>${sub}</small></a>`).join('')}</div></section>
   <section class="wrap access-strip" aria-label="Otros accesos"><a href="#concierge">Aún no sé qué cirugía necesito →</a><a href="#cotizar">Ver todas las cirugías de ${escapar(hospital.name)} →</a></section>
-  <section class="wrap clinic-index"><div><h2>Explorar por especialidad</h2></div><div class="clinic-links">${hospital.specialties.map(item=>row('#unidad/'+item.id,item.name)).join('')}</div></section>
+  ${specialty('nefrologia')?`<div class="wrap">${bloqueRenal()}</div>`:''}
   ${catalogoSede()}
-  ${isUme?'':galeriaSede()}
-  <section class="wrap guide-area"><details><summary>Más formas de iniciar mi atención</summary><div class="choice-grid">${choices(journeys)}${choice('#orientacion/organizar/general-orientacion','Necesito ayuda de una persona')}</div><div class="intent-preview" id="intent-preview" aria-live="polite">${intentPreview(activeIntent)}</div></details><button class="listen" type="button" data-access="voice">Escuchar opciones</button><span role="status" id="voice-status"></span></section>`;
+  ${FOTOS_SEDE.length?galeriaSede():''}
+  <section class="wrap guide-area"><button class="listen" type="button" data-access="voice">Escuchar opciones</button><span role="status" id="voice-status"></span></section>`;
 
 }
 function unit(item){
+  if(item.clinical)return page('Nefrología',`Consulta renal y hemodiálisis en ${escapar(hospital.name)}.`,bloqueRenal());
   return page(item.name,item.lead,`<div class="split"><div class="stack"><section class="panel"><h2>¿Qué quieres consultar?</h2><div class="rows">${[...item.topics,...item.procedures].map((topic,index)=>row('#tema/'+item.id+'/'+index,topic,index<item.topics.length?'Motivo de valoración':'Procedimiento')).join('')}</div></section><section class="panel"><span class="eyebrow">Equipo de atención</span>${row('#perfil/'+item.id,item.doctor || 'Perfil de especialidad',item.doctor?'Profesional de la red Lymbika · Participación en esta sede por confirmar':'Profesional por confirmar')}</section></div><aside class="panel"><span class="eyebrow">Orientación guiada</span><h2>Inicia tu atención</h2><p>${consultationPrice(item)}</p>${surgeryForm(item)}<div class="option-list">${link('#apartar/'+item.id,'Solicitar cita')}<details><summary>Otras opciones de atención</summary>${flowOptions(journeys,item.id)}</details></div></aside></div>`,'#especialidades','Especialidades');
 }
 function profile(item){
@@ -494,11 +531,11 @@ function myRoute() {
   if (!currentRoute) return page('Mi solicitud','Busca tu cirugía o elige lo que necesitas.',`<div class="concierge-actions grid">${ACCIONES.map(([id,etiqueta,,sub],i)=>`<a class="concierge-action${i===0?' primary':''}" href="#accion/${id}"><strong>${etiqueta}</strong><small>${sub}</small></a>`).join('')}</div><p>${link('#cotizar','Buscar mi cirugía',true)}</p>`);
   const motivos = {costo:'solicitar un presupuesto',opinion:'pedir una segunda opinión',especialista:'solicitar una valoración',estudios:'consultar cómo entregar mis estudios',cirugia:'revisar mi indicación de cirugía'};
   const a = accion(currentRoute.goal);
-  const objetivo = a ? a[2] : currentRoute.dateRequest ? 'consultar fechas para cirugía' : motivos[currentRoute.jId] || 'pedir orientación';
-  const titulo = a ? a[1] : 'Tu solicitud';
+  const objetivo = currentRoute.objetivo || (a ? a[2] : currentRoute.dateRequest ? 'consultar fechas para cirugía' : motivos[currentRoute.jId] || 'pedir orientación');
+  const titulo = currentRoute.titulo || (a ? a[1] : 'Tu solicitud');
   const sel = currentRoute.seleccion;
   const tema = sel?.paciente || currentRoute.topic || specialty(currentRoute.unitId)?.name;
-  const resumen = sel ? `<div class="picked-card summary"><p class="list-label">Tu cirugía · ${escapar(hospital.name)}</p><strong>${escapar(sel.paciente)}</strong>${describirSeleccion(sel)?`<p class="medical-name">${escapar(describirSeleccion(sel))}</p>`:''}${currentRoute.goal==='costo'||currentRoute.goal==='seguro'?`<p class="surgery-price">${escapar(referenciaPrecio(sel))}</p>`:''}<div class="pick-links"><a href="#cirugia/${encodeURIComponent(sel.entrada||'')}" ${sel.entrada?'':'hidden'}>Cambiar técnica</a><a href="#cotizar">Cambiar de cirugía</a></div></div>` : '';
+  const resumen = sel ? `<div class="picked-card summary"><p class="list-label">Tu cirugía · ${escapar(hospital.name)}</p><strong>${escapar(sel.paciente)}</strong>${describirSeleccion(sel)?`<p class="medical-name">${escapar(describirSeleccion(sel))}</p>`:''}${currentRoute.goal==='costo'||currentRoute.goal==='seguro'?`<p class="surgery-price">${referenciaPrecio(sel)}</p>`:''}<div class="pick-links"><a href="#cirugia/${encodeURIComponent(sel.entrada||'')}" ${sel.entrada?'':'hidden'}>Cambiar técnica</a><a href="#cotizar">Cambiar de cirugía</a></div></div>` : '';
   const otras = ACCIONES.filter(x=>x[0]!==currentRoute.goal).map(([id,etiqueta])=>`<a class="chip" href="#accion/${id}">${etiqueta}</a>`).join('');
   return `<section class="wrap page route-page">${pasos(2)}<h1>${escapar(titulo)}</h1><p class="intro">Ya casi: ${escapar(objetivo)} en ${escapar(hospital.name)}. El equipo confirma costos y disponibilidad contigo.</p><div class="route-grid"><div>${resumen}${contacto(objetivo,tema,currentRoute.booking ? currentRoute.context : '')}</div><aside class="panel other-actions"><h2>¿Necesitas algo más?</h2><div class="chips">${otras}</div><button class="text-btn" data-act="clear">Borrar mi selección</button></aside></div></section>`;
 }
@@ -508,7 +545,8 @@ function render(){
   const j=journeys.find(x=>x.id===id);
   const builders={
     concierge:()=>concierge(neuroReasons.find(r=>r.id===id)), seguro:insurance, cotizar:quotePage, cirugia:quotePage,
-    accion:()=>{const sel=leerSeleccion();setRoute({goal:accion(id)?id:'asesor',unitId:sel?.unitId,topic:sel?.paciente,seleccion:sel||undefined});return myRoute();}, inicio:home, precios:costs, apartar:()=>appointment(item),
+    accion:()=>{const sel=leerSeleccion();setRoute({goal:accion(id)?id:'asesor',unitId:sel?.unitId,topic:sel?.paciente,seleccion:sel||undefined});return myRoute();}, inicio:home, precios:costs,
+    renal:()=>{const r=RENAL[id]||RENAL.otro;guardarSeleccion(null);setRoute({goal:r[2],unitId:'nefrologia',topic:r[0],titulo:r[0],objetivo:r[1]});return myRoute();}, apartar:()=>appointment(item),
     especialidades:()=>page('Especialidades','Elige la unidad que quieres explorar. Cada una tiene su equipo de atención, biblioteca y recorridos.',`<div class="rows">${unitRows()}</div>`),
     biblioteca:library,
     unidad:()=>item?unit(item):home(),
@@ -521,7 +559,7 @@ function render(){
   if(view==='cirugia'&&id)pendingPick=decodeURIComponent(id);
   main.innerHTML=(builders[view]||home)();
   main.classList.remove('view-in');void main.offsetWidth;main.classList.add('view-in');
-  const section=['unidad','perfil','tema','biblioteca'].includes(view)?'especialidades':view==='cirugia'?'cotizar':view==='accion'||view==='seguro'?'mi-ruta':view;
+  const section=['unidad','perfil','tema','biblioteca'].includes(view)?'especialidades':view==='cirugia'?'cotizar':view==='accion'||view==='seguro'||view==='renal'?'mi-ruta':view;
   document.querySelectorAll('header nav a').forEach(a=>a.hash==='#'+section?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   const intake=document.querySelector('#concierge-form');
   if(intake)intake.onsubmit=e=>{
@@ -563,7 +601,7 @@ main.addEventListener('click',event=>{
   if(access){
     if(window.speechSynthesis){
       window.speechSynthesis.cancel();
-      const speech=new SpeechSynthesisUtterance('¿Qué cirugía te indicaron? Escribe su nombre en el buscador. También puedes elegir: Cotizar mi cirugía, Usar mi seguro médico, Solicitar valoración, Solicitar fecha, Pedir una segunda opinión o Hablar con un asesor. Para hablar con una persona, llama al 6 5 6, 1 1 0, 0 4 4 6.');
+      const speech=new SpeechSynthesisUtterance('¿Qué cirugía te indicaron? Escribe su nombre en el buscador. También puedes elegir: Agendar consulta, Estudios de imagen, Laboratorios, Precio de mi cirugía, Usar mi seguro médico o Hablar con un asesor. Para hablar con una persona, llama al 6 5 6, 1 1 0, 0 4 4 6.');
       speech.lang='es-MX';speech.rate=.85;window.speechSynthesis.speak(speech);
     }else{document.querySelector('#voice-status').textContent='Este navegador no tiene lectura en voz alta.';}
     return;

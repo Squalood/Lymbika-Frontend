@@ -1,4 +1,4 @@
-import { getCatalogoSede, type CirugiaCatalogo } from "@/lib/strapi/catalogo-cirugias";
+import { getCatalogoSede, getPreciosSede, type CirugiaCatalogo, type PreciosUnidad } from "@/lib/strapi/catalogo-cirugias";
 import { SITE_URL } from "@/lib/seo";
 
 /**
@@ -61,15 +61,23 @@ const UNIDADES: Record<string, Unidad> = {
 export const TELEFONO = "526561100446";
 const TEL_VISIBLE = "656 110 0446";
 
-/** Acciones del concierge. El mismo texto usa `app.js` (ACCIONES). */
+/**
+ * Acciones del concierge. El mismo texto usa `app.js` (ACCIONES). Antes de una cirugía todo
+ * empieza por consulta, estudios o laboratorios; por eso van primero.
+ */
 export const ACCIONES: Array<[id: string, etiqueta: string, objetivo: string]> = [
-  ["costo", "Cotizar mi cirugía", "cotizar una cirugía"],
+  ["valoracion", "Agendar consulta", "agendar una consulta con el especialista"],
+  ["estudios", "Estudios de imagen", "hacerme estudios de imagen antes de mi cirugía"],
+  ["laboratorios", "Laboratorios", "hacerme laboratorios antes de mi cirugía"],
+  ["costo", "Precio de mi cirugía", "conocer el precio de una cirugía"],
   ["seguro", "Usar mi seguro médico", "usar mi seguro médico para una cirugía"],
-  ["valoracion", "Solicitar valoración", "solicitar una valoración"],
-  ["fecha", "Solicitar fecha", "consultar fechas para cirugía"],
-  ["opinion", "Pedir una segunda opinión", "pedir una segunda opinión"],
   ["asesor", "Hablar con un asesor", "hablar con un asesor"],
 ];
+
+/** Aviso de publicidad de Lymbika ante COFEPRIS; el aviso de privacidad es el de lymbika.com. */
+export const AVISO_COFEPRIS = "Aviso de publicidad COFEPRIS 2408022002A00006";
+
+const pesos = (n: number) => "$" + n.toLocaleString("es-MX", { maximumFractionDigits: 0 }) + " MXN";
 
 export const enlaceWhatsapp = (objetivo: string, nombre: string) =>
   `https://wa.me/${TELEFONO}?text=` +
@@ -98,21 +106,24 @@ export function esProduccion(request?: Request) {
 }
 
 /** Cirugías de la sede agrupadas por especialidad, un renglón por procedimiento. */
-function porEspecialidad(items: CirugiaCatalogo[]) {
-  const grupos = new Map<string, Map<string, string>>();
+function porEspecialidad(items: CirugiaCatalogo[], precios: PreciosUnidad) {
+  const grupos = new Map<string, Map<string, { nombre: string; precio: number | null }>>();
   for (const c of items) {
     const esp = c.especialidad?.nombre?.trim() || "Otras cirugías";
     if (!grupos.has(esp)) grupos.set(esp, new Map());
     const id = c.grupo || c.clave;
-    if (!grupos.get(esp)!.has(id)) grupos.get(esp)!.set(id, c.paciente);
+    const precio = precios.cirugias[c.clave]?.precio ?? null;
+    const previo = grupos.get(esp)!.get(id);
+    if (!previo) grupos.get(esp)!.set(id, { nombre: c.paciente, precio });
+    else if (precio !== null && (previo.precio === null || precio < previo.precio)) previo.precio = precio;
   }
   return [...grupos.entries()]
-    .map(([esp, m]) => [esp, [...new Set(m.values())]] as const)
+    .map(([esp, m]) => [esp, [...m.values()]] as const)
     .sort((a, b) => a[0].localeCompare(b[0], "es"));
 }
 
-function inicioEstatico(u: Unidad, items: CirugiaCatalogo[]) {
-  const grupos = porEspecialidad(items);
+function inicioEstatico(u: Unidad, items: CirugiaCatalogo[], precios: PreciosUnidad) {
+  const grupos = porEspecialidad(items, precios);
   const acciones = ACCIONES.map(
     ([id, etiqueta, objetivo], i) =>
       `<a class="concierge-action${i === 0 ? " primary" : ""}" data-goal="${id}" href="${html(enlaceWhatsapp(objetivo, u.nombre))}" target="_blank" rel="noopener noreferrer"><strong>${etiqueta}</strong></a>`
@@ -121,11 +132,11 @@ function inicioEstatico(u: Unidad, items: CirugiaCatalogo[]) {
     ? `<section class="wrap seo-catalog" aria-labelledby="catalogo-titulo"><h2 id="catalogo-titulo">Cirugías que coordinamos en ${u.nombre}</h2><div class="seo-catalog-grid">${grupos
         .map(
           ([esp, nombres]) =>
-            `<div><h3>${html(esp)}</h3><ul>${nombres.map((n) => `<li>${html(n)}</li>`).join("")}</ul></div>`
+            `<div><h3>${html(esp)}</h3><ul>${nombres.map((n) => `<li>${html(n.nombre)}${n.precio ? ` <small>desde ${pesos(n.precio)}</small>` : ""}</li>`).join("")}</ul></div>`
         )
         .join("")}</div><p class="small muted">¿Tu cirugía no aparece? Escríbenos o llama al ${TEL_VISIBLE} y revisamos si se puede realizar en ${u.nombre}.</p></section>`
     : "";
-  return `<section class="editorial"><div class="wrap editorial-grid"><div class="editorial-copy"><h1><span class="kicker">Cirugías en ${u.nombre} · Ciudad Juárez</span>¿Qué cirugía <em>te indicaron?</em></h1><p>Te ayudamos a conocer el costo, usar tu seguro médico y solicitar valoración o fecha en ${u.nombre}.</p><div class="concierge-actions">${acciones}</div><p class="hero-call">Prefieres hablar: <a href="tel:+${TELEFONO}">llama al ${TEL_VISIBLE}</a></p></div><figure class="operating"><img src="${u.foto}" fetchpriority="high" alt="${u.fotoAlt}">${u.fotoIlustrativa ? "<figcaption>Imagen ilustrativa</figcaption>" : ""}</figure></div></section>${lista}`;
+  return `<section class="editorial"><div class="wrap editorial-grid"><div class="editorial-copy"><h1><span class="kicker">Cirugías en ${u.nombre} · Ciudad Juárez</span>¿Qué cirugía <em>te indicaron?</em></h1><p>Precios en pesos, consulta con el especialista, estudios y laboratorios en ${u.nombre}. Un asesor te acompaña.</p><div class="concierge-actions">${acciones}</div><p class="hero-call">Prefieres hablar: <a href="tel:+${TELEFONO}">llama al ${TEL_VISIBLE}</a></p></div><figure class="operating"><img src="${u.foto}" fetchpriority="high" alt="${u.fotoAlt}">${u.fotoIlustrativa ? "<figcaption>Imagen ilustrativa</figcaption>" : ""}</figure></div></section>${lista}`;
 }
 
 function datosEstructurados(u: Unidad, items: CirugiaCatalogo[]) {
@@ -138,7 +149,7 @@ function datosEstructurados(u: Unidad, items: CirugiaCatalogo[]) {
         "@type": "MedicalBusiness",
         "@id": url + "#lymbika",
         name: `Lymbika en ${u.nombre} Ciudad Juárez`,
-        description: `Coordinación de cirugías en ${u.nombre}, Ciudad Juárez: presupuesto, seguro médico, valoración y fecha.`,
+        description: `Coordinación de cirugías en ${u.nombre}, Ciudad Juárez: precio en pesos, consulta, estudios, laboratorios y seguro médico.`,
         url,
         telephone: "+" + TELEFONO,
         image: SITE_URL + u.foto,
@@ -160,12 +171,15 @@ function datosEstructurados(u: Unidad, items: CirugiaCatalogo[]) {
 
 export async function paginaUnidad(clave: keyof typeof UNIDADES, request?: Request): Promise<Response> {
   const u = UNIDADES[clave];
-  const catalogo = await getCatalogoSede(u.sede);
+  const sede = await getCatalogoSede(u.sede);
+  // Nefrología se ofrece aparte (consulta renal, hemodiálisis u otro), no en la lista de cirugías.
+  const catalogo = { ...sede, items: sede.items.filter((c) => c.especialidad?.slug !== "nefrologia") };
+  const precios = await getPreciosSede(u.sede, catalogo.items);
   const scripts = u.scripts.map((s) => `<script src="/unidades/${s}"></script>`).join("");
   const indexar = esProduccion(request);
   const url = SITE_URL + u.ruta;
   const titulo = `Cirugías en ${u.nombre} Ciudad Juárez: costo, seguro y valoración | Lymbika`;
-  const descripcion = `¿Qué cirugía te indicaron? Cotiza tu cirugía en ${u.nombre}, Ciudad Juárez, usa tu seguro médico y solicita valoración o fecha. WhatsApp o llamada al ${TEL_VISIBLE}.`;
+  const descripcion = `¿Qué cirugía te indicaron? Precio en pesos de tu cirugía en ${u.nombre}, Ciudad Juárez, consulta con el especialista, estudios, laboratorios y seguro médico. WhatsApp o llamada al ${TEL_VISIBLE}.`;
 
   const documento = `<!doctype html>
 <html lang="es-MX">
@@ -195,11 +209,11 @@ export async function paginaUnidad(clave: keyof typeof UNIDADES, request?: Reque
 <body data-unit="${u.dataUnit}">
 <div class="alert-bar"><div class="wrap"><span>¿Es una emergencia?</span><a href="tel:911">Llama al 911</a></div></div>
 <header class="top"><div class="wrap"><a class="brand" href="#inicio" aria-label="${u.nombre} Ciudad Juárez y Lymbika, inicio">${u.marca} <i aria-hidden="true">|</i> <strong class="partner">Lymbika</strong> <small>Ciudad Juárez</small></a><nav aria-label="Navegación principal"></nav><a class="top-call" href="tel:+${TELEFONO}">${TEL_VISIBLE}</a></div></header>
-<main tabindex="-1">${inicioEstatico(u, catalogo.items)}</main>
+<main tabindex="-1">${inicioEstatico(u, catalogo.items, precios)}</main>
 <aside class="advisor" aria-labelledby="advisor-title"><div class="wrap advisor-inner"><div><span class="eyebrow">Centro de atención presencial</span><h2 id="advisor-title">Farmacia Lymbika</h2><p>¿Prefieres hablar con alguien en persona? Trae tu indicación de cirugía o tu póliza. Un asesor te ayuda a organizar el siguiente paso.</p><p class="pharm-address">Av. Paseo de la Victoria 9350, Partido Senecú<br>Ciudad Juárez, Chihuahua · C. P. 32545</p><a class="pharm-map" href="https://www.google.com/maps/search/?api=1&amp;query=Av.%20Paseo%20de%20la%20Victoria%209350%2C%20Partido%20Senec%C3%BA%2C%20Ciudad%20Ju%C3%A1rez%2C%20Chihuahua" target="_blank" rel="noopener">Cómo llegar ↗</a></div><div class="advisor-call"><strong>Beneficio para pacientes de ${u.nombre}</strong><p>Pregunta por el precio preferencial de tus medicamentos.</p><a class="action" href="tel:+${TELEFONO}">Llamar al ${TEL_VISIBLE}</a></div></div></aside>
-<footer class="footer"><div class="wrap"><span><strong>Lymbika</strong> · Coordinación quirúrgica en ${u.nombre}, Ciudad Juárez</span><span>Presupuestos y fechas sujetos a confirmación del equipo y del hospital.</span></div></footer>
-<nav class="mobile-cta" aria-label="Contacto rápido"><a class="mobile-cta-wa" href="${html(enlaceWhatsapp("cotizar una cirugía", u.nombre))}" target="_blank" rel="noopener noreferrer">WhatsApp</a><a class="mobile-cta-call" href="tel:+${TELEFONO}">Llamar</a></nav>
-<script>window.LYMBIKA_CATALOGO=${jsonEnScript({ sede: u.sede, ...catalogo })};const assets=${jsonEnScript(u.assets)};</script>
+<footer class="footer"><div class="wrap"><span><strong>Lymbika</strong> · Coordinación quirúrgica en ${u.nombre}, Ciudad Juárez</span><span>Precios en pesos mexicanos (MXN), sujetos a valoración médica y a confirmación del hospital.</span><span class="legal">${AVISO_COFEPRIS} · <a href="/privacidad">Aviso de privacidad</a></span></div></footer>
+<nav class="mobile-cta" aria-label="Contacto rápido"><a class="mobile-cta-wa" href="${html(enlaceWhatsapp("agendar una consulta con el especialista", u.nombre))}" target="_blank" rel="noopener noreferrer">WhatsApp</a><a class="mobile-cta-call" href="tel:+${TELEFONO}">Llamar</a></nav>
+<script>window.LYMBIKA_CATALOGO=${jsonEnScript({ sede: u.sede, ...catalogo, precios })};const assets=${jsonEnScript(u.assets)};</script>
 ${scripts}
 </body>
 </html>`;
