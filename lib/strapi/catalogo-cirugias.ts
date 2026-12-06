@@ -117,6 +117,7 @@ export type PreciosUnidad = {
   cirugias: Record<string, PrecioUnidad>;
   consultaRenal: PrecioUnidad | null;
   hemodialisis: PrecioUnidad | null;
+  consultaNeuro: PrecioUnidad | null;
 };
 
 /** Médico de la red que atiende en la sede ("Quién te atiende"). */
@@ -281,6 +282,10 @@ export async function getPreciosSede(
     cirugias: precios,
     consultaRenal: precioEnSede(
       servicioPorSlugONombre(porServicio, ["consulta-nefrologica", "consulta-de-nefrologia", "consulta-nefrologia"], ["consulta", "nefrolog"]),
+      sede
+    ),
+    consultaNeuro: precioEnSede(
+      servicioPorSlugONombre(porServicio, ["consulta-de-neurocirugia", "consulta-neurocirugia", "consulta-neuroquirurgica"], ["consulta", "neurocirug"]),
       sede
     ),
     hemodialisis: precioEnSede(
