@@ -405,6 +405,60 @@ export async function aceptarTarea(documentId: string): Promise<{ ok: true } | {
   }
 }
 
+const schemaFecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/** Fecha de compromiso de una tarea propia vencida (Strapi valida que sea suya, vencida y de hoy a 30 días). */
+export async function ponerFechaCompromiso(documentId: string, fecha: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    if (!schemaDocumentId.safeParse(documentId).success) return { ok: false, error: "Tarea inválida." };
+    if (!schemaFecha.safeParse(fecha).success) return { ok: false, error: "Elige una fecha." };
+    const r = await mutateData("PUT", `/api/tareas/${documentId}/compromiso`, { data: { fecha } });
+    if (r?.error) return { ok: false, error: r.error.message ?? "No se pudo guardar la fecha." };
+    return { ok: true };
+  } catch (e) {
+    console.error("[operacion] ponerFechaCompromiso falló", e);
+    return { ok: false, error: "No se pudo guardar la fecha. Intenta de nuevo." };
+  }
+}
+
+const schemaRequisito = z.object({
+  proyecto: z.string().regex(/^[a-z0-9-]{3,60}$/),
+  titulo: z.string().trim().min(3).max(200),
+  vencimiento: schemaFecha,
+});
+
+/** Requisito de un proyecto: solo supervisión o dirección, siempre con fecha (lo valida Strapi). */
+export async function agregarRequisito(entrada: z.input<typeof schemaRequisito>): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const e = schemaRequisito.safeParse(entrada);
+    if (!e.success) return { ok: false, error: "Escribe el requisito y su fecha." };
+    // Clave estable por proyecto+título+fecha: un doble clic no duplica el requisito.
+    const base = `${e.data.proyecto}:${e.data.titulo.toLowerCase()}:${e.data.vencimiento}`;
+    let h = 0;
+    for (const c of base) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const opKey = `requisito:${e.data.proyecto}:${h.toString(36)}:${e.data.vencimiento}`;
+    const r = await mutateData("POST", "/api/tareas", { data: { titulo: e.data.titulo, proyecto: e.data.proyecto, vencimiento: e.data.vencimiento, opKey } });
+    if (r?.error) return { ok: false, error: r.error.message ?? "No se pudo agregar el requisito." };
+    return { ok: true };
+  } catch (e) {
+    console.error("[operacion] agregarRequisito falló", e);
+    return { ok: false, error: "No se pudo agregar el requisito. Intenta de nuevo." };
+  }
+}
+
+/** Cerrar o reabrir un proyecto (supervisión o dirección; cerrar exige que no quede nada abierto). */
+export async function cambiarEstadoProyecto(clave: string, estado: "abierto" | "cerrado"): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    if (!/^[a-z0-9-]{3,60}$/.test(clave) || !["abierto", "cerrado"].includes(estado)) return { ok: false, error: "Proyecto inválido." };
+    const r = await mutateData("PUT", `/api/operacion/proyectos/${clave}`, { data: { estado } });
+    if (r?.error) return { ok: false, error: r.error.message ?? "No se pudo cambiar el proyecto." };
+    return { ok: true };
+  } catch (e) {
+    console.error("[operacion] cambiarEstadoProyecto falló", e);
+    return { ok: false, error: "No se pudo cambiar el proyecto. Intenta de nuevo." };
+  }
+}
+
 /** Respuesta a la pregunta de seguimiento: va a la bitácora de los casos mencionados. */
 export async function responderSeguimiento(entregaId: string, texto: string): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
