@@ -4,7 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { interpretarRespuesta, llamarAgente, type RespuestaAgente } from "@/app/data/services/agente-service";
 import { mutateData } from "@/app/data/services/mutate-data";
-import { cargarBandeja, cargarHistorial, cargarPanelHoy } from "@/app/data/services/operacion-service";
+import { cargarBandeja, cargarCasoTrabajo, cargarHistorial, cargarMiTrabajo, cargarPanelHoy } from "@/app/data/services/operacion-service";
 import { estadoContactoDe, obtenerCaso } from "@/app/data/services/case-admin-service";
 import { getAuthToken } from "@/app/data/services/get-token";
 import type {
@@ -19,6 +19,9 @@ import type {
   TarjetaAgente,
   Bandeja,
   MovimientoCaso,
+  CasoTrabajo,
+  MiTrabajo,
+  ResultadoTrabajo,
 } from "@/types/agente";
 
 /**
@@ -676,4 +679,79 @@ export async function sugerirReparto(tareas: string[]): Promise<{ ok: true; data
     console.error("[bandeja] sugerirReparto falló", e);
     return { ok: false, error: "No se pudo conectar. Intenta de nuevo." };
   }
+}
+
+// ── «Mi trabajo» ────────────────────────────────────────────────────────────
+// Cada escritura lleva la opKey que generó el navegador: si falla la red y la
+// persona toca «Reintentar», se manda la misma y Strapi no duplica nada.
+
+const schemaId = z.string().regex(/^[a-z0-9]{20,32}$/);
+const schemaOpKey = z.string().regex(/^[A-Za-z0-9:_.\-]{8,200}$/);
+const schemaNecesidad = z.object({ tipo: z.enum(["disponibilidad", "estudio", "cotizacion", "agenda", "cirugia", "seguimiento"]), detalle: z.string().trim().max(200) }).strict();
+
+async function escribirTrabajo<T>(ruta: string, cuerpo: Record<string, unknown>): Promise<ResultadoTrabajo<T>> {
+  try {
+    const r = await mutateData("POST", `/api/${ruta}`, cuerpo);
+    if (r?.error) {
+      const status = Number(r.error.status);
+      // 4xx: el pendiente cambió o el dato no es válido (reintentar igual no sirve); 5xx o red: sí.
+      return { ok: false, error: r.error.message || "No se pudo guardar.", reintentable: !(status >= 400 && status < 500) || status === 409 };
+    }
+    revalidatePath("/dashboard/asistente");
+    return { ok: true, data: (r?.data ?? {}) as T };
+  } catch (e) {
+    console.error("[mi-trabajo]", ruta, e);
+    return { ok: false, error: "No hubo conexión con el servidor. Tu pendiente sigue abierto.", reintentable: true };
+  }
+}
+
+export async function recargarMiTrabajo(): Promise<MiTrabajo | null> {
+  return cargarMiTrabajo();
+}
+
+export async function verCasoTrabajo(documentId: string): Promise<CasoTrabajo | null> {
+  return schemaId.safeParse(documentId).success ? cargarCasoTrabajo(documentId) : null;
+}
+
+export async function coordinarCaso(entrada: { caso: string; opKey: string; necesidades: Array<{ tipo: string; detalle: string }>; nota: string }) {
+  const v = z
+    .object({ caso: schemaId, opKey: schemaOpKey, necesidades: z.array(schemaNecesidad).min(1).max(5), nota: z.string().trim().max(500) })
+    .strict()
+    .safeParse(entrada);
+  if (!v.success) return { ok: false, error: "Revisa lo que pides al equipo (de 1 a 5 cosas).", reintentable: false } as const;
+  return escribirTrabajo<{ caso: string; pendientes: string[] }>("operacion/coordinar", v.data);
+}
+
+type AccionPendiente = "tomar" | "borrador" | "enviado" | "resolver" | "indicacion";
+
+export async function accionPendiente(
+  id: string,
+  accion: AccionPendiente,
+  datos: { opKey: string; texto?: string; evidencia?: string; indicacion?: string; siguiente?: string; detalle?: string }
+) {
+  const v = z
+    .object({
+      opKey: schemaOpKey,
+      texto: z.string().max(1500).optional(),
+      evidencia: z.string().max(500).optional(),
+      indicacion: z.string().max(1000).optional(),
+      siguiente: z.enum(["cotizacion", "agenda", "estudio", "cirugia", "seguimiento", "ninguno"]).optional(),
+      detalle: z.string().max(200).optional(),
+    })
+    .strict()
+    .safeParse(datos);
+  if (!schemaId.safeParse(id).success || !v.success) return { ok: false, error: "Datos no válidos.", reintentable: false } as const;
+  return escribirTrabajo<{ id?: string; duplicado?: boolean; estado?: string; texto?: string; enlace?: string | null; canalConectado?: boolean; siguiente?: string | null }>(
+    `operacion/trabajo/${id}/${accion}`,
+    v.data
+  );
+}
+
+export async function incorporarEstudio(estudio: string, datos: { opKey: string; nota: string; motivoRevision: string; documentoId: number | null }) {
+  const v = z
+    .object({ opKey: schemaOpKey, nota: z.string().trim().max(600), motivoRevision: z.string().trim().min(1).max(300), documentoId: z.number().int().positive().nullable() })
+    .strict()
+    .safeParse(datos);
+  if (!schemaId.safeParse(estudio).success || !v.success) return { ok: false, error: "Escribe el motivo de la revisión para el especialista.", reintentable: false } as const;
+  return escribirTrabajo<{ estudio: string; revision: string; medicoConCuenta: boolean; duplicado: boolean }>(`operacion/estudios/${estudio}/incorporar`, v.data);
 }

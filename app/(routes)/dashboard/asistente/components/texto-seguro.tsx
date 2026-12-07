@@ -2,18 +2,21 @@ import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import { BookOpen, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { pacienteDeFolio, recordarPaciente, sinFolio } from "./sin-folio";
 
 /**
  * Texto del asistente con formato seguro: párrafos, títulos (###), listas
  * (- * • 1.), tablas cortas (| a | b |), avisos (líneas que empiezan con ⚠️ 🚨
  * ✅ 💡), **negritas** y la línea "Fuente:". Nada de HTML ni markdown completo:
  * se arman nodos de React a partir del texto, así que un `<script>` del modelo
- * se ve como texto. Cada folio (LYM-…) se vuelve enlace al caso en Operación y
- * solo se enlazan URLs de lymbika.com y de Google Drive/Docs (lo que devuelven
+ * se ve como texto. Cada folio (LYM-…) se vuelve enlace al caso en Operación,
+ * pero se pinta con el nombre del paciente si se conoce (o «el caso»): el folio
+ * es interno y no se muestra. Solo
+ * se enlazan URLs de lymbika.com y de Google Drive/Docs (lo que devuelven
  * el catálogo y Drive); cualquier otra se queda como texto.
  *
  * Colores (derivados del azul de Lymbika; semánticos solo en avisos y montos):
- * títulos azul, viñetas cian, folios en ficha azul, montos en verde, avisos en
+ * títulos azul, viñetas cian, casos en ficha azul, montos en verde, avisos en
  * ámbar/rojo/verde/índigo según el emoji.
  */
 
@@ -87,7 +90,13 @@ function piezas(texto: string, clave: string, estilo: Estilo): ReactNode[] {
     const i = m.index ?? 0;
     const [entero, folio, url, monto] = m;
     if (folio) {
-      if (i > ultimo) partes.push(texto.slice(ultimo, i));
+      let antes = texto.slice(ultimo, i);
+      const nombre = pacienteDeFolio(folio);
+      // Sin nombre: "El caso LYM-…" → "El [caso]" (el enlace toma la palabra para no repetirla).
+      const conCaso = nombre ? null : /\bcaso\s+$/i.exec(antes);
+      if (conCaso) antes = antes.slice(0, conCaso.index);
+      const etiqueta = nombre ?? (conCaso ? "caso" : antes.endsWith("(") ? "ver caso" : "el caso");
+      if (antes) partes.push(antes);
       partes.push(
         <Link
           key={`${clave}-${i}`}
@@ -97,8 +106,9 @@ function piezas(texto: string, clave: string, estilo: Estilo): ReactNode[] {
               ? "whitespace-nowrap rounded-md bg-blue-100 px-1.5 py-0.5 font-semibold text-blue-800 transition-colors hover:bg-blue-200"
               : "font-medium text-primary underline underline-offset-2"
           }
+          title="Abrir el caso"
         >
-          {folio}
+          {etiqueta}
         </Link>
       );
     } else if (url && estilo === "chat") {
@@ -310,12 +320,13 @@ export default function TextoSeguro({ texto }: { texto: string }) {
 }
 
 /**
- * Título de una tarea con el nombre corto del paciente en lugar del folio:
- * "Asignar responsable a LYM-2026-000141" → "Asignar responsable a María G.".
- * Los títulos guardados llevan folio (los correos van solo con folio); el nombre
- * se pone al mostrarlos en la plataforma. Sin nombre, el título queda igual.
+ * Título de una tarea con el nombre del paciente (sin abreviar) en lugar del folio:
+ * "Asignar responsable a LYM-2026-000141" → "Asignar responsable a María Rodríguez López".
+ * Los títulos guardados llevan folio (los correos van solo con folio); en la
+ * plataforma el folio nunca se ve: sin nombre, se quita con su preposición.
  */
 export function conPaciente(titulo: string, folio?: string | null, paciente?: string | null) {
-  if (!paciente || !folio || !titulo.includes(folio)) return titulo;
-  return titulo.replace(`(${folio})`, `(${paciente})`).replace(folio, paciente);
+  recordarPaciente(folio, paciente);
+  if (!paciente || !folio || !titulo.includes(folio)) return sinFolio(titulo);
+  return sinFolio(titulo.replace(`(${folio})`, `(${paciente})`).replace(folio, paciente));
 }

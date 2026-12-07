@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { marcarEsperandoRespuesta } from "@/app/data/actions/agente-actions";
 import type { TarjetaAgente } from "@/types/agente";
 import { hrefCaso } from "./texto-seguro";
+import { pacienteDeFolio } from "./sin-folio";
 
 /**
  * Tarjetas del triage de WhatsApp. El asistente nunca le escribe al contacto:
@@ -94,7 +95,7 @@ export default function TarjetaWhatsapp({ tarjeta }: { tarjeta: TarjetaAgente })
                 <>
                   {" · "}
                   <Link href={hrefCaso(tarjeta.folio, tarjeta.casoDocumentId)} className="font-medium text-primary hover:underline">
-                    {tarjeta.folio}
+                    Ver caso
                   </Link>
                 </>
               )}
@@ -185,7 +186,7 @@ export default function TarjetaWhatsapp({ tarjeta }: { tarjeta: TarjetaAgente })
               <>
                 {" · "}
                 <Link href={hrefCaso(tarjeta.folio, tarjeta.casoDocumentId)} className="font-medium text-primary hover:underline">
-                  {tarjeta.folio}
+                  {pacienteDeFolio(tarjeta.folio) ?? "Ver caso"}
                 </Link>
               </>
             )}

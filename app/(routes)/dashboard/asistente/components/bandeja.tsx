@@ -39,6 +39,7 @@ import type { Bandeja as DatosBandeja, MiembroBandeja, MovimientoCaso, PanelHoy,
 import { ESTADO_COORDINADOR, ETAPAS } from "@/lib/case/labels";
 import { filasEquipo } from "./equipo-vistazo";
 import { conPaciente } from "./texto-seguro";
+import { sinFolio } from "./sin-folio";
 import JornadaGuiada, { type ResultadoJornada } from "./jornada-guiada";
 import TuDiaTareas from "./tu-dia-tareas";
 
@@ -49,9 +50,10 @@ import TuDiaTareas from "./tu-dia-tareas";
  * - "Asignar caso": responsable de TODO el caso (`nextActionOwner`).
  * - "Asignar seguimiento" / "Delegar" / "Reasignar": solo esa tarea (traspaso).
  * Los textos salen de datos reales (tarea, caso y su último registro); nada se
- * inventa. El folio queda en el detalle y en la búsqueda.
+ * inventa. El folio es interno: no se pinta, pero la búsqueda lo acepta.
  */
 
+/** `folio` solo va en el contexto oculto que se manda al modelo; en pantalla, `nombre`. */
 export type CasoChat = { documentId: string; folio: string; nombre: string };
 
 type Props = {
@@ -72,7 +74,6 @@ type Filtro = "tuyo" | "equipo" | "resuelto";
 
 // ── Texto de cada pendiente ─────────────────────────────────────────────────
 
-const FOLIO = /\s*\(?\bLYM-[\w-]+\)?:?/g;
 const pesos = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
 
 export const esAsignarCaso = (t: PendienteBandeja) => Boolean(t.caso) && /^Asignar responsable/i.test(t.titulo);
@@ -84,39 +85,37 @@ export const primerNombre = (n: string) => {
 };
 const conMayuscula = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
-/** Quién es: nombre corto del paciente; si falta, el procedimiento o el folio. */
+/** Quién es: nombre del paciente tal como viene (sin abreviar); si falta, "Paciente" y el procedimiento (nunca el folio). */
 export function quienEs(t: PendienteBandeja) {
   const d = t.detalleCaso;
   if (!t.caso) return { nombre: limpiarTitulo(t.titulo), motivo: null, sinNombre: false };
   if (d?.paciente) return { nombre: d.paciente, motivo: d.servicio, sinNombre: false };
-  // Sin nombre en el caso: lo que haya (procedimiento) y el folio de respaldo.
-  return { nombre: "Paciente sin nombre", motivo: d?.servicio ?? null, sinNombre: true };
+  // Sin nombre en el caso: "Paciente" y lo que haya (procedimiento); la acción lo distingue.
+  return { nombre: "Paciente", motivo: d?.servicio ?? null, sinNombre: true };
 }
 
 /** Qué ocurrió y qué falta, en una frase. Se basa en el título real de la tarea. */
 export function queFalta(t: PendienteBandeja): { texto: string; bloqueo: boolean } {
   const ti = t.titulo;
   let m: RegExpMatchArray | null;
-  if (t.estado === "bloqueada") return { texto: `Bloqueada: ${ti.replace(FOLIO, "").trim()}`, bloqueo: true };
+  if (t.estado === "bloqueada") return { texto: `Bloqueada: ${sinFolio(ti)}`, bloqueo: true };
   if (/^Asignar responsable/i.test(ti)) return { texto: "Nadie coordina este caso todavía. Falta decidir quién lo lleva.", bloqueo: false };
   if (/^Definir siguiente paso/i.test(ti)) return { texto: "El caso no tiene siguiente paso. Falta definir qué sigue y quién.", bloqueo: false };
   if (/48 h sin movimiento/i.test(ti)) return { texto: "Lleva más de 2 días sin movimiento. Falta retomar el contacto.", bloqueo: false };
-  if ((m = ti.match(/^Cirugía en riesgo[^:]*:\s*(.+)$/i))) return { texto: `Cirugía en riesgo: ${m[1]}`, bloqueo: true };
-  if ((m = ti.match(/^Cirugía [^(]*\(([^)]+)\):[^—]*—\s*(.+)$/i))) return { texto: `Cirugía el ${m[1]}. Falta: ${m[2]}.`, bloqueo: false };
+  if ((m = ti.match(/^Cirugía en riesgo[^:]*:\s*(.+)$/i))) return { texto: sinFolio(`Cirugía en riesgo: ${m[1]}`), bloqueo: true };
+  if ((m = ti.match(/^Cirugía [^(]*\(([^)]+)\):[^—]*—\s*(.+)$/i))) return { texto: `Cirugía el ${m[1]}. Falta: ${sinFolio(m[2])}.`, bloqueo: false };
   if ((m = ti.match(/^Seguimiento postoperatorio día (\d+)/i))) return { texto: `Toca su seguimiento del día ${m[1]} después de la cirugía.`, bloqueo: false };
   if (esCotizacion(t) && t.detalleCaso?.cotizacion) {
     const c = t.detalleCaso.cotizacion;
     return { texto: `Hay cotización de ${pesos(c.monto)}${c.presentada ? " y ya se presentó al paciente. Falta su respuesta." : ". Falta revisarla y presentarla al paciente."}`, bloqueo: false };
   }
-  // Con nombre: el folio se cambia por el nombre ("Llamar a María G. para…"); sin nombre, se quita.
+  // Con nombre: el folio se cambia por el nombre ("Llamar a María Rodríguez López para…"); sin nombre, se quita.
   const paciente = t.detalleCaso?.paciente;
   return { texto: paciente && t.caso ? conMayuscula(conPaciente(ti, t.caso.caseNumber, paciente)) : limpiarTitulo(ti), bloqueo: false };
 }
 
 /** El título sin folio ni la preposición que lo acompañaba ("… de LYM-…" → "…"). */
-function limpiarTitulo(ti: string) {
-  return conMayuscula(ti.replace(FOLIO, " ").replace(/\s+(de|a|para|con|del)\s*$/i, "").replace(/\s+/g, " ").trim());
-}
+const limpiarTitulo = (ti: string) => conMayuscula(sinFolio(ti));
 
 function diasEntre(a: string, b: string) {
   return Math.round((Date.parse(`${b}T12:00:00`) - Date.parse(`${a}T12:00:00`)) / 86_400_000);
@@ -452,17 +451,16 @@ function Fila({
             <span className="font-bold text-slate-900">{q.nombre}</span>
           )}
           {q.motivo && <span className="text-slate-500"> · {q.motivo}</span>}
-          {q.sinNombre && t.caso && <span className="ml-2 align-middle font-mono text-xs text-slate-500">{t.caso.caseNumber}</span>}
         </p>
         {t.caso && <p className={cn("mt-1 text-[15px] leading-snug", falta.bloqueo ? "font-medium text-red-700" : "text-slate-700")}>{falta.texto}</p>}
         {extras && extras.length > 0 && (() => {
-          const folios = [...new Set([t, ...extras].map((x) => x.caso?.caseNumber).filter(Boolean))] as string[];
+          const casos = new Set([t, ...extras].map((x) => x.caso?.documentId).filter(Boolean)).size;
           const textos = [...new Set(extras.map((x) => queFalta(x).texto.split(". ")[0].replace(/\.$/, "")))].filter((x) => x !== falta.texto.split(". ")[0].replace(/\.$/, ""));
           return (
             <p className="mt-1 text-sm leading-snug text-slate-500">
-              {folios.length > 1 && (
-                <span className="mr-2 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200" title={folios.join(", ")}>
-                  Mismo paciente en {folios.length} casos
+              {casos > 1 && (
+                <span className="mr-2 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200">
+                  Mismo paciente en {casos} casos
                 </span>
               )}
               {textos.length > 0 ? <>También: {textos.join(" · ")}</> : <>{extras.length === 1 ? "1 pendiente repetido" : `${extras.length} pendientes repetidos`}</>}
@@ -649,9 +647,8 @@ function Detalle({
     <Sheet open onOpenChange={(v) => !v && onCerrar()}>
       <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-lg">
         <SheetHeader className="space-y-1 border-b bg-gradient-to-br from-blue-50/80 to-white px-6 pb-5 pt-6 text-left">
-          <p className="font-mono text-xs text-slate-500">
-            {t.caso?.caseNumber}
-            {d?.estado && <span className="ml-2 rounded-full bg-white px-2 py-0.5 font-sans text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">{d.estado.replace(/_/g, " ")}</span>}
+          <p className="text-xs text-slate-500">
+            {d?.estado && <span className="rounded-full bg-white px-2 py-0.5 font-sans text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">{d.estado.replace(/_/g, " ")}</span>}
           </p>
           <SheetTitle className="text-2xl font-extrabold tracking-tight text-slate-900">{q.nombre}</SheetTitle>
           <SheetDescription className="text-base text-slate-600">{q.motivo ?? (q.sinNombre ? "Sin nombre del paciente en el caso." : "")}</SheetDescription>
@@ -908,12 +905,7 @@ function Enfoque({
         {t.caso ? (
           <button type="button" onClick={onAbrir} className="mt-4 block text-left" title="Ver el caso y su historial">
             <span className={cn("block text-[26px] font-extrabold leading-tight tracking-tight hover:text-primary", q.sinNombre ? "text-slate-600" : "text-slate-900")}>{q.nombre}</span>
-            {(q.motivo || q.sinNombre) && (
-              <span className="mt-0.5 block text-[16px] text-slate-500">
-                {q.motivo}
-                {q.sinNombre && <span className="ml-2 font-mono text-xs">{t.caso.caseNumber}</span>}
-              </span>
-            )}
+            {q.motivo && <span className="mt-0.5 block text-[16px] text-slate-500">{q.motivo}</span>}
           </button>
         ) : (
           <p className="mt-4 text-[24px] font-extrabold leading-tight text-slate-900">{q.nombre}</p>
@@ -1371,7 +1363,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
     if (accion === "hecha") {
       const sig = (r as { siguiente?: { documentId: string; titulo: string } | null }).siguiente ?? null;
       registrarResultado(t, "Marcaste el pendiente como hecho.", null, sig);
-      if (sig) toast.success("Hecha. Te toca:", { description: sig.titulo, duration: 8000 });
+      if (sig) toast.success("Hecha. Te toca:", { description: limpiarTitulo(sig.titulo), duration: 8000 });
       else toast.success("Hecha.");
       setDatos((d) => d && { ...d, abiertas: d.abiertas.filter((x) => x.documentId !== t.documentId), resueltasHoy: [{ ...t, estado: "hecha", completadaEn: new Date().toISOString() }, ...d.resueltasHoy] });
       if (sig) recargar();
@@ -1529,8 +1521,8 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
               <input
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar paciente, folio o procedimiento"
-                aria-label="Buscar paciente, folio o procedimiento"
+                placeholder="Buscar paciente o procedimiento"
+                aria-label="Buscar paciente o procedimiento"
                 className="h-11 w-full rounded-full bg-slate-50 pl-9 pr-4 text-[15px] outline-none ring-1 ring-slate-200 transition focus:bg-white focus:ring-2 focus:ring-primary"
               />
             </div>
@@ -1774,7 +1766,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
                         : "Estás al día: no tienes pendientes abiertos."
                     : "El equipo no tiene pendientes abiertos."}
               </p>
-              {termino && <p className="text-sm text-slate-500">Busca por nombre, folio, procedimiento, hospital o médico.</p>}
+              {termino && <p className="text-sm text-slate-500">Busca por nombre, procedimiento, hospital o médico.</p>}
             </div>
           )}
         </>
@@ -1796,7 +1788,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
           if (!tareaAbierta?.caso) return;
           const q = quienEs(tareaAbierta);
           setAbierta(null);
-          onPreguntar({ documentId: tareaAbierta.caso.documentId, folio: tareaAbierta.caso.caseNumber, nombre: q.sinNombre ? tareaAbierta.caso.caseNumber : q.nombre }, pregunta);
+          onPreguntar({ documentId: tareaAbierta.caso.documentId, folio: tareaAbierta.caso.caseNumber, nombre: q.sinNombre ? (q.motivo ? `Paciente · ${q.motivo}` : "este caso") : q.nombre }, pregunta);
         }}
       />
     </section>

@@ -22,7 +22,10 @@ type Tipo = "escalado" | "vencida" | "hoy" | "bloque" | "registro" | "turno" | "
 export type Siguiente = {
   titulo: string;
   porque: string;
+  /** Interno: solo para el enlace de respaldo; nunca se pinta. */
   folio: string | null;
+  /** Nombre del paciente (sin abreviar): así se reconoce el caso en pantalla. */
+  paciente?: string | null;
   casoDocumentId: string | null;
   urgente: boolean;
   tipo: Tipo;
@@ -46,6 +49,7 @@ export function loSiguiente(p: Panel): Siguiente | null {
     titulo: conPaciente(t.titulo, t.caso?.caseNumber, t.caso?.paciente),
     porque,
     folio: t.caso?.caseNumber ?? null,
+    paciente: t.caso?.paciente ?? null,
     casoDocumentId: t.caso?.documentId ?? null,
     urgente,
     tipo,
@@ -91,7 +95,9 @@ type Props = {
 
 export default function LoSiguiente({ panel, verTodo, onVerTodo, onPedir }: Props) {
   const s = loSiguiente(panel);
-  const ref = s ? `${s.titulo}${s.folio && !s.titulo.includes(s.folio) ? ` (${s.folio})` : ""}` : "";
+  // Lo que se manda al chat (y se ve en la burbuja): paciente y acción, nunca el folio.
+  const conNombre = Boolean(s?.paciente && !s.titulo.includes(s.paciente));
+  const ref = s ? (conNombre ? `${s.paciente} · ${s.titulo}` : s.titulo) : "";
   const total = pendientesDelPanel(panel);
   const e = ESTILO[s?.tipo ?? "nada"];
   const Icono = e.icono;
@@ -110,12 +116,17 @@ export default function LoSiguiente({ panel, verTodo, onVerTodo, onPedir }: Prop
           {s ? (
             <>
               <p className="mt-1 text-lg font-bold leading-snug text-slate-900 sm:text-xl">
-                {s.folio && s.casoDocumentId && !s.titulo.includes(s.folio) && (
+                {s.casoDocumentId && conNombre && (
                   <Link href={hrefCaso(s.folio, s.casoDocumentId)} className="mr-1 text-primary underline-offset-2 hover:underline">
-                    {s.folio}
+                    {s.paciente} ·
                   </Link>
                 )}
                 {s.titulo}
+                {s.casoDocumentId && !conNombre && (
+                  <Link href={hrefCaso(s.folio, s.casoDocumentId)} className="ml-1.5 whitespace-nowrap text-sm font-medium text-primary underline-offset-2 hover:underline">
+                    Ver caso
+                  </Link>
+                )}
               </p>
               <p className="mt-0.5 text-sm text-slate-600">{s.porque}</p>
             </>

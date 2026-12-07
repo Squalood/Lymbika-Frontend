@@ -61,24 +61,20 @@ const ETIQUETA: Record<AvisoNuevo["tipo"], string> = { alerta: "Alerta urgente",
 
 /**
  * Lo que se ve en la notificación del sistema (también en la pantalla
- * bloqueada): solo tipo de aviso y folio. El título de la tarea es texto libre
- * ("Llamar a María López por sangrado") y se queda dentro de la app (C7).
+ * bloqueada): solo el tipo de aviso, sin paciente ni folio (C7). El título de
+ * la tarea ("Llamar a María López por sangrado") y el caso se ven dentro de la
+ * app; el folio es interno y no se muestra en ningún lado.
  */
-export function textoNotificacion(urgentes: Pick<AvisoNuevo, "tipo" | "folio">[]): { titulo: string; cuerpo: string } {
+export function textoNotificacion(urgentes: Pick<AvisoNuevo, "tipo">[]): { titulo: string; cuerpo: string } {
   const [primero] = urgentes;
-  const titulo =
-    urgentes.length === 1
-      ? `${ETIQUETA[primero.tipo]}${primero.folio ? ` · ${primero.folio}` : ""}`
-      : `${urgentes.length} avisos urgentes`;
-  const cuerpo =
-    urgentes.length === 1
-      ? "Ábrelo en el asistente para ver el detalle."
-      : urgentes
-          .slice(0, 4)
-          .map((a) => a.folio ?? ETIQUETA[a.tipo])
-          .join(", ")
-          .slice(0, 120);
-  return { titulo, cuerpo };
+  if (urgentes.length === 1) return { titulo: ETIQUETA[primero.tipo], cuerpo: "Ábrelo en el asistente para ver el detalle." };
+  const porTipo = new Map<AvisoNuevo["tipo"], number>();
+  for (const a of urgentes) porTipo.set(a.tipo, (porTipo.get(a.tipo) ?? 0) + 1);
+  const cuerpo = [...porTipo]
+    .map(([tipo, n]) => `${n} × ${ETIQUETA[tipo]}`)
+    .join(", ")
+    .slice(0, 120);
+  return { titulo: `${urgentes.length} avisos urgentes`, cuerpo };
 }
 
 async function notificar(urgentes: AvisoNuevo[]) {

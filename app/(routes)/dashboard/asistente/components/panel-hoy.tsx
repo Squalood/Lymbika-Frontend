@@ -13,6 +13,7 @@ import type { AccionCaptura, EntregaHoy, PanelHoy as Panel, TareaHoy } from "@/t
 import { fechaCorta } from "@/lib/case/operations";
 import Historias, { type Historia } from "./historias";
 import { conPaciente, enLinea, hrefCaso } from "./texto-seguro";
+import { sinFolio } from "./sin-folio";
 import CapturaHoy, { BotonCaptura } from "./captura-hoy";
 import { IndicadorDelDia, ListaRosa } from "./panel-equipo";
 import MiJornada from "./mi-jornada";
@@ -31,8 +32,9 @@ import { useAvisos } from "@/components/features/avisos/avisos-store";
  * avance; para control la lista de Rosa y para dirección el indicador del día.
  * Funciona sin IA: los datos vienen de Strapi (GET /operacion/hoy) y las
  * acciones son directas. Se recarga solo cada 2 min mientras está visible
- * (reemplaza los avisos por WhatsApp interno). Solo folios, nunca nombres de
- * pacientes; el detalle se abre con el folio.
+ * (reemplaza los avisos por WhatsApp interno). El caso se reconoce por el
+ * nombre completo del paciente y la acción; el folio es interno y no se pinta
+ * (el enlace al caso va por documentId).
  */
 
 const RECARGA_MS = 2 * 60_000;
@@ -83,7 +85,7 @@ const GUIA: Historia = {
   diapositivas: [
     {
       titulo: "Escribe como hablas",
-      cuerpo: "Pega o dicta una nota: «Hablé con la paciente de LYM-…, la valoración queda el jueves». Yo preparo los cambios del caso.",
+      cuerpo: "Pega o dicta una nota: «Hablé con María Rodríguez López, la valoración de rodilla queda el jueves». Yo preparo los cambios del caso.",
     },
     {
       titulo: "Tú decides",
@@ -142,7 +144,7 @@ function Tarea({ t, hoy, onAceptar, aceptando, onCambiada, onAccion }: PropsTare
         error: "No se pudo actualizar la tarea.",
       }));
       if (!r.ok) return void toast.error(r.error);
-      if (estado === "hecha" && r.siguiente) toast.success("Hecha. Te toca:", { description: r.siguiente.titulo, duration: 8000 });
+      if (estado === "hecha" && r.siguiente) toast.success("Hecha. Te toca:", { description: sinFolio(r.siguiente.titulo), duration: 8000 });
       else toast.success(estado === "hecha" ? "Tarea marcada como hecha." : "Tarea en curso.");
       setCerrando(false);
       setEvidencia("");
@@ -160,15 +162,13 @@ function Tarea({ t, hoy, onAceptar, aceptando, onCambiada, onAccion }: PropsTare
             role="img"
           />
           <div className="min-w-0">
-            {/* Quién es primero (nombre corto); el folio queda chico, como enlace al caso. */}
-            {t.caso && !t.titulo.includes(t.caso.caseNumber) && (
-              <span className="mr-1 font-semibold text-slate-900">{t.caso.paciente ? `${t.caso.paciente} ·` : null}</span>
-            )}
+            {/* Quién es primero (nombre del paciente, sin abreviar) y la acción; el enlace al caso va aparte, sin folio. */}
+            {t.caso?.paciente && !t.titulo.includes(t.caso.caseNumber) && <span className="mr-1 font-semibold text-slate-900">{t.caso.paciente} ·</span>}
             {t.confidencial && <Lock className="mr-1 inline h-3.5 w-3.5 text-slate-700" aria-label="Confidencial" />}
             <span>{enLinea(conPaciente(t.titulo, t.caso?.caseNumber, t.caso?.paciente), t.documentId)}</span>
-            {t.caso && (t.caso.paciente || !t.titulo.includes(t.caso.caseNumber)) && (
-              <Link href={hrefCaso(t.caso.caseNumber, t.caso.documentId)} className="ml-1.5 whitespace-nowrap font-mono text-[11px] text-slate-400 underline-offset-2 hover:text-primary hover:underline">
-                {t.caso.caseNumber}
+            {t.caso && (
+              <Link href={hrefCaso(t.caso.caseNumber, t.caso.documentId)} className="ml-1.5 whitespace-nowrap text-[11px] text-slate-400 underline-offset-2 hover:text-primary hover:underline">
+                Ver caso
               </Link>
             )}
             <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs">
@@ -309,7 +309,7 @@ function Pregunta({ e, onRespondida }: { e: EntregaHoy; onRespondida: () => void
         maxLength={4000}
         value={texto}
         onChange={(ev) => setTexto(ev.target.value)}
-        placeholder="Qué avanzaste en cada uno (folio y resultado)…"
+        placeholder="Qué avanzaste en cada uno (paciente y resultado)…"
         className="bg-background"
       />
       <div className="flex justify-end">
@@ -506,7 +506,7 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
         cuerpo: (
           <>
             <p className="font-semibold text-white">
-              {t.caso && !t.titulo.includes(t.caso.caseNumber) && `${t.caso.paciente ?? t.caso.caseNumber} · `}
+              {t.caso?.paciente && !t.titulo.includes(t.caso.caseNumber) && `${t.caso.paciente} · `}
               {enLinea(conPaciente(t.titulo, t.caso?.caseNumber, t.caso?.paciente), `ht-${t.documentId}`)}
             </p>
             <p className="mt-2 text-base text-white/80">{t.vencimiento ? `Vence ${fechaCorta(t.vencimiento)}` : "Sin fecha"}</p>
@@ -571,7 +571,7 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
             {panel.sinAvance.siguiente && (
               <>
                 {" "}
-                Sigue con: <b>{enLinea(panel.sinAvance.siguiente.titulo, "sig")}</b>
+                Sigue con: <b>{enLinea(sinFolio(panel.sinAvance.siguiente.titulo), "sig")}</b>
               </>
             )}
           </span>
@@ -626,7 +626,7 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
           <h2 className="flex items-center gap-2 text-sm font-semibold text-rose-900">
             <Siren className="h-4 w-4" aria-hidden /> Escalados: atender primero
           </h2>
-          <p className="text-xs text-rose-900/80">Síntomas, quejas, precios especiales o cirugía en riesgo. Abre el folio para ver el detalle.</p>
+          <p className="text-xs text-rose-900/80">Síntomas, quejas, precios especiales o cirugía en riesgo. Abre el caso para ver el detalle.</p>
           <ul className="divide-y divide-black/5">
             {escalados.map((t) => (
               <Tarea key={t.documentId} t={t} hoy={panel.fecha} onCambiada={recargar} onAccion={onAccion} />

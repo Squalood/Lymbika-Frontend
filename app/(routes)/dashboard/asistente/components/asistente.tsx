@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Camera, CheckCheck, ChevronDown, ClipboardPaste, Info, Loader2, Mic, MicOff, RotateCcw, SendHorizontal, SlidersHorizontal, X } from "lucide-react";
 import TuDia from "./tu-dia";
+import MiTrabajoVista from "./mi-trabajo";
+import { pacienteDeFolio } from "./sin-folio";
 import OrbeIA from "./orbe-ia";
 import AgenteTrabajando from "./agente-trabajando";
 import BienvenidaChat from "./bienvenida-chat";
@@ -12,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { aplicarPropuesta, enviarMensaje, importarChatWhatsApp, enviarMensajeAsincrono, resultadoMensaje } from "@/app/data/actions/agente-actions";
+import type { MiTrabajo, PendienteTrabajo } from "@/types/agente";
 import type { AccionCaptura, Bandeja as DatosBandeja, CodigoErrorAgente, Entrante, RespuestaChat, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar, TarjetaAgente, GraficaAgente } from "@/types/agente";
 import BurbujaMensaje, { type Autor } from "./burbuja-mensaje";
 import { sufijoUsuario } from "@/lib/datos-locales";
@@ -51,8 +54,8 @@ const ACCION_DE_CAPTURA: Record<AccionCaptura, Pick<Accion, "importar" | "atende
   atender_whatsapp: { atender: true },
   importar_chat: { importar: true },
   casos_sin_siguiente: { mensaje: "Prepárame el siguiente paso de los casos que no lo tienen (o sin responsable): propón próxima acción, responsable y fecha de 5 en 5 para que solo apruebe." },
-  registrar_cotizacion: { plantilla: "Cotización de (paciente o folio) …: monto $, vigencia hasta " },
-  registrar_estudio: { plantilla: "Estudio pedido para (paciente o folio) …: tipo , laboratorio , fecha prometida " },
+  registrar_cotizacion: { plantilla: "Cotización de (paciente) …: monto $, vigencia hasta " },
+  registrar_estudio: { plantilla: "Estudio pedido para (paciente) …: tipo , laboratorio , fecha prometida " },
   bitacora: { plantilla: "Así quedó: " },
 };
 const SONDEO_MS = 1200;
@@ -125,7 +128,7 @@ function avisarTransporte(e: unknown, aviso: string) {
 function textoDeImportacion(r: Extract<RespuestaImportar, { ok: true }>): string {
   const a = r.analisis;
   const lineas = [
-    r.caso ? `Chat de **${r.caso.folio}** (${a.mensajes} mensajes).` : `Chat de ${a.mensajes} mensajes; no encontré el caso.`,
+    r.caso ? `Chat de **${pacienteDeFolio(r.caso.folio ?? "") ?? "este caso"}** (${a.mensajes} mensajes).` : `Chat de ${a.mensajes} mensajes; no encontré el caso.`,
   ];
   const puntos = [
     a.estudios.length ? `Estudios: ${a.estudios.map((e) => e.tipo + (e.fecha ? ` (${e.fecha})` : "")).join(", ")}` : null,
@@ -135,14 +138,26 @@ function textoDeImportacion(r: Extract<RespuestaImportar, { ok: true }>): string
     a.pago ? "Pago o comprobante → tarea confidencial para administración" : null,
   ].filter(Boolean);
   if (puntos.length) lineas.push(...puntos.map((p) => `- ${p}`));
-  if (r.candidatos.length) lineas.push(`Casos posibles: ${r.candidatos.map((c) => `${c.folio} (${c.nombrePila}, tel. …${c.telefonoTermina ?? "?"})`).join("; ")}`);
+  if (r.candidatos.length) lineas.push(`Casos posibles: ${r.candidatos.map((c) => `${c.nombrePila} (tel. …${c.telefonoTermina ?? "?"})`).join("; ")}`);
   lineas.push(r.siguiente);
   return lineas.join("\n");
 }
 
-type Props = { hoyInicial: Panel | null; bandejaInicial: DatosBandeja | null; hoy: string; administracion: boolean; usuarioId: number | null };
+type Props = {
+  hoyInicial: Panel | null;
+  bandejaInicial: DatosBandeja | null;
+  hoy: string;
+  administracion: boolean;
+  usuarioId: number | null;
+  miTrabajo: MiTrabajo | null;
+  casoInicial: string | null;
+  coordinarInicial: boolean;
+};
 
-export default function Asistente({ hoyInicial, bandejaInicial, hoy, administracion, usuarioId }: Props) {
+export default function Asistente({ hoyInicial, bandejaInicial, hoy, administracion, usuarioId, miTrabajo, casoInicial, coordinarInicial }: Props) {
+  // «Mi trabajo» es la entrada; la bandeja del equipo (y «Tu día») queda a un toque para quien coordina.
+  const [vista, setVista] = useState<"trabajo" | "bandeja">(miTrabajo ? "trabajo" : "bandeja");
+  const enTrabajo = vista === "trabajo";
   // C11: por id del usuario autenticado, nunca por nombre ni "yo". Sin id, nada se guarda.
   const sufijo = sufijoUsuario(usuarioId);
   const clave = sufijo ? `asistente:${hoy}:${sufijo}` : null;
@@ -170,6 +185,8 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     };
   }, [chatAbierto]);
   const contextoPendiente = useRef<string[]>([]);
+  // Acción del pendiente desde el que se pidió ayuda (contexto para el asistente).
+  const pendienteChat = useRef<string | null>(null);
   const siguienteId = useRef(1);
   const recientes = useRef(new Set<number>());
   const finRef = useRef<HTMLDivElement>(null);
@@ -281,7 +298,12 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     const enCaso = caso === undefined ? casoChat : caso;
     const avisos = [
       ...contextoPendiente.current,
-      ...(enCaso ? [`[Contexto de pantalla: estoy viendo el caso ${enCaso.folio} (${enCaso.nombre}). Si no nombro a otro paciente, hablo de este caso.]`] : []),
+      ...(reemplaza ? [`(Nota de la interfaz: corrige la propuesta ${reemplaza.propuestaId} del caso ${reemplaza.folio ?? reemplaza.casoDocumentId}. No escribas estos identificadores en tu respuesta.)`] : []),
+      ...(enCaso
+        ? [
+            `[Contexto de pantalla: estoy viendo el caso ${enCaso.folio} (${enCaso.nombre})${pendienteChat.current ? `, pendiente «${pendienteChat.current}»` : ""}. Si no nombro a otro paciente, hablo de este caso. No escribas el identificador en tu respuesta.]`,
+          ]
+        : []),
     ];
     const conContexto = avisos.length ? `${avisos.join("\n")}\n\n${limpio}` : limpio;
     if (conContexto.length > MAX_MENSAJE) {
@@ -367,8 +389,8 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
       if (!r.ok) return void agregar("sistema", r.error);
       setImportando(false);
       if (r.alerta) {
-        toast.warning(`Se avisó a dirección médica: posible urgencia en ${r.alerta.folio}.`);
-        agregar("sistema", `Se detectaron síntomas: se avisó de inmediato a dirección médica (${r.alerta.folio}).`);
+        toast.warning(`Se avisó a dirección médica: posible urgencia en ${pacienteDeFolio(r.alerta.folio) ?? "este caso"}.`);
+        agregar("sistema", `Se detectaron síntomas: se avisó de inmediato a dirección médica (${pacienteDeFolio(r.alerta.folio) ?? "este caso"}).`);
       }
       registrarPropuestas(r.propuestas);
       agregar("asistente", textoDeImportacion(r), r.propuestas.map((p) => p.propuestaId));
@@ -396,8 +418,8 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     }
     actualizar(id, { estado: "aplicada" });
     if (!silencioso) {
-      const folio = r.folio ?? s.propuesta.folio ?? "el caso";
-      toast.success(r.duplicado ? `Ya estaba aplicada en ${folio}.` : `Aplicado en ${folio}.`);
+      const enCasoDe = pacienteDeFolio(r.folio ?? s.propuesta.folio ?? "") ?? "el caso";
+      toast.success(r.duplicado ? `Ya estaba aplicada en ${enCasoDe}.` : `Aplicado en ${enCasoDe}.`);
     }
     contextoPendiente.current.push(`(Nota de la interfaz: el usuario aprobó y ya se aplicó la propuesta ${id}.)`);
     return true;
@@ -490,6 +512,15 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     setTimeout(() => document.querySelector('[aria-label="Chat con el asistente"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   }
 
+  /** «Pedir ayuda» desde un pendiente: el chat se abre sobre ese caso y esa acción. */
+  function pedirAyuda(caso: { documentId: string; paciente: string } | null, pendiente: PendienteTrabajo | null) {
+    pendienteChat.current = pendiente?.accion ?? null;
+    if (caso) setCasoChat({ documentId: caso.documentId, folio: caso.documentId, nombre: caso.paciente });
+    if (pendiente && !texto.trim()) setTexto(`Ayúdame con esto: ${pendiente.accion}. ¿Qué falta y qué hago primero?`);
+    setChatAbierto(true);
+    requestAnimationFrame(() => cajaRef.current?.focus());
+  }
+
   function irAPropuestas() {
     document.querySelector("[data-propuesta-pendiente]")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
@@ -520,8 +551,23 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="grid items-start gap-5 pb-28 lg:grid-cols-[minmax(0,1fr)_400px] lg:pb-2 xl:grid-cols-[minmax(0,1fr)_440px]">
-        <div className="min-w-0 space-y-4">
+      {enTrabajo && (
+        <MiTrabajoVista
+          inicial={miTrabajo}
+          casoInicial={casoInicial}
+          coordinarInicial={coordinarInicial}
+          onPedirAyuda={pedirAyuda}
+          onVerBandeja={miTrabajo?.perfil === "medico" ? null : () => setVista("bandeja")}
+        />
+      )}
+      {enTrabajo && chatAbierto && <div className="fixed inset-0 z-40 hidden bg-slate-900/20 lg:block" onClick={() => setChatAbierto(false)} aria-hidden />}
+      <div className={cn("grid items-start gap-5 lg:pb-2", enTrabajo ? "contents" : "pb-28 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]")}>
+        <div className={cn("min-w-0 space-y-4", enTrabajo && "hidden")}>
+          {miTrabajo && (
+            <button type="button" onClick={() => setVista("trabajo")} className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-navy ring-1 ring-navy/20 hover:bg-white">
+              ← Volver a Mi trabajo
+            </button>
+          )}
           <Bandeja panel={hoyInicial} inicial={bandejaInicial} onPreguntar={preguntarSobreCaso} onPedir={pedirDesdeJornada} />
           {/* Tu día: avance y atajos, ligero. El detalle (horario, reportes, indicadores) a un toque. */}
           <TuDia panel={hoyInicial} onHerramienta={accion} onAccion={accionDeCaptura} />
@@ -542,7 +588,11 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
         <section
           aria-label="Chat con el asistente"
           className={cn(
-            "scroll-mt-4 flex-col overflow-hidden bg-slate-50 lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-12rem)] lg:min-h-[32rem] lg:rounded-3xl lg:shadow-sm lg:ring-1 lg:ring-slate-200/80",
+            "scroll-mt-4 flex-col overflow-hidden bg-slate-50",
+            enTrabajo
+              ? "lg:fixed lg:inset-y-3 lg:right-3 lg:z-50 lg:w-[440px] lg:rounded-3xl lg:shadow-2xl lg:ring-1 lg:ring-slate-200 lg:motion-safe:animate-in lg:motion-safe:slide-in-from-right-10"
+              : "lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-12rem)] lg:min-h-[32rem] lg:rounded-3xl lg:shadow-sm lg:ring-1 lg:ring-slate-200/80",
+            enTrabajo && !chatAbierto && "lg:hidden",
             chatAbierto ? "flex max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:h-dvh max-lg:motion-safe:animate-in max-lg:motion-safe:slide-in-from-bottom-10 max-lg:motion-safe:fade-in-0 max-lg:motion-safe:duration-300" : "hidden"
           )}
         >
@@ -572,7 +622,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
                   Aprobar todas ({pendientes.length})
                 </Button>
               )}
-              <Button type="button" variant="ghost" size="icon" onClick={() => setChatAbierto(false)} className="h-11 w-11 rounded-full lg:hidden" aria-label="Cerrar el chat">
+              <Button type="button" variant="ghost" size="icon" onClick={() => setChatAbierto(false)} className={cn("h-11 w-11 rounded-full", !enTrabajo && "lg:hidden")} aria-label="Cerrar el chat">
                 <X className="h-5 w-5" aria-hidden />
               </Button>
               <Button type="button" variant="ghost" size="sm" onClick={nuevaConversacion} disabled={pensando || mensajes.length === 0} className="h-11 rounded-full px-3">
@@ -656,9 +706,17 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
             {casoChat && (
               <p className="flex w-fit max-w-full items-center gap-2 rounded-full bg-blue-50 py-1 pl-3 pr-1 text-sm text-blue-900 ring-1 ring-blue-200">
                 <span className="truncate">
-                  Sobre <b>{casoChat.nombre}</b> <span className="font-mono text-xs text-blue-700/70">{casoChat.folio}</span>
+                  Sobre <b>{casoChat.nombre}</b>
                 </span>
-                <button type="button" onClick={() => setCasoChat(null)} className="rounded-full p-1 hover:bg-blue-100" aria-label="Dejar de hablar de este caso">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCasoChat(null);
+                    pendienteChat.current = null;
+                  }}
+                  className="rounded-full p-1 hover:bg-blue-100"
+                  aria-label="Dejar de hablar de este caso"
+                >
                   <X className="h-3.5 w-3.5" aria-hidden />
                 </button>
               </p>
@@ -769,7 +827,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
         </section>
       </div>
       {/* Teléfono: barra fija abajo (con su propio espacio, no tapa texto) que abre el chat. */}
-      {!chatAbierto && (
+      {!chatAbierto && !enTrabajo && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">
           <button
             type="button"

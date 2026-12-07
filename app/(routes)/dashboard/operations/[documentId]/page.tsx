@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, MessageCircle } from "lucide-react";
+import { ArrowLeft, ClipboardList, ExternalLink, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   catalogosDelCaso,
@@ -70,17 +70,25 @@ export default async function CasoOperacionPage({ params }: Props) {
             {caso.emergencyFlag && <UrgenteBadge />}
           </div>
           <p className="text-sm text-muted-foreground">
-            {caso.caseNumber} · {origen} · recibido {haceCuanto(caso.createdAt)} · última
+            {origen} · recibido {haceCuanto(caso.createdAt)} · última
             gestión {haceCuanto(caso.updatedAt)}
           </p>
         </div>
         {/* En el teléfono: WhatsApp a lo ancho y los otros dos lado a lado. */}
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+          {/* Especialista: pide trabajo al equipo desde su paciente («Mi trabajo»). */}
+          {doctor && (
+            <Button asChild size="sm" className="col-span-2 bg-navy hover:bg-navy/90">
+              <Link href={`/dashboard/asistente?caso=${documentId}&coordinar=1`}>
+                <ClipboardList className="h-4 w-4" /> Coordinar este caso
+              </Link>
+            </Button>
+          )}
           <Button asChild size="sm" className="col-span-2 bg-green-600 hover:bg-green-700">
             <a
               href={enlaceWhatsApp(
                 caso.phone,
-                `Hola ${caso.fullName.split(" ")[0]}, te escribimos de Lymbika sobre tu caso ${caso.caseNumber}.`
+                `Hola ${caso.fullName.split(" ")[0]}, te escribimos de Lymbika sobre tu caso.`
               )}
               target="_blank"
               rel="noopener noreferrer"

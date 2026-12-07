@@ -10,7 +10,7 @@ import { buscarPacientes, destinoFoto, type PacienteParaFoto } from "@/app/data/
 
 /**
  * 📷 Foto al paciente: receta, comprobante, documento o estudio impreso. Se
- * busca al paciente por nombre (o folio), se toma o elige la foto y se guarda
+ * busca al paciente por nombre (también acepta el folio, que no se muestra), se toma o elige la foto y se guarda
  * en los documentos del caso: los mismos que se ven en Operación. Nadie la
  * "lee": solo queda guardada (que el asistente la interprete depende de la
  * decisión de privacidad A1).
@@ -97,7 +97,7 @@ export default function SubirFoto({ onCerrar, onListo }: Props) {
       }
       const n = listos.length;
       toast.success("Guardado en el caso.");
-      onListo(`📷 ${n === 1 ? "1 archivo guardado" : `${n} archivos guardados`} en el caso de ${paciente.nombre} (${paciente.folio}). Lo ves en Operación › documentos.`);
+      onListo(`📷 ${n === 1 ? "1 archivo guardado" : `${n} archivos guardados`} en el caso de ${paciente.nombre}. Lo ves en Operación › documentos.`);
       onCerrar();
     } catch {
       toast.error("No se pudo conectar. Intenta de nuevo.");
@@ -124,7 +124,7 @@ export default function SubirFoto({ onCerrar, onListo }: Props) {
       {paciente ? (
         <div className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-sky-200">
           <span className="text-sm">
-            <b>{paciente.nombre}</b> <span className="text-muted-foreground">· {paciente.folio}</span>
+            <b>{paciente.nombre}</b>
           </span>
           <button type="button" onClick={() => setPaciente(null)} className="text-sm font-semibold text-primary hover:underline">
             Cambiar
@@ -137,7 +137,7 @@ export default function SubirFoto({ onCerrar, onListo }: Props) {
           </label>
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
-            <Input id="foto-paciente" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nombre o folio" className="pl-9" autoComplete="off" />
+            <Input id="foto-paciente" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nombre del paciente" className="pl-9" autoComplete="off" />
           </div>
           {buscando && <p className="text-xs text-muted-foreground">Buscando…</p>}
           {!buscando && texto.trim().length >= 2 && !opciones.length && <p className="text-xs text-muted-foreground">No encontré a nadie con ese nombre.</p>}
@@ -145,7 +145,7 @@ export default function SubirFoto({ onCerrar, onListo }: Props) {
             <div className="flex flex-wrap gap-2">
               {opciones.map((p) => (
                 <button key={p.documentId} type="button" onClick={() => setPaciente(p)} className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-slate-200 hover:ring-sky-400">
-                  <b>{p.nombre}</b> <span className="text-muted-foreground">· {p.folio}</span>
+                  <b>{p.nombre}</b>
                 </button>
               ))}
             </div>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -130,6 +131,10 @@ export default async function BandejaPage({ searchParams }: Props) {
     doctorAsignado(),
   ]);
   const hoy = hoyEnJuarez();
+  // El folio es interno: los enlaces del asistente sin documentId llegan con ?q=<folio>.
+  // Con un solo resultado se abre el caso; el folio no se pinta en el buscador ni en avisos.
+  const esFolio = /^LYM-[A-Z0-9]+(?:-[A-Z0-9]+)*$/i.test(q.trim());
+  if (esFolio && casos.length === 1) redirect(`/dashboard/operations/${encodeURIComponent(casos[0].documentId)}`);
 
   return (
     <div className="space-y-5">
@@ -155,8 +160,8 @@ export default async function BandejaPage({ searchParams }: Props) {
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             name="q"
-            defaultValue={q}
-            placeholder="Buscar por nombre, número de caso o teléfono"
+            defaultValue={esFolio ? "" : q}
+            placeholder="Buscar por nombre o teléfono"
             className="h-10 w-full rounded-md border bg-background pl-9 pr-3 text-sm"
           />
         </div>
@@ -203,7 +208,7 @@ export default async function BandejaPage({ searchParams }: Props) {
 
       {casos.length === 0 ? (
         <div className="rounded-xl border bg-background p-10 text-center text-muted-foreground">
-          {q ? `No hay casos que coincidan con “${q}”.` : "No hay casos en esta vista."}
+          {esFolio ? "No encontré ese caso en esta vista." : q ? `No hay casos que coincidan con “${q}”.` : "No hay casos en esta vista."}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border bg-background">
@@ -231,7 +236,7 @@ export default async function BandejaPage({ searchParams }: Props) {
                       {c.fullName}
                     </Link>
                     <div className="text-xs text-muted-foreground">
-                      {c.caseNumber} · {c.phone}
+                      {c.phone}
                     </div>
                     <div className="mt-1 flex flex-wrap gap-1">
                       {c.emergencyFlag && <UrgenteBadge />}

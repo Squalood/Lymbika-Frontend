@@ -1,5 +1,5 @@
 import { getAuthToken } from "./get-token";
-import type { Bandeja, MiembroBandeja, MovimientoCaso, PanelHoy, PendienteBandeja } from "@/types/agente";
+import type { Bandeja, CasoTrabajo, MiTrabajo, MiembroBandeja, MovimientoCaso, PanelHoy, PendienteBandeja } from "@/types/agente";
 
 /**
  * Panel "Hoy" del asistente: tareas vencidas y de hoy, traspasos por aceptar,
@@ -82,4 +82,19 @@ export async function cargarHistorial(casoDocumentId: string): Promise<Movimient
   return ((r.json?.data ?? []) as Array<{ tipo?: string; texto?: string; fecha?: string }>)
     .filter((a) => a.texto && a.fecha)
     .map((a) => ({ tipo: String(a.tipo), texto: String(a.texto).slice(0, 400), fecha: String(a.fecha) }));
+}
+
+// ── «Mi trabajo» ────────────────────────────────────────────────────────────
+
+/** Pendientes de quien entra, «Nuevos de especialistas», escalados o «Mis casos» del médico. Nunca lanza. */
+export async function cargarMiTrabajo(): Promise<MiTrabajo | null> {
+  const r = await getConSesion("/api/operacion/mi-trabajo");
+  return r.status === 200 ? ((r.json?.data ?? null) as MiTrabajo | null) : null;
+}
+
+/** El caso abierto en el área de trabajo (Strapi aplica el alcance). */
+export async function cargarCasoTrabajo(documentId: string): Promise<CasoTrabajo | null> {
+  if (!/^[a-z0-9]{20,32}$/.test(documentId)) return null;
+  const r = await getConSesion(`/api/operacion/trabajo/caso/${documentId}`);
+  return r.status === 200 ? ((r.json?.data ?? null) as CasoTrabajo | null) : null;
 }

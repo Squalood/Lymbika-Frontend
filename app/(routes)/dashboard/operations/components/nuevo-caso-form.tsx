@@ -100,7 +100,7 @@ export function NuevoCasoForm({ procedimientos, equipo, puedeAsignarCoordinador 
             {repetidos.map((c) => (
               <li key={c.documentId}>
                 <Link href={`/dashboard/operations/${c.documentId}`} className="underline underline-offset-2">
-                  {c.caseNumber} · {c.fullName}
+                  {c.fullName}
                 </Link>{" "}
                 ({ESTADO_COORDINADOR[c.estado]})
               </li>

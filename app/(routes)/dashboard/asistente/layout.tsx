@@ -42,7 +42,7 @@ export default async function AsistenteLayout({ children }: { children: React.Re
             </Link>
             <Link href="/dashboard/asistente" className="flex min-w-0 items-center gap-1.5 truncate font-semibold">
               <IsotipoLymbika className="h-5 w-5 shrink-0 text-primary" />
-              Asistente <span className="hidden font-normal text-muted-foreground sm:inline">Lymbika</span>
+              Mi trabajo <span className="hidden font-normal text-muted-foreground sm:inline">Lymbika</span>
             </Link>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">

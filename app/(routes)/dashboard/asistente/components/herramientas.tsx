@@ -62,7 +62,7 @@ const DIRECCION: Herramienta[] = [
  */
 const DIRECCION_MEDICA: Herramienta[] = [
   QUE_DECIDO,
-  { etiqueta: "Cotizaciones pendientes", icono: HandCoins, mensaje: "¿Qué cotizaciones están pendientes, por vencer o sin respuesta del paciente? Con monto y folio, en 5 puntos." },
+  { etiqueta: "Cotizaciones pendientes", icono: HandCoins, mensaje: "¿Qué cotizaciones están pendientes, por vencer o sin respuesta del paciente? Con monto y paciente, en 5 puntos." },
   { etiqueta: "Pagos y facturas", icono: Receipt, mensaje: "¿Qué pagos y facturas están pendientes?" },
   { etiqueta: "Números del mes", icono: TrendingUp, mensaje: "Dame los números del mes: casos nuevos, cotizaciones presentadas y ganadas, cirugías y lo pendiente de cobrar, en 5 puntos y con la fuente." },
   { etiqueta: "Trámites de aseguradora", icono: ClipboardCheck, mensaje: "¿Qué trámites con aseguradoras están pendientes? Revisa tareas, registros y notas de los casos; dime responsable y siguiente paso." },

@@ -4,10 +4,11 @@ import { useState } from "react";
 import { CalendarClock, ChevronRight, Lock, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { PanelHoy, TareaHoy } from "@/types/agente";
+import { recordarPaciente, sinFolio } from "./sin-folio";
 
 /**
  * "Tu día": las tareas del panel (escalados, vencidas, confidenciales y de hoy) como
- * tarjetas que se leen de un vistazo: folio, qué hacer, para cuándo y, si va
+ * tarjetas que se leen de un vistazo: paciente, qué hacer, para cuándo y, si va
  * tarde, los días de atraso en rojo. Solo pinta lo que ya trae `GET
  * /operacion/hoy`; no pide ni cambia nada. Tocar una tarjeta abre el detalle
  * de la bandeja si la tarea está ahí; "Ayúdame" se lo pide al asistente en el
@@ -15,7 +16,6 @@ import type { PanelHoy, TareaHoy } from "@/types/agente";
  */
 
 const VISIBLES = 4;
-const FOLIO = /\s*\(?\bLYM-[\w-]+\)?:?/g;
 
 function diasEntre(desde: string, hasta: string) {
   return Math.round((new Date(`${hasta}T12:00:00`).getTime() - new Date(`${desde}T12:00:00`).getTime()) / 86_400_000);
@@ -99,13 +99,17 @@ export default function TuDiaTareas({
         <ul className="grid gap-2.5 md:grid-cols-2">
           {mostradas.map((t, i) => {
             const c = paraCuando(t, hoy);
-            const titulo = t.titulo.replace(FOLIO, "").replace(/^\s*[-–:·]\s*/, "").trim() || t.titulo;
-            const detalle = [t.caso?.paciente, t.caso?.servicio].filter(Boolean).join(" · ");
+            // El folio es interno: el caso se reconoce por paciente y acción.
+            recordarPaciente(t.caso?.caseNumber, t.caso?.paciente);
+            const titulo = sinFolio(t.titulo) || "Tarea";
+            const paciente = t.caso ? (t.caso.paciente ?? "Paciente") : "Sin caso";
+            const servicio = t.caso?.servicio ?? null;
+            const deQuien = t.caso?.paciente ? ` de ${t.caso.paciente}${servicio ? ` (${servicio})` : ""}` : servicio ? ` (${servicio})` : "";
             const abrir = puedeAbrir(t.documentId);
             const contenido = (
               <>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={cn("rounded-md bg-navy/[0.06] px-2 py-0.5 text-xs font-semibold text-navy", t.caso && "font-mono")}>{t.caso?.caseNumber ?? "Sin caso"}</span>
+                  <span className="rounded-md bg-navy/[0.06] px-2 py-0.5 text-xs font-semibold text-navy">{paciente}</span>
                   {t.confidencial && (
                     <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
                       <Lock className="h-3 w-3" aria-hidden /> Confidencial
@@ -117,7 +121,7 @@ export default function TuDiaTareas({
                   </span>
                 </div>
                 <p className="mt-2 text-[16px] font-semibold leading-snug text-slate-900">{titulo}</p>
-                {detalle && <p className="mt-0.5 truncate text-sm text-slate-500">{detalle}</p>}
+                {servicio && <p className="mt-0.5 truncate text-sm text-slate-500">{servicio}</p>}
               </>
             );
             const borde = c.atraso > 0 ? "ring-red-200" : "ring-slate-200";
@@ -145,7 +149,7 @@ export default function TuDiaTareas({
                 {!t.confidencial && (
                   <button
                     type="button"
-                    onClick={() => onPedir(`Ayúdame con esta tarea${t.caso?.caseNumber ? ` de ${t.caso.caseNumber}` : ""}: «${titulo}». ¿Qué hago primero? Dímelo en 2 o 3 líneas.`)}
+                    onClick={() => onPedir(`Ayúdame con esta tarea${deQuien}: «${titulo}». ¿Qué hago primero? Dímelo en 2 o 3 líneas.`)}
                     className="absolute bottom-3 left-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-navy/[0.06] px-3 text-sm font-semibold text-navy transition hover:bg-navy hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]"
                   >
                     <Sparkles className="h-4 w-4" aria-hidden /> Ayúdame

@@ -9,6 +9,7 @@ import type { EstadoPropuesta, PropuestaParaUI, TipoPropuesta } from "@/types/ag
 import EditarPropuesta from "./editar-propuesta";
 import { etiquetaCampo, formatoValor, vigencia } from "./formato-cambio";
 import { hrefCaso } from "./texto-seguro";
+import { pacienteDeFolio } from "./sin-folio";
 
 /** Un color e icono por tipo: se distinguen de un vistazo. */
 const ESTILO_TIPO: Record<TipoPropuesta, { icono: LucideIcon; franja: string; circulo: string; chip: string; valor: string; boton: string }> = {
@@ -79,7 +80,7 @@ type Props = {
 const vacio = (v: unknown) => v === null || v === undefined || v === "";
 
 /**
- * Tarjeta simple: folio grande, una línea por cambio ("Estado: Paciente
+ * Tarjeta simple: paciente grande (nunca el folio, que es interno), una línea por cambio ("Estado: Paciente
  * decidiendo → Programado"), Aprobar grande y Editar/Rechazar secundarios.
  * Color e icono por tipo, en azules de Lymbika (caso azul, estudio cian, tarea índigo, cita celeste, alta verde azulado).
  * Solo las propuestas de caso se editan; las demás se rechazan y se piden de nuevo.
@@ -109,11 +110,13 @@ export default function TarjetaPropuesta({
   const estilo = ESTILO_TIPO[propuesta.tipo] ?? ESTILO_TIPO.caso;
   const Icono = estilo.icono;
   const enlace = propuesta.casoDocumentId ? hrefCaso(propuesta.folio, propuesta.casoDocumentId) : null;
+  // La propuesta no trae el nombre: se usa el que ya vino en el panel o la bandeja.
+  const paciente = propuesta.folio ? pacienteDeFolio(propuesta.folio) : null;
   const terminada = estado === "aplicada" || estado === "rechazada" || estado === "reemplazada";
 
   return (
     <section
-      aria-label={`${propuesta.titulo} ${propuesta.folio ?? ""}`}
+      aria-label={paciente ? `${propuesta.titulo} · ${paciente}` : propuesta.titulo}
       className={cn(
         "space-y-3 rounded-2xl border border-l-4 bg-background p-4 shadow-sm transition-all duration-300 animate-in fade-in-0 slide-in-from-bottom-2",
         estilo.franja,
@@ -133,10 +136,10 @@ export default function TarjetaPropuesta({
             </span>
             {enlace ? (
               <Link href={enlace} className="block text-xl font-bold text-foreground underline-offset-4 hover:text-primary hover:underline">
-                {propuesta.folio ?? "Ver caso"}
+                {paciente ?? "Ver caso"}
               </Link>
             ) : (
-              <p className="text-xl font-bold">{propuesta.folio ?? "Caso nuevo"}</p>
+              <p className="text-xl font-bold">{paciente ?? "Caso nuevo"}</p>
             )}
           </div>
         </div>
