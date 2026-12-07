@@ -25,6 +25,7 @@ export const AREAS_EQUIPO = [
   "comercial",
   "regulatorio",
   "direccion_medica",
+  "coordinacion_medica",
   "direccion",
 ] as const;
 
@@ -42,6 +43,7 @@ export const ETIQUETA_AREA: Record<string, string> = {
   comercial: "Comercial: prospectos y visitas a médicos",
   regulatorio: "Regulación sanitaria",
   direccion_medica: "Dirección médica",
+  coordinacion_medica: "Coordinación médica (delega y da seguimiento)",
   direccion: "Dirección",
 };
 
