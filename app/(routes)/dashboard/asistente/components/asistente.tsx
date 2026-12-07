@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Camera, CheckCheck, ChevronDown, ClipboardPaste, History, Info, Loader2, Maximize2, Mic, MicOff, Minimize2, RotateCcw, SendHorizontal, SlidersHorizontal, X } from "lucide-react";
 import TuDia from "./tu-dia";
 import MiTrabajoVista from "./mi-trabajo";
+import PestanasPrincipales, { COOKIE_VISTA } from "./pestanas-principales";
 import FuentesRespuesta from "./fuentes-respuesta";
 import ConversacionesIA, { type ConversacionArchivada } from "./conversaciones-ia";
 import { pacienteDeFolio } from "./sin-folio";
@@ -158,19 +159,29 @@ type Props = {
   miTrabajo: MiTrabajo | null;
   casoInicial: string | null;
   coordinarInicial: boolean;
-  /** `?ia=1`: entra directo a Lymbika IA a pantalla completa. */
+  /** `?ia=1`: entra directo a Lymbika IA. */
   iaInicial?: boolean;
+  /** La última pestaña elegida era Mi trabajo (cookie de pantalla). */
+  trabajoInicial?: boolean;
 };
 
-export default function Asistente({ hoyInicial, bandejaInicial, hoy, administracion, usuarioId, miTrabajo, casoInicial, coordinarInicial, iaInicial = false }: Props) {
-  // «Mi trabajo» es la entrada; la bandeja del equipo (y «Tu día») queda a un toque para quien coordina.
-  const [vista, setVista] = useState<"trabajo" | "bandeja">(miTrabajo ? "trabajo" : "bandeja");
+export default function Asistente({ hoyInicial, bandejaInicial, hoy, administracion, usuarioId, miTrabajo, casoInicial, coordinarInicial, iaInicial = false, trabajoInicial = false }: Props) {
+  // Lymbika IA es la cara principal (como una app de chat); Mi trabajo, a una pestaña.
+  // Un enlace a un caso (?caso=) entra directo a Mi trabajo. La bandeja del equipo queda a un toque para quien coordina.
+  const [vista, setVista] = useState<"ia" | "trabajo" | "bandeja">(!miTrabajo ? "bandeja" : (casoInicial || trabajoInicial) && !iaInicial ? "trabajo" : "ia");
   const enTrabajo = vista === "trabajo";
+  const enIA = vista === "ia";
+  const [porHacer, setPorHacer] = useState<number | null>(null);
   // C11: por id del usuario autenticado, nunca por nombre ni "yo". Sin id, nada se guarda.
   const sufijo = sufijoUsuario(usuarioId);
   const clave = sufijo ? `asistente:${hoy}:${sufijo}` : null;
   // Termina en el id del usuario, como pide limpiarDatosLocales (C11): se borra al cerrar sesión.
   const claveArchivo = sufijo ? `asistente:archivo:${hoy}:${sufijo}` : null;
+  // Recargar no te saca de la pestaña en la que estabas: solo una preferencia de pantalla, sin datos (cookie de sesión).
+  function cambiarVista(v: "ia" | "trabajo" | "bandeja") {
+    setVista(v);
+    document.cookie = `${COOKIE_VISTA}=${v === "trabajo" ? "trabajo" : "ia"}; path=/dashboard/asistente; SameSite=Lax`;
+  }
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [propuestas, setPropuestas] = useState<Record<string, Seguimiento>>({});
   const [sesionId, setSesionId] = useState<string | null>(null);
@@ -185,9 +196,9 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   // Caso que se está viendo: el asistente lo recibe como contexto para no volver a explicarlo.
   const [casoChat, setCasoChat] = useState<CasoChat | null>(null);
   // En el teléfono el chat es un botón flotante que se abre a pantalla completa.
-  const [chatAbierto, setChatAbierto] = useState(iaInicial);
+  const [chatAbierto, setChatAbierto] = useState(false);
   // Lymbika IA a pantalla completa (también en escritorio), con sus conversaciones de hoy.
-  const [completo, setCompleto] = useState(iaInicial);
+  const [completo, setCompleto] = useState(false);
   const [archivo, setArchivo] = useState<Archivada[]>([]);
   const [verHistorial, setVerHistorial] = useState(false);
   // Pasos que se vieron mientras trabajaba: se quedan como "fuentes" de la respuesta.
@@ -204,13 +215,14 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     };
   }, [completo]);
   useEffect(() => {
-    if (!chatAbierto || window.matchMedia("(min-width: 1024px)").matches) return;
+    // Solo la bandeja abre el chat encima en el teléfono; en Lymbika IA el chat ya es la pantalla.
+    if (!chatAbierto || vista !== "bandeja" || window.matchMedia("(min-width: 1024px)").matches) return;
     const antes = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = antes;
     };
-  }, [chatAbierto]);
+  }, [chatAbierto, vista]);
   const contextoPendiente = useRef<string[]>([]);
   // Acción del pendiente desde el que se pidió ayuda (contexto para el asistente).
   const pendienteChat = useRef<string | null>(null);
@@ -590,13 +602,15 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
 
   /** «Pedir ayuda» desde un pendiente: el chat se abre sobre ese caso y esa acción. */
   function pedirAyuda(caso: { documentId: string; paciente: string } | null, pendiente: PendienteTrabajo | null) {
-    // Sin caso ni pendiente es el botón «Lymbika IA» del encabezado: pantalla completa.
-    if (!caso && !pendiente) setCompleto(true);
     pendienteChat.current = pendiente?.accion ?? null;
     if (caso) setCasoChat({ documentId: caso.documentId, folio: caso.documentId, nombre: caso.paciente });
     if (pendiente && !texto.trim()) setTexto(`Ayúdame con esto: ${pendiente.accion}. ¿Qué falta y qué hago primero?`);
-    setChatAbierto(true);
-    requestAnimationFrame(() => cajaRef.current?.focus());
+    cambiarVista("ia");
+    // Al cambiar de cara, se ve lo último de la conversación y la caja lista para escribir.
+    requestAnimationFrame(() => {
+      finRef.current?.scrollIntoView({ block: "end" });
+      cajaRef.current?.focus();
+    });
   }
 
   function irAPropuestas() {
@@ -629,36 +643,34 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
 
   return (
     <TooltipProvider delayDuration={200}>
-      {enTrabajo && (
-        // Con Lymbika IA abierto en escritorio, el trabajo se recorre a la izquierda: se ven los dos a la vez.
-        <div className={cn("transition-[padding] duration-300", chatAbierto && !completo && "lg:pr-[420px] xl:pr-[460px]")}>
+      {miTrabajo && vista !== "bandeja" && (
+        <PestanasPrincipales vista={vista} porHacer={porHacer ?? (miTrabajo.perfil === "medico" ? miTrabajo.pendientes.length : miTrabajo.pendientes.filter((p) => p.estado !== "en_espera").length)} pensando={pensando} onCambiar={cambiarVista} />
+      )}
+      {miTrabajo && (
+        // Siempre montado (oculto en Lymbika IA): al volver, sigue en el mismo caso.
+        <div className={cn(!enTrabajo && "hidden")}>
           <MiTrabajoVista
             inicial={miTrabajo}
             casoInicial={casoInicial}
             coordinarInicial={coordinarInicial}
             onPedirAyuda={pedirAyuda}
-            onVerBandeja={miTrabajo?.perfil === "medico" ? null : () => setVista("bandeja")}
+            onPorHacer={setPorHacer}
+            onVerBandeja={
+              miTrabajo?.perfil === "medico"
+                ? null
+                : () => {
+                    setChatAbierto(false);
+                    cambiarVista("bandeja");
+                  }
+            }
           />
         </div>
       )}
-      {/* Escritorio: Lymbika IA vive a lo largo del lado derecho. Cerrado, una pestaña siempre visible para abrirlo. */}
-      {enTrabajo && !chatAbierto && !completo && (
-        <button
-          type="button"
-          onClick={() => setChatAbierto(true)}
-          className="group fixed right-0 top-1/2 z-40 hidden -translate-y-1/2 flex-col items-center gap-3 rounded-l-2xl bg-navy px-2.5 py-4 text-white shadow-xl transition hover:pr-4 lg:flex"
-          aria-label="Abrir Lymbika IA"
-        >
-          <OrbeIA tamano="md" />
-          <span className="text-sm font-semibold tracking-wide [writing-mode:vertical-rl] rotate-180">Lymbika IA</span>
-          <span className="h-1.5 w-1.5 rounded-full bg-[#c8d630] motion-safe:animate-pulse" aria-hidden />
-        </button>
-      )}
-      <div className={cn("grid items-start gap-5 lg:pb-2", enTrabajo ? "contents" : "pb-28 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]")}>
-        <div className={cn("min-w-0 space-y-4", enTrabajo && "hidden")}>
+      <div className={cn("grid items-start gap-5 lg:pb-2", vista !== "bandeja" ? "contents" : "pb-28 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]")}>
+        <div className={cn("min-w-0 space-y-4", vista !== "bandeja" && "hidden")}>
           {miTrabajo && (
-            <button type="button" onClick={() => setVista("trabajo")} className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-navy ring-1 ring-navy/20 hover:bg-white">
-              ← Volver a Mi trabajo
+            <button type="button" onClick={() => cambiarVista("ia")} className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-navy ring-1 ring-navy/20 hover:bg-white">
+              ← Volver a Lymbika IA
             </button>
           )}
           <Bandeja panel={hoyInicial} inicial={bandejaInicial} onPreguntar={preguntarSobreCaso} onPedir={pedirDesdeJornada} />
@@ -684,17 +696,21 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
             "scroll-mt-4 flex-col overflow-hidden bg-slate-50",
             completo
               ? "!fixed !inset-0 !z-50 !flex !h-dvh !w-auto flex-row !rounded-none !shadow-none !ring-0 motion-safe:animate-in motion-safe:fade-in-0"
-              : enTrabajo
-              ? "lg:fixed lg:inset-y-0 lg:right-0 lg:z-50 lg:w-[420px] lg:border-l lg:border-slate-200 lg:shadow-[-12px_0_32px_-16px_rgba(14,24,64,0.25)] lg:motion-safe:animate-in lg:motion-safe:slide-in-from-right-10 xl:w-[460px]"
+              : enIA
+              ? // Cara principal: la conversación ocupa la pantalla y la caja de escribir queda fija abajo, como una app de chat.
+                "!flex min-h-[calc(100dvh-11rem)] !overflow-visible bg-transparent"
               : "lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-12rem)] lg:min-h-[32rem] lg:rounded-3xl lg:shadow-sm lg:ring-1 lg:ring-slate-200/80",
-            enTrabajo && !chatAbierto && "lg:hidden",
-            chatAbierto ? "flex max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:h-dvh max-lg:motion-safe:animate-in max-lg:motion-safe:slide-in-from-bottom-10 max-lg:motion-safe:fade-in-0 max-lg:motion-safe:duration-300" : "hidden"
+            enTrabajo && "!hidden",
+            enIA ? null : chatAbierto ? "flex max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:h-dvh max-lg:motion-safe:animate-in max-lg:motion-safe:slide-in-from-bottom-10 max-lg:motion-safe:fade-in-0 max-lg:motion-safe:duration-300" : "hidden"
           )}
         >
-          {completo && (
+          {(completo || (enIA && verHistorial)) && (
             <>
               <ConversacionesIA
-                className={cn("max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-20 max-lg:shadow-2xl", !verHistorial && "max-lg:hidden")}
+                className={cn(
+                  completo ? "max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-20 max-lg:shadow-2xl" : "fixed inset-y-0 left-0 z-[60] shadow-2xl motion-safe:animate-in motion-safe:slide-in-from-left-10",
+                  completo && !verHistorial && "max-lg:hidden"
+                )}
                 actualTitulo={mensajes.length ? tituloDe(mensajes) : null}
                 archivo={archivo}
                 deshabilitado={pensando}
@@ -703,16 +719,18 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
                 onSalir={() => {
                   setCompleto(false);
                   setChatAbierto(false);
+                  setVerHistorial(false);
+                  if (miTrabajo) cambiarVista("trabajo");
                 }}
               />
-              {verHistorial && <div className="fixed inset-0 z-[15] bg-slate-900/30 lg:hidden" onClick={() => setVerHistorial(false)} aria-hidden />}
+              {verHistorial && <div className={cn("fixed inset-0 bg-slate-900/30", completo ? "z-[15] lg:hidden" : "z-[55]")} onClick={() => setVerHistorial(false)} aria-hidden />}
             </>
           )}
-          <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", completo && "bg-white")}>
-          <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-4">
+          <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", completo && "bg-white", enIA && !completo && "mx-auto w-full max-w-3xl")}>
+          <div className={cn("flex items-center justify-between gap-2 px-3 py-2.5 sm:px-4", enIA && !completo ? "pt-1" : "border-b border-slate-200 bg-white pt-[max(0.625rem,env(safe-area-inset-top))]")}>
             <div className="flex items-center gap-2">
-              {completo && (
-                <Button type="button" variant="ghost" size="icon" onClick={() => setVerHistorial(true)} className="h-11 w-11 rounded-full lg:hidden" aria-label="Conversaciones de hoy">
+              {(completo || enIA) && (
+                <Button type="button" variant="ghost" size="icon" onClick={() => setVerHistorial(true)} className={cn("h-11 w-11 rounded-full", completo && "lg:hidden")} aria-label="Conversaciones de hoy">
                   <History className="h-5 w-5" aria-hidden />
                 </Button>
               )}
@@ -758,16 +776,15 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
                   setCompleto(false);
                   setChatAbierto(false);
                 }}
-                className={cn("h-11 w-11 rounded-full", !enTrabajo && !completo && "lg:hidden")}
+                className={cn("h-11 w-11 rounded-full", !completo && "lg:hidden", enIA && !completo && "hidden")}
                 aria-label="Cerrar el chat"
               >
                 <X className="h-5 w-5" aria-hidden />
               </Button>
               <Button type="button" variant="ghost" size="sm" onClick={nuevaConversacion} disabled={pensando || mensajes.length === 0} className={cn("h-11 rounded-full px-3", completo && "lg:hidden")}>
                 <RotateCcw className="mr-1 h-4 w-4" aria-hidden />
-                {/* Panel lateral angosto: solo «Nueva»; el texto completo cuando hay espacio. */}
-                <span className={cn("hidden sm:inline", enTrabajo && !completo && "lg:hidden")}>Nueva conversación</span>
-                <span className={cn("sm:hidden", enTrabajo && !completo && "lg:inline")}>Nueva</span>
+                <span className="hidden sm:inline">Nueva conversación</span>
+                <span className="sm:hidden">Nueva</span>
               </Button>
             </div>
           </div>
@@ -775,13 +792,13 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
           <div
             className={cn(
               "min-h-0 flex-1 space-y-5 px-3 py-4 sm:px-5 sm:py-5 max-lg:overflow-y-auto lg:min-h-0 lg:overflow-y-auto",
-              completo ? "bg-white lg:px-[max(1.5rem,calc((100%-48rem)/2))] lg:py-8" : "bg-slate-50"
+              completo ? "bg-white lg:px-[max(1.5rem,calc((100%-48rem)/2))] lg:py-8" : enIA ? "!overflow-visible" : "bg-slate-50"
             )}
             aria-live="polite"
           >
             {mensajes.length === 0 && (
               <div className="space-y-4">
-                <BienvenidaChat nombre={nombre} acciones={acciones} deshabilitado={pensando} onAccion={accion} amplio={completo} />
+                <BienvenidaChat nombre={nombre} acciones={acciones} deshabilitado={pensando} onAccion={accion} amplio={completo || enIA} />
                 {/* El resto de los atajos, plegados. */}
                 <details className="group rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200">
                   <summary className="cursor-pointer list-none text-[15px] font-semibold text-primary marker:hidden">
@@ -851,7 +868,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
           <div
             className={cn(
               "sticky bottom-0 z-10 space-y-2.5 bg-white px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-4",
-              completo ? "lg:px-[max(1.5rem,calc((100%-48rem)/2))] lg:pb-6" : "border-t border-slate-200"
+              completo ? "lg:px-[max(1.5rem,calc((100%-48rem)/2))] lg:pb-6" : enIA ? "bg-transparent bg-gradient-to-t from-slate-50 from-80% to-transparent pt-4" : "border-t border-slate-200"
             )}
           >
             {casoChat && (
@@ -974,13 +991,13 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
               </div>
             </form>
             {dictado.error && <p className="text-xs text-red-700">{dictado.error}</p>}
-            {completo && <p className="hidden text-center text-xs text-slate-400 lg:block">Lymbika IA puede equivocarse: revisa antes de aprobar. No diagnostica ni indica tratamientos.</p>}
+            {(completo || enIA) && <p className="hidden text-center text-xs text-slate-400 lg:block">Lymbika IA puede equivocarse: revisa antes de aprobar. No diagnostica ni indica tratamientos.</p>}
           </div>
           </div>
         </section>
       </div>
       {/* Teléfono: barra fija abajo (con su propio espacio, no tapa texto) que abre el chat. */}
-      {!chatAbierto && !enTrabajo && (
+      {!chatAbierto && vista === "bandeja" && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">
           <button
             type="button"
