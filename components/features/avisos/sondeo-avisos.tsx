@@ -59,8 +59,12 @@ function leerNotificados(): string[] {
 
 const ETIQUETA: Record<AvisoNuevo["tipo"], string> = { alerta: "Alerta urgente", escalamiento: "Escalamiento", tarea: "Tarea urgente" };
 
-/** Solo folio, tipo y el título recortado (los títulos de Strapi llevan folios, no nombres). */
-async function notificar(urgentes: AvisoNuevo[]) {
+/**
+ * Lo que se ve en la notificación del sistema (también en la pantalla
+ * bloqueada): solo tipo de aviso y folio. El título de la tarea es texto libre
+ * ("Llamar a María López por sangrado") y se queda dentro de la app (C7).
+ */
+export function textoNotificacion(urgentes: Pick<AvisoNuevo, "tipo" | "folio">[]): { titulo: string; cuerpo: string } {
   const [primero] = urgentes;
   const titulo =
     urgentes.length === 1
@@ -68,12 +72,18 @@ async function notificar(urgentes: AvisoNuevo[]) {
       : `${urgentes.length} avisos urgentes`;
   const cuerpo =
     urgentes.length === 1
-      ? primero.titulo.slice(0, 120)
+      ? "Ábrelo en el asistente para ver el detalle."
       : urgentes
           .slice(0, 4)
           .map((a) => a.folio ?? ETIQUETA[a.tipo])
           .join(", ")
           .slice(0, 120);
+  return { titulo, cuerpo };
+}
+
+async function notificar(urgentes: AvisoNuevo[]) {
+  const [primero] = urgentes;
+  const { titulo, cuerpo } = textoNotificacion(urgentes);
   sonar();
   vibrar();
   await mostrarNotificacion({ titulo, cuerpo, url: URL_PANEL, tag: urgentes.length === 1 ? `aviso-${primero.id}` : "avisos-urgentes" });
