@@ -494,7 +494,7 @@ export async function getPreciosSede(
  * corresponden. `doctor` no tiene en Strapi un campo para marcarlo; si se agrega, esta lista
  * se sustituye por ese campo. Solo se muestran los publicados y con retrato; neurocirugía
  * va primero y luego el orden de la lista.
- * Pendientes (sin perfil o sin foto en Strapi): Dra. Calleros, dermatólogo y pediatra.
+ * Pendientes (no existen en Strapi): dermatólogo y pediatra.
  */
 export const DOCTORES_UNIDADES = [
   "dr-jose-orlando-guinto-nava",
@@ -506,7 +506,15 @@ export const DOCTORES_UNIDADES = [
   "dr-miguel-angel-zatarain-ontiveros",
   "dr-christian-h-ordonez-t",
   "dr-jorge-arturo-blanco",
+  "dr-jose-gerardo-rodriguez-diaz-1",
+  "dr-alejandro-ortiz-arroyo-1",
+  "dr-jonathan-adalid-ledezma-vazquez",
 ];
+
+/** Especialidad que se muestra en lugar de la de Strapi (lo que el paciente busca en la sede). */
+const ESPECIALIDAD_EN_UNIDADES: Record<string, string> = {
+  "dr-alejandro-ortiz-arroyo-1": "Cardiología · Cateterismo",
+};
 
 async function doctoresDeSede(): Promise<DoctorUnidad[]> {
   const filtro = DOCTORES_UNIDADES.map((s, i) => `filters[slug][$in][${i}]=${encodeURIComponent(s)}`).join("&");
@@ -524,7 +532,7 @@ async function doctoresDeSede(): Promise<DoctorUnidad[]> {
         slug: d.slug,
         // image[0] es el retrato (mainImage suele ser una portada); variante de 384 px.
         foto: foto ? urlImagen(imgUrl(foto), { width: 384 }) : null,
-        especialidad: d.services?.[0]?.serviceName?.trim() || null,
+        especialidad: ESPECIALIDAD_EN_UNIDADES[d.slug] ?? (d.services?.[0]?.serviceName?.trim() || null),
       };
     })
     .filter((d) => d.foto)
