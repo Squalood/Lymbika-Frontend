@@ -14,6 +14,8 @@ export type CirugiaCatalogo = {
   tecnica: string | null;
   destacado: boolean;
   orden: number;
+  /** Slug del medical-service ligado en Strapi (`medical_service`); null en el respaldo o si no se ligó. */
+  servicio: string | null;
 };
 
 type CirugiaStrapi = {
@@ -26,6 +28,7 @@ type CirugiaStrapi = {
   destacado: boolean | null;
   orden: number | null;
   especialidad: { serviceName: string; slug: string } | null;
+  medical_service: { slug: string } | null;
 };
 
 // Solo lo que pinta el selector. `sedesPorConfirmar` y `notaValidacion` son privados en Strapi.
@@ -40,6 +43,7 @@ const CAMPOS = [
   "fields[7]=orden",
   "populate[especialidad][fields][0]=serviceName",
   "populate[especialidad][fields][1]=slug",
+  "populate[medical_service][fields][0]=slug",
   "sort[0]=orden:asc",
   "pagination[pageSize]=500",
 ].join("&");
@@ -78,6 +82,7 @@ export async function getCatalogoSede(
         tecnica: c.tecnica || null,
         destacado: !!c.destacado,
         orden: c.orden ?? 1000,
+        servicio: c.medical_service?.slug ?? null,
       })),
     };
   }
@@ -95,6 +100,7 @@ export async function getCatalogoSede(
         tecnica: c.tecnica,
         destacado: c.destacado,
         orden: c.orden,
+        servicio: null,
       })),
   };
 }
@@ -211,14 +217,18 @@ const contenido = (chico: Set<string>, grande: Set<string>) =>
   chico.size > 0 && [...chico].every((p) => grande.has(p));
 
 /**
- * catalogo-cirugia no tiene relación con medical_service, así que se empata por nombre:
- * el nombre del servicio cabe completo en el nombre médico, el del paciente o un sinónimo,
+ * Respaldo para las cirugías sin `medical_service` ligado en Strapi: empate por nombre.
+ * El nombre del servicio cabe completo en el nombre médico, el del paciente o un sinónimo,
  * o el nombre médico (de 2+ palabras) cabe completo en el del servicio. Gana el empate más
- * exacto; la misma especialidad desempata.
+ * exacto; la misma especialidad desempata. Los sinónimos de una sola palabra no cuentan:
+ * "parto" o "amígdalas" empataban exacto con el servicio genérico ("Parto", "Amigdalectomía")
+ * y le ganaban a "Parto sin dolor" o a la adenoamigdalectomía.
  */
-function servicioDe(cirugia: CirugiaCatalogo, servicios: TarifaStrapi["medical_service"][]) {
+function servicioPorNombre(cirugia: CirugiaCatalogo, servicios: TarifaStrapi["medical_service"][]) {
   const medico = palabras(cirugia.medico);
-  const nombres = [cirugia.medico, cirugia.paciente, ...cirugia.sinonimos].map(palabras);
+  const nombres = [cirugia.medico, cirugia.paciente, ...cirugia.sinonimos]
+    .map(palabras)
+    .filter((n, i) => i < 2 || n.size > 1);
   let mejor: { slug: string; puntos: number } | null = null;
   for (const s of servicios) {
     if (!s) continue;
@@ -241,6 +251,9 @@ const esDeSede: Record<string, (t: TarifaStrapi) => boolean> = {
   "star-medica": (t) => textoTarifa(t).includes("star medica"),
   ume: (t) => /\bume\b/.test(textoTarifa(t)),
 };
+
+/** Debajo de esto una tarifa quirúrgica es un error de captura (p. ej. 33.26 en vez de 33,260). */
+const MINIMO_CIRUGIA = 1000;
 
 /**
  * Precio de un servicio en la sede. Las tarifas quirúrgicas llevan el hospital como concepto
@@ -293,11 +306,14 @@ export async function getPreciosSede(
   }
   const servicios = [...porServicio.values()].map((lista) => lista[0].medical_service);
 
+  // Manda la relación catalogo-cirugia → medical_service que captura el equipo; el empate por
+  // nombre solo cubre las cirugías sin servicio ligado. Si el servicio ligado no tiene tarifa de
+  // la sede, se ofrece WhatsApp: nunca se toma el precio de otro procedimiento parecido.
   const precios: Record<string, PrecioUnidad> = {};
   for (const c of cirugias) {
-    const slug = servicioDe(c, servicios);
+    const slug = c.servicio ?? servicioPorNombre(c, servicios);
     const precio = slug ? precioEnSede(porServicio.get(slug) ?? [], sede) : null;
-    if (precio) precios[c.clave] = precio;
+    if (precio && precio.precio >= MINIMO_CIRUGIA) precios[c.clave] = precio;
   }
   return {
     doctores: await doctoresDeSede(sede, tarifas),
