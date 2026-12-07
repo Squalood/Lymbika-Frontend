@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import {
   cargarBandeja,
   cargarMiTrabajo,
@@ -7,6 +8,7 @@ import {
 import { getUserMeLoader } from "@/app/data/services/get-user-me-loader";
 import { hoyEnJuarez } from "@/lib/case/operations";
 import Asistente from "./components/asistente";
+import { COOKIE_VISTA } from "./components/pestanas-principales";
 
 export const metadata: Metadata = {
   title: "Mi trabajo | Lymbika",
@@ -24,6 +26,7 @@ export default async function AsistentePage({
   searchParams: Promise<{ caso?: string; coordinar?: string; ia?: string }>;
 }) {
   const q = await searchParams;
+  const trabajoInicial = (await cookies()).get(COOKIE_VISTA)?.value === "trabajo";
   const caso =
     typeof q.caso === "string" && /^[a-z0-9]{20,32}$/.test(q.caso)
       ? q.caso
@@ -53,6 +56,7 @@ export default async function AsistentePage({
       casoInicial={caso}
       coordinarInicial={Boolean(caso && q.coordinar === "1")}
       iaInicial={q.ia === "1"}
+      trabajoInicial={trabajoInicial}
     />
   );
 }

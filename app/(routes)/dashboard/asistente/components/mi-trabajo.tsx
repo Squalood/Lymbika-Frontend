@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ClipboardList, Inbox, LayoutList, Sparkles, Stethoscope } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ClipboardList, Inbox, LayoutList, Stethoscope } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { recargarMiTrabajo } from "@/app/data/actions/agente-actions";
 import type { CasoMedico, MiTrabajo, PendienteTrabajo } from "@/types/agente";
@@ -29,12 +29,15 @@ export default function MiTrabajoVista({
   casoInicial,
   coordinarInicial,
   onPedirAyuda,
+  onPorHacer,
   onVerBandeja,
 }: {
   inicial: MiTrabajo | null;
   casoInicial: string | null;
   coordinarInicial: boolean;
   onPedirAyuda: (caso: { documentId: string; paciente: string } | null, pendiente: PendienteTrabajo | null) => void;
+  /** Cuántos pendientes quedan por hacer (para el número de la pestaña «Mi trabajo»). */
+  onPorHacer?: (n: number) => void;
   onVerBandeja: (() => void) | null;
 }) {
   const [datos, setDatos] = useState<MiTrabajo | null>(inicial);
@@ -53,6 +56,10 @@ export default function MiTrabajoVista({
     const d = await recargarMiTrabajo().catch(() => null);
     if (d) setDatos(d);
   }
+
+  useEffect(() => {
+    if (datos) onPorHacer?.(perfil === "medico" ? datos.pendientes.length : datos.pendientes.filter((p) => p.estado !== "en_espera").length);
+  }, [datos, perfil, onPorHacer]);
 
   const pestanas = useMemo(() => {
     if (!datos) return [];
@@ -107,9 +114,6 @@ export default function MiTrabajoVista({
               <LayoutList className="h-4 w-4" aria-hidden /> Bandeja del equipo
             </button>
           )}
-          <button type="button" onClick={() => onPedirAyuda(null, null)} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-navy px-4 text-sm font-semibold text-white hover:bg-navy/90">
-            <Sparkles className="h-4 w-4" aria-hidden /> Lymbika IA
-          </button>
         </div>
       </header>
 
@@ -134,7 +138,7 @@ export default function MiTrabajoVista({
         </nav>
       )}
 
-      <div className="grid items-start gap-4 pb-28 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)] lg:pb-4">
+      <div className="grid items-start gap-4 pb-28 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] lg:pb-4">
         {/* Cola: en escritorio lista compacta; en el teléfono, fichas que se deslizan. */}
         <nav aria-label="Pendientes" className="min-w-0">
           {pestana === "casos" ? (
