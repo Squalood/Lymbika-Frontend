@@ -485,32 +485,23 @@ function galeriaSede(){
 }
 const ordenEsp=(a,b)=>(esNeuro({nombre:b[0]})?1:0)-(esNeuro({nombre:a[0]})?1:0)||a[0].localeCompare(b[0],'es');
 // Todas las cirugías de la sede, por especialidad: selector visual y contenido para buscadores.
-// Catálogo a la vista desde el inicio: cada cirugía de la sede como tarjeta con su precio
-// en MXN y WhatsApp a un toque. Neurocirugía, destacadas y con precio van primero.
-const LIMITE_INICIO = 12;
+// Catálogo a la vista desde el inicio: una fila por especialidad que se desliza de lado,
+// con la foto del procedimiento (la misma de lymbika.com) y su precio en MXN. La tarjeta
+// abre la ficha, donde está "Hablar con un asesor"; así la lista no se llena de botones.
+const FOTOS = (typeof window!=='undefined'&&window.LYMBIKA_CATALOGO&&window.LYMBIKA_CATALOGO.precios&&window.LYMBIKA_CATALOGO.precios.fotos)||{};
+const fotoEntrada = e => e.opciones.map(o=>FOTOS[o.clave]).find(Boolean)||null;
 function tarjetaCirugia(e){
-  const p=precioEntrada(e);
-  return `<article class="cx-card" data-esp="${escapar(e.especialidad?.slug||'')}"><a class="cx-main" href="#cirugia/${encodeURIComponent(e.id)}"><small>${escapar(e.especialidad?.nombre||'Cirugía')}</small><strong>${escapar(e.paciente)}</strong>${e.medico&&e.medico!==e.paciente?`<span class="cx-med">${escapar(e.medico)}</span>`:''}${p?`<span class="price-tag">${p.desde?'Desde ':''}${pesos(p.precio)}</span>`:'<span class="cx-sin">Precio con un asesor</span>'}</a>${wa('información y precio de '+minuscula(e.paciente),'cx-wa','Hablar con un asesor')}</article>`;
+  const p=precioEntrada(e),f=fotoEntrada(e);
+  return `<a class="cx-card" href="#cirugia/${encodeURIComponent(e.id)}"><span class="cx-foto">${f?`<img loading="lazy" src="${escapar(f)}" alt="" onerror="this.remove()">`:''}</span><span class="cx-body"><strong>${escapar(e.paciente)}</strong>${p?`<span class="cx-precio">${p.desde?'Desde ':''}${pesos(p.precio)}</span>`:'<span class="cx-sin">Precio con un asesor</span>'}</span></a>`;
 }
 function catalogoInicio(){
-  const lista=entradas.filter(e=>!e.opciones[0].red).sort((a,b)=>(esNeuro(b.especialidad)-esNeuro(a.especialidad))||((b.destacado?1:0)-(a.destacado?1:0))||((precioEntrada(b)?1:0)-(precioEntrada(a)?1:0))||a.paciente.localeCompare(b.paciente,'es'));
+  const lista=entradas.filter(e=>!e.opciones[0].red).sort((a,b)=>((b.destacado?1:0)-(a.destacado?1:0))||((precioEntrada(b)?1:0)-(precioEntrada(a)?1:0))||a.paciente.localeCompare(b.paciente,'es'));
   if(!lista.length)return '';
-  const esps=[...new Map(lista.filter(e=>e.especialidad).map(e=>[e.especialidad.slug,e.especialidad.nombre])).entries()];
-  const chips=esps.length>1?`<div class="filter-row" role="group" aria-label="Filtrar por especialidad"><button type="button" class="filter-chip" data-cx-esp="" aria-pressed="true">Todas</button>${esps.map(([slug,nombre])=>`<button type="button" class="filter-chip" data-cx-esp="${escapar(slug)}" aria-pressed="false">${escapar(nombre)}</button>`).join('')}</div>`:'';
-  return `<section class="wrap cx" aria-labelledby="cx-titulo" data-limite="${lista.length>LIMITE_INICIO?'on':'off'}"><div class="cx-head"><h2 id="cx-titulo">Cirugías en ${escapar(hospital.name)} y su precio</h2><p class="muted">Precios en pesos (MXN), los mismos de lymbika.com. Toca una cirugía para ver qué incluye o habla con un asesor.</p></div>${chips}<div class="cx-grid">${lista.map(tarjetaCirugia).join('')}</div>${lista.length>LIMITE_INICIO?`<button type="button" class="secondary cx-mas" data-cx-todas>Ver las ${lista.length} cirugías</button>`:''}</section>`;
+  const grupos=new Map();
+  lista.forEach(e=>{const k=e.especialidad?.nombre||'Otras cirugías';if(!grupos.has(k))grupos.set(k,{neuro:esNeuro(e.especialidad),items:[]});grupos.get(k).items.push(e);});
+  const filas=[...grupos.entries()].sort((a,b)=>(b[1].neuro-a[1].neuro)||(b[1].items.length-a[1].items.length)||a[0].localeCompare(b[0],'es'));
+  return `<section class="wrap cx" aria-labelledby="cx-titulo"><div class="cx-head"><h2 id="cx-titulo">Cirugías en ${escapar(hospital.name)}</h2><p class="muted">Precios en pesos (MXN). Desliza cada fila y toca una cirugía para ver qué incluye.</p></div>${filas.map(([nombre,g],i)=>`<div class="cx-fila" style="--acento:var(--c${i%6+1})"><h3>${escapar(nombre)}<small>${g.items.length}</small></h3><div class="cx-carril">${g.items.map(tarjetaCirugia).join('')}</div></div>`).join('')}</section>`;
 }
-document.addEventListener('click',ev=>{
-  const chip=ev.target.closest('[data-cx-esp]');
-  if(chip){
-    const sec=chip.closest('.cx'),esp=chip.dataset.cxEsp;
-    sec.querySelectorAll('[data-cx-esp]').forEach(c=>c.setAttribute('aria-pressed',String(c===chip)));
-    sec.querySelectorAll('.cx-card').forEach(c=>{c.hidden=!!esp&&c.dataset.esp!==esp;});
-    if(esp){sec.dataset.limite='off';sec.querySelector('[data-cx-todas]')?.remove();}
-    return;
-  }
-  const mas=ev.target.closest('[data-cx-todas]');
-  if(mas){mas.closest('.cx').dataset.limite='off';mas.remove();}
-});
 function catalogoSede(){
   const grupos=new Map();
   entradas.filter(e=>!e.opciones[0].red).forEach(e=>{const k=e.especialidad?.nombre||'Otras cirugías';if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(e);});

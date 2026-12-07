@@ -385,3 +385,19 @@ a.price-row:hover span{color:var(--brand)}
 .cx-wa:hover{background:#18763f}
 .cx-mas{margin-top:14px;border-radius:999px;padding:12px 22px}
 @media(max-width:560px){.cx-grid{grid-template-columns:1fr 1fr;gap:10px}.cx-main{padding:12px}.cx-main strong{font-size:.98rem}.cx-med{display:none}.cx-wa{font-size:.86rem;padding:10px 8px}.cx .price-tag{font-size:.86rem;padding:3px 9px}}
+/* Catálogo por filas con foto (sustituye la cuadrícula con botones) */
+.cx-fila{margin-top:22px}
+.cx-fila h3{display:flex;align-items:center;gap:8px;font-size:1.08rem;color:var(--ink-2);margin:0 0 10px}
+.cx-fila h3:before{content:"";width:10px;height:10px;border-radius:50%;background:var(--acento)}
+.cx-fila h3 small{color:#5b6477;font-weight:600;font-size:.85rem}
+.cx-carril{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(190px,230px);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px;scrollbar-width:thin}
+.cx-carril .cx-card{scroll-snap-align:start;text-decoration:none;color:var(--ink-2);border:1px solid #e6eaf2}
+.cx-foto{display:block;aspect-ratio:16/11;background:linear-gradient(135deg,color-mix(in srgb,var(--acento) 16%,#fff),color-mix(in srgb,var(--acento) 38%,#fff))}
+.cx-foto img{width:100%;height:100%;object-fit:cover;display:block}
+.cx-body{display:flex;flex-direction:column;gap:6px;padding:10px 12px 14px}
+.cx-body strong{font-size:.98rem;line-height:1.25}
+.cx-precio{font-weight:800;color:var(--ok);font-size:.95rem}
+.cx-sin{color:#5b6477;font-size:.85rem;font-weight:600}
+@media(max-width:560px){.cx-carril{grid-auto-columns:46%}}
+/* Sin foto en Strapi: franja de color en lugar de un cuadro vacío */
+.cx-foto:not(:has(img)){aspect-ratio:auto;height:10px;background:var(--acento)}
