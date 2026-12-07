@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { aplicarPropuesta, enviarMensaje, importarChatWhatsApp, enviarMensajeAsincrono, resultadoMensaje } from "@/app/data/actions/agente-actions";
 import type { AccionCaptura, Bandeja as DatosBandeja, CodigoErrorAgente, Entrante, RespuestaChat, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar, TarjetaAgente } from "@/types/agente";
 import BurbujaMensaje, { type Autor } from "./burbuja-mensaje";
+import { sufijoUsuario } from "@/lib/datos-locales";
 import SubirFoto from "./subir-foto";
 import ImportarChat from "./importar-chat";
 import AtenderMensaje from "./atender-mensaje";
@@ -137,10 +138,12 @@ function textoDeImportacion(r: Extract<RespuestaImportar, { ok: true }>): string
   return lineas.join("\n");
 }
 
-type Props = { hoyInicial: Panel | null; bandejaInicial: DatosBandeja | null; hoy: string; administracion: boolean };
+type Props = { hoyInicial: Panel | null; bandejaInicial: DatosBandeja | null; hoy: string; administracion: boolean; usuarioId: number | null };
 
-export default function Asistente({ hoyInicial, bandejaInicial, hoy, administracion }: Props) {
-  const clave = `asistente:${hoy}:${hoyInicial?.persona?.nombre ?? "yo"}`;
+export default function Asistente({ hoyInicial, bandejaInicial, hoy, administracion, usuarioId }: Props) {
+  // C11: por id del usuario autenticado, nunca por nombre ni "yo". Sin id, nada se guarda.
+  const sufijo = sufijoUsuario(usuarioId);
+  const clave = sufijo ? `asistente:${hoy}:${sufijo}` : null;
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [propuestas, setPropuestas] = useState<Record<string, Seguimiento>>({});
   const [sesionId, setSesionId] = useState<string | null>(null);
@@ -174,12 +177,12 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   // ── Conversación del día en sessionStorage ────────────────────────────────
   useEffect(() => {
     try {
-      // Limpia conversaciones de días anteriores.
+      // Limpia conversaciones de otros días y de cualquier otra persona (o sin id).
       for (let i = sessionStorage.length - 1; i >= 0; i--) {
         const k = sessionStorage.key(i);
         if (k?.startsWith("asistente:") && k !== clave) sessionStorage.removeItem(k);
       }
-      const crudo = sessionStorage.getItem(clave);
+      const crudo = clave ? sessionStorage.getItem(clave) : null;
       if (crudo) {
         const g = JSON.parse(crudo) as Guardado;
         if (g.v === 1) {
@@ -200,7 +203,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   }, [clave]);
 
   useEffect(() => {
-    if (!restaurado) return;
+    if (!restaurado || !clave) return;
     try {
       const g: Guardado = { v: 1, mensajes, propuestas, sesionId };
       sessionStorage.setItem(clave, JSON.stringify(g));

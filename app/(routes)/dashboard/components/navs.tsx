@@ -1,6 +1,7 @@
 "use client";
 
 import { logoutAction } from "@/app/data/actions/auth-actions";
+import { limpiarDatosLocales } from "@/lib/datos-locales";
 import { UserType } from "@/types/user";
 import { Bot, ChevronRight, ClipboardList, LogOut, LucideIcon, Settings, SlidersHorizontal, SquareUserRound } from "lucide-react";
 import Link from "next/link";
@@ -99,6 +100,8 @@ const Card = ({ title, description, icon:Icon, link, image, isBackgroundCard, an
   if (isBackgroundCard) {
     return (
     <form action={logoutAction}
+        // C11/C12: al cerrar sesión se borran la conversación y los avisos guardados en el navegador.
+        onSubmit={() => limpiarDatosLocales()}
         className={cn(
           "group relative flex flex-col w-full min-h-60 bg-center bg-cover rounded-xl hover:shadow-lg transition overflow-hidden lg:col-span-1",
           anchoDoble && "sm:col-span-2"
