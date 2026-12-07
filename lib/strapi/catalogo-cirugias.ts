@@ -121,6 +121,8 @@ export type PrecioUnidad = {
 export type PreciosUnidad = {
   /** Por `clave` de catalogo-cirugia. */
   cirugias: Record<string, PrecioUnidad>;
+  /** Foto del procedimiento (la `image` del medical_service, la misma de lymbika.com), por `clave`. */
+  fotos: Record<string, string>;
   consultaRenal: PrecioUnidad | null;
   hemodialisis: PrecioUnidad | null;
   consultaNeuro: PrecioUnidad | null;
@@ -143,7 +145,12 @@ type TarifaStrapi = {
   price: number | null;
   package_label: string | null;
   items?: { text: string | null }[] | null;
-  medical_service: { name: string; slug: string; specialty?: { slug: string } | null } | null;
+  medical_service: {
+    name: string;
+    slug: string;
+    specialty?: { slug: string } | null;
+    image?: { url: string } | null;
+  } | null;
   doctor?: DoctorStrapi | null;
 };
 
@@ -153,6 +160,7 @@ const CAMPOS_TARIFA = [
   "populate[medical_service][fields][0]=name",
   "populate[medical_service][fields][1]=slug",
   "populate[medical_service][populate][specialty][fields][0]=slug",
+  "populate[medical_service][populate][image][fields][0]=url",
   "populate[items][fields][0]=text",
   "populate[doctor][fields][0]=doctorName",
   "populate[doctor][fields][1]=slug",
@@ -310,14 +318,18 @@ export async function getPreciosSede(
   // nombre solo cubre las cirugías sin servicio ligado. Si el servicio ligado no tiene tarifa de
   // la sede, se ofrece WhatsApp: nunca se toma el precio de otro procedimiento parecido.
   const precios: Record<string, PrecioUnidad> = {};
+  const fotos: Record<string, string> = {};
   for (const c of cirugias) {
     const slug = c.servicio ?? servicioPorNombre(c, servicios);
+    const foto = slug ? porServicio.get(slug)?.[0]?.medical_service?.image?.url : null;
+    if (foto) fotos[c.clave] = urlImagen(imgUrl(foto), { width: 384 });
     const precio = slug ? precioEnSede(porServicio.get(slug) ?? [], sede) : null;
     if (precio && precio.precio >= MINIMO_CIRUGIA) precios[c.clave] = precio;
   }
   return {
     doctores: await doctoresDeSede(sede, tarifas),
     cirugias: precios,
+    fotos,
     consultaRenal: precioConsulta(
       servicioPorSlugONombre(porServicio, ["consulta-nefrologica", "consulta-de-nefrologia", "consulta-nefrologia"], ["consulta", "nefrolog"]),
       sede
