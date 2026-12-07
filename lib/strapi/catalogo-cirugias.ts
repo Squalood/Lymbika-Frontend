@@ -168,6 +168,12 @@ async function tarifasPublicadas(): Promise<TarifaStrapi[]> {
   return todas.filter((t) => t.medical_service?.slug && (t.price ?? 0) > 0);
 }
 
+/**
+ * Consulta de neurocirugía: $1,200 MXN (indicado por el Dr. Parra, 6-dic-2026). Se usa solo
+ * mientras no haya tarifa de esa consulta en Strapi; si se captura, manda la de Strapi.
+ */
+const CONSULTA_NEURO_RESPALDO: PrecioUnidad = { precio: 1200, desde: false, url: null, paquete: null };
+
 const VACIAS = new Set(["de", "del", "la", "el", "los", "las", "y", "con", "en", "para", "un", "una", "por", "a", "o", "al"]);
 
 /**
@@ -284,10 +290,11 @@ export async function getPreciosSede(
       servicioPorSlugONombre(porServicio, ["consulta-nefrologica", "consulta-de-nefrologia", "consulta-nefrologia"], ["consulta", "nefrolog"]),
       sede
     ),
-    consultaNeuro: precioEnSede(
-      servicioPorSlugONombre(porServicio, ["consulta-de-neurocirugia", "consulta-neurocirugia", "consulta-neuroquirurgica"], ["consulta", "neurocirug"]),
-      sede
-    ),
+    consultaNeuro:
+      precioEnSede(
+        servicioPorSlugONombre(porServicio, ["consulta-de-neurocirugia", "consulta-neurocirugia", "consulta-neuroquirurgica"], ["consulta", "neurocir"]),
+        sede
+      ) ?? CONSULTA_NEURO_RESPALDO,
     hemodialisis: precioEnSede(
       servicioPorSlugONombre(porServicio, ["sesion-de-hemodialisis", "hemodialisis"], ["sesion", "hemodialisis"]),
       sede
