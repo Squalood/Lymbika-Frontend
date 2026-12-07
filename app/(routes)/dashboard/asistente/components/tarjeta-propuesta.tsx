@@ -22,11 +22,11 @@ const ESTILO_TIPO: Record<TipoPropuesta, { icono: LucideIcon; franja: string; ci
   },
   estudio: {
     icono: FlaskConical,
-    franja: "border-l-cyan-500",
-    circulo: "bg-cyan-100 text-cyan-800",
-    chip: "bg-cyan-50 text-cyan-900 ring-cyan-200",
-    valor: "text-cyan-800",
-    boton: "bg-cyan-700 hover:bg-cyan-800",
+    franja: "border-l-sky-500",
+    circulo: "bg-sky-100 text-sky-800",
+    chip: "bg-sky-50 text-sky-900 ring-sky-200",
+    valor: "text-sky-800",
+    boton: "bg-sky-700 hover:bg-sky-800",
   },
   tarea: {
     icono: ListChecks,
@@ -46,18 +46,18 @@ const ESTILO_TIPO: Record<TipoPropuesta, { icono: LucideIcon; franja: string; ci
   },
   crear_caso: {
     icono: UserPlus,
-    franja: "border-l-teal-500",
-    circulo: "bg-teal-100 text-teal-700",
-    chip: "bg-teal-50 text-teal-800 ring-teal-200",
-    valor: "text-teal-800",
-    boton: "bg-teal-700 hover:bg-teal-800",
+    franja: "border-l-sky-500",
+    circulo: "bg-sky-100 text-sky-700",
+    chip: "bg-sky-50 text-sky-800 ring-sky-200",
+    valor: "text-sky-800",
+    boton: "bg-sky-700 hover:bg-sky-800",
   },
 };
 
 const ETIQUETA_ESTADO: Record<EstadoPropuesta, { texto: string; clase: string }> = {
   pendiente: { texto: "Por aprobar", clase: "bg-amber-100 text-amber-900" },
   aplicando: { texto: "Aplicando…", clase: "bg-blue-100 text-blue-900" },
-  aplicada: { texto: "Aplicada", clase: "bg-emerald-100 text-emerald-900" },
+  aplicada: { texto: "Aplicada", clase: "bg-blue-100 text-blue-900" },
   rechazada: { texto: "Rechazada", clase: "bg-gray-200 text-gray-700" },
   reemplazada: { texto: "Reemplazada", clase: "bg-gray-200 text-gray-700" },
   error: { texto: "No se aplicó", clase: "bg-red-100 text-red-900" },
@@ -119,7 +119,7 @@ export default function TarjetaPropuesta({
         estilo.franja,
         accionable && "shadow-md",
         terminada && "opacity-75",
-        estado === "aplicada" && "border-l-emerald-500 bg-emerald-50/40"
+        estado === "aplicada" && "border-l-blue-500 bg-blue-50/40"
       )}
     >
       <header className="flex items-start justify-between gap-3">

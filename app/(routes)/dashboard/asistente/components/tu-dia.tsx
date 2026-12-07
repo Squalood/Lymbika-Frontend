@@ -59,7 +59,7 @@ export default function TuDia({
   return (
     <section aria-label="Tu día" className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200/80">
       {p ? (
-        <div className="bg-gradient-to-r from-amber-50 via-white to-emerald-50 px-5 py-5 sm:px-6">
+        <div className="bg-gradient-to-r from-amber-50 via-white to-blue-50 px-5 py-5 sm:px-6">
           <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-700">
             <MessageCircleQuestion className="h-4 w-4" aria-hidden /> Pregunta rápida
             {pendientes.length > 1 && <span className="font-medium normal-case tracking-normal text-slate-400">· 1 de {pendientes.length}</span>}
@@ -75,8 +75,8 @@ export default function TuDia({
           </div>
         </div>
       ) : (
-        <p className="flex items-center gap-2 bg-emerald-50/60 px-5 py-4 text-[15px] font-medium text-emerald-900 sm:px-6">
-          <Check className="h-5 w-5 text-emerald-600" aria-hidden /> Tus registros de hoy van al día.
+        <p className="flex items-center gap-2 bg-blue-50/60 px-5 py-4 text-[15px] font-medium text-blue-900 sm:px-6">
+          <Check className="h-5 w-5 text-blue-600" aria-hidden /> Tus registros de hoy van al día.
         </p>
       )}
       <div className="px-4 py-4 sm:px-6">

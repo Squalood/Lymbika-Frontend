@@ -107,10 +107,10 @@ export default function SubirFoto({ onCerrar, onListo }: Props) {
   }
 
   return (
-    <section aria-label="Subir foto al paciente" className="space-y-3 rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50/70 to-white p-4 shadow-sm">
+    <section aria-label="Subir foto al paciente" className="space-y-3 rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50/70 to-white p-4 shadow-sm">
       <header className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-2 font-bold text-slate-900">
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-cyan-500 to-teal-500 text-white">
+          <span className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-sky-500 to-sky-500 text-white">
             <Camera className="h-4 w-4" aria-hidden />
           </span>
           Foto al paciente
@@ -122,7 +122,7 @@ export default function SubirFoto({ onCerrar, onListo }: Props) {
 
       {/* 1. Paciente */}
       {paciente ? (
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-cyan-200">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-sky-200">
           <span className="text-sm">
             <b>{paciente.nombre}</b> <span className="text-muted-foreground">· {paciente.folio}</span>
           </span>
@@ -144,7 +144,7 @@ export default function SubirFoto({ onCerrar, onListo }: Props) {
           {opciones.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {opciones.map((p) => (
-                <button key={p.documentId} type="button" onClick={() => setPaciente(p)} className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-slate-200 hover:ring-cyan-400">
+                <button key={p.documentId} type="button" onClick={() => setPaciente(p)} className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-slate-200 hover:ring-sky-400">
                   <b>{p.nombre}</b> <span className="text-muted-foreground">· {p.folio}</span>
                 </button>
               ))}
@@ -170,7 +170,7 @@ export default function SubirFoto({ onCerrar, onListo }: Props) {
         <ul className="flex flex-wrap gap-2 text-xs">
           {archivos.map((f, i) => (
             <li key={`${f.name}-${i}`} className="flex items-center gap-1 rounded-full bg-white px-2.5 py-1 ring-1 ring-slate-200">
-              <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden />
+              <Check className="h-3.5 w-3.5 text-blue-600" aria-hidden />
               {f.name.length > 24 ? `${f.name.slice(0, 21)}…` : f.name}
               <button type="button" onClick={() => setArchivos((a) => a.filter((_, j) => j !== i))} aria-label={`Quitar ${f.name}`} className="text-slate-400 hover:text-slate-700">
                 <X className="h-3.5 w-3.5" />
@@ -185,7 +185,7 @@ export default function SubirFoto({ onCerrar, onListo }: Props) {
         type="button"
         onClick={() => void guardar()}
         disabled={!paciente || !archivos.length || guardando}
-        className={cn("h-11 w-full rounded-full bg-gradient-to-r from-cyan-600 to-teal-600 font-bold text-white hover:brightness-110")}
+        className={cn("h-11 w-full rounded-full bg-gradient-to-r from-sky-600 to-sky-600 font-bold text-white hover:brightness-110")}
       >
         {guardando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Check className="mr-2 h-4 w-4" aria-hidden />}
         Guardar en el caso

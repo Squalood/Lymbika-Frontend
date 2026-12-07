@@ -84,25 +84,25 @@ export default function JornadaGuiada({
   return (
     <section aria-label="Tu jornada" className="space-y-3 border-b border-slate-100 px-4 py-4 sm:px-6">
       {resultado && (
-        <div role="status" className="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-200">
-          <p className="flex items-center gap-2 text-sm font-semibold text-emerald-900">
+        <div role="status" className="rounded-2xl bg-blue-50 p-4 ring-1 ring-blue-200">
+          <p className="flex items-center gap-2 text-sm font-semibold text-blue-900">
             <CheckCircle2 className="h-4 w-4" aria-hidden /> Quedó registrado: {resultado.titulo}
           </p>
-          <dl className="mt-2 grid gap-1 text-[15px] text-emerald-950 sm:grid-cols-3">
+          <dl className="mt-2 grid gap-1 text-[15px] text-blue-950 sm:grid-cols-3">
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-emerald-700">Qué pasó</dt>
+              <dt className="text-xs font-medium uppercase tracking-wide text-blue-700">Qué pasó</dt>
               <dd>{resultado.quePaso}</dd>
             </div>
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-emerald-700">Quién sigue</dt>
+              <dt className="text-xs font-medium uppercase tracking-wide text-blue-700">Quién sigue</dt>
               <dd>{resultado.quienSigue}</dd>
             </div>
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-emerald-700">Para cuándo</dt>
+              <dt className="text-xs font-medium uppercase tracking-wide text-blue-700">Para cuándo</dt>
               <dd>{resultado.paraCuando}</dd>
             </div>
           </dl>
-          <button type="button" onClick={onSeguir} className="mt-2 text-sm font-semibold text-emerald-800 underline underline-offset-4">
+          <button type="button" onClick={onSeguir} className="mt-2 text-sm font-semibold text-blue-800 underline underline-offset-4">
             Entendido
           </button>
         </div>

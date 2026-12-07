@@ -80,7 +80,7 @@ function Proyecto({ p, hoy, onCambio }: { p: ProyectoHoy; hoy: string; onCambio:
             const hecha = t.estado === "hecha";
             return (
               <li key={t.documentId} className="flex flex-wrap items-baseline gap-x-2">
-                {hecha ? <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-label="Listo" /> : <span className="h-2 w-2 shrink-0 rounded-full bg-indigo-400" aria-hidden />}
+                {hecha ? <Check className="h-3.5 w-3.5 shrink-0 text-blue-600" aria-label="Listo" /> : <span className="h-2 w-2 shrink-0 rounded-full bg-indigo-400" aria-hidden />}
                 <span className={cn(hecha && "text-muted-foreground line-through decoration-slate-300")}>{t.titulo}</span>
                 <span className={cn("text-xs", t.diasAtraso ? "font-medium text-red-700" : "text-muted-foreground")}>
                   {hecha

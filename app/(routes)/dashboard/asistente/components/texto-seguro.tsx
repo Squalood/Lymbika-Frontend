@@ -32,7 +32,7 @@ const HOSTS_ENLAZABLES = /^(?:www\.)?(?:lymbika\.com|drive\.google\.com|docs\.go
 const AVISOS: Array<{ emoji: RegExp; clase: string }> = [
   { emoji: /^\s*🚨/u, clase: "bg-red-50 text-red-900 ring-red-200" },
   { emoji: /^\s*⚠️?/u, clase: "bg-amber-50 text-amber-950 ring-amber-200" },
-  { emoji: /^\s*✅/u, clase: "bg-emerald-50 text-emerald-900 ring-emerald-200" },
+  { emoji: /^\s*✅/u, clase: "bg-blue-50 text-blue-900 ring-blue-200" },
   { emoji: /^\s*(?:💡|📌)/u, clase: "bg-indigo-50 text-indigo-950 ring-indigo-200" },
 ];
 const avisoDe = (linea: string) => AVISOS.find((a) => a.emoji.test(linea))?.clase ?? null;
@@ -46,7 +46,7 @@ const SECCIONES: Array<{ emoji: RegExp } & Seccion> = [
   { emoji: /🚨|⚠️?/u, barra: "from-amber-300 to-amber-500", titulo: "text-amber-800", vineta: "marker:text-amber-500", borde: "border-amber-200" },
   { emoji: /💡|📌/u, barra: "from-indigo-300 to-indigo-600", titulo: "text-indigo-800", vineta: "marker:text-indigo-500", borde: "border-indigo-200" },
   { emoji: /📅|⏰|🗓️?/u, barra: "from-violet-300 to-violet-600", titulo: "text-violet-800", vineta: "marker:text-violet-500", borde: "border-violet-200" },
-  { emoji: /✅/u, barra: "from-emerald-300 to-emerald-600", titulo: "text-emerald-800", vineta: "marker:text-emerald-500", borde: "border-emerald-200" },
+  { emoji: /✅/u, barra: "from-blue-300 to-blue-600", titulo: "text-blue-800", vineta: "marker:text-blue-500", borde: "border-blue-200" },
 ];
 const SECCION_BASE: Seccion = { barra: "from-sky-400 to-blue-600", titulo: "text-blue-800", vineta: "marker:text-sky-500", borde: "border-sky-200" };
 const seccionDe = (titulo: string): Seccion => SECCIONES.find((x) => x.emoji.test(titulo)) ?? SECCION_BASE;
@@ -121,7 +121,7 @@ function piezas(texto: string, clave: string, estilo: Estilo): ReactNode[] {
     } else if (monto && estilo === "chat") {
       if (i > ultimo) partes.push(texto.slice(ultimo, i));
       partes.push(
-        <span key={`${clave}-${i}`} className="whitespace-nowrap font-semibold text-emerald-700">
+        <span key={`${clave}-${i}`} className="whitespace-nowrap font-semibold text-navy">
           {monto}
         </span>
       );
@@ -209,12 +209,12 @@ export default function TextoSeguro({ texto }: { texto: string }) {
       const k = `t${bloques.length}`;
       const [cabecera, ...filas] = tabla;
       bloques.push(
-        <div key={k} className="overflow-x-auto rounded-xl bg-white ring-1 ring-sky-200">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-gradient-to-r from-sky-100 to-blue-100 text-blue-900">
+        <div key={k} className="my-1 overflow-x-auto rounded-xl bg-white ring-1 ring-slate-200">
+          <table className="w-full text-left text-[15px]">
+            <thead className="bg-navy text-white">
               <tr>
                 {cabecera.map((c, i) => (
-                  <th key={i} scope="col" className="px-3 py-2 font-semibold">
+                  <th key={i} scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">
                     {en(c, `${k}-h${i}`)}
                   </th>
                 ))}
@@ -222,9 +222,9 @@ export default function TextoSeguro({ texto }: { texto: string }) {
             </thead>
             <tbody>
               {filas.map((f, r) => (
-                <tr key={r} className="border-t border-sky-100 even:bg-sky-50/60">
+                <tr key={r} className="border-t border-slate-200 text-slate-900 even:bg-slate-50">
                   {cabecera.map((_, i) => (
-                    <td key={i} className="px-3 py-1.5 align-top">
+                    <td key={i} className="px-3 py-2 align-top">
                       {en(f[i] ?? "", `${k}-${r}-${i}`)}
                     </td>
                   ))}
