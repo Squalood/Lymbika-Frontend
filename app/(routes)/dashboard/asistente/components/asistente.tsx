@@ -10,8 +10,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { aplicarPropuesta, enviarMensaje, importarChatWhatsApp, enviarMensajeAsincrono, resultadoMensaje } from "@/app/data/actions/agente-actions";
-import type { AccionCaptura, Bandeja as DatosBandeja, CodigoErrorAgente, Entrante, RespuestaChat, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar, TarjetaAgente } from "@/types/agente";
+import type { AccionCaptura, Bandeja as DatosBandeja, CodigoErrorAgente, Entrante, RespuestaChat, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar, TarjetaAgente, GraficaAgente } from "@/types/agente";
 import BurbujaMensaje, { type Autor } from "./burbuja-mensaje";
+import { sufijoUsuario } from "@/lib/datos-locales";
 import SubirFoto from "./subir-foto";
 import ImportarChat from "./importar-chat";
 import AtenderMensaje from "./atender-mensaje";
@@ -54,7 +55,7 @@ const ACCION_DE_CAPTURA: Record<AccionCaptura, Pick<Accion, "importar" | "atende
 };
 const SONDEO_MS = 1200;
 
-type Mensaje = { id: number; autor: Autor; texto: string; propuestas?: string[]; tarjetas?: TarjetaAgente[] };
+type Mensaje = { id: number; autor: Autor; texto: string; propuestas?: string[]; tarjetas?: TarjetaAgente[]; graficas?: GraficaAgente[] };
 
 type Seguimiento = {
   propuesta: PropuestaParaUI;
@@ -137,10 +138,12 @@ function textoDeImportacion(r: Extract<RespuestaImportar, { ok: true }>): string
   return lineas.join("\n");
 }
 
-type Props = { hoyInicial: Panel | null; bandejaInicial: DatosBandeja | null; hoy: string; administracion: boolean };
+type Props = { hoyInicial: Panel | null; bandejaInicial: DatosBandeja | null; hoy: string; administracion: boolean; usuarioId: number | null };
 
-export default function Asistente({ hoyInicial, bandejaInicial, hoy, administracion }: Props) {
-  const clave = `asistente:${hoy}:${hoyInicial?.persona?.nombre ?? "yo"}`;
+export default function Asistente({ hoyInicial, bandejaInicial, hoy, administracion, usuarioId }: Props) {
+  // C11: por id del usuario autenticado, nunca por nombre ni "yo". Sin id, nada se guarda.
+  const sufijo = sufijoUsuario(usuarioId);
+  const clave = sufijo ? `asistente:${hoy}:${sufijo}` : null;
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [propuestas, setPropuestas] = useState<Record<string, Seguimiento>>({});
   const [sesionId, setSesionId] = useState<string | null>(null);
@@ -174,12 +177,12 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   // ── Conversación del día en sessionStorage ────────────────────────────────
   useEffect(() => {
     try {
-      // Limpia conversaciones de días anteriores.
+      // Limpia conversaciones de otros días y de cualquier otra persona (o sin id).
       for (let i = sessionStorage.length - 1; i >= 0; i--) {
         const k = sessionStorage.key(i);
         if (k?.startsWith("asistente:") && k !== clave) sessionStorage.removeItem(k);
       }
-      const crudo = sessionStorage.getItem(clave);
+      const crudo = clave ? sessionStorage.getItem(clave) : null;
       if (crudo) {
         const g = JSON.parse(crudo) as Guardado;
         if (g.v === 1) {
@@ -200,7 +203,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   }, [clave]);
 
   useEffect(() => {
-    if (!restaurado) return;
+    if (!restaurado || !clave) return;
     try {
       const g: Guardado = { v: 1, mensajes, propuestas, sesionId };
       sessionStorage.setItem(clave, JSON.stringify(g));
@@ -213,8 +216,11 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     if (mensajes.length) finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [mensajes.length, pensando]);
 
-  const agregar = useCallback((autor: Autor, textoMensaje: string, ids?: string[], tarjetas?: TarjetaAgente[]) => {
-    setMensajes((m) => [...m, { id: siguienteId.current++, autor, texto: textoMensaje, propuestas: ids, ...(tarjetas?.length ? { tarjetas } : {}) }]);
+  const agregar = useCallback((autor: Autor, textoMensaje: string, ids?: string[], tarjetas?: TarjetaAgente[], graficas?: GraficaAgente[]) => {
+    setMensajes((m) => [
+      ...m,
+      { id: siguienteId.current++, autor, texto: textoMensaje, propuestas: ids, ...(tarjetas?.length ? { tarjetas } : {}), ...(graficas?.length ? { graficas } : {}) },
+    ]);
   }, []);
 
   function actualizar(id: string, cambio: Partial<Seguimiento>) {
@@ -299,7 +305,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
       contextoPendiente.current = [];
       if (r.sesionId) setSesionId(r.sesionId);
       registrarPropuestas(r.propuestas, reemplaza);
-      agregar("asistente", r.respuesta || (r.propuestas.length ? "Preparé esta propuesta:" : "Listo."), r.propuestas.map((n) => n.propuestaId), r.tarjetas);
+      agregar("asistente", r.respuesta || (r.propuestas.length ? "Preparé esta propuesta:" : "Listo."), r.propuestas.map((n) => n.propuestaId), r.tarjetas, r.graficas);
       if (reemplaza && !r.propuestas.some((n) => n.casoDocumentId === reemplaza.casoDocumentId)) {
         agregar("sistema", "El asistente no generó una propuesta nueva; la original sigue pendiente.");
       }
@@ -331,7 +337,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
       if (r.sesionId) setSesionId(r.sesionId);
       registrarPropuestas(r.propuestas);
       if (r.tarjetas.some((t) => t.tipo === "escalado" && t.automatico)) toast.warning("Este mensaje lo atiende una persona: ya se le avisó.");
-      agregar("asistente", r.respuesta || "Listo.", r.propuestas.map((n) => n.propuestaId), r.tarjetas);
+      agregar("asistente", r.respuesta || "Listo.", r.propuestas.map((n) => n.propuestaId), r.tarjetas, r.graficas);
     });
   }
 
@@ -578,7 +584,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
             )}
             {mensajes.map((m) => (
               <div key={m.id} className="space-y-3">
-                <BurbujaMensaje autor={m.autor} texto={m.texto} onOpcion={m.id === ultimoAsistente && !pensando ? enviar : undefined} />
+                <BurbujaMensaje autor={m.autor} texto={m.texto} graficas={m.graficas} onOpcion={m.id === ultimoAsistente && !pensando ? enviar : undefined} />
                 {m.propuestas?.map((id) => {
                   const s = propuestas[id];
                   if (!s) return null;

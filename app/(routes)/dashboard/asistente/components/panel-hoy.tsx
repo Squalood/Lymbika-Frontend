@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { aceptarTarea, actualizarEstadoTarea, recargarPanelHoy, responderSeguimiento } from "@/app/data/actions/agente-actions";
+import { aceptarTarea, actualizarEstadoTarea, ponerFechaCompromiso, recargarPanelHoy, responderSeguimiento } from "@/app/data/actions/agente-actions";
 import type { AccionCaptura, EntregaHoy, PanelHoy as Panel, TareaHoy } from "@/types/agente";
 import { fechaCorta } from "@/lib/case/operations";
 import Historias, { type Historia } from "./historias";
@@ -16,6 +16,7 @@ import { conPaciente, enLinea, hrefCaso } from "./texto-seguro";
 import CapturaHoy, { BotonCaptura } from "./captura-hoy";
 import { IndicadorDelDia, ListaRosa } from "./panel-equipo";
 import MiJornada from "./mi-jornada";
+import ProyectosHoy from "./proyectos-hoy";
 import LoSiguiente from "./lo-siguiente";
 import Herramientas from "./herramientas";
 import EquipoVistazo from "./equipo-vistazo";
@@ -117,6 +118,20 @@ function Tarea({ t, hoy, onAceptar, aceptando, onCambiada, onAccion }: PropsTare
   const vencida = Boolean(t.vencimiento && t.vencimiento < hoy);
   const [cerrando, setCerrando] = useState(false);
   const [evidencia, setEvidencia] = useState("");
+  const [compromiso, setCompromiso] = useState("");
+  // Requisito de proyecto: Strapi no lo cierra sin evidencia.
+  const pideEvidencia = Boolean(t.proyecto);
+  const atraso = t.diasAtraso ?? 0;
+
+  function guardarCompromiso() {
+    startTransition(async () => {
+      const r = await ponerFechaCompromiso(t.documentId, compromiso).catch(() => ({ ok: false as const, error: "No se pudo guardar la fecha." }));
+      if (!r.ok) return void toast.error(r.error);
+      toast.success("Fecha de compromiso guardada.");
+      setCompromiso("");
+      onCambiada?.();
+    });
+  }
   const [guardando, startTransition] = useTransition();
   const pastilla = PASTILLA_ESTADO[t.estado];
 
@@ -159,7 +174,12 @@ function Tarea({ t, hoy, onAceptar, aceptando, onCambiada, onAccion }: PropsTare
             <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs">
               <span className={cn("whitespace-nowrap", vencida ? "font-medium text-red-700" : "text-muted-foreground")}>
                 {t.vencimiento ? (vencida ? `venció ${fechaCorta(t.vencimiento)}` : "hoy") : "sin fecha"}
+                {vencida && atraso > 0 && ` · ${atraso} día${atraso === 1 ? "" : "s"} de atraso`}
               </span>
+              {t.fechaCompromiso && !t.pideCompromiso && (
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-700 ring-1 ring-slate-200">Compromiso {fechaCorta(t.fechaCompromiso)}</span>
+              )}
+              {t.proyecto && <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-medium text-indigo-800 ring-1 ring-indigo-200">Proyecto</span>}
               {pastilla && <span className={cn("rounded-full px-2 py-0.5 font-medium ring-1", pastilla.clase)}>{pastilla.texto}</span>}
               {t.prioridad === "urgente" && <span className="rounded-full bg-red-50 px-2 py-0.5 font-medium text-red-700 ring-1 ring-red-200">Urgente</span>}
               {t.origen === "whatsapp" && <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 ring-1 ring-emerald-200">WhatsApp</span>}
@@ -213,23 +233,42 @@ function Tarea({ t, hoy, onAceptar, aceptando, onCambiada, onAccion }: PropsTare
           }}
         >
           <label htmlFor={`evid-${t.documentId}`} className="sr-only">
-            Evidencia (opcional)
+            {pideEvidencia ? "Evidencia (obligatoria)" : "Evidencia (opcional)"}
           </label>
           <Input
             id={`evid-${t.documentId}`}
             value={evidencia}
             onChange={(ev) => setEvidencia(ev.target.value)}
             maxLength={2000}
-            placeholder="Evidencia (opcional)"
+            required={pideEvidencia}
+            placeholder={pideEvidencia ? "Evidencia: folio, oficio o comprobante" : "Evidencia (opcional)"}
             className="h-9 bg-background"
             autoFocus
           />
-          <Button type="submit" size="sm" disabled={guardando} className="shrink-0 bg-emerald-600 hover:bg-emerald-700">
+          <Button type="submit" size="sm" disabled={guardando || (pideEvidencia && !evidencia.trim())} className="shrink-0 bg-emerald-600 hover:bg-emerald-700">
             {guardando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : null}
             Confirmar
           </Button>
           <Button type="button" size="icon" variant="ghost" className="h-9 w-9 shrink-0" onClick={() => setCerrando(false)} disabled={guardando} aria-label="Cancelar">
             <X className="h-4 w-4" aria-hidden />
+          </Button>
+        </form>
+      )}
+      {/* 7+ días de atraso: dirección ya la ve; la persona pone la fecha en que la cierra. */}
+      {t.pideCompromiso && onCambiada && !cerrando && (
+        <form
+          className="ml-[1.125rem] mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-red-50/70 p-2 text-xs ring-1 ring-red-200"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            guardarCompromiso();
+          }}
+        >
+          <label htmlFor={`comp-${t.documentId}`} className="font-medium text-red-800">
+            {t.fechaCompromiso ? `Tu compromiso (${fechaCorta(t.fechaCompromiso)}) ya pasó. ¿Nueva fecha?` : "Lleva una semana o más: ¿para qué fecha te comprometes?"}
+          </label>
+          <Input id={`comp-${t.documentId}`} type="date" value={compromiso} min={hoy} onChange={(ev) => setCompromiso(ev.target.value)} className="h-8 w-40 bg-background" required />
+          <Button type="submit" size="sm" variant="outline" disabled={guardando || !compromiso} className="h-8 border-red-200 text-red-800">
+            Guardar fecha
           </Button>
         </form>
       )}
@@ -496,6 +535,9 @@ export default function PanelHoy({ inicial, propuestasPendientes, onVerPropuesta
         </span>
       </header>
       )}
+
+      {/* Proyectos abiertos (Regulatorio Farma RC): arriba de todo, también en la bandeja, hasta que se cierren. */}
+      <ProyectosHoy proyectos={panel.proyectos ?? []} hoy={panel.fecha} onCambio={recargar} />
 
       {/* En la bandeja, "lo siguiente" y el equipo ya están arriba (no repetir ni contradecir). */}
       {!compacto && <LoSiguiente panel={panel} verTodo={verTodo} onVerTodo={alternarVerTodo} onPedir={onPedir} />}

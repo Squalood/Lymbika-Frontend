@@ -132,6 +132,8 @@ export type DoctorUnidad = { nombre: string; slug: string; foto: string | null; 
 type DoctorStrapi = {
   doctorName: string;
   slug: string;
+  /** Precio de consulta del médico (MXN, con IVA). */
+  priceCon?: number | null;
   image?: { url: string }[] | null;
   services?: { serviceName: string }[] | null;
 };
@@ -154,6 +156,7 @@ const CAMPOS_TARIFA = [
   "populate[items][fields][0]=text",
   "populate[doctor][fields][0]=doctorName",
   "populate[doctor][fields][1]=slug",
+  "populate[doctor][fields][2]=priceCon",
   "populate[doctor][populate][image][fields][0]=url",
   "populate[doctor][populate][services][fields][0]=serviceName",
   "pagination[pageSize]=500",
@@ -172,6 +175,25 @@ async function tarifasPublicadas(): Promise<TarifaStrapi[]> {
     if (pagina >= (res.meta?.pagination?.pageCount ?? 1)) break;
   }
   return todas.filter((t) => t.medical_service?.slug && (t.price ?? 0) > 0);
+}
+
+/** Si ningún médico de la consulta de neurocirugía tiene `priceCon`, se muestra esto (Dr. Parra, 6-dic-2026). */
+const CONSULTA_NEURO_RESPALDO = 1200;
+
+/**
+ * Precio de una consulta: el `priceCon` de los médicos ligados a sus tarifas, que es el precio
+ * de consulta que el equipo captura en la ficha de cada médico. El `price` de esas tarifas
+ * (service_rate) está capturado sin el IVA de 8 % ($1,111.11 en vez de $1,200), así que solo
+ * se usa si ningún médico tiene `priceCon`. Si los médicos cobran distinto, sale "desde".
+ */
+function precioConsulta(tarifas: TarifaStrapi[], sede: string, respaldo?: number): PrecioUnidad | null {
+  const deTarifa = precioEnSede(tarifas, sede);
+  const porMedico = [...new Set(tarifas.map((t) => t.doctor?.priceCon ?? 0).filter((p) => p > 0))];
+  if (porMedico.length) {
+    return { precio: Math.min(...porMedico), desde: porMedico.length > 1, url: deTarifa?.url ?? null, paquete: null };
+  }
+  if (deTarifa) return deTarifa;
+  return respaldo ? { precio: respaldo, desde: false, url: null, paquete: null } : null;
 }
 
 const VACIAS = new Set(["de", "del", "la", "el", "los", "las", "y", "con", "en", "para", "un", "una", "por", "a", "o", "al"]);
@@ -296,13 +318,14 @@ export async function getPreciosSede(
   return {
     doctores: await doctoresDeSede(sede, tarifas),
     cirugias: precios,
-    consultaRenal: precioEnSede(
+    consultaRenal: precioConsulta(
       servicioPorSlugONombre(porServicio, ["consulta-nefrologica", "consulta-de-nefrologia", "consulta-nefrologia"], ["consulta", "nefrolog"]),
       sede
     ),
-    consultaNeuro: precioEnSede(
-      servicioPorSlugONombre(porServicio, ["consulta-de-neurocirugia", "consulta-neurocirugia", "consulta-neuroquirurgica"], ["consulta", "neurocirug"]),
-      sede
+    consultaNeuro: precioConsulta(
+      servicioPorSlugONombre(porServicio, ["consulta-de-neurocirugia", "consulta-neurocirugia", "consulta-neuroquirurgica"], ["consulta", "neurocir"]),
+      sede,
+      CONSULTA_NEURO_RESPALDO
     ),
     hemodialisis: precioEnSede(
       servicioPorSlugONombre(porServicio, ["sesion-de-hemodialisis", "hemodialisis"], ["sesion", "hemodialisis"]),

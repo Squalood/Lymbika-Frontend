@@ -108,6 +108,16 @@ const schemaTarjeta = z.discriminatedUnion("tipo", [
   }),
 ]);
 
+const schemaGrafica = z.object({
+  id: z.string().regex(/^G\d{1,2}$/),
+  tipo: z.enum(["barras", "avance"]),
+  titulo: z.string().max(120),
+  filas: z.array(z.object({ etiqueta: z.string().max(60), valor: z.number().finite().nonnegative() })).max(8),
+  total: z.number().finite().nonnegative(),
+  meta: z.number().finite().positive().optional(),
+  fuente: z.string().max(200),
+});
+
 const schemaRespuestaChat = z.object({
   respuesta: z.string().nullable().optional(),
   // El servicio solo acepta UUID en `sesionId`: uno que no lo sea se descarta
@@ -117,6 +127,8 @@ const schemaRespuestaChat = z.object({
   propuestas: z.array(schemaPropuesta).optional(),
   // Una tarjeta mal formada se descarta sola, sin tirar la respuesta entera.
   tarjetas: z.array(schemaTarjeta.nullable().catch(null)).optional(),
+  // Igual que las tarjetas: una gráfica mal formada se descarta sola.
+  graficas: z.array(schemaGrafica.nullable().catch(null)).optional(),
 });
 
 const schemaAplicado = z.object({
@@ -207,6 +219,7 @@ function aRespuestaChat(r: RespuestaAgente, conSesion: boolean): RespuestaChat {
     sesionId: datos.data.sesionId ?? null,
     propuestas: (datos.data.propuestas ?? []) as PropuestaParaUI[],
     tarjetas: (datos.data.tarjetas ?? []).filter((t): t is NonNullable<typeof t> => t !== null) as TarjetaAgente[],
+    graficas: (datos.data.graficas ?? []).filter((g): g is NonNullable<typeof g> => g !== null),
   };
 }
 
@@ -402,6 +415,60 @@ export async function aceptarTarea(documentId: string): Promise<{ ok: true } | {
   } catch (e) {
     console.error("[operacion] aceptarTarea falló", e);
     return { ok: false, error: "No se pudo aceptar la tarea. Intenta de nuevo." };
+  }
+}
+
+const schemaFecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/** Fecha de compromiso de una tarea propia vencida (Strapi valida que sea suya, vencida y de hoy a 30 días). */
+export async function ponerFechaCompromiso(documentId: string, fecha: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    if (!schemaDocumentId.safeParse(documentId).success) return { ok: false, error: "Tarea inválida." };
+    if (!schemaFecha.safeParse(fecha).success) return { ok: false, error: "Elige una fecha." };
+    const r = await mutateData("PUT", `/api/tareas/${documentId}/compromiso`, { data: { fecha } });
+    if (r?.error) return { ok: false, error: r.error.message ?? "No se pudo guardar la fecha." };
+    return { ok: true };
+  } catch (e) {
+    console.error("[operacion] ponerFechaCompromiso falló", e);
+    return { ok: false, error: "No se pudo guardar la fecha. Intenta de nuevo." };
+  }
+}
+
+const schemaRequisito = z.object({
+  proyecto: z.string().regex(/^[a-z0-9-]{3,60}$/),
+  titulo: z.string().trim().min(3).max(200),
+  vencimiento: schemaFecha,
+});
+
+/** Requisito de un proyecto: solo supervisión o dirección, siempre con fecha (lo valida Strapi). */
+export async function agregarRequisito(entrada: z.input<typeof schemaRequisito>): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const e = schemaRequisito.safeParse(entrada);
+    if (!e.success) return { ok: false, error: "Escribe el requisito y su fecha." };
+    // Clave estable por proyecto+título+fecha: un doble clic no duplica el requisito.
+    const base = `${e.data.proyecto}:${e.data.titulo.toLowerCase()}:${e.data.vencimiento}`;
+    let h = 0;
+    for (const c of base) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const opKey = `requisito:${e.data.proyecto}:${h.toString(36)}:${e.data.vencimiento}`;
+    const r = await mutateData("POST", "/api/tareas", { data: { titulo: e.data.titulo, proyecto: e.data.proyecto, vencimiento: e.data.vencimiento, opKey } });
+    if (r?.error) return { ok: false, error: r.error.message ?? "No se pudo agregar el requisito." };
+    return { ok: true };
+  } catch (e) {
+    console.error("[operacion] agregarRequisito falló", e);
+    return { ok: false, error: "No se pudo agregar el requisito. Intenta de nuevo." };
+  }
+}
+
+/** Cerrar o reabrir un proyecto (supervisión o dirección; cerrar exige que no quede nada abierto). */
+export async function cambiarEstadoProyecto(clave: string, estado: "abierto" | "cerrado"): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    if (!/^[a-z0-9-]{3,60}$/.test(clave) || !["abierto", "cerrado"].includes(estado)) return { ok: false, error: "Proyecto inválido." };
+    const r = await mutateData("PUT", `/api/operacion/proyectos/${clave}`, { data: { estado } });
+    if (r?.error) return { ok: false, error: r.error.message ?? "No se pudo cambiar el proyecto." };
+    return { ok: true };
+  } catch (e) {
+    console.error("[operacion] cambiarEstadoProyecto falló", e);
+    return { ok: false, error: "No se pudo cambiar el proyecto. Intenta de nuevo." };
   }
 }
 
