@@ -137,3 +137,36 @@ export type ConfiguracionOperacion = {
 };
 
 export type ResultadoConfig<T = Record<string, never>> = ({ ok: true } & T) | { ok: false; error: string };
+
+// ── Aprendizajes del asistente (memoria con aprobación; Strapi /api/aprendizajes) ──
+
+export type EstadoAprendizaje = "propuesta" | "aprobada" | "retirada";
+export type AlcanceAprendizaje = "equipo" | "persona" | "area";
+
+export type Aprendizaje = {
+  documentId: string;
+  texto: string;
+  alcance: AlcanceAprendizaje;
+  area: string | null;
+  persona: { documentId: string; nombre: string } | null;
+  origen: "correccion" | "rechazo" | "sugerencia" | "pregunta_sin_respuesta";
+  tema: string;
+  requiereCodigo: boolean;
+  estado: EstadoAprendizaje;
+  propuestoPor: string | null;
+  aprobadoPor: string | null;
+  aprobadoEn: string | null;
+  creadoEn: string | null;
+};
+
+/** Último resumen de mejoras del viernes (entrega tipo «mejoras» de quien entra). */
+export type ResumenMejoras = {
+  fecha: string;
+  items: Array<{ texto: string; siguientePaso?: string }>;
+  notas: string[];
+  aprobarConUnClic: Array<{ documentId: string; texto: string; tema: string }>;
+  necesitanCodigo: Array<{ documentId: string; texto: string; tema: string; fuente: "aprendizaje" | "sugerencia" }>;
+  preguntasSinRespuesta: string[];
+};
+
+export type DatosAprendizajes = { lista: Aprendizaje[]; aprobados: number; maximo: number; resumen: ResumenMejoras | null };

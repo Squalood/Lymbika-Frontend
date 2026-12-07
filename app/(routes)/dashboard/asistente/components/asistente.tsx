@@ -363,7 +363,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     const enCaso = caso === undefined ? casoChat : caso;
     const avisos = [
       ...contextoPendiente.current,
-      ...(reemplaza ? [`(Nota de la interfaz: corrige la propuesta ${reemplaza.propuestaId} del caso ${reemplaza.folio ?? reemplaza.casoDocumentId}. No escribas estos identificadores en tu respuesta.)`] : []),
+      ...(reemplaza ? [`(Nota de la interfaz: corrige la propuesta ${reemplaza.propuestaId} del caso ${reemplaza.folio ?? reemplaza.casoDocumentId}. No escribas estos identificadores en tu respuesta. Si la corrección enseña algo general, propón un aprendizaje (regla 43).)`] : []),
       ...(enCaso
         ? [
             `[Contexto de pantalla: estoy viendo el caso ${enCaso.folio} (${enCaso.nombre})${pendienteChat.current ? `, pendiente «${pendienteChat.current}»` : ""}. Si no nombro a otro paciente, hablo de este caso. No escribas el identificador en tu respuesta.]`,
@@ -507,7 +507,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
 
   function rechazar(id: string) {
     actualizar(id, { estado: "rechazada" });
-    contextoPendiente.current.push(`(Nota de la interfaz: el usuario rechazó la propuesta ${id}; no la retomes.)`);
+    contextoPendiente.current.push(`(Nota de la interfaz: el usuario rechazó la propuesta ${id}; no la retomes. Si dice por qué y enseña algo general, propón un aprendizaje (regla 43).)`);
   }
 
   /** Guarda la conversación actual en las de hoy (si tiene algo) y devuelve el archivo nuevo. */

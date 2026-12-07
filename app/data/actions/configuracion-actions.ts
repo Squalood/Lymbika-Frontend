@@ -12,6 +12,7 @@ import {
   schemaTriage,
   schemaArchivoRutinas,
   schemaGuardarRutinas,
+  schemaCambioAprendizaje,
   type GuardarRutinasEntrada,
   type FormAgenda,
   type FormPersona,
@@ -181,4 +182,29 @@ export async function guardarRutinasIndividuales(entrada: GuardarRutinasEntrada)
   if (!r.ok) return r;
   const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : 0);
   return { ok: true, personas: n(r.data.personas), perfiles: n(r.data.perfiles) };
+}
+
+// ── Aprendizajes del asistente ───────────────────────────────────────────────
+
+/**
+ * Aprobar, editar o retirar un aprendizaje (Strapi: PUT /api/aprendizajes/:id,
+ * solo dirección; valida que no traiga datos de pacientes y deja el cambio en
+ * la bitácora de Configuración).
+ */
+export async function guardarAprendizaje(documentId: string, cambios: unknown): Promise<Resultado> {
+  if (!schemaDocumentId.safeParse(documentId).success) return { ok: false, error: "Aprendizaje inválido." };
+  const v = schemaCambioAprendizaje.safeParse(cambios);
+  if (!v.success) return invalido(v.error);
+  try {
+    const r = await mutateData("PUT", `/api/aprendizajes/${documentId}`, { data: v.data });
+    if (r?.error) {
+      if (r.error.status === 403) return { ok: false, error: "Solo dirección aprueba, edita o retira aprendizajes." };
+      return { ok: false, error: r.error.message && r.error.message !== "Unknown error" ? r.error.message : "No se pudo guardar." };
+    }
+    revalidatePath(RUTA);
+    return { ok: true };
+  } catch (e) {
+    console.error("[configuracion] PUT /aprendizajes falló", e);
+    return { ok: false, error: "No se pudo guardar. Intenta de nuevo." };
+  }
 }

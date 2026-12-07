@@ -1,18 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, ClipboardList, History, PhoneForwarded, Stethoscope, Timer, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ClipboardList, GraduationCap, History, PhoneForwarded, Stethoscope, Timer, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { ConfiguracionOperacion, CorreoRutinas, RutinasCargadas } from "@/types/configuracion";
+import type { ConfiguracionOperacion, CorreoRutinas, DatosAprendizajes, RutinasCargadas } from "@/types/configuracion";
 import SeccionAgendas from "./seccion-agendas";
 import SeccionEquipo from "./seccion-equipo";
 import SeccionFunciones from "./seccion-funciones";
 import SeccionRutinas from "./seccion-rutinas";
 import SeccionTriage from "./seccion-triage";
 import SeccionCitas from "./seccion-citas";
+import SeccionAprendizajes from "./seccion-aprendizajes";
 import { fechaHoraJuarez } from "./campos";
 
-type Pestana = "equipo" | "funciones" | "agendas" | "citas" | "triage" | "rutinas" | "bitacora";
+type Pestana = "equipo" | "funciones" | "agendas" | "citas" | "triage" | "rutinas" | "aprendizajes" | "bitacora";
 
 const PESTANAS: Array<{ id: Pestana; etiqueta: string; icono: LucideIcon }> = [
   { id: "equipo", etiqueta: "Equipo", icono: Users },
@@ -22,6 +23,8 @@ const PESTANAS: Array<{ id: Pestana; etiqueta: string; icono: LucideIcon }> = [
   { id: "citas", etiqueta: "Citas de especialidad", icono: Stethoscope },
   { id: "triage", etiqueta: "Triage", icono: PhoneForwarded },
   { id: "rutinas", etiqueta: "Rutinas", icono: Timer },
+  // Memoria con aprobación del asistente: lo que propone al ser corregido.
+  { id: "aprendizajes", etiqueta: "Aprendizajes", icono: GraduationCap },
   { id: "bitacora", etiqueta: "Bitácora", icono: History },
 ];
 
@@ -49,7 +52,7 @@ function correoDeRutinas(d: ConfiguracionOperacion): CorreoRutinas | null {
  * (Server Action) y refresca la página para releer de Strapi: no hay estado
  * local que se desincronice del admin.
  */
-export default function Configuracion({ datos }: { datos: ConfiguracionOperacion }) {
+export default function Configuracion({ datos, aprendizajes = null }: { datos: ConfiguracionOperacion; aprendizajes?: DatosAprendizajes | null }) {
   const [pestana, setPestana] = useState<Pestana>("equipo");
   const correo = correoDeRutinas(datos);
 
@@ -85,6 +88,7 @@ export default function Configuracion({ datos }: { datos: ConfiguracionOperacion
         {pestana === "triage" && <SeccionTriage triage={datos.triage} equipo={datos.equipo} />}
         {pestana === "rutinas" &&
           (correo ? <SeccionRutinas rutinas={correo} /> : <p className="text-sm text-muted-foreground">No llegó la configuración del correo de las rutinas.</p>)}
+        {pestana === "aprendizajes" && <SeccionAprendizajes datos={aprendizajes} />}
         {pestana === "bitacora" && (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">Últimos cambios de configuración, con quién los hizo. Se guardan en la bitácora de Strapi.</p>
