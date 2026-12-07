@@ -169,10 +169,11 @@ async function tarifasPublicadas(): Promise<TarifaStrapi[]> {
 }
 
 /**
- * Consulta de neurocirugía: $1,200 MXN (indicado por el Dr. Parra, 6-dic-2026). Se usa solo
- * mientras no haya tarifa de esa consulta en Strapi; si se captura, manda la de Strapi.
+ * Consulta de neurocirugía: $1,200 MXN, precio fijo indicado por el Dr. Parra (6-dic-2026).
+ * No se lee de Strapi: ahí las tarifas de `consulta-neurocirugia` están capturadas sin el IVA
+ * de 8 % ($1,111.11) y el subsitio mostraba $1,111.
  */
-const CONSULTA_NEURO_RESPALDO: PrecioUnidad = { precio: 1200, desde: false, url: null, paquete: null };
+const CONSULTA_NEURO: PrecioUnidad = { precio: 1200, desde: false, url: null, paquete: null };
 
 const VACIAS = new Set(["de", "del", "la", "el", "los", "las", "y", "con", "en", "para", "un", "una", "por", "a", "o", "al"]);
 
@@ -290,11 +291,7 @@ export async function getPreciosSede(
       servicioPorSlugONombre(porServicio, ["consulta-nefrologica", "consulta-de-nefrologia", "consulta-nefrologia"], ["consulta", "nefrolog"]),
       sede
     ),
-    consultaNeuro:
-      precioEnSede(
-        servicioPorSlugONombre(porServicio, ["consulta-de-neurocirugia", "consulta-neurocirugia", "consulta-neuroquirurgica"], ["consulta", "neurocir"]),
-        sede
-      ) ?? CONSULTA_NEURO_RESPALDO,
+    consultaNeuro: CONSULTA_NEURO,
     hemodialisis: precioEnSede(
       servicioPorSlugONombre(porServicio, ["sesion-de-hemodialisis", "hemodialisis"], ["sesion", "hemodialisis"]),
       sede
