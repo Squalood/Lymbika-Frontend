@@ -630,15 +630,30 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   return (
     <TooltipProvider delayDuration={200}>
       {enTrabajo && (
-        <MiTrabajoVista
-          inicial={miTrabajo}
-          casoInicial={casoInicial}
-          coordinarInicial={coordinarInicial}
-          onPedirAyuda={pedirAyuda}
-          onVerBandeja={miTrabajo?.perfil === "medico" ? null : () => setVista("bandeja")}
-        />
+        // Con Lymbika IA abierto en escritorio, el trabajo se recorre a la izquierda: se ven los dos a la vez.
+        <div className={cn("transition-[padding] duration-300", chatAbierto && !completo && "lg:pr-[420px] xl:pr-[460px]")}>
+          <MiTrabajoVista
+            inicial={miTrabajo}
+            casoInicial={casoInicial}
+            coordinarInicial={coordinarInicial}
+            onPedirAyuda={pedirAyuda}
+            onVerBandeja={miTrabajo?.perfil === "medico" ? null : () => setVista("bandeja")}
+          />
+        </div>
       )}
-      {enTrabajo && chatAbierto && <div className="fixed inset-0 z-40 hidden bg-slate-900/20 lg:block" onClick={() => setChatAbierto(false)} aria-hidden />}
+      {/* Escritorio: Lymbika IA vive a lo largo del lado derecho. Cerrado, una pestaña siempre visible para abrirlo. */}
+      {enTrabajo && !chatAbierto && !completo && (
+        <button
+          type="button"
+          onClick={() => setChatAbierto(true)}
+          className="group fixed right-0 top-1/2 z-40 hidden -translate-y-1/2 flex-col items-center gap-3 rounded-l-2xl bg-navy px-2.5 py-4 text-white shadow-xl transition hover:pr-4 lg:flex"
+          aria-label="Abrir Lymbika IA"
+        >
+          <OrbeIA tamano="md" />
+          <span className="text-sm font-semibold tracking-wide [writing-mode:vertical-rl] rotate-180">Lymbika IA</span>
+          <span className="h-1.5 w-1.5 rounded-full bg-[#c8d630] motion-safe:animate-pulse" aria-hidden />
+        </button>
+      )}
       <div className={cn("grid items-start gap-5 lg:pb-2", enTrabajo ? "contents" : "pb-28 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]")}>
         <div className={cn("min-w-0 space-y-4", enTrabajo && "hidden")}>
           {miTrabajo && (
@@ -670,7 +685,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
             completo
               ? "!fixed !inset-0 !z-50 !flex !h-dvh !w-auto flex-row !rounded-none !shadow-none !ring-0 motion-safe:animate-in motion-safe:fade-in-0"
               : enTrabajo
-              ? "lg:fixed lg:inset-y-3 lg:right-3 lg:z-50 lg:w-[440px] lg:rounded-3xl lg:shadow-2xl lg:ring-1 lg:ring-slate-200 lg:motion-safe:animate-in lg:motion-safe:slide-in-from-right-10"
+              ? "lg:fixed lg:inset-y-0 lg:right-0 lg:z-50 lg:w-[420px] lg:border-l lg:border-slate-200 lg:shadow-[-12px_0_32px_-16px_rgba(14,24,64,0.25)] lg:motion-safe:animate-in lg:motion-safe:slide-in-from-right-10 xl:w-[460px]"
               : "lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-12rem)] lg:min-h-[32rem] lg:rounded-3xl lg:shadow-sm lg:ring-1 lg:ring-slate-200/80",
             enTrabajo && !chatAbierto && "lg:hidden",
             chatAbierto ? "flex max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:h-dvh max-lg:motion-safe:animate-in max-lg:motion-safe:slide-in-from-bottom-10 max-lg:motion-safe:fade-in-0 max-lg:motion-safe:duration-300" : "hidden"
@@ -703,8 +718,8 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
               )}
               <OrbeIA activo={pensando} tamano="sm" />
               <div className="leading-tight">
-                <h2 className="text-base font-bold text-slate-900">Lymbika IA</h2>
-                <p className="flex items-center gap-1.5 text-xs text-slate-500" aria-live="polite">
+                <h2 className="whitespace-nowrap text-base font-bold text-slate-900">Lymbika IA</h2>
+                <p className="flex items-center gap-1.5 whitespace-nowrap text-xs text-slate-500" aria-live="polite">
                   <span className={cn("h-1.5 w-1.5 rounded-full", pensando ? "bg-blue-500 motion-safe:animate-pulse" : "bg-slate-300")} aria-hidden />
                   {pensando ? "Trabajando…" : "Listo para ayudarte"}
                 </p>
@@ -750,8 +765,9 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
               </Button>
               <Button type="button" variant="ghost" size="sm" onClick={nuevaConversacion} disabled={pensando || mensajes.length === 0} className={cn("h-11 rounded-full px-3", completo && "lg:hidden")}>
                 <RotateCcw className="mr-1 h-4 w-4" aria-hidden />
-                <span className="hidden sm:inline">Nueva conversación</span>
-                <span className="sm:hidden">Nueva</span>
+                {/* Panel lateral angosto: solo «Nueva»; el texto completo cuando hay espacio. */}
+                <span className={cn("hidden sm:inline", enTrabajo && !completo && "lg:hidden")}>Nueva conversación</span>
+                <span className={cn("sm:hidden", enTrabajo && !completo && "lg:inline")}>Nueva</span>
               </Button>
             </div>
           </div>

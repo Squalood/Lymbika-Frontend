@@ -24,7 +24,7 @@ export default function BienvenidaChat({
 }) {
   return (
     <div className={cn("flex flex-col items-center px-1 pb-2 text-center", amplio ? "pt-[8vh]" : "pt-4", " motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95")}>
-      <OrbeIA tamano="lg" />
+      <OrbeIA tamano={amplio ? "xl" : "lg"} />
       <h3 className={cn("mt-3 font-bold tracking-tight text-slate-900", amplio ? "text-2xl sm:text-3xl" : "text-xl")}>{nombre ? `¿En qué te ayudo, ${nombre}?` : "¿En qué te ayudo?"}</h3>
       <p className={cn("mt-1 text-[15px] text-slate-500", amplio ? "max-w-md" : "max-w-xs")}>Pídemelo como a un compañero. Nada se guarda hasta que tú lo apruebas.</p>
       <div className={cn("mt-5 grid w-full gap-2", amplio && "mt-8 sm:grid-cols-2")}>

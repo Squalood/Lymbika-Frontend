@@ -134,7 +134,7 @@ export default function MiTrabajoVista({
         </nav>
       )}
 
-      <div className="grid items-start gap-4 pb-28 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] lg:pb-4">
+      <div className="grid items-start gap-4 pb-28 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)] lg:pb-4">
         {/* Cola: en escritorio lista compacta; en el teléfono, fichas que se deslizan. */}
         <nav aria-label="Pendientes" className="min-w-0">
           {pestana === "casos" ? (
