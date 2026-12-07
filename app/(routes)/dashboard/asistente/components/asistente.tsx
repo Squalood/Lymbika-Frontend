@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { aplicarPropuesta, enviarMensaje, importarChatWhatsApp, enviarMensajeAsincrono, resultadoMensaje } from "@/app/data/actions/agente-actions";
-import type { AccionCaptura, Bandeja as DatosBandeja, CodigoErrorAgente, Entrante, RespuestaChat, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar, TarjetaAgente } from "@/types/agente";
+import type { AccionCaptura, Bandeja as DatosBandeja, CodigoErrorAgente, Entrante, RespuestaChat, EstadoPropuesta, PanelHoy as Panel, PropuestaParaUI, RespuestaImportar, TarjetaAgente, GraficaAgente } from "@/types/agente";
 import BurbujaMensaje, { type Autor } from "./burbuja-mensaje";
 import SubirFoto from "./subir-foto";
 import ImportarChat from "./importar-chat";
@@ -54,7 +54,7 @@ const ACCION_DE_CAPTURA: Record<AccionCaptura, Pick<Accion, "importar" | "atende
 };
 const SONDEO_MS = 1200;
 
-type Mensaje = { id: number; autor: Autor; texto: string; propuestas?: string[]; tarjetas?: TarjetaAgente[] };
+type Mensaje = { id: number; autor: Autor; texto: string; propuestas?: string[]; tarjetas?: TarjetaAgente[]; graficas?: GraficaAgente[] };
 
 type Seguimiento = {
   propuesta: PropuestaParaUI;
@@ -213,8 +213,11 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     if (mensajes.length) finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [mensajes.length, pensando]);
 
-  const agregar = useCallback((autor: Autor, textoMensaje: string, ids?: string[], tarjetas?: TarjetaAgente[]) => {
-    setMensajes((m) => [...m, { id: siguienteId.current++, autor, texto: textoMensaje, propuestas: ids, ...(tarjetas?.length ? { tarjetas } : {}) }]);
+  const agregar = useCallback((autor: Autor, textoMensaje: string, ids?: string[], tarjetas?: TarjetaAgente[], graficas?: GraficaAgente[]) => {
+    setMensajes((m) => [
+      ...m,
+      { id: siguienteId.current++, autor, texto: textoMensaje, propuestas: ids, ...(tarjetas?.length ? { tarjetas } : {}), ...(graficas?.length ? { graficas } : {}) },
+    ]);
   }, []);
 
   function actualizar(id: string, cambio: Partial<Seguimiento>) {
@@ -299,7 +302,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
       contextoPendiente.current = [];
       if (r.sesionId) setSesionId(r.sesionId);
       registrarPropuestas(r.propuestas, reemplaza);
-      agregar("asistente", r.respuesta || (r.propuestas.length ? "Preparé esta propuesta:" : "Listo."), r.propuestas.map((n) => n.propuestaId), r.tarjetas);
+      agregar("asistente", r.respuesta || (r.propuestas.length ? "Preparé esta propuesta:" : "Listo."), r.propuestas.map((n) => n.propuestaId), r.tarjetas, r.graficas);
       if (reemplaza && !r.propuestas.some((n) => n.casoDocumentId === reemplaza.casoDocumentId)) {
         agregar("sistema", "El asistente no generó una propuesta nueva; la original sigue pendiente.");
       }
@@ -331,7 +334,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
       if (r.sesionId) setSesionId(r.sesionId);
       registrarPropuestas(r.propuestas);
       if (r.tarjetas.some((t) => t.tipo === "escalado" && t.automatico)) toast.warning("Este mensaje lo atiende una persona: ya se le avisó.");
-      agregar("asistente", r.respuesta || "Listo.", r.propuestas.map((n) => n.propuestaId), r.tarjetas);
+      agregar("asistente", r.respuesta || "Listo.", r.propuestas.map((n) => n.propuestaId), r.tarjetas, r.graficas);
     });
   }
 
@@ -578,7 +581,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
             )}
             {mensajes.map((m) => (
               <div key={m.id} className="space-y-3">
-                <BurbujaMensaje autor={m.autor} texto={m.texto} onOpcion={m.id === ultimoAsistente && !pensando ? enviar : undefined} />
+                <BurbujaMensaje autor={m.autor} texto={m.texto} graficas={m.graficas} onOpcion={m.id === ultimoAsistente && !pensando ? enviar : undefined} />
                 {m.propuestas?.map((id) => {
                   const s = propuestas[id];
                   if (!s) return null;

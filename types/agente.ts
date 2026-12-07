@@ -107,8 +107,22 @@ export type CodigoErrorAgente =
 
 export type ErrorAgente = { ok: false; codigo: CodigoErrorAgente; error: string };
 
+/**
+ * Gráfica del chat: la arma el servicio con lo que devolvió una herramienta
+ * (Strapi, sin IA); el modelo solo la coloca con [[grafica:G1]] en el texto.
+ */
+export type GraficaAgente = {
+  id: string;
+  tipo: "barras" | "avance";
+  titulo: string;
+  filas: Array<{ etiqueta: string; valor: number }>;
+  total: number;
+  meta?: number;
+  fuente: string;
+};
+
 export type RespuestaChat =
-  | { ok: true; respuesta: string; sesionId: string | null; propuestas: PropuestaParaUI[]; tarjetas: TarjetaAgente[] }
+  | { ok: true; respuesta: string; sesionId: string | null; propuestas: PropuestaParaUI[]; tarjetas: TarjetaAgente[]; graficas: GraficaAgente[] }
   | ErrorAgente;
 
 export type ResultadoAplicar =
