@@ -11,7 +11,8 @@ import { fechaHoraJuarez } from "./campos";
 
 /** Nombres de `RUTINAS` de Strapi (operacion/utils/reloj.ts); una desconocida se muestra con su clave. */
 const NOMBRE_RUTINA: Record<string, { nombre: string; que: string }> = {
-  brief: { nombre: "Tu día (correo de la mañana)", que: "Al empezar la jornada de cada quien: máximo 5 puntos y un botón." },
+  manana: { nombre: "Tu día (correo de las 7:30)", que: "Sus 5 tareas con folio y botón, cómo le fue ayer y su meta de la semana. Dirección no lo recibe." },
+  brief: { nombre: "Brief del día", que: "Al empezar la jornada: en el panel. Solo dirección lo recibe por correo." },
   excepciones: { nombre: "Excepciones", que: "Solo en el panel, sin correo." },
   pregunta_mediodia: { nombre: "Pregunta de seguimiento", que: "13:30, solo en el panel." },
   pregunta_tarde: { nombre: "Pregunta de seguimiento", que: "17:00, solo en el panel." },
