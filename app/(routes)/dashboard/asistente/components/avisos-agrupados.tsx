@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Check, ChevronDown, Copy, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { TarjetaAgente } from "@/types/agente";
+import { sinFolio } from "./sin-folio";
 
 type Aviso = Extract<TarjetaAgente, { tipo: "aviso_tarea" }>;
 
@@ -15,6 +16,7 @@ type Aviso = Extract<TarjetaAgente, { tipo: "aviso_tarea" }>;
  * - "Mensaje preparado": el texto está listo; nadie lo ha mandado.
  * - "Enviado": solo cuando la persona confirma que lo mandó desde WhatsApp
  *   (abrir WhatsApp no prueba que se haya enviado).
+ * El folio del caso no se pinta ni se copia: la persona abre la tarea en el asistente.
  */
 export default function AvisosAgrupados({ avisos }: { avisos: Aviso[] }) {
   const grupos = new Map<string, Aviso[]>();
@@ -43,7 +45,7 @@ export default function AvisosAgrupados({ avisos }: { avisos: Aviso[] }) {
       <ul className="divide-y divide-slate-100">
         {[...grupos.entries()].map(([para, lista]) => {
           const nombre = para.split(" ")[0];
-          const texto = lista.length === 1 ? lista[0].texto : `Hola ${nombre}, te dejé ${lista.length} tareas en el asistente:\n${lista.map((a) => `• ${a.texto.replace(/^Hola [^,]+, te dejé una tarea en el asistente: /, "").replace(/\. La ves en .*$/, "")}`).join("\n")}\nLas ves en lymbika.com/asistente.`;
+          const texto = lista.length === 1 ? sinFolio(lista[0].texto) : `Hola ${nombre}, te dejé ${lista.length} tareas en el asistente:\n${lista.map((a) => `• ${sinFolio(a.texto).replace(/^Hola [^,]+, te dejé una tarea en el asistente: /, "").replace(/\. La ves en .*$/, "")}`).join("\n")}\nLas ves en lymbika.com/asistente.`;
           const enlace = lista[0].enlace ? lista[0].enlace.replace(/text=[^&]*/, `text=${encodeURIComponent(texto)}`) : null;
           const enviado = enviados[para];
           return (

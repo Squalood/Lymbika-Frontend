@@ -9,6 +9,7 @@ import { inputLocalAIso, isoAInputLocal } from "@/lib/case/operations";
 import { CAMPOS_PROPUESTA, type CampoPropuesta, type PropuestaParaUI } from "@/types/agente";
 import type { CaseCanal } from "@/types/case";
 import { ETIQUETA_CAMPO } from "./formato-cambio";
+import { pacienteDeFolio } from "./sin-folio";
 
 /**
  * Editar no cambia la propuesta: su token va firmado y cualquier cambio lo
@@ -16,6 +17,10 @@ import { ETIQUETA_CAMPO } from "./formato-cambio";
  * con estos valores, que el usuario tendrá que aprobar otra vez. Así siguen
  * aplicando la lista blanca de campos, la verificación de versión del caso y
  * el registro en la bitácora.
+ *
+ * El mensaje se ve en la burbuja del usuario: identifica el caso por paciente
+ * y tipo de propuesta, sin folio ni id P-…; el modelo la reconoce por el
+ * historial de la conversación (es la última propuesta de ese caso).
  */
 
 const selectClass =
@@ -57,14 +62,15 @@ export function mensajeDeEdicion(
   valores: Partial<Record<CampoPropuesta, string | boolean | null>>,
   comentario: string
 ): string {
-  const caso = propuesta.folio ?? propuesta.casoDocumentId;
+  const paciente = propuesta.folio ? pacienteDeFolio(propuesta.folio) : null;
+  const deQuien = paciente ? ` de ${paciente}` : " de este caso";
   const lineas = camposDeCaso(propuesta).map((campo) => {
     const v = valores[campo];
     const texto = v === null || v === undefined ? "vacío (null)" : JSON.stringify(v);
     return `- ${campo} (${ETIQUETA_CAMPO[campo]}): ${texto}`;
   });
   return [
-    `Corrige la propuesta ${propuesta.propuestaId} del caso ${caso}: no la apliques.`,
+    `Corrige la última propuesta «${propuesta.titulo}»${deQuien}: no la apliques.`,
     `Genera una propuesta nueva para ese caso con exactamente estos valores:`,
     ...lineas,
     comentario.trim() ? `Comentario: ${comentario.trim()}` : "",

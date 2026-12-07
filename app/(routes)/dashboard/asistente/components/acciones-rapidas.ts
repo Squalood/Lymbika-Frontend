@@ -163,7 +163,7 @@ export function accionesRapidas(hoy: string, administracion: boolean): Accion[] 
       descripcion: "Escribe la nota y te propongo los cambios.",
       categoria: "casos",
       icono: PenLine,
-      plantilla: "Nota de (paciente o folio) …: ",
+      plantilla: "Nota de (paciente) …: ",
     },
     {
       etiqueta: "Llena los casos sin siguiente paso",
@@ -212,7 +212,7 @@ export function accionesRapidas(hoy: string, administracion: boolean): Accion[] 
       descripcion: "A quién se le ofrecieron horarios y no ha contestado.",
       categoria: "whatsapp",
       icono: Hourglass,
-      mensaje: "¿Qué contactos de WhatsApp están esperando respuesta y cuáles se escalaron hoy? Dame los folios.",
+      mensaje: "¿Qué contactos de WhatsApp están esperando respuesta y cuáles se escalaron hoy? Dime de qué paciente es cada uno.",
     },
     {
       etiqueta: "Importar chat de WhatsApp",

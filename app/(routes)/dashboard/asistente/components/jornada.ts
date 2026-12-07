@@ -77,11 +77,16 @@ export function priorizar(
 }
 
 /** Paquete de relevo (LOS-002 §9): ID, etapa, responsable y fecha; marca lo que falte. */
-export type FilaRelevo = { folio: string; que: string; etapa: string; responsable: string | null; fecha: string | null };
+/**
+ * `folio` solo va en el texto que se copia al grupo de WhatsApp (sin nombres de
+ * pacientes); en pantalla la fila se reconoce por `paciente` y `que`.
+ */
+export type FilaRelevo = { folio: string; paciente: string; que: string; etapa: string; responsable: string | null; fecha: string | null };
 
 export function relevoDe(tareas: PendienteBandeja[], necesitaDe: (t: PendienteBandeja) => string): FilaRelevo[] {
   return tareas.map((t) => ({
     folio: t.caso?.caseNumber ?? "Sin caso",
+    paciente: t.caso ? (t.detalleCaso?.paciente ?? (t.detalleCaso?.servicio ? `Paciente · ${t.detalleCaso.servicio}` : "Paciente")) : "Sin caso",
     que: necesitaDe(t),
     etapa: (t.detalleCaso?.estado && ESTADO_COORDINADOR[t.detalleCaso.estado as keyof typeof ESTADO_COORDINADOR]) || t.detalleCaso?.estado || "—",
     responsable: t.detalleCaso?.responsableCaso?.nombre ?? t.responsable?.nombre ?? null,

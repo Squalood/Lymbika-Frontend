@@ -26,7 +26,7 @@ export default async function NuevoCasoPage() {
         <h1 className="text-2xl font-bold">Nuevo caso</h1>
         <p className="text-sm text-muted-foreground">
           Solo nombre y teléfono son obligatorios; lo demás se completa cuando se necesite. El
-          número de caso y el enlace de Mi caso se generan solos.
+          enlace de Mi caso se genera solo.
           {doctor && " El caso queda asignado a ti."}
         </p>
       </div>

@@ -86,9 +86,10 @@ export default function ImportarChat({ ocupado, onImportar, onCerrar }: Props) {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="flex-1 space-y-1">
           <label htmlFor="chat-caso" className="text-xs text-muted-foreground">
-            Folio del caso (opcional, si ya lo sabes)
+            Caso (opcional): déjalo vacío y lo busco por el teléfono del chat
           </label>
-          <Input id="chat-caso" value={caso} maxLength={40} onChange={(e) => setCaso(e.target.value.toUpperCase())} placeholder="LYM-2026-000123" />
+          {/* Acepta el folio interno si alguien lo tiene a mano; no se sugiere ni se muestra. */}
+          <Input id="chat-caso" value={caso} maxLength={40} onChange={(e) => setCaso(e.target.value.toUpperCase())} placeholder="Opcional" />
         </div>
         <Button
           type="button"

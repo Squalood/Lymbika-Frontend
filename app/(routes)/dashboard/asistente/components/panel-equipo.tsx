@@ -5,12 +5,14 @@ import { BarChart3, ClipboardCheck, Eye, FileText, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CumplimientoPersona, IndicadorDireccion, PendienteRosa, ReporteHoy } from "@/types/agente";
 import { enLinea, hrefCaso } from "./texto-seguro";
+import { sinFolio } from "./sin-folio";
 
 /**
  * Lo que solo ven control (Rosa: a quién revisar y la supervisión de las
  * 17:30) y dirección (cumplimiento por persona con evidencia, contactos
  * registrados por persona y canal, casos sin movimiento y falta de captura).
- * Solo nombres del equipo y folios: nunca nombres de pacientes.
+ * Solo nombres del equipo: nunca nombres de pacientes ni folios (el folio es
+ * interno; los enlaces a casos van por documentId).
  */
 
 const horas = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60 ? `${min % 60} min` : ""}`.trim() : `${min} min`);
@@ -85,8 +87,7 @@ function FilaCumplimiento({ c }: { c: CumplimientoPersona }) {
           <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
             {c.evidencia.map((e, i) => (
               <li key={i}>
-                ✓ {e.folio && !e.titulo.includes(e.folio) ? `${e.folio}: ` : ""}
-                {e.titulo}
+                ✓ {sinFolio(e.titulo)}
                 {e.evidencia && <span className="block pl-3 italic">“{e.evidencia}”</span>}
               </li>
             ))}
@@ -153,9 +154,10 @@ export function IndicadorDelDia({ d, cierre }: { d: IndicadorDireccion; cierre: 
         <h3 className="text-xs font-semibold uppercase tracking-wide text-indigo-900/70">Casos abiertos sin movimiento hoy: {d.sinMovimiento.total}</h3>
         {d.sinMovimiento.casos.length > 0 && (
           <p className="mt-1 flex flex-wrap gap-1.5 text-xs">
-            {d.sinMovimiento.casos.slice(0, 30).map((c) => (
+            {/* El servicio solo manda documentId y folio: sin nombre, se numeran (el folio no se pinta). */}
+            {d.sinMovimiento.casos.slice(0, 30).map((c, n) => (
               <Link key={c.documentId} href={hrefCaso(c.folio, c.documentId)} className="rounded bg-white px-1.5 py-0.5 font-medium text-primary ring-1 ring-indigo-200 hover:underline">
-                {c.folio ?? "sin folio"}
+                Caso {n + 1}
               </Link>
             ))}
             {d.sinMovimiento.total > 30 && <span className="text-muted-foreground">y {d.sinMovimiento.total - 30} más</span>}

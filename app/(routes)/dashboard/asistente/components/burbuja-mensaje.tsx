@@ -20,7 +20,7 @@ function tonoDeAviso(texto: string) {
 
 /**
  * Burbuja del chat. Lo del asistente lleva avatar azul marino, fondo blanco y pasa
- * por TextoSeguro (títulos, listas, tablas, avisos de color, montos y folios;
+ * por TextoSeguro (títulos, listas, tablas, avisos de color, montos y enlaces a casos;
  * sin HTML). Lo del usuario se muestra tal cual en azul marino.
  */
 /**

@@ -156,7 +156,7 @@ export default function JornadaGuiada({
             <ul className="space-y-1 text-sm">
               {filasRelevo.map((f, i) => (
                 <li key={i} className="rounded-xl bg-white px-3 py-2 ring-1 ring-slate-100">
-                  <span className="font-semibold">{f.folio}</span> · {f.etapa} ·{" "}
+                  <span className="font-semibold">{f.paciente}</span> · {f.que} · {f.etapa} ·{" "}
                   <span className={cn(!f.responsable && "font-semibold text-red-700")}>{f.responsable ?? "Sin responsable"}</span> ·{" "}
                   <span className={cn(!f.fecha && "font-semibold text-red-700")}>{f.fecha ?? "Sin fecha"}</span>
                 </li>

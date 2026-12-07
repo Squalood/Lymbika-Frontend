@@ -50,7 +50,7 @@ export default async function OperacionLayout({ children }: { children: React.Re
               className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/10"
             >
               <Bot className="h-4 w-4" aria-hidden />
-              Asistente
+              Mi trabajo
             </Link>
             <Link
               href="/dashboard/operations/new"

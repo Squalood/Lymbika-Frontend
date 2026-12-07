@@ -3,6 +3,7 @@
 import { CircleAlert, FileUp, FlaskConical, MessageSquareReply, PenLine, Receipt, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { AccionCaptura } from "@/types/agente";
+import { sinFolio } from "./sin-folio";
 
 /**
  * "Nunca sin pendientes": cuando el día no trae tareas suficientes, el panel
@@ -63,7 +64,7 @@ export default function CapturaHoy({ items, vacio, onAccion }: Props) {
       <ul className="divide-y divide-black/5">
         {lista.map((i) => (
           <li key={i.clave} className="flex items-center justify-between gap-2 py-2 text-sm">
-            <span className="min-w-0">{i.titulo}</span>
+            <span className="min-w-0">{sinFolio(i.titulo)}</span>
             <BotonCaptura accion={i.accion} onAccion={onAccion} />
           </li>
         ))}

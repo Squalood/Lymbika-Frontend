@@ -174,7 +174,7 @@ export type TareaHoy = {
   /** Tarea de captura del día (clave estable) y el botón que la resuelve. */
   captura?: string;
   accion?: AccionCaptura | null;
-  /** paciente/servicio: nombre corto y procedimiento (opcionales: Strapi anterior no los manda). */
+  /** paciente/servicio: nombre completo del paciente (sin abreviar) y procedimiento (opcionales: Strapi anterior no los manda). */
   caso: { documentId: string; caseNumber: string; paciente?: string | null; servicio?: string | null } | null;
   /** Escalamiento de vencidos (Strapi operacion/utils/vencidos.ts): días desde el vencimiento original. */
   diasAtraso?: number;
@@ -316,7 +316,7 @@ export type AvisoNuevo = {
   tipo: "alerta" | "escalamiento" | "tarea";
   titulo: string;
   folio: string | null;
-  /** Nombre corto del paciente (no va en las notificaciones del sistema, solo en la plataforma). */
+  /** Nombre completo del paciente (no va en las notificaciones del sistema, solo en la plataforma). */
   paciente?: string | null;
   caso: string | null;
   urgente: boolean;
@@ -329,7 +329,7 @@ export type Avisos = { ahora: string; enJornada: boolean; pendientes: number; pr
 
 /** Lo necesario para reconocer el caso sin el folio (Strapi `detallesDeCasos`). */
 export type DetalleCaso = {
-  /** "María P.": nombre y una inicial, nunca el nombre completo. */
+  /** Nombre completo del paciente, sin abreviar (identificación clínica correcta). */
   paciente: string | null;
   /** Hash del teléfono (o nombre) para juntar al mismo paciente en casos duplicados; nunca el dato. */
   pacienteClave?: string | null;
@@ -369,3 +369,89 @@ export type Bandeja = { abiertas: PendienteBandeja[]; resueltasHoy: PendienteBan
 
 /** Historial corto del caso para el panel de detalle. */
 export type MovimientoCaso = { tipo: string; texto: string; fecha: string };
+
+// ── «Mi trabajo» (Strapi: /api/operacion/mi-trabajo y /api/operacion/trabajo/…) ──
+// Nada de esto trae folio: el caso se reconoce por paciente y acción.
+
+export type EstadoPendiente = "accionable" | "por_tomar" | "estudio_disponible" | "en_espera" | "requiere_decision";
+export type TipoAccionTrabajo = "tomar" | "preparar_mensaje" | "incorporar_estudio" | "registrar_indicacion" | "registrar_decision" | "resolver";
+
+export type PendienteTrabajo = {
+  id: string;
+  titulo: string;
+  paciente: string | null;
+  accion: string;
+  motivoHoy: string;
+  detalle: string | null;
+  estado: EstadoPendiente;
+  accionPrincipal: { tipo: TipoAccionTrabajo; etiqueta: string };
+  responsable: { documentId: string; nombre: string } | null;
+  area: string;
+  tipo: string;
+  origen: string | null;
+  prioridad: string | null;
+  vencimiento: string | null;
+  diasAtraso: number;
+  aceptacion: string | null;
+  caso: { documentId: string; procedimiento: string | null; consultorio: string | null; hospital: string | null; fechaCirugia: string | null } | null;
+  distintivo: string | null;
+  estudio: { documentId: string; tipo: string; estado: string; nota: string | null; motivoRevision: string | null; documentoId: number | null } | null;
+  borrador: { estado: "listo" | "enviado"; texto: string; enviadoEn: string | null } | null;
+  esperaA: Array<{ persona: string; accion: string }>;
+  creadoEn: string | null;
+};
+
+export type CasoMedico = {
+  documentId: string;
+  paciente: string | null;
+  procedimiento: string | null;
+  etapa: string;
+  siguientePaso: string | null;
+  coordinador: string | null;
+  estudioDisponible: boolean;
+  pendientes: Array<{ id: string; accion: string; quien: string; tomado: boolean; estado: EstadoPendiente }>;
+};
+
+export type MiTrabajo = {
+  fecha: string;
+  persona: { nombre: string; nivel: string; areas: string[] };
+  perfil: "medico" | "direccion" | "equipo";
+  pendientes: PendienteTrabajo[];
+  nuevosEspecialistas: PendienteTrabajo[] | null;
+  escalados: PendienteTrabajo[] | null;
+  misCasos: CasoMedico[] | null;
+};
+
+export type DocumentoCaso = { id: number; nombre: string; url: string; tipo: string | null };
+
+export type CasoTrabajo = {
+  caso: {
+    documentId: string;
+    paciente: string | null;
+    procedimiento: string | null;
+    hospital: string | null;
+    consultorio: string | null;
+    fechaCirugia: string | null;
+    etapa: string;
+    siguientePaso: string | null;
+    coordinador: string | null;
+    esperandoRespuesta: boolean;
+    ultimoContacto: { texto: string; fecha: string } | null;
+  };
+  pendientes: PendienteTrabajo[];
+  estudios: Array<{
+    documentId: string;
+    tipo: string;
+    estado: string;
+    nota: string | null;
+    motivoRevision: string | null;
+    fechaResultado: string | null;
+    revisadoEn: string | null;
+    documento: DocumentoCaso | null;
+  }>;
+  documentos: DocumentoCaso[];
+  actividad: Array<{ tipo: string; texto: string; fecha: string; autor: string | null }>;
+};
+
+/** Resultado de una acción de «Mi trabajo»: si falla, el pendiente sigue abierto y se reintenta con la misma opKey. */
+export type ResultadoTrabajo<T = Record<string, unknown>> = { ok: true; data: T } | { ok: false; error: string; reintentable: boolean };
