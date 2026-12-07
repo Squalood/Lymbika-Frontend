@@ -162,6 +162,31 @@ export type TareaHoy = {
   accion?: AccionCaptura | null;
   /** paciente/servicio: nombre corto y procedimiento (opcionales: Strapi anterior no los manda). */
   caso: { documentId: string; caseNumber: string; paciente?: string | null; servicio?: string | null } | null;
+  /** Escalamiento de vencidos (Strapi operacion/utils/vencidos.ts): días desde el vencimiento original. */
+  diasAtraso?: number;
+  /** Fecha a la que la persona se comprometió a cerrarla. */
+  fechaCompromiso?: string | null;
+  /** 7+ días de atraso sin compromiso vigente: dirección ya la ve y se pide fecha. */
+  pideCompromiso?: boolean;
+  /** Clave del proyecto si es un requisito (se cierra solo con evidencia). */
+  proyecto?: string | null;
+};
+
+/** Proyecto sin caso que se sigue hasta cerrarse (p. ej. Regulatorio Farma RC). */
+export type ProyectoHoy = {
+  clave: string;
+  nombre: string;
+  estado: "abierto" | "cerrado";
+  total: number;
+  hechas: number;
+  abiertas: number;
+  vencidas: number;
+  sinEvidencia: number;
+  /** Tiene requisitos y ninguno abierto. */
+  cerrable: boolean;
+  /** Supervisión o dirección: capturan requisitos y cierran el proyecto. */
+  puedeCapturar: boolean;
+  tareas: Array<{ documentId: string; titulo: string; estado: string; vencimiento: string | null; evidencia: string | null; diasAtraso: number; responsable: string | null }>;
 };
 
 /** Botón que resuelve una captura (espejo de `AccionCaptura` en Strapi, operacion/utils/jornada.ts). */
@@ -231,6 +256,8 @@ export type PanelHoy = {
   /** Médico (usuario ligado a un doctor): ve sus herramientas de médico. */
   especialista?: boolean;
   persona: { nombre: string; horario: string; areas: string[]; nivel: string; veConfidencial: boolean; enJornada?: boolean } | null;
+  /** Proyectos abiertos que sigue esta persona (supervisión, dirección o con requisitos suyos): van arriba. */
+  proyectos?: ProyectoHoy[];
   /** Lo que escaló el triage o un escalamiento: síntomas, quejas, precios especiales, cirugía en riesgo. */
   escalados?: TareaHoy[];
   vencidas: TareaHoy[];
