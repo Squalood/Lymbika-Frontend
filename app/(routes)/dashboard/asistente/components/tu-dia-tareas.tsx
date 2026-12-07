@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, ChevronRight, Lock } from "lucide-react";
+import { CalendarClock, ChevronRight, Lock, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { PanelHoy, TareaHoy } from "@/types/agente";
 
@@ -10,7 +10,8 @@ import type { PanelHoy, TareaHoy } from "@/types/agente";
  * tarjetas que se leen de un vistazo: folio, qué hacer, para cuándo y, si va
  * tarde, los días de atraso en rojo. Solo pinta lo que ya trae `GET
  * /operacion/hoy`; no pide ni cambia nada. Tocar una tarjeta abre el detalle
- * de la bandeja si la tarea está ahí.
+ * de la bandeja si la tarea está ahí; "Ayúdame" se lo pide al asistente en el
+ * chat (salvo las confidenciales: su título no va al modelo).
  */
 
 const VISIBLES = 4;
@@ -34,11 +35,13 @@ export default function TuDiaTareas({
   hoy,
   puedeAbrir,
   onAbrir,
+  onPedir,
 }: {
   panel: PanelHoy | null;
   hoy: string;
   puedeAbrir: (documentId: string) => boolean;
   onAbrir: (documentId: string) => void;
+  onPedir: (texto: string) => void;
 }) {
   const [todas, setTodas] = useState(false);
   if (!panel) return null;
@@ -94,7 +97,7 @@ export default function TuDiaTareas({
 
       {tareas.length > 0 && (
         <ul className="grid gap-2.5 md:grid-cols-2">
-          {mostradas.map((t) => {
+          {mostradas.map((t, i) => {
             const c = paraCuando(t, hoy);
             const titulo = t.titulo.replace(FOLIO, "").replace(/^\s*[-–:·]\s*/, "").trim() || t.titulo;
             const detalle = [t.caso?.paciente, t.caso?.servicio].filter(Boolean).join(" · ");
@@ -117,22 +120,36 @@ export default function TuDiaTareas({
                 {detalle && <p className="mt-0.5 truncate text-sm text-slate-500">{detalle}</p>}
               </>
             );
+            const borde = c.atraso > 0 ? "ring-red-200" : "ring-slate-200";
             return (
-              <li key={t.documentId}>
+              <li
+                key={t.documentId}
+                className="relative motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:fill-mode-both motion-safe:duration-500"
+                style={{ animationDelay: `${i * 80}ms` }}
+              >
                 {abrir ? (
                   <button
                     type="button"
                     onClick={() => onAbrir(t.documentId)}
                     className={cn(
-                      "group relative block w-full rounded-2xl bg-white p-4 pr-9 text-left shadow-sm ring-1 transition hover:ring-navy/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]",
-                      c.atraso > 0 ? "ring-red-200" : "ring-slate-200"
+                      "group relative block h-full w-full rounded-2xl bg-white p-4 pb-14 pr-9 text-left shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-navy/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]",
+                      borde
                     )}
                   >
                     {contenido}
-                    <ChevronRight className="absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-300 transition group-hover:text-navy" aria-hidden />
+                    <ChevronRight className="absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-navy" aria-hidden />
                   </button>
                 ) : (
-                  <div className={cn("rounded-2xl bg-white p-4 shadow-sm ring-1", c.atraso > 0 ? "ring-red-200" : "ring-slate-200")}>{contenido}</div>
+                  <div className={cn("h-full rounded-2xl bg-white p-4 pb-14 shadow-sm ring-1", borde)}>{contenido}</div>
+                )}
+                {!t.confidencial && (
+                  <button
+                    type="button"
+                    onClick={() => onPedir(`Ayúdame con esta tarea${t.caso?.caseNumber ? ` de ${t.caso.caseNumber}` : ""}: «${titulo}». ¿Qué hago primero? Dímelo en 2 o 3 líneas.`)}
+                    className="absolute bottom-3 left-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-navy/[0.06] px-3 text-sm font-semibold text-navy transition hover:bg-navy hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]"
+                  >
+                    <Sparkles className="h-4 w-4" aria-hidden /> Ayúdame
+                  </button>
                 )}
               </li>
             );

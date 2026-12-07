@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AlertTriangle, Check, Copy, Info, MessageCircle, Siren } from "lucide-react";
-import IsotipoLymbika from "./isotipo-lymbika";
+import OrbeIA from "./orbe-ia";
 import { cn } from "@/lib/utils";
 import TextoSeguro from "./texto-seguro";
 import { aWhatsapp, enlaceWhatsapp } from "./formato-whatsapp";
@@ -40,15 +40,30 @@ export function separarOpciones(texto: string): { cuerpo: string; opciones: stri
   return { cuerpo: lineas.slice(0, -1).join("\n").trimEnd(), opciones };
 }
 
+/**
+ * La respuesta en bloques (párrafos, listas, tablas y gráficas) para que
+ * entren uno tras otro. Una tabla o una lista no llevan líneas en blanco
+ * dentro, así que no se parten.
+ */
+type Bloque = { texto: string } | { grafica: GraficaAgente };
+function bloques(cuerpo: string, graficas?: GraficaAgente[]): Bloque[] {
+  return partirConGraficas(cuerpo, graficas).flatMap((p): Bloque[] =>
+    "grafica" in p ? [p] : p.texto.split(/\n{2,}/).map((t) => t.trim()).filter(Boolean).map((t) => ({ texto: t }))
+  );
+}
+
 export default function BurbujaMensaje({
   autor,
   texto,
   graficas,
+  animar = false,
   onOpcion,
 }: {
   autor: Autor;
   texto: string;
   graficas?: GraficaAgente[];
+  /** Respuesta recién llegada: entra por bloques, como si se escribiera en vivo. */
+  animar?: boolean;
   onOpcion?: (t: string) => void;
 }) {
   if (autor === "sistema") {
@@ -64,11 +79,7 @@ export default function BurbujaMensaje({
   const { cuerpo, opciones } = esUsuario ? { cuerpo: texto, opciones: [] as string[] } : separarOpciones(texto);
   return (
     <div className={cn("flex items-start gap-2.5 animate-in fade-in-0 slide-in-from-bottom-1", esUsuario ? "justify-end" : "justify-start")}>
-      {!esUsuario && (
-        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy text-white" aria-hidden>
-          <IsotipoLymbika className="h-5 w-5" />
-        </span>
-      )}
+      {!esUsuario && <OrbeIA tamano="sm" className="mt-0.5" />}
       <div
         className={cn(
           "min-w-0 break-words rounded-3xl px-4 py-3 text-[16px] leading-relaxed sm:text-[15px]",
@@ -80,11 +91,21 @@ export default function BurbujaMensaje({
         <span className="sr-only">{esUsuario ? "Tú: " : "Asistente: "}</span>
         {esUsuario
           ? texto
-          : partirConGraficas(cuerpo, graficas).map((p, i) =>
-              "grafica" in p ? <GraficaChat key={`g${i}`} grafica={p.grafica} /> : <TextoSeguro key={`t${i}`} texto={p.texto} />
-            )}
+          : bloques(cuerpo, graficas).map((p, i) => (
+              <div
+                key={i}
+                className={cn(i > 0 && "mt-2", animar && "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:fill-mode-both motion-safe:duration-500")}
+                style={animar ? { animationDelay: `${i * 260}ms` } : undefined}
+              >
+                {"grafica" in p ? <GraficaChat grafica={p.grafica} /> : <TextoSeguro texto={p.texto} />}
+              </div>
+            ))}
         {!esUsuario && onOpcion && opciones.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-2" aria-label="Respuestas rápidas">
+          <div
+            className={cn("mt-3 flex flex-wrap gap-2", animar && "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:fill-mode-both")}
+            style={animar ? { animationDelay: `${bloques(cuerpo, graficas).length * 260}ms` } : undefined}
+            aria-label="Respuestas rápidas"
+          >
             {opciones.map((o, i) => (
               <button
                 key={o}

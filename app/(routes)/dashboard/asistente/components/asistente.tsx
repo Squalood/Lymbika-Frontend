@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Camera, CheckCheck, ChevronDown, ClipboardPaste, Info, Loader2, Mic, MicOff, RotateCcw, SendHorizontal, SlidersHorizontal, X } from "lucide-react";
-import IsotipoLymbika from "./isotipo-lymbika";
 import TuDia from "./tu-dia";
+import OrbeIA from "./orbe-ia";
+import AgenteTrabajando from "./agente-trabajando";
+import BienvenidaChat from "./bienvenida-chat";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -18,7 +20,7 @@ import ImportarChat from "./importar-chat";
 import AtenderMensaje from "./atender-mensaje";
 import TarjetaWhatsapp from "./tarjeta-whatsapp";
 import PanelHoy from "./panel-hoy";
-import Bandeja, { type CasoChat } from "./bandeja";
+import Bandeja, { primerNombre, type CasoChat } from "./bandeja";
 import AvisosAgrupados from "./avisos-agrupados";
 import { CATEGORIAS, accionesRapidas, type Accion } from "./acciones-rapidas";
 import Sugerencias from "./sugerencias";
@@ -151,7 +153,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   const [importando, setImportando] = useState(false);
   const [atendiendo, setAtendiendo] = useState(false);
   const [subiendoFoto, setSubiendoFoto] = useState(false);
-  const [etapa, setEtapa] = useState<string | null>(null);
+  const [pasos, setPasos] = useState<string[]>([]);
   const [pensando, startTransition] = useTransition();
   const [aprobandoTodas, setAprobandoTodas] = useState(false);
   const [restaurado, setRestaurado] = useState(false);
@@ -169,6 +171,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   }, [chatAbierto]);
   const contextoPendiente = useRef<string[]>([]);
   const siguienteId = useRef(1);
+  const recientes = useRef(new Set<number>());
   const finRef = useRef<HTMLDivElement>(null);
   const cajaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -222,6 +225,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   }, [chatAbierto]);
 
   const agregar = useCallback((autor: Autor, textoMensaje: string, ids?: string[], tarjetas?: TarjetaAgente[], graficas?: GraficaAgente[]) => {
+    recientes.current.add(siguienteId.current);
     setMensajes((m) => [
       ...m,
       { id: siguienteId.current++, autor, texto: textoMensaje, propuestas: ids, ...(tarjetas?.length ? { tarjetas } : {}), ...(graficas?.length ? { graficas } : {}) },
@@ -235,7 +239,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   /** Sondea qué está haciendo el asistente mientras dura `trabajo`. */
   async function conProgreso<T>(trabajo: (peticionId: string) => Promise<T>): Promise<T> {
     const peticionId = crypto.randomUUID();
-    setEtapa(null);
+    setPasos([]);
     let vivo = true;
     const sondear = async () => {
       while (vivo) {
@@ -246,7 +250,8 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
           .then((r) => (r.ok ? r.json() : null))
           .then((j: { etapa?: string | null } | null) => j?.etapa ?? null)
           .catch(() => null);
-        if (vivo && e) setEtapa(e);
+        // El servicio manda "Pensando…" como primera etapa: no se repite como paso.
+        if (vivo && e && !/^pensando/i.test(e)) setPasos((p) => (p[p.length - 1] === e ? p : [...p, e].slice(-5)));
       }
     };
     void sondear();
@@ -254,7 +259,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
       return await trabajo(peticionId);
     } finally {
       vivo = false;
-      setEtapa(null);
+      setPasos([]);
     }
   }
 
@@ -509,6 +514,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   }
 
   const acciones = accionesRapidas(hoy, administracion);
+  const nombre = hoyInicial?.persona ? primerNombre(hoyInicial.persona.nombre) : null;
   // Los botones de "Opciones:" solo valen en la última respuesta del asistente.
   const ultimoAsistente = [...mensajes].reverse().find((m) => m.autor === "asistente")?.id;
 
@@ -537,15 +543,19 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
           aria-label="Chat con el asistente"
           className={cn(
             "scroll-mt-4 flex-col overflow-hidden bg-slate-50 lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-12rem)] lg:min-h-[32rem] lg:rounded-3xl lg:shadow-sm lg:ring-1 lg:ring-slate-200/80",
-            chatAbierto ? "flex max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:h-dvh" : "hidden"
+            chatAbierto ? "flex max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:h-dvh max-lg:motion-safe:animate-in max-lg:motion-safe:slide-in-from-bottom-10 max-lg:motion-safe:fade-in-0 max-lg:motion-safe:duration-300" : "hidden"
           )}
         >
           <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-4">
             <div className="flex items-center gap-2">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-navy text-white" aria-hidden>
-                <IsotipoLymbika className="h-4 w-4" />
-              </span>
-              <h2 className="text-base font-bold text-slate-900">Asistente</h2>
+              <OrbeIA activo={pensando} tamano="sm" />
+              <div className="leading-tight">
+                <h2 className="text-base font-bold text-slate-900">Asistente</h2>
+                <p className="flex items-center gap-1.5 text-xs text-slate-500" aria-live="polite">
+                  <span className={cn("h-1.5 w-1.5 rounded-full", pensando ? "bg-blue-500 motion-safe:animate-pulse" : "bg-slate-300")} aria-hidden />
+                  {pensando ? "Trabajando…" : "Listo para ayudarte"}
+                </p>
+              </div>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button type="button" className="rounded-full p-1 text-muted-foreground hover:text-foreground" aria-label="Cómo funciona">
@@ -575,29 +585,22 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
 
           <div className="min-h-0 flex-1 space-y-5 bg-slate-50 px-3 py-4 sm:px-5 sm:py-5 max-lg:overflow-y-auto lg:min-h-0 lg:overflow-y-auto" aria-live="polite">
             {mensajes.length === 0 && (
-              <div className="space-y-3">
-                <div className="flex items-start gap-2.5">
-                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-navy text-white" aria-hidden>
-                    <IsotipoLymbika className="h-5 w-5" />
-                  </span>
-                  <p className="rounded-3xl rounded-tl-lg bg-white px-4 py-3 text-[16px] leading-relaxed text-slate-800 shadow-sm ring-1 ring-slate-200/80 sm:text-[15px]">
-                    Pregúntame por un paciente o pídeme algo como a un compañero. Nada se guarda hasta que tú apruebas.
-                  </p>
-                </div>
-                {/* Los atajos completos, plegados: arriba ya están "Tus herramientas" y no se repiten a la vista. */}
+              <div className="space-y-4">
+                <BienvenidaChat nombre={nombre} acciones={acciones} deshabilitado={pensando} onAccion={accion} />
+                {/* El resto de los atajos, plegados. */}
                 <details className="group rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200">
                   <summary className="cursor-pointer list-none text-[15px] font-semibold text-primary marker:hidden">
                     Más atajos <span className="inline-block transition-transform group-open:rotate-180">▾</span>
                   </summary>
                   <div className="mt-3">
-                    <Sugerencias acciones={acciones} deshabilitado={pensando} onAccion={accion} />
+                    <Sugerencias acciones={acciones.slice(4)} deshabilitado={pensando} onAccion={accion} />
                   </div>
                 </details>
               </div>
             )}
             {mensajes.map((m) => (
               <div key={m.id} className="space-y-3">
-                <BurbujaMensaje autor={m.autor} texto={m.texto} graficas={m.graficas} onOpcion={m.id === ultimoAsistente && !pensando ? enviar : undefined} />
+                <BurbujaMensaje autor={m.autor} texto={m.texto} graficas={m.graficas} animar={recientes.current.has(m.id)} onOpcion={m.id === ultimoAsistente && !pensando ? enviar : undefined} />
                 {m.propuestas?.map((id) => {
                   const s = propuestas[id];
                   if (!s) return null;
@@ -629,21 +632,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
                 })()}
               </div>
             ))}
-            {pensando && (
-              <p
-                role="status"
-                className="ml-[2.625rem] flex w-fit max-w-[calc(100%-2.625rem)] items-center gap-2 rounded-full bg-white px-4 py-2 text-[15px] text-slate-700 shadow-sm ring-1 ring-slate-200 animate-in fade-in-0"
-              >
-                <span className="flex items-center gap-1" aria-hidden>
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-navy [animation-delay:-0.3s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-navy [animation-delay:-0.15s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-navy" />
-                </span>
-                <span className="font-medium">Pensando…</span>
-                {/* El servicio manda "Pensando…" como primera etapa: no repetirlo. */}
-                {etapa && !/^pensando/i.test(etapa) && <span className="truncate text-slate-500">· {etapa}</span>}
-              </p>
-            )}
+            {pensando && <AgenteTrabajando pasos={pasos} />}
             <div ref={finRef} />
           </div>
 
@@ -692,12 +681,20 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
               </div>
             )}
             <form
-              className="rounded-[1.75rem] bg-white shadow-sm ring-1 ring-slate-300 transition focus-within:ring-2 focus-within:ring-navy/50"
+              className={cn(
+                "relative overflow-hidden rounded-[1.75rem] bg-white shadow-sm ring-1 transition focus-within:shadow-md focus-within:ring-2 focus-within:ring-navy/50",
+                pensando ? "ring-transparent" : "ring-slate-300"
+              )}
               onSubmit={(e) => {
                 e.preventDefault();
                 enviar(texto);
               }}
             >
+              {pensando && (
+                <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[1.75rem] p-[2px] [mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)]">
+                  <span className="absolute inset-[-150%] bg-[conic-gradient(from_0deg,transparent_0_70%,#3b82f6_80%,#7dd3fc_88%,transparent_95%)] motion-safe:animate-spin motion-safe:[animation-duration:2.2s]" />
+                </span>
+              )}
               <label htmlFor="mensaje-asistente" className="sr-only">
                 Mensaje para el asistente
               </label>
@@ -709,7 +706,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
                 onKeyDown={alTeclear}
                 maxLength={MAX_MENSAJE}
                 rows={2}
-                placeholder={dictado.escuchando ? "Escuchando… habla y luego revisa el texto" : "Escribe una nota o pregunta…"}
+                placeholder={dictado.escuchando ? "Escuchando… habla y luego revisa el texto" : pensando ? "El asistente está trabajando…" : "Pídeme lo que necesites…"}
                 disabled={pensando}
                 className="max-h-40 min-h-[3.25rem] resize-none border-0 bg-transparent px-4 pb-1 pt-3 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
               />
@@ -779,9 +776,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
             onClick={() => setChatAbierto(true)}
             className="flex h-14 w-full items-center gap-3 rounded-full bg-white pl-2.5 pr-4 text-left text-base text-slate-500 shadow-sm ring-1 ring-slate-300 active:scale-[0.99]"
           >
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-navy text-white">
-              <IsotipoLymbika className="h-4 w-4" />
-            </span>
+            <OrbeIA activo={pensando} />
             <span className="min-w-0 flex-1 truncate">{pensando ? "El asistente está respondiendo…" : "Pregúntale al asistente…"}</span>
             {pensando && <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden />}
           </button>

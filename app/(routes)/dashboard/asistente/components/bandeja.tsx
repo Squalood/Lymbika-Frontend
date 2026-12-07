@@ -78,7 +78,7 @@ const pesos = (n: number) => n.toLocaleString("es-MX", { style: "currency", curr
 export const esAsignarCaso = (t: PendienteBandeja) => Boolean(t.caso) && /^Asignar responsable/i.test(t.titulo);
 const esCotizacion = (t: PendienteBandeja) => t.tipoTrabajo === "cotizacion" || /cotizaci/i.test(t.titulo);
 /** "Marco Antonio Díaz" → "Marco"; "Dr. Parra" → "Dr. Parra" (el título solo no dice quién es). */
-const primerNombre = (n: string) => {
+export const primerNombre = (n: string) => {
   const p = n.trim().split(/\s+/);
   return /^(dr|dra|lic|ing)\.?$/i.test(p[0] ?? "") && p[1] ? `${p[0]} ${p[1]}` : (p[0] ?? n);
 };
@@ -1422,6 +1422,15 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
             ? "No pude cargar la bandeja. El chat y tus herramientas siguen funcionando."
             : resumenDe(perfil, pendientesTuyos, delEquipo.length)}
         </p>
+        {datos !== null && pendientesTuyos > 0 && (
+          <button
+            type="button"
+            onClick={() => onPedir("Arma mi plan de hoy: en qué orden hago mis pendientes y por qué. Máximo 3 puntos.")}
+            className="relative mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-[15px] font-semibold text-white ring-1 ring-white/25 backdrop-blur transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98]"
+          >
+            <Sparkles className="h-4 w-4 text-sky-300" aria-hidden /> Arma mi plan del día
+          </button>
+        )}
         {fuera && pendientesTuyos > 0 && inicio && (
           <p role="status" className="relative mt-3 inline-flex items-start gap-2 rounded-2xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">
             <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
@@ -1432,7 +1441,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
         )}
       </header>
 
-      <TuDiaTareas panel={panel} hoy={hoy} puedeAbrir={(id) => abiertas.some((t) => t.documentId === id)} onAbrir={setAbierta} />
+      <TuDiaTareas panel={panel} hoy={hoy} puedeAbrir={(id) => abiertas.some((t) => t.documentId === id)} onAbrir={setAbierta} onPedir={onPedir} />
 
       {datos && filtro === "tuyo" && (
         <JornadaGuiada
