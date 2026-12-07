@@ -494,7 +494,7 @@ export async function getPreciosSede(
  * corresponden. `doctor` no tiene en Strapi un campo para marcarlo; si se agrega, esta lista
  * se sustituye por ese campo. Solo se muestran los publicados y con retrato; neurocirugía
  * va primero y luego el orden de la lista.
- * Pendientes (no existen en Strapi): dermatólogo y pediatra.
+ * Pendientes, a decidir por el Dr. Parra: proctología y angiología.
  */
 export const DOCTORES_UNIDADES = [
   "dr-jose-orlando-guinto-nava",
@@ -509,11 +509,14 @@ export const DOCTORES_UNIDADES = [
   "dr-jose-gerardo-rodriguez-diaz-1",
   "dr-alejandro-ortiz-arroyo-1",
   "dr-jonathan-adalid-ledezma-vazquez",
+  "dra-dalila-lopez-flores",
 ];
 
 /** Especialidad que se muestra en lugar de la de Strapi (lo que el paciente busca en la sede). */
 const ESPECIALIDAD_EN_UNIDADES: Record<string, string> = {
   "dr-alejandro-ortiz-arroyo-1": "Cardiología · Cateterismo",
+  // Capturada en el admin (7-dic-2026) pero aún sin publicar: la versión publicada no la trae.
+  "dr-jorge-arturo-blanco": "Medicina interna",
 };
 
 async function doctoresDeSede(): Promise<DoctorUnidad[]> {
