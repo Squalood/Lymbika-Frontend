@@ -108,7 +108,7 @@ export default function MiTrabajoVista({
             </button>
           )}
           <button type="button" onClick={() => onPedirAyuda(null, null)} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-navy px-4 text-sm font-semibold text-white hover:bg-navy/90">
-            <Sparkles className="h-4 w-4" aria-hidden /> Asistente
+            <Sparkles className="h-4 w-4" aria-hidden /> Lymbika IA
           </button>
         </div>
       </header>

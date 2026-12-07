@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Camera, CheckCheck, ChevronDown, ClipboardPaste, Info, Loader2, Mic, MicOff, RotateCcw, SendHorizontal, SlidersHorizontal, X } from "lucide-react";
+import { Camera, CheckCheck, ChevronDown, ClipboardPaste, History, Info, Loader2, Maximize2, Mic, MicOff, Minimize2, RotateCcw, SendHorizontal, SlidersHorizontal, X } from "lucide-react";
 import TuDia from "./tu-dia";
 import MiTrabajoVista from "./mi-trabajo";
+import FuentesRespuesta from "./fuentes-respuesta";
+import ConversacionesIA, { type ConversacionArchivada } from "./conversaciones-ia";
 import { pacienteDeFolio } from "./sin-folio";
 import OrbeIA from "./orbe-ia";
 import AgenteTrabajando from "./agente-trabajando";
@@ -60,7 +62,7 @@ const ACCION_DE_CAPTURA: Record<AccionCaptura, Pick<Accion, "importar" | "atende
 };
 const SONDEO_MS = 1200;
 
-type Mensaje = { id: number; autor: Autor; texto: string; propuestas?: string[]; tarjetas?: TarjetaAgente[]; graficas?: GraficaAgente[] };
+type Mensaje = { id: number; autor: Autor; texto: string; propuestas?: string[]; tarjetas?: TarjetaAgente[]; graficas?: GraficaAgente[]; fuentes?: string[] };
 
 type Seguimiento = {
   propuesta: PropuestaParaUI;
@@ -70,6 +72,10 @@ type Seguimiento = {
 };
 
 type Guardado = { v: 1; mensajes: Mensaje[]; propuestas: Record<string, Seguimiento>; sesionId: string | null };
+/** Conversaciones anteriores de hoy (Lymbika IA), en `asistente:archivo:<día>:u<id>`. */
+type Archivada = ConversacionArchivada & { guardado: Guardado };
+const MAX_ARCHIVO = 12;
+const tituloDe = (m: Mensaje[]) => (m.find((x) => x.autor === "usuario")?.texto ?? "Conversación").replace(/\s+/g, " ").slice(0, 60);
 
 /** Errores al aplicar que no se arreglan reintentando la misma propuesta. */
 const DEFINITIVOS: CodigoErrorAgente[] = ["FORBIDDEN", "STALE_DATA", "EXPIRED", "VALIDATION", "NOT_FOUND"];
@@ -152,15 +158,19 @@ type Props = {
   miTrabajo: MiTrabajo | null;
   casoInicial: string | null;
   coordinarInicial: boolean;
+  /** `?ia=1`: entra directo a Lymbika IA a pantalla completa. */
+  iaInicial?: boolean;
 };
 
-export default function Asistente({ hoyInicial, bandejaInicial, hoy, administracion, usuarioId, miTrabajo, casoInicial, coordinarInicial }: Props) {
+export default function Asistente({ hoyInicial, bandejaInicial, hoy, administracion, usuarioId, miTrabajo, casoInicial, coordinarInicial, iaInicial = false }: Props) {
   // «Mi trabajo» es la entrada; la bandeja del equipo (y «Tu día») queda a un toque para quien coordina.
   const [vista, setVista] = useState<"trabajo" | "bandeja">(miTrabajo ? "trabajo" : "bandeja");
   const enTrabajo = vista === "trabajo";
   // C11: por id del usuario autenticado, nunca por nombre ni "yo". Sin id, nada se guarda.
   const sufijo = sufijoUsuario(usuarioId);
   const clave = sufijo ? `asistente:${hoy}:${sufijo}` : null;
+  // Termina en el id del usuario, como pide limpiarDatosLocales (C11): se borra al cerrar sesión.
+  const claveArchivo = sufijo ? `asistente:archivo:${hoy}:${sufijo}` : null;
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [propuestas, setPropuestas] = useState<Record<string, Seguimiento>>({});
   const [sesionId, setSesionId] = useState<string | null>(null);
@@ -175,7 +185,24 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   // Caso que se está viendo: el asistente lo recibe como contexto para no volver a explicarlo.
   const [casoChat, setCasoChat] = useState<CasoChat | null>(null);
   // En el teléfono el chat es un botón flotante que se abre a pantalla completa.
-  const [chatAbierto, setChatAbierto] = useState(false);
+  const [chatAbierto, setChatAbierto] = useState(iaInicial);
+  // Lymbika IA a pantalla completa (también en escritorio), con sus conversaciones de hoy.
+  const [completo, setCompleto] = useState(iaInicial);
+  const [archivo, setArchivo] = useState<Archivada[]>([]);
+  const [verHistorial, setVerHistorial] = useState(false);
+  // Pasos que se vieron mientras trabajaba: se quedan como "fuentes" de la respuesta.
+  const ultimasFuentes = useRef<string[]>([]);
+  useEffect(() => {
+    if (!completo) return;
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const alTecla = (e: KeyboardEvent) => e.key === "Escape" && setCompleto(false);
+    window.addEventListener("keydown", alTecla);
+    return () => {
+      document.body.style.overflow = antes;
+      window.removeEventListener("keydown", alTecla);
+    };
+  }, [completo]);
   useEffect(() => {
     if (!chatAbierto || window.matchMedia("(min-width: 1024px)").matches) return;
     const antes = document.body.style.overflow;
@@ -200,7 +227,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
       // Limpia conversaciones de otros días y de cualquier otra persona (o sin id).
       for (let i = sessionStorage.length - 1; i >= 0; i--) {
         const k = sessionStorage.key(i);
-        if (k?.startsWith("asistente:") && k !== clave) sessionStorage.removeItem(k);
+        if (k?.startsWith("asistente:") && k !== clave && k !== claveArchivo) sessionStorage.removeItem(k);
       }
       const crudo = clave ? sessionStorage.getItem(clave) : null;
       if (crudo) {
@@ -216,11 +243,13 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
           siguienteId.current = Math.max(0, ...g.mensajes.map((m) => m.id)) + 1;
         }
       }
+      const arch = claveArchivo ? sessionStorage.getItem(claveArchivo) : null;
+      if (arch) setArchivo((JSON.parse(arch) as Archivada[]).slice(0, MAX_ARCHIVO));
     } catch {
       /* sessionStorage no disponible: se trabaja solo en memoria */
     }
     setRestaurado(true);
-  }, [clave]);
+  }, [clave, claveArchivo]);
 
   useEffect(() => {
     if (!restaurado || !clave) return;
@@ -231,6 +260,16 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
       /* lleno o no disponible */
     }
   }, [mensajes, propuestas, sesionId, clave, restaurado]);
+
+  /** Las conversaciones de hoy se escriben en el momento en que cambian (no en un efecto que pueda correr antes de restaurarlas). */
+  function guardarArchivo(nuevo: Archivada[]) {
+    setArchivo(nuevo);
+    try {
+      if (claveArchivo) sessionStorage.setItem(claveArchivo, JSON.stringify(nuevo));
+    } catch {
+      /* lleno o no disponible */
+    }
+  }
 
   useEffect(() => {
     if (mensajes.length) finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -243,9 +282,19 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
 
   const agregar = useCallback((autor: Autor, textoMensaje: string, ids?: string[], tarjetas?: TarjetaAgente[], graficas?: GraficaAgente[]) => {
     recientes.current.add(siguienteId.current);
+    const fuentes = autor === "asistente" && ultimasFuentes.current.length ? ultimasFuentes.current : null;
+    if (autor === "asistente") ultimasFuentes.current = [];
     setMensajes((m) => [
       ...m,
-      { id: siguienteId.current++, autor, texto: textoMensaje, propuestas: ids, ...(tarjetas?.length ? { tarjetas } : {}), ...(graficas?.length ? { graficas } : {}) },
+      {
+        id: siguienteId.current++,
+        autor,
+        texto: textoMensaje,
+        propuestas: ids,
+        ...(tarjetas?.length ? { tarjetas } : {}),
+        ...(graficas?.length ? { graficas } : {}),
+        ...(fuentes ? { fuentes } : {}),
+      },
     ]);
   }, []);
 
@@ -257,6 +306,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   async function conProgreso<T>(trabajo: (peticionId: string) => Promise<T>): Promise<T> {
     const peticionId = crypto.randomUUID();
     setPasos([]);
+    ultimasFuentes.current = [];
     let vivo = true;
     const sondear = async () => {
       while (vivo) {
@@ -268,7 +318,10 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
           .then((j: { etapa?: string | null } | null) => j?.etapa ?? null)
           .catch(() => null);
         // El servicio manda "Pensando…" como primera etapa: no se repite como paso.
-        if (vivo && e && !/^pensando/i.test(e)) setPasos((p) => (p[p.length - 1] === e ? p : [...p, e].slice(-5)));
+        if (vivo && e && !/^pensando/i.test(e)) {
+          if (!ultimasFuentes.current.includes(e)) ultimasFuentes.current = [...ultimasFuentes.current, e].slice(-8);
+          setPasos((p) => (p[p.length - 1] === e ? p : [...p, e].slice(-5)));
+        }
       }
     };
     void sondear();
@@ -445,8 +498,31 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     contextoPendiente.current.push(`(Nota de la interfaz: el usuario rechazó la propuesta ${id}; no la retomes.)`);
   }
 
+  /** Guarda la conversación actual en las de hoy (si tiene algo) y devuelve el archivo nuevo. */
+  function archivarActual(base: Archivada[]): Archivada[] {
+    if (!mensajes.length) return base;
+    const hora = new Intl.DateTimeFormat("es-MX", { hour: "numeric", minute: "2-digit", timeZone: "America/Ciudad_Juarez" }).format(new Date());
+    return [{ id: crypto.randomUUID(), titulo: tituloDe(mensajes), hora, guardado: { v: 1 as const, mensajes, propuestas, sesionId } }, ...base].slice(0, MAX_ARCHIVO);
+  }
+
+  function abrirConversacion(id: string) {
+    if (pensando) return;
+    const elegida = archivo.find((c) => c.id === id);
+    if (!elegida) return;
+    guardarArchivo(archivarActual(archivo.filter((c) => c.id !== id)));
+    setCasoChat(null);
+    setMensajes(elegida.guardado.mensajes);
+    setPropuestas(elegida.guardado.propuestas);
+    setSesionId(elegida.guardado.sesionId);
+    siguienteId.current = Math.max(siguienteId.current, ...elegida.guardado.mensajes.map((m) => m.id + 1));
+    contextoPendiente.current = [];
+    setVerHistorial(false);
+  }
+
   function nuevaConversacion() {
     if (pensando) return;
+    guardarArchivo(archivarActual(archivo));
+    setVerHistorial(false);
     setCasoChat(null);
     setMensajes([]);
     setPropuestas({});
@@ -514,6 +590,8 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
 
   /** «Pedir ayuda» desde un pendiente: el chat se abre sobre ese caso y esa acción. */
   function pedirAyuda(caso: { documentId: string; paciente: string } | null, pendiente: PendienteTrabajo | null) {
+    // Sin caso ni pendiente es el botón «Lymbika IA» del encabezado: pantalla completa.
+    if (!caso && !pendiente) setCompleto(true);
     pendienteChat.current = pendiente?.accion ?? null;
     if (caso) setCasoChat({ documentId: caso.documentId, folio: caso.documentId, nombre: caso.paciente });
     if (pendiente && !texto.trim()) setTexto(`Ayúdame con esto: ${pendiente.accion}. ¿Qué falta y qué hago primero?`);
@@ -589,18 +667,43 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
           aria-label="Chat con el asistente"
           className={cn(
             "scroll-mt-4 flex-col overflow-hidden bg-slate-50",
-            enTrabajo
+            completo
+              ? "!fixed !inset-0 !z-50 !flex !h-dvh !w-auto flex-row !rounded-none !shadow-none !ring-0 motion-safe:animate-in motion-safe:fade-in-0"
+              : enTrabajo
               ? "lg:fixed lg:inset-y-3 lg:right-3 lg:z-50 lg:w-[440px] lg:rounded-3xl lg:shadow-2xl lg:ring-1 lg:ring-slate-200 lg:motion-safe:animate-in lg:motion-safe:slide-in-from-right-10"
               : "lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-12rem)] lg:min-h-[32rem] lg:rounded-3xl lg:shadow-sm lg:ring-1 lg:ring-slate-200/80",
             enTrabajo && !chatAbierto && "lg:hidden",
             chatAbierto ? "flex max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:h-dvh max-lg:motion-safe:animate-in max-lg:motion-safe:slide-in-from-bottom-10 max-lg:motion-safe:fade-in-0 max-lg:motion-safe:duration-300" : "hidden"
           )}
         >
+          {completo && (
+            <>
+              <ConversacionesIA
+                className={cn("max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-20 max-lg:shadow-2xl", !verHistorial && "max-lg:hidden")}
+                actualTitulo={mensajes.length ? tituloDe(mensajes) : null}
+                archivo={archivo}
+                deshabilitado={pensando}
+                onNueva={nuevaConversacion}
+                onAbrir={abrirConversacion}
+                onSalir={() => {
+                  setCompleto(false);
+                  setChatAbierto(false);
+                }}
+              />
+              {verHistorial && <div className="fixed inset-0 z-[15] bg-slate-900/30 lg:hidden" onClick={() => setVerHistorial(false)} aria-hidden />}
+            </>
+          )}
+          <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", completo && "bg-white")}>
           <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-4">
             <div className="flex items-center gap-2">
+              {completo && (
+                <Button type="button" variant="ghost" size="icon" onClick={() => setVerHistorial(true)} className="h-11 w-11 rounded-full lg:hidden" aria-label="Conversaciones de hoy">
+                  <History className="h-5 w-5" aria-hidden />
+                </Button>
+              )}
               <OrbeIA activo={pensando} tamano="sm" />
               <div className="leading-tight">
-                <h2 className="text-base font-bold text-slate-900">Asistente</h2>
+                <h2 className="text-base font-bold text-slate-900">Lymbika IA</h2>
                 <p className="flex items-center gap-1.5 text-xs text-slate-500" aria-live="polite">
                   <span className={cn("h-1.5 w-1.5 rounded-full", pensando ? "bg-blue-500 motion-safe:animate-pulse" : "bg-slate-300")} aria-hidden />
                   {pensando ? "Trabajando…" : "Listo para ayudarte"}
@@ -622,10 +725,30 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
                   Aprobar todas ({pendientes.length})
                 </Button>
               )}
-              <Button type="button" variant="ghost" size="icon" onClick={() => setChatAbierto(false)} className={cn("h-11 w-11 rounded-full", !enTrabajo && "lg:hidden")} aria-label="Cerrar el chat">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setCompleto((c) => !c)}
+                className="hidden h-11 w-11 rounded-full lg:inline-flex"
+                aria-label={completo ? "Salir de pantalla completa" : "Pantalla completa"}
+              >
+                {completo ? <Minimize2 className="h-5 w-5" aria-hidden /> : <Maximize2 className="h-5 w-5" aria-hidden />}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => {
+                  setCompleto(false);
+                  setChatAbierto(false);
+                }}
+                className={cn("h-11 w-11 rounded-full", !enTrabajo && !completo && "lg:hidden")}
+                aria-label="Cerrar el chat"
+              >
                 <X className="h-5 w-5" aria-hidden />
               </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={nuevaConversacion} disabled={pensando || mensajes.length === 0} className="h-11 rounded-full px-3">
+              <Button type="button" variant="ghost" size="sm" onClick={nuevaConversacion} disabled={pensando || mensajes.length === 0} className={cn("h-11 rounded-full px-3", completo && "lg:hidden")}>
                 <RotateCcw className="mr-1 h-4 w-4" aria-hidden />
                 <span className="hidden sm:inline">Nueva conversación</span>
                 <span className="sm:hidden">Nueva</span>
@@ -633,10 +756,16 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 space-y-5 bg-slate-50 px-3 py-4 sm:px-5 sm:py-5 max-lg:overflow-y-auto lg:min-h-0 lg:overflow-y-auto" aria-live="polite">
+          <div
+            className={cn(
+              "min-h-0 flex-1 space-y-5 px-3 py-4 sm:px-5 sm:py-5 max-lg:overflow-y-auto lg:min-h-0 lg:overflow-y-auto",
+              completo ? "bg-white lg:px-[max(1.5rem,calc((100%-48rem)/2))] lg:py-8" : "bg-slate-50"
+            )}
+            aria-live="polite"
+          >
             {mensajes.length === 0 && (
               <div className="space-y-4">
-                <BienvenidaChat nombre={nombre} acciones={acciones} deshabilitado={pensando} onAccion={accion} />
+                <BienvenidaChat nombre={nombre} acciones={acciones} deshabilitado={pensando} onAccion={accion} amplio={completo} />
                 {/* El resto de los atajos, plegados. */}
                 <details className="group rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200">
                   <summary className="cursor-pointer list-none text-[15px] font-semibold text-primary marker:hidden">
@@ -651,6 +780,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
             {mensajes.map((m) => (
               <div key={m.id} className="space-y-3">
                 <BurbujaMensaje autor={m.autor} texto={m.texto} graficas={m.graficas} animar={recientes.current.has(m.id)} onOpcion={m.id === ultimoAsistente && !pensando ? enviar : undefined} />
+                {m.autor === "asistente" && <FuentesRespuesta pasos={m.fuentes} />}
                 {m.propuestas?.map((id) => {
                   const s = propuestas[id];
                   if (!s) return null;
@@ -702,7 +832,12 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
             </div>
           )}
 
-          <div className="sticky bottom-0 z-10 space-y-2.5 border-t border-slate-200 bg-white px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-4">
+          <div
+            className={cn(
+              "sticky bottom-0 z-10 space-y-2.5 bg-white px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-4",
+              completo ? "lg:px-[max(1.5rem,calc((100%-48rem)/2))] lg:pb-6" : "border-t border-slate-200"
+            )}
+          >
             {casoChat && (
               <p className="flex w-fit max-w-full items-center gap-2 rounded-full bg-blue-50 py-1 pl-3 pr-1 text-sm text-blue-900 ring-1 ring-blue-200">
                 <span className="truncate">
@@ -764,7 +899,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
                 onKeyDown={alTeclear}
                 maxLength={MAX_MENSAJE}
                 rows={2}
-                placeholder={dictado.escuchando ? "Escuchando… habla y luego revisa el texto" : pensando ? "El asistente está trabajando…" : "Pídeme lo que necesites…"}
+                placeholder={dictado.escuchando ? "Escuchando… habla y luego revisa el texto" : pensando ? "Lymbika IA está trabajando…" : "Pregúntale a Lymbika IA…"}
                 disabled={pensando}
                 className="max-h-40 min-h-[3.25rem] resize-none border-0 bg-transparent px-4 pb-1 pt-3 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
               />
@@ -823,6 +958,8 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
               </div>
             </form>
             {dictado.error && <p className="text-xs text-red-700">{dictado.error}</p>}
+            {completo && <p className="hidden text-center text-xs text-slate-400 lg:block">Lymbika IA puede equivocarse: revisa antes de aprobar. No diagnostica ni indica tratamientos.</p>}
+          </div>
           </div>
         </section>
       </div>

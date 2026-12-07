@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 export default async function AsistentePage({
   searchParams,
 }: {
-  searchParams: Promise<{ caso?: string; coordinar?: string }>;
+  searchParams: Promise<{ caso?: string; coordinar?: string; ia?: string }>;
 }) {
   const q = await searchParams;
   const caso =
@@ -52,6 +52,7 @@ export default async function AsistentePage({
       miTrabajo={trabajo}
       casoInicial={caso}
       coordinarInicial={Boolean(caso && q.coordinar === "1")}
+      iaInicial={q.ia === "1"}
     />
   );
 }
