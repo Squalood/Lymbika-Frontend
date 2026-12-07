@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import type { AvisoNuevo, Avisos } from "@/types/agente";
 import { useAvisos } from "./avisos-store";
+import { limpiarDatosLocales, sufijoUsuario } from "@/lib/datos-locales";
 import { avisosSoportados, mostrarNotificacion, prepararAudio, registrarServiceWorker, sonar, vibrar } from "./notificar";
 
 /**
@@ -25,9 +26,8 @@ const AL_VOLVER_MS = 60_000;
 const NOTIFICAR_HASTA_MS = 2 * 3600_000;
 const MAX_NOTIFICADOS = 200;
 
-const CLAVE_DESDE = "avisos:desde";
-const CLAVE_NOTIFICADOS = "avisos:notificados";
-const CLAVE_NO_DISPONIBLE = "avisos:no";
+// C12: por id del usuario autenticado (`avisos:desde:u<id>`); otra cuenta en el mismo navegador empieza de cero.
+const claves = (sufijo: string) => ({ desde: `avisos:desde:${sufijo}`, notificados: `avisos:notificados:${sufijo}`, noDisponible: `avisos:no:${sufijo}` });
 const URL_PANEL = "/dashboard/asistente";
 
 // Almacenamiento: solo marca de tiempo e ids (sin títulos ni folios). Puede no existir (modo privado).
@@ -48,9 +48,9 @@ function escribir(almacen: "local" | "session", clave: string, valor: string | n
   }
 }
 
-function leerNotificados(): string[] {
+function leerNotificados(clave: string): string[] {
   try {
-    const v = JSON.parse(leer("local", CLAVE_NOTIFICADOS) ?? "[]");
+    const v = JSON.parse(leer("local", clave) ?? "[]");
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(-MAX_NOTIFICADOS) : [];
   } catch {
     return [];
@@ -89,14 +89,18 @@ async function notificar(urgentes: AvisoNuevo[]) {
   await mostrarNotificacion({ titulo, cuerpo, url: URL_PANEL, tag: urgentes.length === 1 ? `aviso-${primero.id}` : "avisos-urgentes" });
 }
 
-export function SondeoAvisos({ activo }: { activo: boolean }) {
+export function SondeoAvisos({ activo, usuarioId }: { activo: boolean; usuarioId: number | null }) {
   useEffect(() => {
-    if (!activo) {
-      // Al cerrar sesión se olvida el "no es del equipo": otra persona puede entrar en esta pestaña.
-      escribir("session", CLAVE_NO_DISPONIBLE, null);
+    const sufijo = sufijoUsuario(usuarioId);
+    if (!activo || !sufijo) {
+      // Sin sesión (o sin id): se borra todo lo guardado del asistente y de los avisos; otra persona puede entrar en esta pestaña.
+      limpiarDatosLocales();
       useAvisos.getState().noDisponible();
       return;
     }
+    // Solo quedan los datos de quien está dentro (y se van las claves viejas sin id).
+    limpiarDatosLocales(sufijo);
+    const { desde: CLAVE_DESDE, notificados: CLAVE_NOTIFICADOS, noDisponible: CLAVE_NO_DISPONIBLE } = claves(sufijo);
     if (leer("session", CLAVE_NO_DISPONIBLE)) return;
 
     prepararAudio();
@@ -130,7 +134,7 @@ export function SondeoAvisos({ activo }: { activo: boolean }) {
 
         // Primera vez en este navegador: solo cuenta (no suena por lo que ya había).
         if (!desde) return;
-        const notificados = leerNotificados();
+        const notificados = leerNotificados(CLAVE_NOTIFICADOS);
         const ya = new Set(notificados);
         const limite = Date.parse(datos.ahora) - NOTIFICAR_HASTA_MS;
         const urgentes = (datos.nuevos ?? []).filter((a) => a.urgente && !ya.has(a.id) && Date.parse(a.en) >= limite);
@@ -156,7 +160,7 @@ export function SondeoAvisos({ activo }: { activo: boolean }) {
       if (timer) clearInterval(timer);
       document.removeEventListener("visibilitychange", alCambiarVisibilidad);
     };
-  }, [activo]);
+  }, [activo, usuarioId]);
 
   return null;
 }
