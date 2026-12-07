@@ -216,6 +216,11 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     if (mensajes.length) finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [mensajes.length, pensando]);
 
+  // Teléfono: al abrir el chat se ve lo último, no el principio de la conversación.
+  useEffect(() => {
+    if (chatAbierto) requestAnimationFrame(() => finRef.current?.scrollIntoView({ block: "end" }));
+  }, [chatAbierto]);
+
   const agregar = useCallback((autor: Autor, textoMensaje: string, ids?: string[], tarjetas?: TarjetaAgente[], graficas?: GraficaAgente[]) => {
     setMensajes((m) => [
       ...m,
@@ -531,13 +536,16 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
         <section
           aria-label="Chat con el asistente"
           className={cn(
-            "scroll-mt-4 flex-col overflow-hidden bg-white lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-7rem)] lg:rounded-3xl lg:shadow-sm lg:ring-1 lg:ring-slate-200/80",
-            chatAbierto ? "flex max-lg:fixed max-lg:inset-0 max-lg:z-50" : "hidden"
+            "scroll-mt-4 flex-col overflow-hidden bg-slate-50 lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-12rem)] lg:min-h-[32rem] lg:rounded-3xl lg:shadow-sm lg:ring-1 lg:ring-slate-200/80",
+            chatAbierto ? "flex max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:h-dvh" : "hidden"
           )}
         >
-          <div className="flex items-center justify-between gap-2 border-b bg-background px-4 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))]">
-            <div className="flex items-center gap-1.5">
-              <h2 className="text-[15px] font-bold text-slate-900">Asistente</h2>
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-4">
+            <div className="flex items-center gap-2">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-navy text-white" aria-hidden>
+                <IsotipoLymbika className="h-4 w-4" />
+              </span>
+              <h2 className="text-base font-bold text-slate-900">Asistente</h2>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button type="button" className="rounded-full p-1 text-muted-foreground hover:text-foreground" aria-label="Cómo funciona">
@@ -554,10 +562,10 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
                   Aprobar todas ({pendientes.length})
                 </Button>
               )}
-              <Button type="button" variant="ghost" size="icon" onClick={() => setChatAbierto(false)} className="lg:hidden" aria-label="Cerrar el chat">
+              <Button type="button" variant="ghost" size="icon" onClick={() => setChatAbierto(false)} className="h-11 w-11 rounded-full lg:hidden" aria-label="Cerrar el chat">
                 <X className="h-5 w-5" aria-hidden />
               </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={nuevaConversacion} disabled={pensando || mensajes.length === 0}>
+              <Button type="button" variant="ghost" size="sm" onClick={nuevaConversacion} disabled={pensando || mensajes.length === 0} className="h-11 rounded-full px-3">
                 <RotateCcw className="mr-1 h-4 w-4" aria-hidden />
                 <span className="hidden sm:inline">Nueva conversación</span>
                 <span className="sm:hidden">Nueva</span>
@@ -565,15 +573,20 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
             </div>
           </div>
 
-          <div className="space-y-4 p-3 sm:p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto" aria-live="polite">
+          <div className="min-h-0 flex-1 space-y-5 bg-slate-50 px-3 py-4 sm:px-5 sm:py-5 max-lg:overflow-y-auto lg:min-h-0 lg:overflow-y-auto" aria-live="polite">
             {mensajes.length === 0 && (
               <div className="space-y-3">
-                <p className="text-sm text-slate-600">
-                  Pregúntame por un paciente o pídeme algo como a un compañero. Nada se guarda hasta que tú apruebas.
-                </p>
+                <div className="flex items-start gap-2.5">
+                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-navy text-white" aria-hidden>
+                    <IsotipoLymbika className="h-5 w-5" />
+                  </span>
+                  <p className="rounded-3xl rounded-tl-lg bg-white px-4 py-3 text-[16px] leading-relaxed text-slate-800 shadow-sm ring-1 ring-slate-200/80 sm:text-[15px]">
+                    Pregúntame por un paciente o pídeme algo como a un compañero. Nada se guarda hasta que tú apruebas.
+                  </p>
+                </div>
                 {/* Los atajos completos, plegados: arriba ya están "Tus herramientas" y no se repiten a la vista. */}
-                <details className="group rounded-2xl border bg-background/70 px-3 py-2">
-                  <summary className="cursor-pointer list-none text-sm font-semibold text-primary marker:hidden">
+                <details className="group rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200">
+                  <summary className="cursor-pointer list-none text-[15px] font-semibold text-primary marker:hidden">
                     Más atajos <span className="inline-block transition-transform group-open:rotate-180">▾</span>
                   </summary>
                   <div className="mt-3">
@@ -619,16 +632,16 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
             {pensando && (
               <p
                 role="status"
-                className="flex w-fit max-w-full items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-sm text-blue-800 ring-1 ring-blue-200 animate-in fade-in-0"
+                className="ml-[2.625rem] flex w-fit max-w-[calc(100%-2.625rem)] items-center gap-2 rounded-full bg-white px-4 py-2 text-[15px] text-slate-700 shadow-sm ring-1 ring-slate-200 animate-in fade-in-0"
               >
                 <span className="flex items-center gap-1" aria-hidden>
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-500 [animation-delay:-0.3s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-500 [animation-delay:-0.15s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-500" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-navy [animation-delay:-0.3s]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-navy [animation-delay:-0.15s]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-navy" />
                 </span>
                 <span className="font-medium">Pensando…</span>
                 {/* El servicio manda "Pensando…" como primera etapa: no repetirlo. */}
-                {etapa && !/^pensando/i.test(etapa) && <span className="truncate text-blue-700/80">· {etapa}</span>}
+                {etapa && !/^pensando/i.test(etapa) && <span className="truncate text-slate-500">· {etapa}</span>}
               </p>
             )}
             <div ref={finRef} />
@@ -650,7 +663,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
             </div>
           )}
 
-          <div className="sticky bottom-0 z-10 space-y-2 border-t bg-background p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3">
+          <div className="sticky bottom-0 z-10 space-y-2.5 border-t border-slate-200 bg-white px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-4">
             {casoChat && (
               <p className="flex w-fit max-w-full items-center gap-2 rounded-full bg-blue-50 py-1 pl-3 pr-1 text-sm text-blue-900 ring-1 ring-blue-200">
                 <span className="truncate">
@@ -670,16 +683,16 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
                     type="button"
                     onClick={() => accion(a)}
                     disabled={pensando && !a.plantilla}
-                    className="flex shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-background px-3 py-1.5 text-sm font-semibold text-slate-800 transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] disabled:opacity-50"
+                    className="flex h-10 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full bg-slate-100 px-4 text-[15px] font-semibold text-slate-800 transition-colors hover:bg-navy/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] disabled:opacity-50"
                   >
-                    <a.icono className={cn("h-4 w-4 shrink-0", CATEGORIAS[a.categoria].icono)} aria-hidden />
+                    <a.icono className={cn("h-4 w-4 shrink-0", a.categoria === "whatsapp" ? CATEGORIAS[a.categoria].icono : "text-navy")} aria-hidden />
                     {a.etiqueta}
                   </button>
                 ))}
               </div>
             )}
             <form
-              className="flex items-end gap-2"
+              className="rounded-[1.75rem] bg-white shadow-sm ring-1 ring-slate-300 transition focus-within:ring-2 focus-within:ring-navy/50"
               onSubmit={(e) => {
                 e.preventDefault();
                 enviar(texto);
@@ -698,16 +711,17 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
                 rows={2}
                 placeholder={dictado.escuchando ? "Escuchando… habla y luego revisa el texto" : "Escribe una nota o pregunta…"}
                 disabled={pensando}
-                className="min-h-[3rem] resize-none text-base sm:text-sm"
+                className="max-h-40 min-h-[3.25rem] resize-none border-0 bg-transparent px-4 pb-1 pt-3 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
               />
+              <div className="flex items-center gap-1 px-2 pb-2">
               {dictado.disponible && (
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
                       type="button"
-                      variant={dictado.escuchando ? "destructive" : "outline"}
+                      variant={dictado.escuchando ? "destructive" : "ghost"}
                       size="icon"
-                      className="h-12 w-12 shrink-0"
+                      className="h-11 w-11 shrink-0 rounded-full text-slate-600"
                       onClick={dictado.alternar}
                       disabled={pensando}
                       aria-label={dictado.escuchando ? "Detener dictado" : "Dictar"}
@@ -723,9 +737,9 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
               )}
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="icon"
-                className="h-12 w-12 shrink-0"
+                className="h-11 w-11 shrink-0 rounded-full text-slate-600"
                 onClick={() => accion({ foto: true })}
                 disabled={pensando}
                 aria-label="Foto al paciente"
@@ -736,9 +750,9 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
                 <TooltipTrigger asChild>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     size="icon"
-                    className="h-12 w-12 shrink-0"
+                    className="h-11 w-11 shrink-0 rounded-full text-slate-600"
                     onClick={() => void pegarDeWhatsapp()}
                     disabled={pensando}
                     aria-label="Pegar lo que copiaste (por ejemplo, de WhatsApp)"
@@ -748,9 +762,10 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
                 </TooltipTrigger>
                 <TooltipContent className="max-w-xs">Pega lo que copiaste de WhatsApp y el asistente lo trabaja.</TooltipContent>
               </Tooltip>
-              <Button type="submit" size="icon" className="h-12 w-12 shrink-0" disabled={pensando || !texto.trim()} aria-label="Enviar">
+              <Button type="submit" size="icon" className="ml-auto h-11 w-11 shrink-0 rounded-full bg-navy text-white hover:bg-navy/90 disabled:bg-slate-300 disabled:opacity-100" disabled={pensando || !texto.trim()} aria-label="Enviar">
                 <SendHorizontal className="h-5 w-5" aria-hidden />
               </Button>
+              </div>
             </form>
             {dictado.error && <p className="text-xs text-red-700">{dictado.error}</p>}
           </div>
@@ -762,9 +777,9 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
           <button
             type="button"
             onClick={() => setChatAbierto(true)}
-            className="flex h-12 w-full items-center gap-3 rounded-full bg-slate-100 px-4 text-left text-[15px] text-slate-500 ring-1 ring-slate-200 active:scale-[0.99]"
+            className="flex h-14 w-full items-center gap-3 rounded-full bg-white pl-2.5 pr-4 text-left text-base text-slate-500 shadow-sm ring-1 ring-slate-300 active:scale-[0.99]"
           >
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-navy text-white">
               <IsotipoLymbika className="h-4 w-4" />
             </span>
             <span className="min-w-0 flex-1 truncate">{pensando ? "El asistente está respondiendo…" : "Pregúntale al asistente…"}</span>

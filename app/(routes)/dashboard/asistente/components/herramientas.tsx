@@ -137,13 +137,12 @@ export function herramientasDe(p: Panel): Herramienta[] {
   return [...base, ...COMUNES].filter((h) => !vistas.has(h.etiqueta) && vistas.add(h.etiqueta)).slice(0, 4);
 }
 
-/** Colores en ciclo para que cada botón se distinga. Clases completas para Tailwind. */
-const COLORES = [
-  { fondo: "from-sky-50 to-blue-100/60 ring-blue-200 hover:ring-blue-400", icono: "from-sky-500 to-blue-600" },
-  { fondo: "from-violet-50 to-fuchsia-100/60 ring-violet-200 hover:ring-violet-400", icono: "from-violet-500 to-fuchsia-500" },
-  { fondo: "from-amber-50 to-orange-100/60 ring-amber-200 hover:ring-amber-400", icono: "from-amber-400 to-orange-500" },
-  { fondo: "from-emerald-50 to-teal-100/60 ring-emerald-200 hover:ring-emerald-400", icono: "from-emerald-500 to-teal-500" },
-];
+/**
+ * Una sola gama (azul marino de Lymbika): los atajos se distinguen por su ícono
+ * y su texto, no por colores distintos. El verde queda solo para WhatsApp.
+ */
+const TILE = "bg-white ring-slate-200 hover:bg-slate-50 hover:ring-navy/30";
+const ICONO = "bg-navy text-white";
 
 export default function Herramientas({ panel, onHerramienta }: { panel: Panel; onHerramienta: (h: Pick<Accion, "mensaje" | "plantilla" | "atender" | "foto">) => void }) {
   const lista = herramientasDe(panel);
@@ -152,20 +151,19 @@ export default function Herramientas({ panel, onHerramienta }: { panel: Panel; o
     <section aria-label="Tus herramientas" className="space-y-2">
       <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">Atajos de un toque</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {lista.map((h, i) => {
-          const c = COLORES[i % COLORES.length];
+        {lista.map((h) => {
           const Icono = h.icono;
           return (
             <button
               key={h.etiqueta}
               type="button"
               onClick={() => onHerramienta({ mensaje: h.mensaje, plantilla: h.plantilla, atender: h.atender, foto: h.foto })}
-              className={cn("flex items-center gap-2.5 rounded-2xl bg-gradient-to-br p-3 text-left shadow-sm ring-1 transition active:scale-[0.98]", c.fondo)}
+              className={cn("flex min-h-14 items-center gap-3 rounded-2xl p-3 text-left shadow-sm ring-1 transition active:scale-[0.98]", TILE)}
             >
-              <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow", c.icono)} aria-hidden>
+              <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", ICONO)} aria-hidden>
                 <Icono className="h-5 w-5" />
               </span>
-              <span className="text-sm font-semibold leading-tight text-slate-800">{h.etiqueta}</span>
+              <span className="text-[15px] font-semibold leading-tight text-slate-900">{h.etiqueta}</span>
             </button>
           );
         })}

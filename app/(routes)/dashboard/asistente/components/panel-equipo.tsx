@@ -66,7 +66,7 @@ export function ListaRosa({ rosa, supervision }: { rosa: PendienteRosa[]; superv
 }
 
 function FilaCumplimiento({ c }: { c: CumplimientoPersona }) {
-  const color = c.porcentaje >= 80 ? "bg-emerald-500" : c.porcentaje >= 50 ? "bg-amber-500" : "bg-red-500";
+  const color = c.porcentaje >= 80 ? "bg-blue-500" : c.porcentaje >= 50 ? "bg-amber-500" : "bg-red-500";
   return (
     <li className="py-2 text-sm">
       <details className="group">

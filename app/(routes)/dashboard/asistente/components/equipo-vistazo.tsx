@@ -16,7 +16,7 @@ type Fila = { persona: string; color: "rojo" | "ambar" | "verde"; frase: string;
 const SEMAFORO = {
   rojo: { punto: "bg-rose-500", barra: "bg-rose-500", fondo: "bg-rose-50/60" },
   ambar: { punto: "bg-amber-400", barra: "bg-amber-400", fondo: "bg-amber-50/50" },
-  verde: { punto: "bg-emerald-500", barra: "bg-emerald-500", fondo: "bg-white" },
+  verde: { punto: "bg-blue-500", barra: "bg-blue-500", fondo: "bg-white" },
 } as const;
 
 export function filasEquipo(p: Panel): Fila[] {

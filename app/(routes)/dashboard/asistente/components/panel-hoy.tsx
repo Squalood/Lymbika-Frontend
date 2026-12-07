@@ -72,7 +72,7 @@ const CIRCULOS_BRIEF = [
   "bg-blue-100 text-blue-800",
   "bg-sky-100 text-sky-800",
   "bg-indigo-100 text-indigo-800",
-  "bg-cyan-100 text-cyan-800",
+  "bg-sky-100 text-sky-800",
 ];
 
 /** Historia fija para quien empieza; si cambia, se sube la versión de la clave para que vuelva a verse como nueva. */
@@ -215,7 +215,7 @@ function Tarea({ t, hoy, onAceptar, aceptando, onCambiada, onAccion }: PropsTare
                 variant="outline"
                 onClick={() => setCerrando(true)}
                 disabled={guardando}
-                className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+                className="border-blue-200 text-blue-700 hover:bg-blue-50 hover:text-blue-800"
               >
                 <Check className="h-4 w-4 sm:mr-1" aria-hidden />
                 <span className="sr-only sm:not-sr-only">Hecha</span>
@@ -226,7 +226,7 @@ function Tarea({ t, hoy, onAceptar, aceptando, onCambiada, onAccion }: PropsTare
       </div>
       {cerrando && (
         <form
-          className="ml-[1.125rem] mt-2 flex items-center gap-2 rounded-xl bg-emerald-50/70 p-2 ring-1 ring-emerald-200 animate-in fade-in-0"
+          className="ml-[1.125rem] mt-2 flex items-center gap-2 rounded-xl bg-blue-50/70 p-2 ring-1 ring-blue-200 animate-in fade-in-0"
           onSubmit={(ev) => {
             ev.preventDefault();
             cambiar("hecha");
@@ -245,7 +245,7 @@ function Tarea({ t, hoy, onAceptar, aceptando, onCambiada, onAccion }: PropsTare
             className="h-9 bg-background"
             autoFocus
           />
-          <Button type="submit" size="sm" disabled={guardando || (pideEvidencia && !evidencia.trim())} className="shrink-0 bg-emerald-600 hover:bg-emerald-700">
+          <Button type="submit" size="sm" disabled={guardando || (pideEvidencia && !evidencia.trim())} className="shrink-0 bg-blue-600 hover:bg-blue-700">
             {guardando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : null}
             Confirmar
           </Button>

@@ -52,7 +52,7 @@ export default function AvisosAgrupados({ avisos }: { avisos: Aviso[] }) {
                 <p className="min-w-0 flex-1">
                   <span className="block text-[15px] font-semibold text-slate-900">{para}</span>
                   <span className="flex flex-wrap gap-1.5 pt-1 text-[11px] font-semibold">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-800 ring-1 ring-emerald-200">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-blue-800 ring-1 ring-blue-200">
                       <Check className="h-3 w-3" aria-hidden /> {lista.length === 1 ? "Tarea creada" : `${lista.length} tareas creadas`}
                     </span>
                     {enviado ? (

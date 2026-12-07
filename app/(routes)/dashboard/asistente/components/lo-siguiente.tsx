@@ -34,10 +34,10 @@ const ESTILO: Record<Tipo, { icono: ComponentType<{ className?: string }>; etiqu
   vencida: { icono: AlarmClock, etiqueta: "Atrasado", fondo: "from-amber-50 via-white to-orange-50 ring-amber-200", circulo: "from-amber-400 to-orange-500", chip: "bg-amber-100 text-amber-900", boton: "from-amber-500 to-orange-600" },
   hoy: { icono: ClipboardList, etiqueta: "Para hoy", fondo: "from-blue-50 via-white to-indigo-50 ring-blue-200", circulo: "from-sky-500 to-blue-600", chip: "bg-blue-100 text-blue-800", boton: "from-blue-600 to-indigo-600" },
   bloque: { icono: Sun, etiqueta: "Tu bloque", fondo: "from-violet-50 via-white to-fuchsia-50 ring-violet-200", circulo: "from-violet-500 to-fuchsia-500", chip: "bg-violet-100 text-violet-800", boton: "from-violet-600 to-fuchsia-600" },
-  registro: { icono: PenLine, etiqueta: "Falta registrar", fondo: "from-cyan-50 via-white to-teal-50 ring-cyan-200", circulo: "from-cyan-500 to-teal-500", chip: "bg-cyan-100 text-cyan-800", boton: "from-cyan-600 to-teal-600" },
+  registro: { icono: PenLine, etiqueta: "Falta registrar", fondo: "from-sky-50 via-white to-sky-50 ring-sky-200", circulo: "from-sky-500 to-sky-500", chip: "bg-sky-100 text-sky-800", boton: "from-sky-600 to-sky-600" },
   turno: { icono: ArrowRightLeft, etiqueta: "Fin de tu día", fondo: "from-indigo-50 via-white to-sky-50 ring-indigo-200", circulo: "from-indigo-500 to-sky-500", chip: "bg-indigo-100 text-indigo-800", boton: "from-indigo-600 to-sky-600" },
-  rutina: { icono: PenLine, etiqueta: "Tu rutina", fondo: "from-teal-50 via-white to-emerald-50 ring-teal-200", circulo: "from-teal-500 to-emerald-500", chip: "bg-teal-100 text-teal-800", boton: "from-teal-600 to-emerald-600" },
-  nada: { icono: IsotipoLymbika, etiqueta: "Al día", fondo: "from-emerald-50 via-white to-sky-50 ring-emerald-200", circulo: "from-emerald-500 to-sky-500", chip: "bg-emerald-100 text-emerald-800", boton: "from-blue-600 to-indigo-600" },
+  rutina: { icono: PenLine, etiqueta: "Tu rutina", fondo: "from-sky-50 via-white to-blue-50 ring-sky-200", circulo: "from-sky-500 to-blue-500", chip: "bg-sky-100 text-sky-800", boton: "from-sky-600 to-blue-600" },
+  nada: { icono: IsotipoLymbika, etiqueta: "Al día", fondo: "from-blue-50 via-white to-sky-50 ring-blue-200", circulo: "from-blue-500 to-sky-500", chip: "bg-blue-100 text-blue-800", boton: "from-blue-600 to-indigo-600" },
 };
 
 /** Lo siguiente que toca, por prioridad: escalados, vencidas, para hoy, su bloque, lo que pide su rutina. */
@@ -158,9 +158,9 @@ export default function LoSiguiente({ panel, verTodo, onVerTodo, onPedir }: Prop
                     : `Ya quedó: ${ref}. Regístralo y dime qué sigue.`
               )
             }
-            className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-sm ring-1 ring-slate-200 transition hover:bg-emerald-50 hover:ring-emerald-300 active:scale-[0.98]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-sm ring-1 ring-slate-200 transition hover:bg-blue-50 hover:ring-blue-300 active:scale-[0.98]"
           >
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden />
+            <CheckCircle2 className="h-4 w-4 text-blue-600" aria-hidden />
             {s.tipo === "registro" ? "Hoy no hubo" : s.tipo === "turno" ? "Ya lo entregué" : "Ya quedó"}
           </button>
         )}

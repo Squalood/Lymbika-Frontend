@@ -19,9 +19,9 @@ function tonoDeAviso(texto: string) {
 }
 
 /**
- * Burbuja del chat. Lo del asistente lleva avatar y degradado azul claro y pasa
+ * Burbuja del chat. Lo del asistente lleva avatar azul marino, fondo blanco y pasa
  * por TextoSeguro (títulos, listas, tablas, avisos de color, montos y folios;
- * sin HTML). Lo del usuario se muestra tal cual en el color primario.
+ * sin HTML). Lo del usuario se muestra tal cual en azul marino.
  */
 /**
  * "Opciones: Sí, hazlo · Mañana · No" en la última línea de una respuesta: el
@@ -63,18 +63,18 @@ export default function BurbujaMensaje({
   const esUsuario = autor === "usuario";
   const { cuerpo, opciones } = esUsuario ? { cuerpo: texto, opciones: [] as string[] } : separarOpciones(texto);
   return (
-    <div className={cn("flex items-end gap-2 animate-in fade-in-0 slide-in-from-bottom-1", esUsuario ? "justify-end" : "justify-start")}>
+    <div className={cn("flex items-start gap-2.5 animate-in fade-in-0 slide-in-from-bottom-1", esUsuario ? "justify-end" : "justify-start")}>
       {!esUsuario && (
-        <span className="mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-blue-700 text-white shadow-sm" aria-hidden>
+        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy text-white" aria-hidden>
           <IsotipoLymbika className="h-5 w-5" />
         </span>
       )}
       <div
         className={cn(
-          "max-w-[88%] break-words rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed shadow-sm sm:max-w-[80%]",
+          "min-w-0 break-words rounded-3xl px-4 py-3 text-[16px] leading-relaxed sm:text-[15px]",
           esUsuario
-            ? "whitespace-pre-wrap rounded-br-sm bg-primary text-primary-foreground"
-            : "rounded-bl-sm border border-sky-100 bg-gradient-to-br from-white via-sky-50/70 to-blue-50 text-slate-800"
+            ? "max-w-[85%] whitespace-pre-wrap rounded-br-lg bg-navy text-white sm:max-w-[75%]"
+            : "max-w-[calc(100%-2.625rem)] flex-1 rounded-tl-lg bg-white text-slate-800 shadow-sm ring-1 ring-slate-200/80 sm:max-w-[92%] sm:flex-none"
         )}
       >
         <span className="sr-only">{esUsuario ? "Tú: " : "Asistente: "}</span>
@@ -84,15 +84,15 @@ export default function BurbujaMensaje({
               "grafica" in p ? <GraficaChat key={`g${i}`} grafica={p.grafica} /> : <TextoSeguro key={`t${i}`} texto={p.texto} />
             )}
         {!esUsuario && onOpcion && opciones.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-wrap gap-2" aria-label="Respuestas rápidas">
             {opciones.map((o, i) => (
               <button
                 key={o}
                 type="button"
                 onClick={() => onOpcion(o)}
                 className={cn(
-                  "rounded-full px-3.5 py-1.5 text-sm font-semibold shadow-sm transition active:scale-[0.98]",
-                  i === 0 ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:brightness-110" : "bg-white text-slate-800 ring-1 ring-slate-200 hover:bg-slate-50"
+                  "min-h-10 rounded-full px-4 py-2 text-[15px] font-semibold transition active:scale-[0.98]",
+                  i === 0 ? "bg-navy text-white hover:bg-navy/90" : "bg-white text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50"
                 )}
               >
                 {o}
@@ -124,20 +124,20 @@ function AccionesWhatsapp({ texto }: { texto: string }) {
   }
 
   return (
-    <div className="mt-2 flex flex-wrap gap-1.5 border-t border-sky-100 pt-2">
+    <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-2.5">
       <button
         type="button"
         onClick={() => void copiar()}
-        className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
       >
-        {copiado ? <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
+        {copiado ? <Check className="h-3.5 w-3.5 text-blue-600" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
         {copiado ? "Copiado" : "Copiar"}
       </button>
       <a
         href={enlaceWhatsapp(texto)}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100"
+        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-50 px-3 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100"
       >
         <MessageCircle className="h-3.5 w-3.5" aria-hidden />
         WhatsApp

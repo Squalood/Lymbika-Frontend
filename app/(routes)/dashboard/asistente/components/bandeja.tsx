@@ -40,6 +40,7 @@ import { ESTADO_COORDINADOR, ETAPAS } from "@/lib/case/labels";
 import { filasEquipo } from "./equipo-vistazo";
 import { conPaciente } from "./texto-seguro";
 import JornadaGuiada, { type ResultadoJornada } from "./jornada-guiada";
+import TuDiaTareas from "./tu-dia-tareas";
 
 /**
  * Bandeja de trabajo del asistente (la usa sobre todo coordinación/control):
@@ -194,7 +195,7 @@ const CLASES: Record<string, Clase> = {
   mensaje: { etiqueta: "Mensaje", icono: MessageCircle, color: "bg-emerald-100 text-emerald-900" },
   cita: { etiqueta: "Cita", icono: CalendarCheck, color: "bg-violet-100 text-violet-900" },
   cotizacion: { etiqueta: "Cotización", icono: HandCoins, color: "bg-orange-100 text-orange-900" },
-  estudio: { etiqueta: "Estudio", icono: FlaskConical, color: "bg-cyan-100 text-cyan-900" },
+  estudio: { etiqueta: "Estudio", icono: FlaskConical, color: "bg-sky-100 text-sky-900" },
   seguimiento: { etiqueta: "Seguimiento", icono: HeartPulse, color: "bg-rose-100 text-rose-900" },
   tarea: { etiqueta: "Tarea", icono: ClipboardCheck, color: "bg-slate-100 text-slate-800" },
 };
@@ -266,7 +267,7 @@ function accionDe(t: PendienteBandeja, yo: string | null, perfil: Perfil): Accio
   return null;
 }
 
-const COLORES_AVATAR = ["bg-sky-100 text-sky-800", "bg-violet-100 text-violet-800", "bg-emerald-100 text-emerald-800", "bg-amber-100 text-amber-900", "bg-rose-100 text-rose-800", "bg-teal-100 text-teal-800"];
+const COLORES_AVATAR = ["bg-sky-100 text-sky-800", "bg-violet-100 text-violet-800", "bg-blue-100 text-blue-800", "bg-amber-100 text-amber-900", "bg-rose-100 text-rose-800", "bg-sky-100 text-sky-800"];
 function Iniciales({ nombre, className }: { nombre: string; className?: string }) {
   const partes = nombre.trim().split(/\s+/);
   const ini = ((partes[0]?.[0] ?? "") + (partes[1]?.[0] ?? "")).toUpperCase();
@@ -509,8 +510,8 @@ function Fila({
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {estado.texto ?? `Asignando a ${primerNombre(estado.nombre)}…`}
           </span>
         ) : estado?.tipo === "ok" ? (
-          <span role="status" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-2 text-[15px] font-medium text-emerald-900 ring-1 ring-emerald-200">
-            <Check className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
+          <span role="status" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-blue-50 px-4 py-2 text-[15px] font-medium text-blue-900 ring-1 ring-blue-200">
+            <Check className="h-4 w-4 shrink-0 text-blue-600" aria-hidden />
             <span>
               {estado.modo === "caso" ? `${primerNombre(estado.nombre)} coordinará el caso` : `${primerNombre(estado.nombre)} dará seguimiento · falta que acepte`}
               {estado.aviso && <span className="block text-xs font-normal text-amber-800">{estado.aviso}</span>}
@@ -567,7 +568,7 @@ function Fila({
                   type="button"
                   onClick={() => onEstado(accion.estado)}
                   disabled={trabajando}
-                  className={cn("h-11 rounded-full px-5 text-[15px] font-semibold", accion.estado === "hecha" && "bg-emerald-600 hover:bg-emerald-700")}
+                  className={cn("h-11 rounded-full px-5 text-[15px] font-semibold", accion.estado === "hecha" && "bg-blue-600 hover:bg-blue-700")}
                 >
                   {trabajando ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden /> : accion.estado === "hecha" ? <Check className="mr-1.5 h-4 w-4" aria-hidden /> : null}
                   {accion.verbo}
@@ -663,7 +664,7 @@ function Detalle({
             {v && <p className="mt-1 text-sm text-slate-600">{v.texto}</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               {estado?.tipo === "ok" ? (
-                <p role="status" className="inline-flex items-center gap-2 text-[15px] font-medium text-emerald-800">
+                <p role="status" className="inline-flex items-center gap-2 text-[15px] font-medium text-blue-800">
                   <Check className="h-4 w-4" aria-hidden />
                   {estado.modo === "caso" ? `${primerNombre(estado.nombre)} coordinará el caso` : `${primerNombre(estado.nombre)} dará seguimiento · falta que acepte`}
                   <button type="button" onClick={onDeshacer} className="ml-1 text-sm font-semibold text-primary hover:underline">
@@ -795,7 +796,7 @@ function Enfoque({
   const barra = (
     <div className="flex items-center gap-3">
       <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100" aria-hidden>
-        <div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-500 transition-all duration-500" style={{ width: `${progreso}%` }} />
+        <div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-blue-500 transition-all duration-500" style={{ width: `${progreso}%` }} />
       </div>
       <span className="shrink-0 text-sm font-semibold text-slate-600">
         {hechas ? `Llevas ${hechas}` : "Arranquemos"}
@@ -850,8 +851,8 @@ function Enfoque({
     return (
       <div className="space-y-4 px-4 py-6 sm:px-6">
         {barra}
-        <div className="flex flex-col items-center gap-3 rounded-3xl bg-gradient-to-br from-emerald-50 via-white to-sky-50 px-6 py-10 text-center ring-1 ring-emerald-100">
-          <span className="grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 text-white shadow-lg shadow-emerald-500/30">
+        <div className="flex flex-col items-center gap-3 rounded-3xl bg-gradient-to-br from-blue-50 via-white to-sky-50 px-6 py-10 text-center ring-1 ring-blue-100">
+          <span className="grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-blue-400 to-sky-500 text-white shadow-lg shadow-blue-500/30">
             <Check className="h-8 w-8" aria-hidden />
           </span>
           <h2 className="text-2xl font-extrabold text-slate-900">{hechas ? "¡Bien hecho! Estás al día" : "Estás al día"}</h2>
@@ -940,8 +941,8 @@ function Enfoque({
               <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> {estado.texto ?? `Asignando a ${primerNombre(estado.nombre)}…`}
             </span>
           ) : estado?.tipo === "ok" ? (
-            <span role="status" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-emerald-50 px-5 text-[16px] font-semibold text-emerald-900 ring-1 ring-emerald-200">
-              <Check className="h-5 w-5 text-emerald-600" aria-hidden />
+            <span role="status" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-blue-50 px-5 text-[16px] font-semibold text-blue-900 ring-1 ring-blue-200">
+              <Check className="h-5 w-5 text-blue-600" aria-hidden />
               {estado.modo === "caso" ? `${primerNombre(estado.nombre)} coordinará el caso` : `${primerNombre(estado.nombre)} dará seguimiento`}
               <button type="button" onClick={onDeshacer} className="ml-1 text-sm font-semibold text-primary hover:underline">
                 Deshacer
@@ -956,7 +957,7 @@ function Enfoque({
                   type="button"
                   onClick={() => onEstado(accion.estado)}
                   disabled={trabajando}
-                  className={cn("h-12 w-full rounded-full px-7 text-[16px] font-bold sm:w-auto", accion.estado === "hecha" && "bg-emerald-600 hover:bg-emerald-700")}
+                  className={cn("h-12 w-full rounded-full px-7 text-[16px] font-bold sm:w-auto", accion.estado === "hecha" && "bg-blue-600 hover:bg-blue-700")}
                 >
                   {trabajando ? <Loader2 className="mr-2 h-5 w-5 animate-spin" aria-hidden /> : accion.estado === "hecha" ? <Check className="mr-2 h-5 w-5" aria-hidden /> : null}
                   {accion.verbo}
@@ -984,6 +985,11 @@ function Enfoque({
 // ── Bandeja ─────────────────────────────────────────────────────────────────
 
 /** La frase de arriba, sin contradicciones: lo tuyo primero y, a quien supervisa, el equipo. */
+/** Saludo según la hora de Juárez ("HH:MM"). */
+function saludo(hhmm: string) {
+  return hhmm < "12:00" ? "Buenos días" : hhmm < "19:00" ? "Buenas tardes" : "Buenas noches";
+}
+
 function resumenDe(perfil: Perfil, tuyos: number, equipo: number) {
   const delEquipo = `El equipo tiene ${equipo} ${equipo === 1 ? "pendiente" : "pendientes"} en curso.`;
   if (perfil === "coordina") return tuyos ? `${tuyos === 1 ? "1 decisión espera" : `${tuyos} decisiones esperan`} por ti. ${delEquipo}` : `Nada espera tu decisión ahora. ${delEquipo}`;
@@ -1401,31 +1407,32 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
 
   return (
     <section aria-labelledby="titulo-hoy" className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200/80">
-      <header className="relative overflow-hidden border-b border-slate-100 bg-gradient-to-br from-blue-50 via-white to-white px-5 pb-5 pt-6 sm:px-6">
-        <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-blue-100/50 blur-3xl" />
-        <p className="relative text-sm font-medium text-slate-500 first-letter:uppercase">
+      <header className="relative overflow-hidden bg-navy px-5 pb-6 pt-6 text-white sm:px-6">
+        <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-blue-500/25 blur-3xl" />
+        <p className="relative text-sm font-medium text-blue-100/80 first-letter:uppercase">
           {new Date(`${hoy}T12:00:00`).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" })}
           {panel?.persona?.horario && <span> · tu horario {panel.persona.horario}</span>}
         </p>
-        <h1 id="titulo-hoy" className="relative mt-1 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-          Hoy{nombre && (
-            <>
-              , <span className="text-primary">{nombre}</span>
-            </>
-          )}
+        <h1 id="titulo-hoy" className="relative mt-1 text-[28px] font-extrabold leading-tight tracking-tight sm:text-4xl">
+          {saludo(horaActual)}
+          {nombre && <>, {nombre}</>}
         </h1>
-        <p className="relative mt-2 text-[16px] text-slate-600">
+        <p className="relative mt-2 text-[16px] text-blue-50/90">
           {datos === null
             ? "No pude cargar la bandeja. El chat y tus herramientas siguen funcionando."
             : resumenDe(perfil, pendientesTuyos, delEquipo.length)}
         </p>
         {fuera && pendientesTuyos > 0 && inicio && (
-          <p role="status" className="relative mt-3 inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-900 ring-1 ring-amber-200">
-            <Clock className="h-4 w-4 text-amber-600" aria-hidden />
-            {antesDeEmpezar ? `Tu horario empieza a las ${inicio}.` : `Tu horario terminó${fin ? ` a las ${fin}` : ""}.`} Retoma lo pendiente {retomar}.
+          <p role="status" className="relative mt-3 inline-flex items-start gap-2 rounded-2xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">
+            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+            <span>
+              {antesDeEmpezar ? `Tu horario empieza a las ${inicio}.` : `Tu horario terminó${fin ? ` a las ${fin}` : ""}.`} Retoma lo pendiente {retomar}.
+            </span>
           </p>
         )}
       </header>
+
+      <TuDiaTareas panel={panel} hoy={hoy} puedeAbrir={(id) => abiertas.some((t) => t.documentId === id)} onAbrir={setAbierta} />
 
       {datos && filtro === "tuyo" && (
         <JornadaGuiada
@@ -1580,7 +1587,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
                   const q = quienEs(t);
                   return (
                     <li key={t.documentId} className="flex flex-wrap items-start gap-3 px-4 py-3.5 sm:px-6">
-                      <Check className="mt-1 h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
+                      <Check className="mt-1 h-4 w-4 shrink-0 text-blue-600" aria-hidden />
                       <p className="min-w-0 flex-1 text-[15px] text-slate-700">
                         {t.caso ? (
                           <button type="button" onClick={() => setAbierta(t.documentId)} className="font-semibold text-slate-900 hover:text-primary hover:underline">
@@ -1744,7 +1751,7 @@ export default function Bandeja({ panel, inicial, onPreguntar, onPedir }: Props)
             </>
           ) : (
             <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-              <span className="grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-600">
+              <span className="grid h-12 w-12 place-items-center rounded-full bg-blue-50 text-blue-600">
                 {termino ? <Search className="h-5 w-5" aria-hidden /> : <Check className="h-6 w-6" aria-hidden />}
               </span>
               <p className="text-[16px] font-semibold text-slate-800">
