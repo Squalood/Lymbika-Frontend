@@ -353,3 +353,35 @@ export function erroresPorCampo(error: z.ZodError): Record<string, string> {
   }
   return out;
 }
+
+// ── Aprendizajes del asistente ───────────────────────────────────────────────
+
+export const ETIQUETA_ORIGEN_APRENDIZAJE: Record<string, string> = {
+  correccion: "Corrección",
+  rechazo: "Propuesta rechazada o editada",
+  sugerencia: "Sugerencia",
+  pregunta_sin_respuesta: "Pregunta sin respuesta",
+};
+
+export const ETIQUETA_TEMA_APRENDIZAJE: Record<string, string> = {
+  casos: "Casos",
+  tareas: "Tareas",
+  whatsapp: "WhatsApp",
+  citas: "Citas",
+  cotizaciones: "Cotizaciones",
+  estudios: "Estudios",
+  reportes: "Reportes",
+  equipo: "Equipo",
+  otro: "Otro",
+};
+
+/** Lo que acepta PUT /api/aprendizajes/:id. Strapi vuelve a validar (y busca datos de pacientes). */
+export const schemaCambioAprendizaje = z
+  .object({
+    estado: z.enum(["aprobada", "retirada"]).optional(),
+    texto: z.string().trim().min(10, "Mínimo 10 caracteres.").max(500, "Máximo 500 caracteres.").optional(),
+    alcance: z.enum(["equipo", "persona", "area"]).optional(),
+    area: z.enum(AREAS_EQUIPO).optional(),
+  })
+  .refine((d) => Object.keys(d).length > 0, { message: "No hay cambios." })
+  .refine((d) => d.alcance !== "area" || d.area, { message: "Elige el área.", path: ["area"] });

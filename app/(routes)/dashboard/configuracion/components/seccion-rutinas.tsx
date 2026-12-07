@@ -21,6 +21,8 @@ const NOMBRE_RUTINA: Record<string, { nombre: string; que: string }> = {
   recordatorio: { nombre: "Recordatorio para entrar", que: "2 h después de empezar, solo si no ha avanzado nada." },
   planeacion: { nombre: "Planeación semanal", que: "Lunes 09:00, control y dirección." },
   wbr: { nombre: "Revisión semanal", que: "Viernes 09:00, control y dirección." },
+  mejoras: { nombre: "Mejoras del asistente", que: "Viernes 09:00, dirección: sugerencias, rechazos por tema, preguntas sin respuesta y los 3 cambios que más ayudarían." },
+  vencidos: { nombre: "Tareas vencidas", que: "Al empezar la jornada, solo si tiene vencidas." },
   cierre: { nombre: "Cierre del día", que: "% de cumplimiento por persona, para dirección." },
   deteccion: { nombre: "Detección", que: "Revisa casos atorados y crea tareas." },
 };
