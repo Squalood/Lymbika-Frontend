@@ -362,3 +362,7 @@ a.price-row:hover span{color:var(--brand)}
 .renal.neuro-hook{background:linear-gradient(135deg,#182a5c 0%,#2a4f9e 60%,#3f69b2 100%)}
 .renal.neuro-hook h2{color:#fff}
 .renal.neuro-hook .renal-card{border-color:transparent}
+/* Ficha de cirugía: precio y WhatsApp en una sola pantalla */
+.wa-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.wa-actions .action.wa,.surgery-form .action.wa{background:#1f8f4e;color:#fff;border-radius:999px;padding:14px 24px;font-weight:800;text-decoration:none;border:0}
+.wa-actions .secondary{border-radius:999px;padding:13px 22px}
