@@ -426,8 +426,7 @@ function servicioPorSlugONombre(porServicio: Map<string, TarifaStrapi[]>, slugs:
  */
 export async function getPreciosSede(
   sede: string,
-  cirugias: CirugiaCatalogo[],
-  opciones: { nefrologia?: boolean } = {}
+  cirugias: CirugiaCatalogo[]
 ): Promise<
   PreciosUnidad & {
     doctores: DoctorUnidad[];
@@ -469,7 +468,7 @@ export async function getPreciosSede(
     if (precio) precios[clave] = precio;
   }
   return {
-    doctores: doctoresDeSede(sede, tarifas, !!opciones.nefrologia),
+    doctores: await doctoresDeSede(),
     cirugias: precios,
     fotos,
     agregadas,
@@ -489,49 +488,45 @@ export async function getPreciosSede(
   };
 }
 
-const aDoctorUnidad = (d: DoctorStrapi, neuro: boolean): DoctorUnidad & { neuro: boolean } => {
-  const foto = d.image?.[0]?.url;
-  return {
-    nombre: d.doctorName.trim(),
-    slug: d.slug,
-    // image[0] es el retrato (mainImage suele ser una portada); variante de 384 px.
-    foto: foto ? urlImagen(imgUrl(foto), { width: 384 }) : null,
-    especialidad: d.services?.[0]?.serviceName?.trim() || (neuro ? "Neurocirugía" : null),
-    neuro,
-  };
-};
-
 /**
- * "Quién te atiende": solo médicos publicados en lymbika.com que venden un procedimiento ahí,
- * es decir, ligados a una tarifa publicada (el doctor que firma un paquete de una landing):
- * - con una tarifa de la sede ("Paciente Star Médica");
- * - neurocirujanos con tarifa de neurocirugía (especialidad principal de ambas sedes), primero;
- * - en la sede con nefrología, los médicos de las tarifas de nefrología (consulta, hemodiálisis).
- * Ya no cuenta el campo libre `location` ("Star Medica 631"): traía especialistas sin
- * procedimientos en lymbika.com. Solo se muestran los que tienen retrato.
+ * "Quién te atiende": lista curada por el Dr. Parra (7-dic-2026), la misma en ambas sedes.
+ * Antes salía de las tarifas y del campo libre `location`, pero traía especialistas que no
+ * corresponden. `doctor` no tiene en Strapi un campo para marcarlo; si se agrega, esta lista
+ * se sustituye por ese campo. Solo se muestran los publicados y con retrato; neurocirugía
+ * va primero y luego el orden de la lista.
+ * Pendientes (sin perfil o sin foto en Strapi): Dra. Calleros, dermatólogo y pediatra.
  */
-/**
- * Médicos que no se muestran en los subsitios aunque cumplan la regla (indicación del
- * Dr. Parra, 7-dic-2026). `doctor` no tiene un campo para marcarlo en Strapi; si se agrega,
- * esta lista se sustituye por ese campo.
- */
-const DOCTORES_EXCLUIDOS = new Set(["dr-edgar-christian-maynez-sibrian", "dr-jorge-de-la-salud-rodriguez-rodriguez"]);
+export const DOCTORES_UNIDADES = [
+  "dr-jose-orlando-guinto-nava",
+  "dra-cecilia-torres-veloz",
+  "dr-fernando-santana-pena",
+  "dra-ana-karen-ramirez-iracheta",
+  "dr-francisco-marcelo-anchondo-nores",
+  "dr-johan-alvarado-alvarado",
+  "dr-miguel-angel-zatarain-ontiveros",
+  "dr-christian-h-ordonez-t",
+  "dr-jorge-arturo-blanco",
+];
 
-function doctoresDeSede(sede: string, tarifas: TarifaStrapi[], nefrologia: boolean): DoctorUnidad[] {
-  const mapa = new Map<string, DoctorUnidad & { neuro: boolean }>();
-  const deSede = esDeSede[sede] ?? (() => false);
-  for (const t of tarifas) {
-    const d = t.doctor;
-    const esp = t.medical_service?.specialty?.slug;
-    if (!d?.slug || DOCTORES_EXCLUIDOS.has(d.slug)) continue;
-    const neuro = esp === "neurocirugia";
-    if (!(deSede(t) || neuro || (nefrologia && esp === "nefrologia"))) continue;
-    const previo = mapa.get(d.slug);
-    if (!previo || (neuro && !previo.neuro)) mapa.set(d.slug, aDoctorUnidad(d, neuro || !!previo?.neuro));
-  }
-  return [...mapa.values()]
+async function doctoresDeSede(): Promise<DoctorUnidad[]> {
+  const filtro = DOCTORES_UNIDADES.map((s, i) => `filters[slug][$in][${i}]=${encodeURIComponent(s)}`).join("&");
+  const lista = await strapiLista<DoctorStrapi>(
+    `doctors?${filtro}&fields[0]=doctorName&fields[1]=slug&populate[image][fields][0]=url` +
+      `&populate[services][fields][0]=serviceName&pagination[pageSize]=${DOCTORES_UNIDADES.length}`,
+    "doctores-unidades"
+  );
+  const neuro = (d: DoctorUnidad) => (/neuro/i.test(d.especialidad ?? "") ? 0 : 1);
+  return lista
+    .map((d): DoctorUnidad => {
+      const foto = d.image?.[0]?.url;
+      return {
+        nombre: d.doctorName.trim(),
+        slug: d.slug,
+        // image[0] es el retrato (mainImage suele ser una portada); variante de 384 px.
+        foto: foto ? urlImagen(imgUrl(foto), { width: 384 }) : null,
+        especialidad: d.services?.[0]?.serviceName?.trim() || null,
+      };
+    })
     .filter((d) => d.foto)
-    .sort((a, b) => Number(b.neuro) - Number(a.neuro) || a.nombre.localeCompare(b.nombre, "es"))
-    .slice(0, 12)
-    .map((d) => ({ nombre: d.nombre, slug: d.slug, foto: d.foto, especialidad: d.especialidad }));
+    .sort((a, b) => neuro(a) - neuro(b) || DOCTORES_UNIDADES.indexOf(a.slug) - DOCTORES_UNIDADES.indexOf(b.slug));
 }

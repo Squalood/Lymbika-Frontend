@@ -29,8 +29,6 @@ type Unidad = {
   foto: string;
   fotoAlt: string;
   fotoIlustrativa: boolean;
-  /** La sede ofrece nefrología (consulta renal y hemodiálisis): sus médicos salen en "Quién te atiende". */
-  nefrologia: boolean;
 };
 
 const UNIDADES: Record<string, Unidad> = {
@@ -45,7 +43,6 @@ const UNIDADES: Record<string, Unidad> = {
     foto: "/unidades/equipo.jpg",
     fotoAlt: "Equipo quirúrgico durante una intervención",
     fotoIlustrativa: false,
-    nefrologia: true,
   },
   ume: {
     sede: "ume",
@@ -58,7 +55,6 @@ const UNIDADES: Record<string, Unidad> = {
     foto: "/unidades/equipo.jpg",
     fotoAlt: "Equipo quirúrgico durante una intervención",
     fotoIlustrativa: true,
-    nefrologia: false,
   },
 };
 
@@ -192,7 +188,7 @@ export async function paginaUnidad(clave: keyof typeof UNIDADES, request?: Reque
   const sede = await getCatalogoSede(u.sede);
   // Nefrología se ofrece aparte (consulta renal, hemodiálisis u otro), no en la lista de cirugías.
   const propias = sede.items.filter((c) => c.especialidad?.slug !== "nefrologia");
-  const { agregadas, ...precios } = await getPreciosSede(u.sede, propias, { nefrologia: u.nefrologia });
+  const { agregadas, ...precios } = await getPreciosSede(u.sede, propias);
   // Lo que lymbika.com ofrece en la sede y aún no está en catalogo-cirugia va al final del catálogo.
   const catalogo = { ...sede, items: [...propias, ...agregadas] };
   const scripts = u.scripts.map((s) => `<script src="/unidades/${s}"></script>`).join("");
