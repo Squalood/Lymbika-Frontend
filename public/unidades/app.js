@@ -124,6 +124,8 @@ function precioEntrada(e){
 }
 function textoPrecio(p){
   if(!p)return 'Te damos el precio total en pesos por WhatsApp o llamada.';
+  // Sin paquete de la sede en la landing: es el precio que publica lymbika.com y el asesor confirma el de la sede.
+  if(p.referencia)return `<strong class="price-tag">${p.desde?'Desde ':''}${pesos(p.precio)}</strong>, precio publicado en lymbika.com. Un asesor te confirma el precio en ${escapar(hospital.name)}.${p.url?` <a href="${escapar(p.url)}" target="_blank" rel="noopener">Ver qué incluye</a>`:''}<br><small>Antes de operarte: consulta con el especialista y, según tu caso, estudios de imagen y laboratorios.</small>`;
   return `<strong class="price-tag">${p.desde?'Desde ':''}${pesos(p.precio)}</strong> en ${escapar(hospital.name)}${p.paquete?' · '+escapar(p.paquete):''}.${p.url?` <a href="${escapar(p.url)}" target="_blank" rel="noopener">Ver qué incluye</a>`:''}<br><small>Antes de operarte: consulta con el especialista y, según tu caso, estudios de imagen y laboratorios.</small>`;
 }
 const datosCatalogo = typeof window!=='undefined'&&window.LYMBIKA_CATALOGO&&Array.isArray(window.LYMBIKA_CATALOGO.items)&&window.LYMBIKA_CATALOGO.items.length?window.LYMBIKA_CATALOGO.items:null;
@@ -195,7 +197,7 @@ function matchingProcedures(query,esp){
 const unicoResultado = q => { const r=matchingProcedures(q); return r.length===1?r[0]:null; };
 const etiquetaPrecio = e => { const p=precioEntrada(e); return p?`<em class="row-price">desde ${pesos(p.precio)}</em>`:''; };
 function quoteRows(items){
-  return items.map(e=>`<button type="button" class="procedure-row" data-pick="${escapar(e.id)}"><span><strong>${escapar(e.paciente)}</strong>${etiquetaPrecio(e)}<small>${e.opciones[0].red?'Red Lymbika · Sede por confirmar · ':''}${escapar(e.medico)}${e.especialidad?' · '+escapar(e.especialidad.nombre):''}</small></span><span aria-hidden="true">›</span></button>`).join('');
+  return items.map(e=>`<button type="button" class="procedure-row" data-pick="${escapar(e.id)}"><span><strong>${escapar(e.paciente)}</strong>${etiquetaPrecio(e)}<small>${escapar(e.medico)}${e.especialidad?' · '+escapar(e.especialidad.nombre):''}</small></span><span aria-hidden="true">›</span></button>`).join('');
 }
 const missingButton = '<button type="button" class="procedure-row missing-row" data-missing><span><strong>Mi cirugía no aparece</strong><small>Continúa con lo que dice tu indicación médica</small></span><span aria-hidden="true">›</span></button>';
 function specialtyFilter(){
@@ -216,7 +218,7 @@ function seleccionDe(entrada,opcion){
     tecnica:noSe?'No sé qué técnica me indicaron':(o?.tecnica||null),especialidad:entrada.especialidad?.nombre||null,unitId:unidadDe(entrada.especialidad),libre:false};
 }
 function describirSeleccion(sel){
-  return [entradas.find(e=>e.id===sel.entrada)?.opciones[0].red?'Red Lymbika · sede por confirmar':'',sel.libre?'No está en el catálogo · coordinación revisa la indicación':sel.medico!==sel.paciente?sel.medico:'',sel.tecnica?'Técnica: '+sel.tecnica:'',sel.especialidad||''].filter(Boolean).join(' · ');
+  return [sel.libre?'No está en el catálogo · coordinación revisa la indicación':sel.medico!==sel.paciente?sel.medico:'',sel.tecnica?'Técnica: '+sel.tecnica:'',sel.especialidad||''].filter(Boolean).join(' · ');
 }
 function referenciaPrecio(sel){
   if(!sel)return '';
@@ -314,7 +316,7 @@ function wireQuote(){
       const items=matchingProcedures(q,esp);
       html=items.length?`<div class="list-label">${items.length===1?'1 resultado':items.length+' resultados'}</div>${quoteRows(items)}`:`<p class="no-results">No encontramos “${escapar(q)}”${esp?' en esta especialidad':''}. Prueba con otro nombre o continúa con lo que dice tu indicación.</p>`;
     }else if(esp||verTodo){
-      html=`<div class="list-label">${esp?escapar(especialidadesCatalogo.find(s=>s.slug===esp)?.nombre):'Todos los procedimientos'}</div>${quoteRows(base.filter(e=>!e.opciones[0].red))}${base.some(e=>e.opciones[0].red)?'<div class="list-label">También en la red Lymbika · sede por confirmar</div>'+quoteRows(base.filter(e=>e.opciones[0].red)):''}`;
+      html=`<div class="list-label">${esp?escapar(especialidadesCatalogo.find(s=>s.slug===esp)?.nombre):'Todos los procedimientos'}</div>${quoteRows(base)}`;
     }else{
       const destacados=base.filter(e=>e.destacado);
       html=`<div class="list-label">Puedes empezar aquí</div>${quoteRows((destacados.length?destacados:base).slice(0,8))}`;
@@ -358,7 +360,7 @@ function wireQuote(){
     const sel=seleccionDe(entrada,null);
     guardarSeleccion(sel);
     const objetivo='información y precio de '+minuscula(entrada.paciente);
-    detail.innerHTML=`<div class="picked-card"><p class="list-label">${escapar(entrada.especialidad?.nombre||'Procedimiento')} · ${escapar(hospital.name)}</p><h2 tabindex="-1">${escapar(entrada.paciente)}</h2><p class="medical-name">${escapar(entrada.medico)}</p><p class="surgery-price">${textoPrecio(precioEntrada(entrada))}</p><div class="wa-actions">${wa(objetivo,'action wa','Hablar con un asesor')}<a class="secondary" href="tel:+${TEL}">Llamar</a></div></div><div class="pick-links"><button class="text-btn" type="button" id="change-procedure">Cambiar de cirugía</button></div>`;
+    detail.innerHTML=`<div class="picked-card"><p class="list-label">${escapar(entrada.especialidad?.nombre||'Procedimiento')} · ${escapar(hospital.name)}</p><h2 tabindex="-1">${escapar(entrada.paciente)}</h2>${entrada.medico!==entrada.paciente?`<p class="medical-name">${escapar(entrada.medico)}</p>`:''}<p class="surgery-price">${textoPrecio(precioEntrada(entrada))}</p><div class="wa-actions">${wa(objetivo,'action wa','Hablar con un asesor')}<a class="secondary" href="tel:+${TEL}">Llamar</a></div></div><div class="pick-links"><button class="text-btn" type="button" id="change-procedure">Cambiar de cirugía</button></div>`;
     enfocarDetalle();
     backButton();
   }
@@ -412,7 +414,7 @@ const quoteShell = () => document.querySelector('.quote-shell');
 function htmlANodo(s){const t=document.createElement('template');t.innerHTML=s.trim();return t.content.firstChild;}
 function costs(){
   const grupos=new Map();
-  entradas.filter(e=>!e.opciones[0].red).forEach(e=>{const k=e.especialidad?.nombre||'Otras cirugías';if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(e);});
+  entradas.forEach(e=>{const k=e.especialidad?.nombre||'Otras cirugías';if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(e);});
   const filas=lista=>lista.map(e=>{const p=precioEntrada(e);return `<a class="price-row" href="#cirugia/${encodeURIComponent(e.id)}"><span>${escapar(e.paciente)}</span><strong>${p?(p.desde?'Desde ':'')+pesos(p.precio):'Precio por WhatsApp'}</strong></a>`;}).join('');
   const cirugias=[...grupos.entries()].sort(ordenEsp).map(([esp,lista])=>`<section class="panel price-group"><h2>${escapar(esp)}</h2>${filas(lista)}</section>`).join('');
   return page('Precios en pesos',`Precios en ${escapar(hospital.name)} en pesos mexicanos (MXN), los mismos que publica Lymbika en cada procedimiento. Se confirman después de la consulta con el especialista.`,`<div class="price-groups">${cirugias}</div>${specialty('nefrologia')?bloqueRenal():''}<p class="small muted">Estudios de imagen y laboratorios se cotizan aparte. ${wa('conocer el precio de una cirugía','action wa','Pedir mi presupuesto por WhatsApp')}</p>`);
@@ -445,7 +447,7 @@ const tarjetaDoctor = d => `<a class="doctor-card" href="/doctor/${encodeURIComp
 // Gancho del inicio: neurocirugía, con el mismo formato de tres tarjetas que nefrología.
 function bloqueNeuro(){
   const c=PRECIOS.consultaNeuro;
-  const precios=entradas.filter(e=>!e.opciones[0].red&&esNeuro(e.especialidad)).map(precioEntrada).filter(Boolean);
+  const precios=entradas.filter(e=>esNeuro(e.especialidad)).map(precioEntrada).filter(Boolean);
   const desde=precios.length?precios.reduce((a,b)=>b.precio<a.precio?b:a):null;
   const columna=Object.hasOwn(ACCESOS_CIRUGIA,'columna')?'#cotizar/columna':'#cotizar';
   const tarjeta=(href,titulo,precio,nota)=>`<a class="renal-card" href="${escapar(href)}"${href.startsWith('https:')?' target="_blank" rel="noopener noreferrer"':''}><strong>${titulo}</strong>${precio?`<span class="price-tag">${precio}</span>`:''}<small>${nota}</small></a>`;
@@ -494,17 +496,69 @@ function tarjetaCirugia(e){
   const p=precioEntrada(e),f=fotoEntrada(e);
   return `<a class="cx-card" href="#cirugia/${encodeURIComponent(e.id)}"><span class="cx-foto">${f?`<img loading="lazy" src="${escapar(f)}" alt="" onerror="this.remove()">`:''}</span><span class="cx-body"><strong>${escapar(e.paciente)}</strong>${p?`<span class="cx-precio">${p.desde?'Desde ':''}${pesos(p.precio)}</span>`:'<span class="cx-sin">Precio con un asesor</span>'}</span></a>`;
 }
+// ── "¿Qué te indicaron?": mosaicos por área del cuerpo, antes de las filas ──
+// Cada mosaico junta las búsquedas de su área (matchingProcedures, que ya amplía con
+// TERMINOS_COMUNES) y solo aparece si tiene cirugías en esta sede. Íconos de línea propios,
+// en SVG dentro del código (sin emojis ni imágenes de banco); toman el color del texto.
+const svgIcono = trazos => `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${trazos}</svg>`;
+const ICONOS={
+  columna:'<rect x="8.5" y="2.5" width="7" height="4" rx="1.6"/><rect x="8" y="10" width="8" height="4" rx="1.6"/><rect x="8.5" y="17.5" width="7" height="4" rx="1.6"/><path d="M12 6.5V10M12 14v3.5M5.5 4.5h3M15.5 4.5h3M5 12h3M16 12h3M5.5 19.5h3M15.5 19.5h3"/>',
+  vesicula:'<path d="M15 2.5c.4 1.8-.3 3.3-1.6 4.3"/><path d="M13.4 6.8c3.4.9 5.6 4.2 5 7.8-.6 3.6-3.8 6-7.3 5.4-3.6-.6-5.8-3.9-5-7.3.7-3 3.7-6.2 7.3-5.9z"/><circle cx="10.8" cy="14.6" r="1.4"/><circle cx="14" cy="15.8" r=".9"/>',
+  hernias:'<path d="M7 2.5v5.5c0 3-2 5.2-2 8.5v5M17 2.5v5.5c0 3 2 5.2 2 8.5v5"/><circle cx="12" cy="10" r=".7"/><path d="M8.6 15.5c.6 2 1.9 3 3.4 3s2.8-1 3.4-3"/><path d="M9.5 15.5h5"/>',
+  embarazo:'<circle cx="10.5" cy="4" r="2"/><path d="M9.5 7.5C8.3 10.8 8 15.5 8.6 21.5"/><path d="M11.4 7.5c1 .8 1.5 1.9 1.4 3 3.1.9 4.7 3.3 4.2 5.6-.4 1.8-2.4 2.7-5 2.4l.3 3"/>',
+  rodilla:'<path d="M9 2.5l1.2 7.3M14.6 21.5l-1.4-7.6"/><path d="M8 11.2c1.4-1.7 5.4-1.9 7.2-.3 1.1 1 .8 2.6-.6 3.2-1.8.7-4.7.7-6.1-.3-.9-.6-1.1-1.8-.5-2.6z"/><circle cx="16.6" cy="9.4" r="1.4"/>',
+  busto:'<path d="M6.5 2.5c0 3 .5 5.2 1.2 7.3-1.2 3.4-1.6 7.3-1 11.7M17.5 2.5c0 3-.5 5.2-1.2 7.3 1.2 3.4 1.6 7.3 1 11.7"/><path d="M7.7 9.8c1.2 1.7 3.2 1.8 4.3.5 1.1 1.3 3.1 1.2 4.3-.5"/><circle cx="12" cy="16" r=".6"/>',
+  rinon:'<path d="M15.5 3c-3.6 0-6 3.4-6 8.5S11.9 20 15.5 20c2.5 0 4-2.1 4-4.9 0-1.8-1.6-2.4-1.6-3.6s1.6-1.8 1.6-3.6C19.5 5.1 18 3 15.5 3z"/><path d="M9.7 11.5H7c-1.4 0-2.5 1.1-2.5 2.5v7.5"/>',
+  corazon:'<path d="M12 20.5s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.8a4.2 4.2 0 0 1 7.5 2.5c0 5.6-7.5 10.2-7.5 10.2z"/><path d="M6 13h2.8l1.4-2.4 2 4.8 1.4-2.4H18"/>',
+  otra:'<path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v7.5a3 3 0 0 1-3 3h-6.5L6 20.5v-4H7a3 3 0 0 1-3-3z"/><path d="M10 8.2a2 2 0 1 1 2.9 1.8c-.6.3-.9.8-.9 1.4"/><circle cx="12" cy="13.6" r=".4" fill="currentColor"/>'
+};
+const MOSAICOS=[
+  // Los sinónimos amplios ("cuello", "implantes") traían lipo de papada o marcapasos: se acota por especialidad.
+  {id:'columna',titulo:'Columna y espalda',buscar:['columna','espalda'],solo:e=>esNeuro(e.especialidad)},
+  {id:'vesicula',titulo:'Vesícula',buscar:['vesícula']},
+  // "hernia de disco" es de columna, no de pared abdominal.
+  {id:'hernias',titulo:'Hernias',buscar:['hernia'],quitar:e=>esNeuro(e.especialidad)},
+  {id:'embarazo',titulo:'Embarazo y parto',buscar:['embarazo','parto','cesárea']},
+  {id:'rodilla',titulo:'Rodilla y cadera',buscar:['rodilla','cadera']},
+  {id:'busto',titulo:'Busto y abdomen',buscar:['busto','abdomen','abdominoplastia'],solo:e=>e.especialidad?.slug==='cirugia-plastica'},
+  {id:'rinon',titulo:'Riñón y próstata',buscar:['riñón','próstata']},
+  {id:'corazon',titulo:'Corazón',buscar:['corazón']}
+];
+function resultadosMosaico(m){
+  const vistos=new Map();
+  m.buscar.forEach(q=>matchingProcedures(q).forEach(e=>{if(!(m.quitar&&m.quitar(e))&&(!m.solo||m.solo(e)))vistos.set(e.id,e);}));
+  return [...vistos.values()];
+}
+const MOSAICOS_SEDE=MOSAICOS.filter(m=>resultadosMosaico(m).length);
+function mosaicos(){
+  if(!MOSAICOS_SEDE.length)return '';
+  const tile=m=>`<button type="button" class="mz-tile" data-mz="${m.id}" aria-pressed="false" aria-controls="mz-resultado"><span class="mz-ico">${svgIcono(ICONOS[m.id])}</span><strong>${escapar(m.titulo)}</strong></button>`;
+  const otra=`<a class="mz-tile mz-otra" href="${escapar(enlaceWhatsapp('hablar con un asesor sobre la cirugía que me indicaron'))}" target="_blank" rel="noopener noreferrer"><span class="mz-ico">${svgIcono(ICONOS.otra)}</span><strong>Otra o no sé</strong><small>Hablar con un asesor</small></a>`;
+  return `<section class="wrap mz" aria-labelledby="mz-titulo"><h2 id="mz-titulo">¿Qué te indicaron?</h2><p class="muted">Toca el área y te mostramos sus cirugías en ${escapar(hospital.name)}.</p><div class="mz-grid">${MOSAICOS_SEDE.map(tile).join('')}${otra}</div><div id="mz-resultado" class="mz-resultado" hidden></div></section>`;
+}
+function mostrarMosaico(id){
+  const res=document.querySelector('#mz-resultado'),filas=document.querySelector('#cx-filas');
+  if(!res)return;
+  const m=MOSAICOS_SEDE.find(x=>x.id===id);
+  document.querySelectorAll('[data-mz]').forEach(b=>b.setAttribute('aria-pressed',String(!!m&&b.dataset.mz===id)));
+  if(!m){res.hidden=true;res.innerHTML='';if(filas)filas.hidden=false;return;}
+  const lista=resultadosMosaico(m);
+  res.innerHTML=`<div class="mz-res-head"><h3>${escapar(m.titulo)} <small>${lista.length===1?'1 cirugía':lista.length+' cirugías'}</small></h3><button type="button" class="text-btn" data-mz-todas>Ver todas las cirugías</button></div><div class="mz-res-grid">${lista.map(tarjetaCirugia).join('')}</div>`;
+  res.hidden=false;
+  if(filas)filas.hidden=true;
+  res.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
 function catalogoInicio(){
-  const lista=entradas.filter(e=>!e.opciones[0].red).sort((a,b)=>((b.destacado?1:0)-(a.destacado?1:0))||((precioEntrada(b)?1:0)-(precioEntrada(a)?1:0))||a.paciente.localeCompare(b.paciente,'es'));
+  const lista=[...entradas].sort((a,b)=>((b.destacado?1:0)-(a.destacado?1:0))||((precioEntrada(b)?1:0)-(precioEntrada(a)?1:0))||a.paciente.localeCompare(b.paciente,'es'));
   if(!lista.length)return '';
   const grupos=new Map();
   lista.forEach(e=>{const k=e.especialidad?.nombre||'Otras cirugías';if(!grupos.has(k))grupos.set(k,{neuro:esNeuro(e.especialidad),items:[]});grupos.get(k).items.push(e);});
   const filas=[...grupos.entries()].sort((a,b)=>(b[1].neuro-a[1].neuro)||(b[1].items.length-a[1].items.length)||a[0].localeCompare(b[0],'es'));
-  return `<section class="wrap cx" aria-labelledby="cx-titulo"><div class="cx-head"><h2 id="cx-titulo">Cirugías en ${escapar(hospital.name)}</h2><p class="muted">Precios en pesos (MXN). Desliza cada fila y toca una cirugía para ver qué incluye.</p></div>${filas.map(([nombre,g],i)=>`<div class="cx-fila" style="--acento:var(--c${i%6+1})"><h3>${escapar(nombre)}<small>${g.items.length}</small></h3><div class="cx-carril">${g.items.map(tarjetaCirugia).join('')}</div></div>`).join('')}</section>`;
+  return `<section class="wrap cx" id="cx-filas" aria-labelledby="cx-titulo"><div class="cx-head"><h2 id="cx-titulo">Cirugías en ${escapar(hospital.name)}</h2><p class="muted">Precios en pesos (MXN). Desliza cada fila y toca una cirugía para ver qué incluye.</p></div>${filas.map(([nombre,g],i)=>`<div class="cx-fila" style="--acento:var(--c${i%6+1})"><h3>${escapar(nombre)}<small>${g.items.length}</small></h3><div class="cx-carril">${g.items.map(tarjetaCirugia).join('')}</div></div>`).join('')}</section>`;
 }
 function catalogoSede(){
   const grupos=new Map();
-  entradas.filter(e=>!e.opciones[0].red).forEach(e=>{const k=e.especialidad?.nombre||'Otras cirugías';if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(e);});
+  entradas.forEach(e=>{const k=e.especialidad?.nombre||'Otras cirugías';if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(e);});
   if(!grupos.size)return '';
   return `<section class="wrap seo-catalog" aria-labelledby="catalogo-titulo"><h2 id="catalogo-titulo">Cirugías que coordinamos en ${escapar(hospital.name)}</h2><p class="muted">Elige la tuya para ver qué sigue. Si no aparece, <a href="#cotizar">pide información</a>.</p><div class="seo-catalog-grid">${[...grupos.entries()].sort(ordenEsp).map(([esp,lista])=>`<div><h3>${escapar(esp)}</h3><ul>${lista.map(e=>`<li><a href="#cirugia/${encodeURIComponent(e.id)}">${escapar(e.paciente)}${etiquetaPrecio(e)}</a></li>`).join('')}</ul></div>`).join('')}</div></section>`;
 }
@@ -513,6 +567,7 @@ function home(){
   const previa=leerSeleccion();
   return `<section class="editorial"><div class="wrap editorial-grid"><div class="editorial-copy"><h1><span class="kicker">Cirugías en ${escapar(hospital.name)} · Ciudad Juárez</span>¿Qué cirugía <em>te indicaron?</em></h1><p>Precio en pesos, consulta con el especialista, estudios y laboratorios. Un asesor te acompaña en cada paso.</p><form id="home-search" class="home-search" role="search" autocomplete="off"><label for="home-procedure">Escribe el nombre de tu cirugía</label><div class="combo"><span class="combo-icon" aria-hidden="true"></span><input type="search" id="home-procedure" name="term" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="home-suggest" placeholder="Vesícula, hernia, rodilla…" enterkeyhint="search"><button class="action">Buscar</button></div><ul id="home-suggest" class="suggest" role="listbox" aria-label="Cirugías sugeridas" hidden></ul></form><div class="direct-picks" aria-label="Búsquedas frecuentes">${Object.entries(ACCESOS_CIRUGIA).map(([id,nombre])=>`<a href="#cotizar/${id}">${nombre}</a>`).join('')}</div>${previa?`<a class="resume-card" href="#mi-ruta"><small>Continuar con</small><strong>${escapar(previa.paciente)}</strong><span aria-hidden="true">→</span></a>`:''}</div><figure class="operating"><img src="${assets.team}" fetchpriority="high" alt="Equipo quirúrgico durante una intervención">${isUme?'<figcaption>Imagen ilustrativa</figcaption>':''}</figure></div></section>
   <div class="wrap">${bloqueNeuro()}</div>
+  ${mosaicos()}
   ${catalogoInicio()}
   <section class="wrap home-actions" aria-labelledby="home-actions-title"><h2 id="home-actions-title">¿Qué necesitas hoy?</h2><div class="concierge-actions grid">${tarjetasAcciones()}</div></section>
   <section class="wrap access-strip" aria-label="Otros accesos"><a href="#concierge">Aún no sé qué cirugía necesito →</a><a href="#cotizar">Ver todas las cirugías de ${escapar(hospital.name)} →</a></section>
@@ -627,6 +682,9 @@ function render(){
   document.title = view === 'inicio' ? inicioTitulo : (main.querySelector('h1')?.innerText || 'Inicio').replace(/\s+/g,' ') + ' | ' + hospital.name + ' · Lymbika';
 }
 main.addEventListener('click',event=>{
+  const mz=event.target.closest('[data-mz]');
+  if(mz){mostrarMosaico(mz.getAttribute('aria-pressed')==='true'?null:mz.dataset.mz);return;}
+  if(event.target.closest('[data-mz-todas]')){mostrarMosaico(null);document.querySelector('#mz-titulo')?.scrollIntoView({block:'start',behavior:'smooth'});return;}
   const access=event.target.closest('[data-access]');
   if(access){
     if(window.speechSynthesis){
