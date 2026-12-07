@@ -444,14 +444,24 @@ function bloqueDoctores(){
 // Neurocirugía es la especialidad principal en ambas sedes: va justo después del buscador.
 const esNeuro = esp => /neuro|columna/.test(normalizeTerm((esp?.slug||'')+' '+(esp?.nombre||'')));
 const tarjetaDoctor = d => `<a class="doctor-card" href="/doctor/${encodeURIComponent(d.slug)}"><img loading="lazy" src="${escapar(d.foto)}" alt="${escapar(d.nombre)}" onerror="this.closest('a').remove()"><strong>${escapar(d.nombre)}</strong>${d.especialidad?`<small>${escapar(d.especialidad)}</small>`:''}</a>`;
-// Gancho del inicio: neurocirugía, con el mismo formato de tres tarjetas que nefrología.
+// Gancho del inicio: neurocirugía como escalera de atención de la columna, de menor a mayor:
+// consulta → infiltración → cirugía de hernia de disco lumbar. Cada tarjeta trae el precio de
+// lo que nombra (antes "Cirugía de columna, desde" tomaba el mínimo de neurocirugía y, al
+// sumarse la infiltración, anunciaba una cirugía a $29,999). Las tarjetas de procedimiento
+// abren su ficha; "otra indicación" queda como línea discreta debajo.
+// Se buscan por el servicio de lymbika.com ligado; el nombre es respaldo si cambia el slug.
+const entradaNeuro = (slug,consulta) => entradas.find(e=>e.opciones.some(o=>o.servicio===slug)) || matchingProcedures(consulta).find(e=>esNeuro(e.especialidad)) || null;
 function bloqueNeuro(){
   const c=PRECIOS.consultaNeuro;
-  const precios=entradas.filter(e=>esNeuro(e.especialidad)).map(precioEntrada).filter(Boolean);
-  const desde=precios.length?precios.reduce((a,b)=>b.precio<a.precio?b:a):null;
-  const columna=Object.hasOwn(ACCESOS_CIRUGIA,'columna')?'#cotizar/columna':'#cotizar';
   const tarjeta=(href,titulo,precio,nota)=>`<a class="renal-card" href="${escapar(href)}"${href.startsWith('https:')?' target="_blank" rel="noopener noreferrer"':''}><strong>${titulo}</strong>${precio?`<span class="price-tag">${precio}</span>`:''}<small>${nota}</small></a>`;
-  return `<section class="renal neuro-hook" aria-labelledby="neuro-titulo"><h2 id="neuro-titulo">Neurocirugía y columna</h2><div class="renal-grid">${tarjeta(enlaceWhatsapp(NEURO.consulta[1]),'Consulta de neurocirugía',c?pesos(c.precio):'','Hernia de disco, ciática, dolor de espalda o cuello')}${tarjeta(columna,'Cirugía de columna',desde?'Desde '+pesos(desde.precio):'','Precio en pesos de tu cirugía en '+escapar(hospital.name))}${tarjeta(enlaceWhatsapp(NEURO.otro[1]),'Otro','','Tumor cerebral, neuralgia del trigémino u otra indicación')}</div></section>`;
+  const procedimiento=(e,titulo,nota)=>{
+    if(!e)return '';
+    const p=precioEntrada(e);
+    return tarjeta('#cirugia/'+encodeURIComponent(e.id),titulo,p?(p.desde?'Desde ':'')+pesos(p.precio):'',nota);
+  };
+  const infiltracion=entradaNeuro('infiltracion-de-columna','infiltracion columna');
+  const lumbar=entradaNeuro('cirugia-de-hernias-lumbares','hernia disco lumbar');
+  return `<section class="renal neuro-hook" aria-labelledby="neuro-titulo"><h2 id="neuro-titulo">Neurocirugía y columna</h2><div class="renal-grid">${tarjeta(enlaceWhatsapp(NEURO.consulta[1]),'Consulta de neurocirugía',c?pesos(c.precio):'','Hernia de disco, ciática, dolor de espalda o cuello')}${procedimiento(infiltracion,'Infiltración de columna','Procedimiento sin cirugía abierta, si el especialista lo indica')}${procedimiento(lumbar,'Cirugía de hernia de disco lumbar','Cirugía de columna en '+escapar(hospital.name))}</div><p class="neuro-otro">¿Otra indicación, como tumor cerebral o neuralgia del trigémino? ${wa(NEURO.otro[1],'','Hablar con un asesor')}</p></section>`;
 }
 const NEURO={
   consulta:['Consulta de neurocirugía','agendar una consulta de neurocirugía','valoracion'],

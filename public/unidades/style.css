@@ -424,3 +424,6 @@ a.price-row:hover span{color:var(--brand)}
 @keyframes mz-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media(max-width:560px){.mz-grid{grid-template-columns:1fr 1fr;gap:10px}.mz-tile{min-height:104px;padding:13px}.mz-ico{width:42px;height:42px}.mz-res-grid{grid-template-columns:1fr 1fr;gap:10px}}
 @media(prefers-reduced-motion:reduce){.mz-tile,.mz-resultado{transition:none;animation:none}}
+/* Bloque de neurocirugía: "otra indicación" como línea discreta bajo las tres tarjetas (dic-2026). */
+.neuro-otro{margin:14px 2px 0;color:#dfe7fb;font-size:.92rem;line-height:1.5}
+.neuro-otro a{color:#fff;font-weight:700;text-underline-offset:4px;white-space:nowrap}
