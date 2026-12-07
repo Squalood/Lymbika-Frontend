@@ -6,6 +6,8 @@ import IsotipoLymbika from "./isotipo-lymbika";
 import { cn } from "@/lib/utils";
 import TextoSeguro from "./texto-seguro";
 import { aWhatsapp, enlaceWhatsapp } from "./formato-whatsapp";
+import GraficaChat, { partirConGraficas, textoConGraficas } from "./grafica-chat";
+import type { GraficaAgente } from "@/types/agente";
 
 export type Autor = "usuario" | "asistente" | "sistema";
 
@@ -38,7 +40,17 @@ export function separarOpciones(texto: string): { cuerpo: string; opciones: stri
   return { cuerpo: lineas.slice(0, -1).join("\n").trimEnd(), opciones };
 }
 
-export default function BurbujaMensaje({ autor, texto, onOpcion }: { autor: Autor; texto: string; onOpcion?: (t: string) => void }) {
+export default function BurbujaMensaje({
+  autor,
+  texto,
+  graficas,
+  onOpcion,
+}: {
+  autor: Autor;
+  texto: string;
+  graficas?: GraficaAgente[];
+  onOpcion?: (t: string) => void;
+}) {
   if (autor === "sistema") {
     const { clase, Icono } = tonoDeAviso(texto);
     return (
@@ -66,7 +78,11 @@ export default function BurbujaMensaje({ autor, texto, onOpcion }: { autor: Auto
         )}
       >
         <span className="sr-only">{esUsuario ? "Tú: " : "Asistente: "}</span>
-        {esUsuario ? texto : <TextoSeguro texto={cuerpo} />}
+        {esUsuario
+          ? texto
+          : partirConGraficas(cuerpo, graficas).map((p, i) =>
+              "grafica" in p ? <GraficaChat key={`g${i}`} grafica={p.grafica} /> : <TextoSeguro key={`t${i}`} texto={p.texto} />
+            )}
         {!esUsuario && onOpcion && opciones.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-2">
             {opciones.map((o, i) => (
@@ -84,7 +100,7 @@ export default function BurbujaMensaje({ autor, texto, onOpcion }: { autor: Auto
             ))}
           </div>
         )}
-        {!esUsuario && <AccionesWhatsapp texto={cuerpo} />}
+        {!esUsuario && <AccionesWhatsapp texto={textoConGraficas(cuerpo, graficas)} />}
       </div>
     </div>
   );

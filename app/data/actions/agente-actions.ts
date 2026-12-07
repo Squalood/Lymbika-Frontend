@@ -108,6 +108,16 @@ const schemaTarjeta = z.discriminatedUnion("tipo", [
   }),
 ]);
 
+const schemaGrafica = z.object({
+  id: z.string().regex(/^G\d{1,2}$/),
+  tipo: z.enum(["barras", "avance"]),
+  titulo: z.string().max(120),
+  filas: z.array(z.object({ etiqueta: z.string().max(60), valor: z.number().finite().nonnegative() })).max(8),
+  total: z.number().finite().nonnegative(),
+  meta: z.number().finite().positive().optional(),
+  fuente: z.string().max(200),
+});
+
 const schemaRespuestaChat = z.object({
   respuesta: z.string().nullable().optional(),
   // El servicio solo acepta UUID en `sesionId`: uno que no lo sea se descarta
@@ -117,6 +127,8 @@ const schemaRespuestaChat = z.object({
   propuestas: z.array(schemaPropuesta).optional(),
   // Una tarjeta mal formada se descarta sola, sin tirar la respuesta entera.
   tarjetas: z.array(schemaTarjeta.nullable().catch(null)).optional(),
+  // Igual que las tarjetas: una gráfica mal formada se descarta sola.
+  graficas: z.array(schemaGrafica.nullable().catch(null)).optional(),
 });
 
 const schemaAplicado = z.object({
@@ -207,6 +219,7 @@ function aRespuestaChat(r: RespuestaAgente, conSesion: boolean): RespuestaChat {
     sesionId: datos.data.sesionId ?? null,
     propuestas: (datos.data.propuestas ?? []) as PropuestaParaUI[],
     tarjetas: (datos.data.tarjetas ?? []).filter((t): t is NonNullable<typeof t> => t !== null) as TarjetaAgente[],
+    graficas: (datos.data.graficas ?? []).filter((g): g is NonNullable<typeof g> => g !== null),
   };
 }
 
