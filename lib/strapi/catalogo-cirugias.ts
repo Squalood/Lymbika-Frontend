@@ -510,13 +510,20 @@ const aDoctorUnidad = (d: DoctorStrapi, neuro: boolean): DoctorUnidad & { neuro:
  * Ya no cuenta el campo libre `location` ("Star Medica 631"): traía especialistas sin
  * procedimientos en lymbika.com. Solo se muestran los que tienen retrato.
  */
+/**
+ * Médicos que no se muestran en los subsitios aunque cumplan la regla (indicación del
+ * Dr. Parra, 7-dic-2026). `doctor` no tiene un campo para marcarlo en Strapi; si se agrega,
+ * esta lista se sustituye por ese campo.
+ */
+const DOCTORES_EXCLUIDOS = new Set(["dr-edgar-christian-maynez-sibrian", "dr-jorge-de-la-salud-rodriguez-rodriguez"]);
+
 function doctoresDeSede(sede: string, tarifas: TarifaStrapi[], nefrologia: boolean): DoctorUnidad[] {
   const mapa = new Map<string, DoctorUnidad & { neuro: boolean }>();
   const deSede = esDeSede[sede] ?? (() => false);
   for (const t of tarifas) {
     const d = t.doctor;
     const esp = t.medical_service?.specialty?.slug;
-    if (!d?.slug) continue;
+    if (!d?.slug || DOCTORES_EXCLUIDOS.has(d.slug)) continue;
     const neuro = esp === "neurocirugia";
     if (!(deSede(t) || neuro || (nefrologia && esp === "nefrologia"))) continue;
     const previo = mapa.get(d.slug);
