@@ -427,3 +427,18 @@ a.price-row:hover span{color:var(--brand)}
 /* Bloque de neurocirugía: "otra indicación" como línea discreta bajo las tres tarjetas (dic-2026). */
 .neuro-otro{margin:14px 2px 0;color:#dfe7fb;font-size:.92rem;line-height:1.5}
 .neuro-otro a{color:#fff;font-weight:700;text-underline-offset:4px;white-space:nowrap}
+/* Video y movimiento (dic-2026): video de la landing en la ficha y de fondo en neurocirugía;
+   secciones que aparecen al hacer scroll y mosaicos que entran escalonados. */
+.ficha-media{margin:-18px -20px 14px;aspect-ratio:16/9;overflow:hidden;border-radius:20px 20px 0 0;background:#dfe5f1}
+.ficha-media video,.ficha-media img{display:block;width:100%;height:100%;object-fit:cover}
+.renal.neuro-hook.con-video{position:relative;overflow:hidden;isolation:isolate}
+.neuro-video{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.neuro-hook.con-video:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(135deg,#182a5cd6 0%,#2a4f9eb8 60%,#3f69b29e 100%)}
+main.view-in>.revela{animation:none}
+.revela{opacity:0;transform:translateY(22px);transition:opacity .6s var(--ease),transform .6s var(--ease)}
+.revela.visible{opacity:1;transform:none}
+.mz.revela:not(.visible) .mz-tile{opacity:0}
+.mz.visible .mz-tile{animation:mz-tile .45s var(--ease) backwards;animation-delay:calc(var(--i,0)*55ms + .1s)}
+@keyframes mz-tile{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+.mz-tile:active,.cx-card:active,.renal-card:active,.doctor-card:active{transform:scale(.97);transition-duration:.08s}
+@media(prefers-reduced-motion:reduce){.revela,.mz.revela:not(.visible) .mz-tile{opacity:1;transform:none;transition:none;animation:none}.neuro-video{display:none}}

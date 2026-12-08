@@ -1,6 +1,6 @@
 import { strapiGet, strapiLista } from "./client";
 import { sinAcentos } from "@/lib/utils";
-import { imgUrl, urlImagen } from "@/lib/media";
+import { imgUrl, urlImagen, urlPoster } from "@/lib/media";
 import { getPackageItems } from "@/lib/package-items";
 import type { PackageItemType } from "@/types/medical-service";
 import respaldo from "@/lib/unidades/catalogo-respaldo.json";
@@ -135,6 +135,11 @@ export type PreciosUnidad = {
   cirugias: Record<string, PrecioUnidad>;
   /** Foto del procedimiento (la `image` del medical_service, la misma de lymbika.com), por `clave`. */
   fotos: Record<string, string>;
+  /**
+   * Video del hero de la landing (`landingHero.hero_video`, mp4 en CloudFront), por `clave`.
+   * La ficha lo pinta con su póster `_poster.webp` y solo lo descarga al abrirse.
+   */
+  videos: Record<string, { src: string; poster: string }>;
   consultaRenal: PrecioUnidad | null;
   hemodialisis: PrecioUnidad | null;
   consultaNeuro: PrecioUnidad | null;
@@ -166,7 +171,7 @@ type TarifaStrapi = {
     specialty?: { slug: string; serviceName?: string | null } | null;
     image?: { url: string } | null;
     /** `price_display` es el precio que destaca el hero de la landing (texto libre: "Desde $73,840 MXN"). */
-    landingHero?: { price_display?: string | null } | null;
+    landingHero?: { price_display?: string | null; hero_video?: { url: string } | null } | null;
   } | null;
   doctor?: DoctorStrapi | null;
 };
@@ -182,6 +187,7 @@ const CAMPOS_TARIFA = [
   "populate[medical_service][populate][specialty][fields][1]=serviceName",
   "populate[medical_service][populate][image][fields][0]=url",
   "populate[medical_service][populate][landingHero][fields][0]=price_display",
+  "populate[medical_service][populate][landingHero][populate][hero_video][fields][0]=url",
   "populate[items][fields][0]=text",
   "populate[doctor][fields][0]=doctorName",
   "populate[doctor][fields][1]=slug",
@@ -400,6 +406,7 @@ async function serviciosSinTarifa(slugs: string[]): Promise<TarifaStrapi[]> {
     `medical-services?${filtro}&fields[0]=name&fields[1]=slug&fields[2]=has_landing_page` +
       `&populate[specialty][fields][0]=slug&populate[specialty][fields][1]=serviceName` +
       `&populate[image][fields][0]=url&populate[landingHero][fields][0]=price_display` +
+      `&populate[landingHero][populate][hero_video][fields][0]=url` +
       `&pagination[pageSize]=${slugs.length}`,
     "servicios-unidades"
   );
@@ -460,10 +467,13 @@ export async function getPreciosSede(
 
   const precios: Record<string, PrecioUnidad> = {};
   const fotos: Record<string, string> = {};
+  const videos: Record<string, { src: string; poster: string }> = {};
   for (const [clave, slug] of slugDe) {
     const lista = slug ? porServicio.get(slug) ?? [] : [];
     const foto = lista[0]?.medical_service?.image?.url;
     if (foto) fotos[clave] = urlImagen(imgUrl(foto), { width: 384 });
+    const video = lista[0]?.medical_service?.landingHero?.hero_video?.url;
+    if (video) videos[clave] = { src: imgUrl(video), poster: urlPoster(imgUrl(video)) || fotos[clave] || "" };
     const precio = lista.length ? precioCirugia(lista, sede) : null;
     if (precio) precios[clave] = precio;
   }
@@ -471,6 +481,7 @@ export async function getPreciosSede(
     doctores: await doctoresDeSede(),
     cirugias: precios,
     fotos,
+    videos,
     agregadas,
     consultaRenal: precioConsulta(
       servicioPorSlugONombre(porServicio, ["consulta-nefrologica", "consulta-de-nefrologia", "consulta-nefrologia"], ["consulta", "nefrolog"]),
