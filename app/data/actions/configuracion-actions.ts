@@ -239,3 +239,64 @@ export async function verVersionContexto(version: number): Promise<DatosContexto
   if (!Number.isInteger(version) || version < 1) return null;
   return (await cargarContexto(version))?.actual ?? null;
 }
+
+// ── Semana de construir empresa ──────────────────────────────────────────────
+
+const ID = /^[a-z0-9]{20,32}$/;
+
+function errorDe(r: { error?: { status?: number; message?: string } }, permiso: string): string {
+  if (r.error?.status === 403) return permiso;
+  if (r.error?.status === 409) return r.error.message || "Esto cambió desde que lo abriste; recarga.";
+  return r.error?.message && r.error.message !== "Unknown error" ? r.error.message : "No se pudo guardar.";
+}
+
+/**
+ * Aprobar, editar o rechazar el reparto de la semana (Strapi valida la firma
+ * de lo que se mostró, las personas, los objetivos y las horas).
+ */
+export async function decidirReparto(
+  documentId: string,
+  accion: "aprobar" | "editar" | "rechazar",
+  firma: string,
+  personas?: Array<{ documentId: string; objetivos: string[]; enfoque: string; horas: number }>,
+): Promise<Resultado> {
+  if (!ID.test(documentId) || !["aprobar", "editar", "rechazar"].includes(accion)) return { ok: false, error: "Reparto inválido." };
+  try {
+    const r = await mutateData("POST", `/api/operacion/semana/reparto/${documentId}`, { data: { accion, firma: String(firma), ...(accion === "editar" ? { personas } : {}) } });
+    if (r?.error) return { ok: false, error: errorDe(r, "El reparto lo decide dirección general.") };
+    revalidatePath(RUTA);
+    return { ok: true };
+  } catch (e) {
+    console.error("[configuracion] reparto falló", e);
+    return { ok: false, error: "No se pudo guardar. Intenta de nuevo." };
+  }
+}
+
+/** Aprobar o rechazar una propuesta del viernes. */
+export async function decidirPropuestaSemana(documentId: string, indice: number, accion: "aprobar" | "rechazar", firma: string): Promise<Resultado<{ destino: string | null }>> {
+  if (!ID.test(documentId) || !Number.isInteger(indice) || indice < 0 || !["aprobar", "rechazar"].includes(accion)) return { ok: false, error: "Propuesta inválida." };
+  try {
+    const r = await mutateData("POST", `/api/operacion/semana/propuestas/${documentId}/${indice}`, { data: { accion, firma: String(firma) } });
+    if (r?.error) return { ok: false, error: errorDe(r, "Solo dirección decide las propuestas.") };
+    revalidatePath(RUTA);
+    const p = r?.data?.propuesta;
+    return { ok: true, destino: p?.contextoPropuesta ? `propuesta de contexto v${p.contextoPropuesta}` : p?.aprendizaje ? "aprendizaje aprobado" : null };
+  } catch (e) {
+    console.error("[configuracion] propuesta del viernes falló", e);
+    return { ok: false, error: "No se pudo guardar. Intenta de nuevo." };
+  }
+}
+
+/** Aceptar (versión vigente nueva) o rechazar un cambio propuesto al contexto. */
+export async function decidirPropuestaContexto(documentId: string, accion: "aceptar" | "rechazar"): Promise<Resultado<{ version: number | null }>> {
+  if (!ID.test(documentId) || !["aceptar", "rechazar"].includes(accion)) return { ok: false, error: "Propuesta inválida." };
+  try {
+    const r = await mutateData("POST", `/api/contexto-empresa/propuestas/${documentId}`, { data: { accion } });
+    if (r?.error) return { ok: false, error: errorDe(r, "Solo dirección acepta cambios al contexto.") };
+    revalidatePath(RUTA);
+    return { ok: true, version: r?.data?.version ?? null };
+  } catch (e) {
+    console.error("[configuracion] propuesta de contexto falló", e);
+    return { ok: false, error: "No se pudo guardar. Intenta de nuevo." };
+  }
+}

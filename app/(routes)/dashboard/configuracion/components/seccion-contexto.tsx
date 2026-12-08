@@ -3,12 +3,12 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Eye, Loader2, Lock } from "lucide-react";
+import { Check, Eye, Loader2, Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { guardarContexto, verVersionContexto } from "@/app/data/actions/configuracion-actions";
+import { decidirPropuestaContexto, guardarContexto, verVersionContexto } from "@/app/data/actions/configuracion-actions";
 import type { ClaveSeccionContexto, DatosContexto, SeccionContexto } from "@/types/configuracion";
 import { Campo, fechaHoraJuarez } from "./campos";
 
@@ -46,6 +46,7 @@ export default function SeccionContexto({ datos }: { datos: DatosContexto | null
   const [viendo, setViendo] = useState<{ version: number; secciones: SeccionContexto[] } | null>(null);
   const [cargando, setCargando] = useState<number | null>(null);
   const [guardando, startTransition] = useTransition();
+  const [decidiendo, startDecision] = useTransition();
 
   if (!datos) return <p className="text-sm text-muted-foreground">No pude cargar el contexto de empresa. Si el backend aún no tiene esta función, se activa al desplegarlo.</p>;
 
@@ -65,6 +66,15 @@ export default function SeccionContexto({ datos }: { datos: DatosContexto | null
       if (!r.ok) return void toast.error(r.error);
       toast.success(`Guardado como versión ${r.version}. El asistente y el planeador ya la usan.`);
       setNota("");
+      router.refresh();
+    });
+  }
+
+  function decidir(documentId: string, accion: "aceptar" | "rechazar") {
+    startDecision(async () => {
+      const r = await decidirPropuestaContexto(documentId, accion).catch(() => ({ ok: false as const, error: "No se pudo guardar." }));
+      if (!r.ok) return void toast.error(r.error);
+      toast.success(accion === "aceptar" ? (r.version ? `Aceptada: ahora es la versión ${r.version}.` : "Aceptada (no cambiaba nada).") : "Propuesta rechazada.");
       router.refresh();
     });
   }
@@ -92,6 +102,47 @@ export default function SeccionContexto({ datos }: { datos: DatosContexto | null
           "Todavía no hay contexto capturado: mientras tanto el asistente usa el documento V3."
         )}
       </p>
+
+      {datos.propuestas.length > 0 && (
+        <section aria-labelledby="ctx-propuestas" className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+          <h3 id="ctx-propuestas" className="font-semibold text-slate-900">
+            Cambios propuestos
+          </h3>
+          <p className="text-sm text-slate-700">Vienen de propuestas del viernes que aprobaste. No entran al contexto hasta que los aceptes.</p>
+          <ul className="space-y-2">
+            {datos.propuestas.map((p) => {
+              const base = enOrden(datos.actual?.secciones);
+              const cambiadas = enOrden(p.secciones).filter((s, i) => s.texto !== base[i].texto);
+              return (
+                <li key={p.documentId} className="space-y-2 rounded-lg border bg-background p-3 text-sm">
+                  <p className="font-medium">{p.nota ?? `Propuesta v${p.version}`}</p>
+                  {cambiadas.map((s) => {
+                    const antes = base.find((b) => b.clave === s.clave)?.texto ?? "";
+                    const nuevo = s.texto.startsWith(antes) ? s.texto.slice(antes.length).trim() : s.texto;
+                    return (
+                      <p key={s.clave} className="whitespace-pre-wrap break-words text-slate-700">
+                        <span className="text-muted-foreground">{TITULOS[s.clave]}: </span>
+                        {nuevo}
+                      </p>
+                    );
+                  })}
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" size="sm" variant="ghost" onClick={() => decidir(p.documentId, "rechazar")} disabled={decidiendo}>
+                      <X className="mr-1 h-4 w-4" aria-hidden />
+                      Rechazar
+                    </Button>
+                    <Button type="button" size="sm" onClick={() => decidir(p.documentId, "aceptar")} disabled={decidiendo || cambio}>
+                      {decidiendo ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : <Check className="mr-1 h-4 w-4" aria-hidden />}
+                      Aceptar
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {cambio && <p className="text-xs text-muted-foreground">Guarda o descarta tus cambios del editor antes de aceptar una propuesta.</p>}
+        </section>
+      )}
 
       <form onSubmit={enviar} noValidate className="space-y-4">
         {secciones.map((s, i) => (

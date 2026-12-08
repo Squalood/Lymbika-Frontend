@@ -11,6 +11,9 @@ import { fechaHoraJuarez } from "./campos";
 
 /** Nombres de `RUTINAS` de Strapi (operacion/utils/reloj.ts); una desconocida se muestra con su clave. */
 const NOMBRE_RUTINA: Record<string, { nombre: string; que: string }> = {
+  planeador: { nombre: "Planeador", que: "Días hábiles 45 min antes del correo de las 7:30: con el contexto de empresa, una línea y hasta 2 tareas de construir empresa por persona; dirección general recibe su plan de estrategia (contratos, médicos, campañas, inversión) por separado. Si el modelo falla, el correo sale como siempre." },
+  reparto: { nombre: "Estrategia y reparto de la semana", que: "Lunes 08:00, dirección general: avance por objetivo y propuesta de quién lleva qué. Se aprueba, edita o rechaza en Semana." },
+  propuestas: { nombre: "Propuestas del viernes", que: "Viernes 08:30, dirección: 3 propuestas que el WBR lista. Se aprueban o rechazan en Semana." },
   manana: { nombre: "Tu día (correo de las 7:30)", que: "Sus 5 tareas con folio y botón, cómo le fue ayer y su meta de la semana. Dirección no lo recibe." },
   brief: { nombre: "Brief del día", que: "Al empezar la jornada: en el panel. Solo dirección lo recibe por correo." },
   excepciones: { nombre: "Excepciones", que: "Solo en el panel, sin correo." },
@@ -20,7 +23,7 @@ const NOMBRE_RUTINA: Record<string, { nombre: string; que: string }> = {
   supervision: { nombre: "Así va el equipo", que: "17:00, para control." },
   recordatorio: { nombre: "Recordatorio para entrar", que: "2 h después de empezar, solo si no ha avanzado nada." },
   planeacion: { nombre: "Planeación semanal", que: "Lunes 09:00, control y dirección." },
-  wbr: { nombre: "Revisión semanal", que: "Viernes 09:00, control y dirección." },
+  wbr: { nombre: "Revisión semanal", que: "Viernes 09:00, control y dirección; incluye «Construir empresa» y, para dirección, las propuestas." },
   mejoras: { nombre: "Mejoras del asistente", que: "Viernes 09:00, dirección: sugerencias, rechazos por tema, preguntas sin respuesta y los 3 cambios que más ayudarían." },
   vencidos: { nombre: "Tareas vencidas", que: "Al empezar la jornada, solo si tiene vencidas." },
   cierre: { nombre: "Cierre del día", que: "% de cumplimiento por persona, para dirección." },

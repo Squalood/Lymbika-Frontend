@@ -149,7 +149,7 @@ export type Aprendizaje = {
   alcance: AlcanceAprendizaje;
   area: string | null;
   persona: { documentId: string; nombre: string } | null;
-  origen: "correccion" | "rechazo" | "sugerencia" | "pregunta_sin_respuesta";
+  origen: "correccion" | "rechazo" | "sugerencia" | "pregunta_sin_respuesta" | "wbr";
   tema: string;
   requiereCodigo: boolean;
   estado: EstadoAprendizaje;
@@ -178,7 +178,7 @@ export type SeccionContexto = { clave: ClaveSeccionContexto; texto: string; conf
 export type VersionContexto = {
   documentId: string;
   version: number;
-  estado: "vigente" | "reemplazada" | "propuesta" | "rechazada";
+  estado: "vigente" | "reemplazada" | "propuesta" | "aceptada" | "rechazada";
   nota: string | null;
   autor: string | null;
   aprobadoPor: string | null;
@@ -189,4 +189,40 @@ export type DatosContexto = {
   versiones: VersionContexto[];
   propuestas: Array<VersionContexto & { secciones: SeccionContexto[] }>;
   titulos: Record<ClaveSeccionContexto, string>;
+};
+
+// ── Semana de construir empresa (Strapi /api/operacion/semana; solo dirección) ──
+
+export type PersonaReparto = { personaId: number; documentId: string; nombre: string; objetivos: string[]; enfoque: string; horas: number };
+export type EstadoDecision = "propuesta" | "aprobada" | "rechazada";
+export type RepartoSemana = {
+  documentId: string;
+  fecha: string;
+  semana: string;
+  estado: EstadoDecision;
+  resumen: string;
+  personas: PersonaReparto[];
+  descartadas?: string[];
+  firma: string;
+  editado?: boolean;
+  decididoPor?: { nombre: string } | null;
+  decididoEn?: string | null;
+};
+export type PropuestaViernes = {
+  id: number;
+  texto: string;
+  tipo: "aprendizaje" | "contexto";
+  seccion: ClaveSeccionContexto | null;
+  cambio: string;
+  estado: EstadoDecision;
+  decididoPor?: { nombre: string } | null;
+  contextoPropuesta?: number;
+};
+export type PropuestasSemana = { documentId: string; fecha: string; semana: string; propuestas: PropuestaViernes[]; firma: string };
+export type DatosSemana = {
+  reparto: RepartoSemana | null;
+  propuestas: PropuestasSemana | null;
+  /** Para editar el reparto: a quién se le puede dar qué y cuántas horas tiene en la semana. */
+  equipo: Array<{ documentId: string; nombre: string; horas: number; objetivos: string[] }>;
+  puedeDecidirReparto: boolean;
 };
