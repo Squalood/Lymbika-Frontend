@@ -74,3 +74,24 @@ export async function getCategoryData(slug: string): Promise<{
 
   return { products, categories };
 }
+
+/** Producto de un nodo de farmacia: campos de tarjeta más lo que decide si se puede anunciar. */
+export type ProductoDeFarmacia = ProductType & {
+  priceInpatient: number | null;
+  composicion?: { principioActivo: { esAntibiotico: boolean | null } | null }[];
+};
+
+/**
+ * Productos de una lista curada (nodos de farmacia, `lib/unidades/farmacias.ts`), en el
+ * orden en que llegan de Strapi. Trae `priceInpatient` (precio de los nodos) y la bandera de
+ * antibiótico de cada principio activo para descartarlos antes de anunciar.
+ */
+export function getProductosPorSlug(slugs: string[]) {
+  if (!slugs.length) return Promise.resolve([] as ProductoDeFarmacia[]);
+  const filtro = slugs.map((s, i) => `filters[slug][$in][${i}]=${encodeURIComponent(s)}`).join("&");
+  return strapiLista<ProductoDeFarmacia>(
+    `products?filters[active][$eq]=true&${filtro}&${camposDeProducto(["priceInpatient"])}` +
+      `&populate[composicion][populate][principioActivo][fields][0]=esAntibiotico&pagination[pageSize]=${slugs.length}`,
+    "productos-farmacia"
+  );
+}

@@ -1,0 +1,93 @@
+/**
+ * Nodos de farmacia de Lymbika: una farmacia con consultorio al lado y la red de Lymbika
+ * detrás (especialistas y coordinación de cirugías). El código es uno solo
+ * (`pagina-farmacia.ts` + `public/unidades/farmacia.css`); cada farmacia es solo esta
+ * configuración y su route handler en `app/(unidades)/<ruta>/route.ts`.
+ *
+ * Aquí no van precios: los de productos y cirugías salen de Strapi. La única excepción es la
+ * consulta general, que no tiene tarifa en Strapi y la fija el responsable de cada farmacia.
+ */
+export type Farmacia = {
+  clave: string;
+  ruta: string;
+  nombre: string;
+  lema: string;
+  ciudad: string;
+  /** Ciudad y estado para títulos y datos estructurados. */
+  ciudadCompleta: string;
+  logo: string;
+  favicon: string;
+  /** Colores sacados del logo. `marca` es el principal; `acento` el que llama a la acción. */
+  colores: { marca: string; acento: string };
+  /** Solo dígitos, con lada 52. */
+  whatsapp: string;
+  telefonoVisible: string;
+  /** Dirección tal como se muestra. `direccionConfirmada: false` la marca como aproximada. */
+  direccion: string;
+  direccionConfirmada: boolean;
+  /** Búsqueda para Google Maps (enlace "Cómo llegar" y mapa). */
+  mapa: string;
+  horario: string;
+  /** El mismo horario en formato schema.org (`openingHours`). */
+  horarioSchema: string;
+  responsableSanitario: string;
+  /** Precio de la consulta general en MXN; null = no se publica. */
+  precioConsulta: number | null;
+  /**
+   * Productos de venta libre o herbolarios que se anuncian con precio, por slug de Strapi.
+   * Lista curada por el responsable sanitario: el campo `conReceta` de Strapi no es confiable
+   * (dic-2026 marcaba sin receta a atorvastatina, carbamazepina, testosterona o aciclovir), así
+   * que no basta con filtrarlo. Además `pagina-farmacia.ts` descarta cualquiera con receta,
+   * antibiótico o de la categoría "especiales".
+   */
+  productos: string[];
+  /** Hospitales a los que se envían los casos. Vacío = no se nombra ninguno. */
+  hospitales: string[];
+  /** Enlace de Stripe para dar de alta la membresía; null = el botón abre WhatsApp. */
+  enlaceMembresia: string | null;
+  /** Indexar en Google. Apagado hasta que el Dr. Parra lo apruebe. */
+  indexar: boolean;
+};
+
+export const FARMACIAS: Record<string, Farmacia> = {
+  "rc-farma-delicias": {
+    clave: "rc-farma-delicias",
+    ruta: "/rc-farma-delicias",
+    nombre: "R+C Farma",
+    lema: "La farmacia que sí ayuda",
+    ciudad: "Delicias",
+    ciudadCompleta: "Cd. Delicias, Chihuahua",
+    logo: "/unidades/rc-farma/logo.svg",
+    favicon: "/unidades/rc-farma/favicon.svg",
+    colores: { marca: "#021e59", acento: "#fd5704" },
+    whatsapp: "526391889070",
+    telefonoVisible: "639 188 9070",
+    // Pendiente: calle y número exactos (R+C no aparece aún en Google Maps ni en directorios).
+    direccion: "Plaza del Campanario, junto a la carretera Panamericana, Cd. Delicias, Chih.",
+    direccionConfirmada: false,
+    mapa: "Plaza del Campanario, Delicias, Chihuahua",
+    horario: "Lunes a sábado, de 8:00 a. m. a 8:00 p. m.",
+    horarioSchema: "Mo-Sa 08:00-20:00",
+    responsableSanitario: "Dr. Gabriel Omar Parra Pizarro",
+    precioConsulta: 70,
+    productos: [
+      "tempra-24hrs-caja-c-12-tabletas",
+      "aspirina-500-mg-caja-c-40-tabletas-1",
+      "tabcin-caja-c-12-tabletas-efervescentes",
+      "xl-3-antigripal-caja-c-10-tabletas",
+      "pepto-bismol-caja-c-12-tabletas",
+      "vick-vaporub-unguento-tarro-c-50g",
+      "arnica-nartex-caja-c-30-tabletas-1",
+      "cali-pomada-emoliente-arnica-c-50g",
+      "electrolit-fresa-625-ml",
+      "suerox-adulto-8-iones-lima-limon-630-ml-1",
+      "redoxon-activ-frasco-c-30-comprimidos",
+      "bepanthen-5-tubo-c-30g",
+      "termometro-clinico-digital-sensi-medical-1-pieza",
+      "curitas-transpiel-caja-c-10-unidades",
+    ],
+    hospitales: [],
+    enlaceMembresia: null,
+    indexar: false,
+  },
+};
