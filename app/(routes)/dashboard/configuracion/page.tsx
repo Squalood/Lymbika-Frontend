@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
-import { cargarAprendizajes, cargarConfiguracion, cargarContexto } from "@/app/data/services/configuracion-service";
+import { cargarAprendizajes, cargarConfiguracion, cargarContexto, cargarSemana } from "@/app/data/services/configuracion-service";
 import Configuracion from "./components/configuracion";
 
 export const metadata: Metadata = {
@@ -16,13 +16,13 @@ export const dynamic = "force-dynamic";
 
 /**
  * Configuración de la operación para dirección (Dr. Parra y Dra. Calleros):
- * contexto de empresa, equipo, agenda de médicos, triage de WhatsApp, rutinas y aprendizajes del
+ * contexto de empresa, semana (reparto y propuestas del planeador), equipo, agenda de médicos, triage de WhatsApp, rutinas y aprendizajes del
  * asistente, sin entrar al admin
  * de Strapi. Quién entra lo decide Strapi (403 a cualquier otro nivel); la
  * página solo traduce la respuesta.
  */
 export default async function ConfiguracionPage() {
-  const [r, aprendizajes, contexto] = await Promise.all([cargarConfiguracion(), cargarAprendizajes(), cargarContexto()]);
+  const [r, aprendizajes, contexto, semana] = await Promise.all([cargarConfiguracion(), cargarAprendizajes(), cargarContexto(), cargarSemana()]);
 
   if (r.estado === "sin-sesion") redirect("/signin?callbackUrl=/dashboard/configuracion");
 
@@ -54,7 +54,7 @@ export default async function ConfiguracionPage() {
             No pude cargar la configuración en este momento. Recarga la página en un minuto; si sigue, revisa que el backend esté arriba.
           </p>
         ) : (
-          <Configuracion datos={r.data} aprendizajes={aprendizajes} contexto={contexto} />
+          <Configuracion datos={r.data} aprendizajes={aprendizajes} contexto={contexto} semana={semana} />
         )}
       </div>
     </main>

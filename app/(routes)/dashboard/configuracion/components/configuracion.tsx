@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, ClipboardList, Compass, GraduationCap, History, PhoneForwarded, Stethoscope, Timer, Users, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CalendarDays, ClipboardList, Compass, GraduationCap, History, PhoneForwarded, Stethoscope, Timer, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { ConfiguracionOperacion, CorreoRutinas, DatosAprendizajes, DatosContexto, RutinasCargadas } from "@/types/configuracion";
+import type { ConfiguracionOperacion, CorreoRutinas, DatosAprendizajes, DatosContexto, DatosSemana, RutinasCargadas } from "@/types/configuracion";
 import SeccionAgendas from "./seccion-agendas";
 import SeccionEquipo from "./seccion-equipo";
 import SeccionFunciones from "./seccion-funciones";
@@ -12,13 +12,16 @@ import SeccionTriage from "./seccion-triage";
 import SeccionCitas from "./seccion-citas";
 import SeccionAprendizajes from "./seccion-aprendizajes";
 import SeccionContexto from "./seccion-contexto";
+import SeccionSemana from "./seccion-semana";
 import { fechaHoraJuarez } from "./campos";
 
-type Pestana = "contexto" | "equipo" | "funciones" | "agendas" | "citas" | "triage" | "rutinas" | "aprendizajes" | "bitacora";
+type Pestana = "contexto" | "semana" | "equipo" | "funciones" | "agendas" | "citas" | "triage" | "rutinas" | "aprendizajes" | "bitacora";
 
 const PESTANAS: Array<{ id: Pestana; etiqueta: string; icono: LucideIcon }> = [
   // Qué construye la empresa y por qué: lo leen el asistente y el planeador.
   { id: "contexto", etiqueta: "Contexto de empresa", icono: Compass },
+  // Reparto del lunes y propuestas del viernes (planeador).
+  { id: "semana", etiqueta: "Semana", icono: CalendarCheck },
   { id: "equipo", etiqueta: "Equipo", icono: Users },
   // Documento de rutinas individuales; "Rutinas" (abajo) es el correo de las rutinas automáticas.
   { id: "funciones", etiqueta: "Funciones y horarios", icono: ClipboardList },
@@ -59,10 +62,12 @@ export default function Configuracion({
   datos,
   aprendizajes = null,
   contexto = null,
+  semana = null,
 }: {
   datos: ConfiguracionOperacion;
   aprendizajes?: DatosAprendizajes | null;
   contexto?: DatosContexto | null;
+  semana?: DatosSemana | null;
 }) {
   const [pestana, setPestana] = useState<Pestana>("equipo");
   const correo = correoDeRutinas(datos);
@@ -99,7 +104,9 @@ export default function Configuracion({
         {pestana === "triage" && <SeccionTriage triage={datos.triage} equipo={datos.equipo} />}
         {pestana === "rutinas" &&
           (correo ? <SeccionRutinas rutinas={correo} /> : <p className="text-sm text-muted-foreground">No llegó la configuración del correo de las rutinas.</p>)}
-        {pestana === "contexto" && <SeccionContexto datos={contexto} />}
+        {/* key: con otra versión vigente (p. ej. al aceptar una propuesta) el editor arranca de ella, no del texto anterior. */}
+        {pestana === "contexto" && <SeccionContexto key={contexto?.actual?.version ?? 0} datos={contexto} />}
+        {pestana === "semana" && <SeccionSemana datos={semana} />}
         {pestana === "aprendizajes" && <SeccionAprendizajes datos={aprendizajes} />}
         {pestana === "bitacora" && (
           <div className="space-y-3">

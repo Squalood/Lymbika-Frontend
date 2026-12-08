@@ -1,5 +1,5 @@
 import { getAuthToken } from "./get-token";
-import type { Aprendizaje, ConfiguracionOperacion, DatosAprendizajes, DatosContexto, ResumenMejoras } from "@/types/configuracion";
+import type { Aprendizaje, ConfiguracionOperacion, DatosAprendizajes, DatosContexto, DatosSemana, ResumenMejoras } from "@/types/configuracion";
 
 export type CargaConfiguracion =
   | { estado: "ok"; data: ConfiguracionOperacion }
@@ -110,6 +110,32 @@ export async function cargarContexto(version?: number): Promise<DatosContexto | 
     return json?.data && Array.isArray(json.data.versiones) ? (json.data as DatosContexto) : null;
   } catch (e) {
     console.error("[configuracion] /contexto-empresa falló", e);
+    return null;
+  }
+}
+
+/**
+ * Reparto del lunes y propuestas del viernes (solo dirección; Strapi
+ * responde 403 a los demás). Nunca lanza: null si falla o si el backend aún
+ * no tiene la ruta.
+ */
+export async function cargarSemana(): Promise<DatosSemana | null> {
+  const token = await getAuthToken();
+  if (!token) return null;
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/operacion/semana`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) {
+      if (res.status !== 404) console.error("[configuracion] /operacion/semana respondió", res.status);
+      return null;
+    }
+    const json = await res.json();
+    return json?.data && Array.isArray(json.data.equipo) ? (json.data as DatosSemana) : null;
+  } catch (e) {
+    console.error("[configuracion] /operacion/semana falló", e);
     return null;
   }
 }

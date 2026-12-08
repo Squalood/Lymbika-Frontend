@@ -361,6 +361,7 @@ export const ETIQUETA_ORIGEN_APRENDIZAJE: Record<string, string> = {
   rechazo: "Propuesta rechazada o editada",
   sugerencia: "Sugerencia",
   pregunta_sin_respuesta: "Pregunta sin respuesta",
+  wbr: "Propuesta del viernes (WBR)",
 };
 
 export const ETIQUETA_TEMA_APRENDIZAJE: Record<string, string> = {
