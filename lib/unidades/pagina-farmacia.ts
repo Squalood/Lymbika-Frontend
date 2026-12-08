@@ -18,7 +18,8 @@ import { FARMACIAS, type Farmacia } from "./farmacias";
  *   médico". Se descarta todo lo que en Strapi tenga receta (o no lo diga), un principio
  *   activo antibiótico, o sea de la categoría "especiales".
  * - Los de receta van por "Surte tu receta" (foto por WhatsApp), sin marca ni precio.
- * - No se muestran precios de membresía ni precios para miembros.
+ * - No se muestran precios de membresía. El precio de producto es `priceMember`, que en el
+ *   nodo es el precio para todos (ver `precioNodo`).
  *
  * Contacto: todo abre WhatsApp con el mensaje escrito (solo el tipo de solicitud, nada
  * clínico) o llama al teléfono de la farmacia.
@@ -44,8 +45,12 @@ function anunciable(p: ProductoDeFarmacia) {
   return !(p.composicion ?? []).some((c) => c.principioActivo?.esAntibiotico);
 }
 
-/** Precio del nodo: `priceInpatient` cuando está capturado; si no, el de la tienda. */
-const precioNodo = (p: ProductoDeFarmacia) => (p.priceInpatient && p.priceInpatient > 0 ? p.priceInpatient : p.price);
+/**
+ * Precio del nodo: `priceMember` del producto (precio proveedor), que en la farmacia paga
+ * cualquier cliente, sin membresía (decisión del Dr. Parra, 8-dic-2026). Por eso se muestra
+ * como el precio de la farmacia, sin llamarlo "de miembro". Si falta, el de la tienda.
+ */
+const precioNodo = (p: ProductoDeFarmacia) => (p.priceMember > 0 ? p.priceMember : p.price);
 
 /** Los más sorprendentes primero: mayor diferencia entre el precio del nodo y el de la tienda. */
 function seleccion(f: Farmacia, productos: ProductoDeFarmacia[]) {
