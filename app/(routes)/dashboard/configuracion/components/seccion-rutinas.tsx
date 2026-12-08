@@ -26,7 +26,8 @@ const NOMBRE_RUTINA: Record<string, { nombre: string; que: string }> = {
   wbr: { nombre: "Revisión semanal", que: "Viernes 09:00, control y dirección; incluye «Construir empresa» y, para dirección, las propuestas." },
   mejoras: { nombre: "Mejoras del asistente", que: "Viernes 09:00, dirección: sugerencias, rechazos por tema, preguntas sin respuesta y los 3 cambios que más ayudarían." },
   vencidos: { nombre: "Tareas vencidas", que: "Al empezar la jornada, solo si tiene vencidas." },
-  cierre: { nombre: "Cierre del día", que: "% de cumplimiento por persona, para dirección." },
+  cierre: { nombre: "Cierre del día", que: "% de cumplimiento por persona, para dirección médica." },
+  resumen_dia: { nombre: "Resumen del día", que: "19:00, dirección general: toda la actividad del día (casos con nombre de pila y folio en el correo, equipo, construir empresa, asistente y lo que espera de él). Reemplaza al cierre." },
   deteccion: { nombre: "Detección", que: "Revisa casos atorados y crea tareas." },
 };
 
