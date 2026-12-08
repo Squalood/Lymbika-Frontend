@@ -25,6 +25,7 @@ export type Farmacia = {
   /** Dirección tal como se muestra. `direccionConfirmada: false` la marca como aproximada. */
   direccion: string;
   direccionConfirmada: boolean;
+  codigoPostal?: string;
   /** Búsqueda para Google Maps (enlace "Cómo llegar" y mapa). */
   mapa: string;
   horario: string;
@@ -62,10 +63,11 @@ export const FARMACIAS: Record<string, Farmacia> = {
     colores: { marca: "#021e59", acento: "#fd5704" },
     whatsapp: "526391889070",
     telefonoVisible: "639 188 9070",
-    // Pendiente: calle y número exactos (R+C no aparece aún en Google Maps ni en directorios).
-    direccion: "Plaza del Campanario, junto a la carretera Panamericana, Cd. Delicias, Chih.",
-    direccionConfirmada: false,
-    mapa: "Plaza del Campanario, Delicias, Chihuahua",
+    // Ficha de Google Maps de R+C Farma (enlace del Dr. Parra, 8-dic-2026).
+    direccion: "Plaza Comercial Campanario, Av. del Parque Pte. Oriente, local 12, col. Tierra y Libertad, C.\u00a0P.\u00a033089, Cd. Delicias, Chih.",
+    codigoPostal: "33089",
+    direccionConfirmada: true,
+    mapa: "R+C Farma, Delicias, Chihuahua",
     horario: "Lunes a sábado, de 8:00 a. m. a 8:00 p. m.",
     horarioSchema: "Mo-Sa 08:00-20:00",
     responsableSanitario: "Dr. Gabriel Omar Parra Pizarro",

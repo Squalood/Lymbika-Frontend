@@ -122,7 +122,7 @@ function datosEstructurados(f: Farmacia) {
     logo: SITE_URL + f.logo,
     telephone: "+" + f.whatsapp,
     openingHours: f.horarioSchema,
-    address: { "@type": "PostalAddress", streetAddress: f.direccion, addressLocality: f.ciudad, addressRegion: "Chihuahua", addressCountry: "MX" },
+    address: { "@type": "PostalAddress", streetAddress: f.direccion, addressLocality: f.ciudad, postalCode: f.codigoPostal, addressRegion: "Chihuahua", addressCountry: "MX" },
     parentOrganization: { "@type": "Organization", name: "Lymbika", url: SITE_URL },
   };
 }
@@ -243,7 +243,7 @@ ${
 ${
   // Sin dirección confirmada el mapa caía en otra parte de la ciudad, sin marcador: no se muestra.
   f.direccionConfirmada
-    ? `<iframe class="mapa" title="Mapa: ${html(f.mapa)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${encodeURIComponent(f.mapa)}&amp;output=embed"></iframe>`
+    ? `<iframe class="mapa" title="Mapa: ${html(f.mapa)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${encodeURIComponent(f.mapa)}&amp;hl=es&amp;output=embed"></iframe>`
     : ""
 }
 </div></section>
