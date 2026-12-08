@@ -56,6 +56,8 @@ export type CaseIntakePayload = {
   medicalServiceSlug?: string;
   landingPath?: string;
   utm?: Record<string, string>;
+  /** Por dónde entró: el backend usa "procedure_page" si falta. Los subsitios mandan `unidad:<sede>`. */
+  source?: string;
   website?: string;
 };
 
