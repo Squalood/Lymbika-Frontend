@@ -170,3 +170,23 @@ export type ResumenMejoras = {
 };
 
 export type DatosAprendizajes = { lista: Aprendizaje[]; aprobados: number; maximo: number; resumen: ResumenMejoras | null };
+
+// ── Contexto de empresa (Strapi /api/contexto-empresa; solo dirección) ──
+
+export type ClaveSeccionContexto = "rumbo" | "compromisos" | "quien" | "reglas";
+export type SeccionContexto = { clave: ClaveSeccionContexto; texto: string; confidencial: boolean };
+export type VersionContexto = {
+  documentId: string;
+  version: number;
+  estado: "vigente" | "reemplazada" | "propuesta" | "rechazada";
+  nota: string | null;
+  autor: string | null;
+  aprobadoPor: string | null;
+  fecha: string | null;
+};
+export type DatosContexto = {
+  actual: (VersionContexto & { secciones: SeccionContexto[] }) | null;
+  versiones: VersionContexto[];
+  propuestas: Array<VersionContexto & { secciones: SeccionContexto[] }>;
+  titulos: Record<ClaveSeccionContexto, string>;
+};

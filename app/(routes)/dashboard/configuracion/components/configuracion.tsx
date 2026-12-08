@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, ClipboardList, GraduationCap, History, PhoneForwarded, Stethoscope, Timer, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ClipboardList, Compass, GraduationCap, History, PhoneForwarded, Stethoscope, Timer, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { ConfiguracionOperacion, CorreoRutinas, DatosAprendizajes, RutinasCargadas } from "@/types/configuracion";
+import type { ConfiguracionOperacion, CorreoRutinas, DatosAprendizajes, DatosContexto, RutinasCargadas } from "@/types/configuracion";
 import SeccionAgendas from "./seccion-agendas";
 import SeccionEquipo from "./seccion-equipo";
 import SeccionFunciones from "./seccion-funciones";
@@ -11,11 +11,14 @@ import SeccionRutinas from "./seccion-rutinas";
 import SeccionTriage from "./seccion-triage";
 import SeccionCitas from "./seccion-citas";
 import SeccionAprendizajes from "./seccion-aprendizajes";
+import SeccionContexto from "./seccion-contexto";
 import { fechaHoraJuarez } from "./campos";
 
-type Pestana = "equipo" | "funciones" | "agendas" | "citas" | "triage" | "rutinas" | "aprendizajes" | "bitacora";
+type Pestana = "contexto" | "equipo" | "funciones" | "agendas" | "citas" | "triage" | "rutinas" | "aprendizajes" | "bitacora";
 
 const PESTANAS: Array<{ id: Pestana; etiqueta: string; icono: LucideIcon }> = [
+  // Qué construye la empresa y por qué: lo leen el asistente y el planeador.
+  { id: "contexto", etiqueta: "Contexto de empresa", icono: Compass },
   { id: "equipo", etiqueta: "Equipo", icono: Users },
   // Documento de rutinas individuales; "Rutinas" (abajo) es el correo de las rutinas automáticas.
   { id: "funciones", etiqueta: "Funciones y horarios", icono: ClipboardList },
@@ -52,7 +55,15 @@ function correoDeRutinas(d: ConfiguracionOperacion): CorreoRutinas | null {
  * (Server Action) y refresca la página para releer de Strapi: no hay estado
  * local que se desincronice del admin.
  */
-export default function Configuracion({ datos, aprendizajes = null }: { datos: ConfiguracionOperacion; aprendizajes?: DatosAprendizajes | null }) {
+export default function Configuracion({
+  datos,
+  aprendizajes = null,
+  contexto = null,
+}: {
+  datos: ConfiguracionOperacion;
+  aprendizajes?: DatosAprendizajes | null;
+  contexto?: DatosContexto | null;
+}) {
   const [pestana, setPestana] = useState<Pestana>("equipo");
   const correo = correoDeRutinas(datos);
 
@@ -88,6 +99,7 @@ export default function Configuracion({ datos, aprendizajes = null }: { datos: C
         {pestana === "triage" && <SeccionTriage triage={datos.triage} equipo={datos.equipo} />}
         {pestana === "rutinas" &&
           (correo ? <SeccionRutinas rutinas={correo} /> : <p className="text-sm text-muted-foreground">No llegó la configuración del correo de las rutinas.</p>)}
+        {pestana === "contexto" && <SeccionContexto datos={contexto} />}
         {pestana === "aprendizajes" && <SeccionAprendizajes datos={aprendizajes} />}
         {pestana === "bitacora" && (
           <div className="space-y-3">

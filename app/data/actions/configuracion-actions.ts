@@ -18,7 +18,8 @@ import {
   type FormPersona,
   type FormTriage,
 } from "@/app/(routes)/dashboard/configuracion/esquemas";
-import type { PersonaEquipo, PersonaRutina, VistaPreviaRutinas } from "@/types/configuracion";
+import type { DatosContexto, PersonaEquipo, PersonaRutina, SeccionContexto, VistaPreviaRutinas } from "@/types/configuracion";
+import { cargarContexto } from "@/app/data/services/configuracion-service";
 
 /**
  * Acciones de /dashboard/configuracion (solo dirección; lo decide Strapi en
@@ -207,4 +208,34 @@ export async function guardarAprendizaje(documentId: string, cambios: unknown): 
     console.error("[configuracion] PUT /aprendizajes falló", e);
     return { ok: false, error: "No se pudo guardar. Intenta de nuevo." };
   }
+}
+
+// ── Contexto de empresa ──────────────────────────────────────────────────────
+
+const CLAVES_CONTEXTO = ["rumbo", "compromisos", "quien", "reglas"] as const;
+
+/** Guarda una versión nueva del contexto (Strapi: PUT /api/contexto-empresa, solo dirección; queda en la bitácora). */
+export async function guardarContexto(secciones: SeccionContexto[], nota: string): Promise<Resultado<{ version: number }>> {
+  if (!Array.isArray(secciones) || secciones.some((s) => !CLAVES_CONTEXTO.includes(s?.clave) || typeof s.texto !== "string" || s.texto.length > 10_000)) {
+    return { ok: false, error: "Revisa las secciones (máximo 10,000 caracteres cada una)." };
+  }
+  const limpias = secciones.map((s) => ({ clave: s.clave, texto: s.texto, confidencial: s.confidencial === true }));
+  try {
+    const r = await mutateData("PUT", "/api/contexto-empresa", { data: { secciones: limpias, nota: String(nota ?? "").slice(0, 300) } });
+    if (r?.error) {
+      if (r.error.status === 403) return { ok: false, error: "Solo dirección edita el contexto de empresa." };
+      return { ok: false, error: r.error.message && r.error.message !== "Unknown error" ? r.error.message : "No se pudo guardar." };
+    }
+    revalidatePath(RUTA);
+    return { ok: true, version: Number(r?.data?.version ?? 0) };
+  } catch (e) {
+    console.error("[configuracion] PUT /contexto-empresa falló", e);
+    return { ok: false, error: "No se pudo guardar. Intenta de nuevo." };
+  }
+}
+
+/** Una versión anterior, para verla o usarla como base. */
+export async function verVersionContexto(version: number): Promise<DatosContexto["actual"]> {
+  if (!Number.isInteger(version) || version < 1) return null;
+  return (await cargarContexto(version))?.actual ?? null;
 }
