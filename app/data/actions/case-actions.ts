@@ -33,6 +33,7 @@ const schemaIntake = z.object({
   medicalServiceSlug: z.string().max(120).optional(),
   landingPath: z.string().max(300).optional(),
   utm: z.record(z.string()).optional(),
+  source: z.string().max(40).regex(/^[a-z0-9:_-]+$/).optional(),
   website: z.string().optional(),
 });
 
