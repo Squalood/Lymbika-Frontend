@@ -1,0 +1,120 @@
+/**
+ * Nodos de farmacia de Lymbika: una farmacia con consultorio al lado y la red de Lymbika
+ * detrás (especialistas y coordinación de cirugías). El código es uno solo
+ * (`pagina-farmacia.ts` + `public/unidades/farmacia.css`); cada farmacia es solo esta
+ * configuración y su route handler en `app/(unidades)/<ruta>/route.ts`.
+ *
+ * Aquí no van precios: los de productos y cirugías salen de Strapi. La única excepción es la
+ * consulta general, que no tiene tarifa en Strapi y la fija el responsable de cada farmacia.
+ */
+export type Farmacia = {
+  clave: string;
+  ruta: string;
+  nombre: string;
+  lema: string;
+  ciudad: string;
+  /** Ciudad y estado para títulos y datos estructurados. */
+  ciudadCompleta: string;
+  logo: string;
+  favicon: string;
+  /** Colores sacados del logo. `marca` es el principal; `acento` el que llama a la acción. */
+  colores: { marca: string; acento: string };
+  /** Solo dígitos, con lada 52. */
+  whatsapp: string;
+  telefonoVisible: string;
+  /** Dirección tal como se muestra. `direccionConfirmada: false` la marca como aproximada. */
+  direccion: string;
+  direccionConfirmada: boolean;
+  codigoPostal?: string;
+  /** Búsqueda para Google Maps (enlace "Cómo llegar" y mapa). */
+  mapa: string;
+  horario: string;
+  /** El mismo horario en formato schema.org (`openingHours`). */
+  horarioSchema: string;
+  responsableSanitario: string;
+  /** Cédula profesional del responsable sanitario; null = no se muestra. */
+  cedulaResponsable: string | null;
+  /** Foto de la farmacia (WebP en 640 y 1080 px de ancho, `<base>-640.webp`); null = sin foto. */
+  foto: { base: string; alt: string; ancho: number; alto: number } | null;
+  /** Frase de la farmacia para la sección de productos (la de su anuncio). */
+  fraseAhorro: string;
+  /** Precio de la consulta general en MXN; null = no se publica. */
+  precioConsulta: number | null;
+  /**
+   * Productos de venta libre o herbolarios que se anuncian con precio, por slug de Strapi.
+   * Lista curada por el responsable sanitario: el campo `conReceta` de Strapi no es confiable
+   * (dic-2026 marcaba sin receta a atorvastatina, carbamazepina, testosterona o aciclovir), así
+   * que no basta con filtrarlo. Además `pagina-farmacia.ts` descarta cualquiera con receta,
+   * antibiótico o de la categoría "especiales".
+   */
+  productos: string[];
+  /** Hospitales a los que se envían los casos. Vacío = no se nombra ninguno. */
+  hospitales: string[];
+  /** Dónde se hacen los estudios y laboratorios; null = no se nombra. */
+  estudiosEn: string | null;
+  /** Especialidades que se anuncian (las del local). Vacío = texto genérico. */
+  especialidades: string[];
+  /** Nombre de la membresía en esta farmacia; null = el de site-config. */
+  membresia: string | null;
+  /** Enlace de Stripe para dar de alta la membresía; null = el botón abre WhatsApp. */
+  enlaceMembresia: string | null;
+  /** Indexar en Google. Apagado hasta que el Dr. Parra lo apruebe. */
+  indexar: boolean;
+};
+
+export const FARMACIAS: Record<string, Farmacia> = {
+  "rc-farma-delicias": {
+    clave: "rc-farma-delicias",
+    ruta: "/rc-farma-delicias",
+    nombre: "R+C Farma",
+    lema: "La farmacia que sí ayuda",
+    ciudad: "Delicias",
+    ciudadCompleta: "Cd. Delicias, Chihuahua",
+    logo: "/unidades/rc-farma/logo.svg",
+    favicon: "/unidades/rc-farma/favicon.svg",
+    colores: { marca: "#021e59", acento: "#fd5704" },
+    whatsapp: "526391889070",
+    telefonoVisible: "639 188 9070",
+    // Ficha de Google Maps de R+C Farma (enlace del Dr. Parra, 8-dic-2026).
+    direccion: "Plaza Comercial Campanario, Av. del Parque Pte. Oriente, local 12, col. Tierra y Libertad, C.\u00a0P.\u00a033089, Cd. Delicias, Chih.",
+    codigoPostal: "33089",
+    direccionConfirmada: true,
+    mapa: "R+C Farma, Delicias, Chihuahua",
+    horario: "Lunes a sábado, de 8:00 a. m. a 8:00 p. m.",
+    horarioSchema: "Mo-Sa 08:00-20:00",
+    responsableSanitario: "Dr. Gabriel Omar Parra Pizarro",
+    // Leída del aviso en el escaparate (foto del Dr. Parra, 8-dic-2026).
+    cedulaResponsable: "10849164",
+    foto: {
+      base: "/unidades/rc-farma/fachada",
+      alt: "Fachada de R+C Farma en Plaza Comercial Campanario, Delicias",
+      ancho: 1080,
+      alto: 1350,
+    },
+    fraseAhorro: "Aquí cuidar tu salud cuesta menos.",
+    precioConsulta: 70,
+    productos: [
+      "tempra-24hrs-caja-c-12-tabletas",
+      "aspirina-500-mg-caja-c-40-tabletas-1",
+      "tabcin-caja-c-12-tabletas-efervescentes",
+      "xl-3-antigripal-caja-c-10-tabletas",
+      "pepto-bismol-caja-c-12-tabletas",
+      "vick-vaporub-unguento-tarro-c-50g",
+      "arnica-nartex-caja-c-30-tabletas-1",
+      "cali-pomada-emoliente-arnica-c-50g",
+      "electrolit-fresa-625-ml",
+      "suerox-adulto-8-iones-lima-limon-630-ml-1",
+      "redoxon-activ-frasco-c-30-comprimidos",
+      "bepanthen-5-tubo-c-30g",
+      "termometro-clinico-digital-sensi-medical-1-pieza",
+      "curitas-transpiel-caja-c-10-unidades",
+    ],
+    hospitales: ["Hospital San Felipe"],
+    estudiosEn: "CIMAE",
+    // Las del escaparate del local.
+    especialidades: ["Cardiología", "Gastroenterología", "Traumatología", "Pediatría"],
+    membresia: "R+C",
+    enlaceMembresia: null,
+    indexar: false,
+  },
+};

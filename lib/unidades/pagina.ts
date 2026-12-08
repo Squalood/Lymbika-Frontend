@@ -85,12 +85,12 @@ export const enlaceWhatsapp = (objetivo: string, nombre: string) =>
 
 /** JSON seguro dentro de <script>: sin "</script>" ni separadores de línea de JS. */
 const SEPARADORES = new RegExp("[\\u2028\\u2029]", "g");
-const jsonEnScript = (valor: unknown) =>
+export const jsonEnScript = (valor: unknown) =>
   JSON.stringify(valor)
     .replace(/</g, "\\u003c")
     .replace(SEPARADORES, (c) => "\\u" + c.charCodeAt(0).toString(16));
 
-const html = (s: string) =>
+export const html = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** Producción = lymbika.com (con o sin www). Todo lo demás es preview o local. */
