@@ -11,8 +11,8 @@ import { fechaHoraJuarez } from "./campos";
 
 /** Nombres de `RUTINAS` de Strapi (operacion/utils/reloj.ts); una desconocida se muestra con su clave. */
 const NOMBRE_RUTINA: Record<string, { nombre: string; que: string }> = {
-  planeador: { nombre: "Planeador", que: "Días hábiles 45 min antes del correo de las 7:30: con el contexto de empresa, una línea y hasta 2 tareas de construir empresa por persona. Si el modelo falla, el correo sale como siempre." },
-  reparto: { nombre: "Reparto de la semana", que: "Lunes 08:00, dirección general: propuesta de quién lleva qué objetivo. Se aprueba, edita o rechaza en Semana." },
+  planeador: { nombre: "Planeador", que: "Días hábiles 45 min antes del correo de las 7:30: con el contexto de empresa, una línea y hasta 2 tareas de construir empresa por persona; dirección general recibe su plan de estrategia (contratos, médicos, campañas, inversión) por separado. Si el modelo falla, el correo sale como siempre." },
+  reparto: { nombre: "Estrategia y reparto de la semana", que: "Lunes 08:00, dirección general: avance por objetivo y propuesta de quién lleva qué. Se aprueba, edita o rechaza en Semana." },
   propuestas: { nombre: "Propuestas del viernes", que: "Viernes 08:30, dirección: 3 propuestas que el WBR lista. Se aprueban o rechazan en Semana." },
   manana: { nombre: "Tu día (correo de las 7:30)", que: "Sus 5 tareas con folio y botón, cómo le fue ayer y su meta de la semana. Dirección no lo recibe." },
   brief: { nombre: "Brief del día", que: "Al empezar la jornada: en el panel. Solo dirección lo recibe por correo." },
