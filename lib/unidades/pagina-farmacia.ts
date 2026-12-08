@@ -83,10 +83,10 @@ function mosaicos(f: Farmacia, membresia: string) {
     ["receta", "Surtir receta", "Manda la foto y te decimos precio", "Quiero surtir una receta, les mando la foto."],
     ["consulta", "Consulta médica", consulta, "Quiero una consulta médica general."],
     ["enfermeria", "Enfermería", "Servicios de enfermería en el consultorio", "Quiero preguntar por un servicio de enfermería."],
-    ["estudios", "Estudios y laboratorios", "Te ayudamos a agendarlos", "Quiero hacerme estudios o laboratorios."],
-    ["especialista", "Especialista", "Médicos de la red Lymbika", "Busco un especialista."],
+    ["estudios", "Estudios y laboratorios", f.estudiosEn ? `En ${f.estudiosEn}; te ayudamos a agendarlos` : "Te ayudamos a agendarlos", "Quiero hacerme estudios o laboratorios."],
+    ["especialista", "Especialista", f.especialidades.length ? f.especialidades.slice(0, 3).join(", ") + " y más" : "Médicos de la red Lymbika", "Busco un especialista."],
     ["cirugia", "Cirugía", "Precio y coordinación con Lymbika", "Me indicaron una cirugía y quiero informes."],
-    ["membresia", "Membresía", `${membresia}: primer año sin costo`, `Quiero darme de alta en la membresía ${membresia}.`],
+    ["membresia", "Membresía", "Primer año sin costo", `Quiero darme de alta en la membresía ${membresia}.`],
     ["asesor", "Hablar con un asesor", "Te contestamos por WhatsApp", "Quiero hablar con un asesor."],
   ];
   return lista
@@ -136,7 +136,7 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
   ]);
   const visibles = seleccion(f, productos);
   const destacadas = cirugias.filter((c) => c.service.specialty?.slug && c.minPrice > 0).slice(0, MAXIMO_CIRUGIAS);
-  const membresia = config.membershipName;
+  const membresia = f.membresia ?? config.membershipName;
   const indexar = f.indexar && esProduccion(request);
   const url = SITE_URL + f.ruta;
   const titulo = `${f.nombre}, farmacia y consultorio en ${f.ciudad} | ${f.lema}`;
@@ -145,7 +145,7 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
   const receta = whatsapp(f, "Quiero surtir una receta, les mando la foto.");
   const altaMembresia = f.enlaceMembresia ?? whatsapp(f, `Quiero darme de alta en la membresía ${membresia}.`);
   const hospitales = f.hospitales.length
-    ? `Los casos de ${f.ciudad} se atienden en ${f.hospitales.map(html).join(", ")}.`
+    ? `Las cirugías de ${f.ciudad} se coordinan en ${f.hospitales.map(html).join(", ")}.`
     : "Un asesor te dice en qué hospital y con qué especialista, y te acompaña en cada paso.";
 
   const documento = `<!doctype html>
@@ -162,7 +162,7 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
 <meta property="og:site_name" content="${html(f.nombre)}">
 <meta property="og:title" content="${html(titulo)}">
 <meta property="og:description" content="${html(descripcion)}">
-<meta property="og:url" content="${url}">
+<meta property="og:url" content="${url}">${f.foto ? `\n<meta property="og:image" content="${SITE_URL}${f.foto.base}-1080.webp">` : ""}
 <meta name="theme-color" content="${f.colores.marca}">
 <link rel="icon" href="${f.favicon}" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -183,6 +183,14 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
 <ul class="hero-datos"><li>${icono("reloj")}${html(f.horario)}</li><li>${icono("ubicacion")}${html(f.direccion)}</li></ul>
 <div class="hero-acciones"><a class="boton" href="${html(asesor)}" target="_blank" rel="noopener noreferrer">${icono("asesor")}Hablar con un asesor</a><a class="boton-sec" href="${comoLlegar(f)}" target="_blank" rel="noopener noreferrer">${icono("ubicacion")}Cómo llegar</a></div>
 </div>
+${
+  f.foto
+    ? `<figure class="hero-foto"><img src="${f.foto.base}-640.webp" srcset="${f.foto.base}-640.webp 640w, ${f.foto.base}-1080.webp 1080w" sizes="(min-width: 760px) 45vw, 100vw" width="${f.foto.ancho}" height="${f.foto.alto}" alt="${html(f.foto.alt)}" fetchpriority="high"><figcaption>${icono("ubicacion")}Así nos encuentras</figcaption></figure>`
+    : ""
+}
+</div></section>
+
+<section class="receta-seccion"><div class="wrap">
 <div class="receta" id="receta">
 <span class="receta-ico">${icono("receta")}</span>
 <h2>Surte tu receta</h2>
@@ -201,7 +209,7 @@ ${visibles.length >= 3 ? `<div class="receta-fotos" aria-hidden="true">${visible
 ${
   visibles.length
     ? `<section class="seccion seccion-suave" aria-labelledby="venta-libre"><div class="wrap">
-<div class="encabezado"><div><p class="kicker">Venta libre</p><h2 id="venta-libre">Precios que sí ayudan</h2></div><p class="leyenda">Consulte a su médico.</p></div>
+<div class="encabezado"><div><p class="kicker">Venta libre</p><h2 id="venta-libre">${html(f.fraseAhorro)}</h2></div><p class="leyenda">Consulte a su médico.</p></div>
 <div class="productos">${visibles.map((p) => tarjetaProducto(f, p)).join("")}</div>
 <p class="nota">Precios en pesos mexicanos (MXN), sujetos a cambio y a disponibilidad. ¿Buscas otro? <a href="${html(asesor)}" target="_blank" rel="noopener noreferrer">Pregúntanos por WhatsApp</a>. Los medicamentos con receta se surten presentando la receta.</p>
 </div></section>`
@@ -214,13 +222,14 @@ ${
 <div class="consultorio">
 <article class="tarjeta tarjeta-marca">${icono("consulta")}<h3>Consulta médica general</h3>${f.precioConsulta ? `<p class="precio-grande">${pesos(f.precioConsulta)} <small>MXN</small></p>` : ""}<p>Te atiende un médico general a un lado de la farmacia.</p><a class="boton boton-acento" href="${html(whatsapp(f, "Quiero una consulta médica general."))}" target="_blank" rel="noopener noreferrer">Agendar consulta</a></article>
 <article class="tarjeta">${icono("enfermeria")}<h3>Enfermería</h3><p>Pregunta por el servicio que necesitas y te decimos si se hace en el consultorio.</p><a class="enlace" href="${html(whatsapp(f, "Quiero preguntar por un servicio de enfermería."))}" target="_blank" rel="noopener noreferrer">Preguntar por WhatsApp →</a></article>
-<article class="tarjeta">${icono("estudios")}<h3>Estudios y laboratorios</h3><p>Si tu médico te pidió estudios, te ayudamos a agendarlos.</p><a class="enlace" href="${html(whatsapp(f, "Quiero hacerme estudios o laboratorios."))}" target="_blank" rel="noopener noreferrer">Agendar estudios →</a></article>
+<article class="tarjeta">${icono("estudios")}<h3>Estudios y laboratorios</h3><p>${f.estudiosEn ? `Tus estudios y laboratorios en ${html(f.estudiosEn)}. ` : ""}Si tu médico te los pidió, te ayudamos a agendarlos.</p><a class="enlace" href="${html(whatsapp(f, "Quiero hacerme estudios o laboratorios."))}" target="_blank" rel="noopener noreferrer">Agendar estudios →</a></article>
 </div>
 </div></section>
 
 <section class="seccion red" aria-labelledby="red-lymbika"><div class="wrap">
 <p class="kicker">Lo que hay detrás</p>
 <h2 id="red-lymbika">Especialistas y cirugías con la red Lymbika</h2>
+${f.especialidades.length ? `<ul class="chips">${f.especialidades.map((e) => `<li>${html(e)}</li>`).join("")}<li>y más especialidades de la red</li></ul>` : ""}
 <ol class="camino"><li><b>Farmacia</b><span>Surtes tu receta en ${html(f.nombre)}.</span></li><li><b>Consultorio</b><span>El médico general te valora a un lado.</span></li><li><b>Red Lymbika</b><span>Si hace falta, te conectamos con el especialista o coordinamos tu cirugía.</span></li></ol>
 ${
   destacadas.length
@@ -250,7 +259,7 @@ ${
 </main>
 <footer class="pie"><div class="wrap">
 <img src="${f.logo}" alt="${html(f.nombre)}" width="150" height="41" loading="lazy">
-<p><strong>Responsable sanitario:</strong> ${html(f.responsableSanitario)}</p>
+<p><strong>Responsable sanitario:</strong> ${html(f.responsableSanitario)}${f.cedulaResponsable ? ` · Cédula profesional ${html(f.cedulaResponsable)}` : ""}</p>
 <p>Consulte a su médico. Los medicamentos de venta libre se anuncian con precio en pesos mexicanos (MXN); los que requieren receta se surten presentándola.</p>
 <p class="legal">${AVISO_COFEPRIS} · <a href="/privacidad">Aviso de privacidad</a> · Powered by <a href="/">Lymbika</a></p>
 </div></footer>

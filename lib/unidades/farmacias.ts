@@ -32,6 +32,12 @@ export type Farmacia = {
   /** El mismo horario en formato schema.org (`openingHours`). */
   horarioSchema: string;
   responsableSanitario: string;
+  /** Cédula profesional del responsable sanitario; null = no se muestra. */
+  cedulaResponsable: string | null;
+  /** Foto de la farmacia (WebP en 640 y 1080 px de ancho, `<base>-640.webp`); null = sin foto. */
+  foto: { base: string; alt: string; ancho: number; alto: number } | null;
+  /** Frase de la farmacia para la sección de productos (la de su anuncio). */
+  fraseAhorro: string;
   /** Precio de la consulta general en MXN; null = no se publica. */
   precioConsulta: number | null;
   /**
@@ -44,6 +50,12 @@ export type Farmacia = {
   productos: string[];
   /** Hospitales a los que se envían los casos. Vacío = no se nombra ninguno. */
   hospitales: string[];
+  /** Dónde se hacen los estudios y laboratorios; null = no se nombra. */
+  estudiosEn: string | null;
+  /** Especialidades que se anuncian (las del local). Vacío = texto genérico. */
+  especialidades: string[];
+  /** Nombre de la membresía en esta farmacia; null = el de site-config. */
+  membresia: string | null;
   /** Enlace de Stripe para dar de alta la membresía; null = el botón abre WhatsApp. */
   enlaceMembresia: string | null;
   /** Indexar en Google. Apagado hasta que el Dr. Parra lo apruebe. */
@@ -71,6 +83,15 @@ export const FARMACIAS: Record<string, Farmacia> = {
     horario: "Lunes a sábado, de 8:00 a. m. a 8:00 p. m.",
     horarioSchema: "Mo-Sa 08:00-20:00",
     responsableSanitario: "Dr. Gabriel Omar Parra Pizarro",
+    // Leída del aviso en el escaparate (foto del Dr. Parra, 8-dic-2026).
+    cedulaResponsable: "10849164",
+    foto: {
+      base: "/unidades/rc-farma/fachada",
+      alt: "Fachada de R+C Farma en Plaza Comercial Campanario, Delicias",
+      ancho: 1080,
+      alto: 1350,
+    },
+    fraseAhorro: "Aquí cuidar tu salud cuesta menos.",
     precioConsulta: 70,
     productos: [
       "tempra-24hrs-caja-c-12-tabletas",
@@ -88,7 +109,11 @@ export const FARMACIAS: Record<string, Farmacia> = {
       "termometro-clinico-digital-sensi-medical-1-pieza",
       "curitas-transpiel-caja-c-10-unidades",
     ],
-    hospitales: [],
+    hospitales: ["Hospital San Felipe"],
+    estudiosEn: "CIMAE",
+    // Las del escaparate del local.
+    especialidades: ["Cardiología", "Gastroenterología", "Traumatología", "Pediatría"],
+    membresia: "R+C",
     enlaceMembresia: null,
     indexar: false,
   },
