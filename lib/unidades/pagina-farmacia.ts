@@ -306,7 +306,7 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
 <div class="aviso-911"><div class="wrap"><span>¿Es una emergencia?</span> <a href="tel:911">Llama al 911</a></div></div>
 <header class="barra"><div class="wrap"><a class="logo" href="#inicio"><img src="${f.logo}" alt="${html(f.nombre)}. ${html(f.lema)}." width="190" height="52"></a><span class="powered">Powered by <b>Lymbika</b></span><a class="barra-tel" href="tel:+${f.whatsapp}">${icono("telefono")}<span>${f.telefonoVisible}</span></a></div></header>
 <main id="inicio">
-<section class="hero"><div class="wrap hero-grid">
+<section class="hero${f.retrato?.recorte ? " hero-fluido" : ""}"><div class="wrap hero-grid">
 <div class="hero-copy">
 <p class="kicker">Tu asistente de salud en ${html(f.ciudad)}</p>
 ${f.precioConsulta ? `<h1>Consulta médica a <em>${pesos(f.precioConsulta)}</em>.</h1>` : `<h1>${html(f.lema)}.</h1>`}
@@ -324,7 +324,7 @@ ${
     ? `<figure class="hero-foto"><img src="${f.foto.base}-640.webp" srcset="${f.foto.base}-640.webp 640w, ${f.foto.base}-1080.webp 1080w" sizes="(min-width: 760px) 45vw, 100vw" width="${f.foto.ancho}" height="${f.foto.alto}" alt="${html(f.foto.alt)}" fetchpriority="high"><figcaption>${icono("ubicacion")}Así nos encuentras</figcaption></figure>`
     : ""
 }
-</div></section>
+</div>${f.retrato?.recorte ? `<svg class="hero-olas" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46 C360 4 900 104 1440 34 V120 H0Z" fill="var(--acento)"/><path d="M0 70 C380 30 920 118 1440 60 V120 H0Z" fill="#fff"/></svg>` : ""}</section>
 
 <section class="pasos" aria-labelledby="pasos-titulo"><div class="wrap">
 <h2 id="pasos-titulo">Así de fácil</h2>

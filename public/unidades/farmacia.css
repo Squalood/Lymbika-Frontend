@@ -322,3 +322,26 @@ em{font-style:normal;color:var(--acento)}
   .hb-olas{animation:hb-ola .9s cubic-bezier(.2,.8,.2,1) both}
   .hero-banner figcaption{animation:hb-sube .6s ease-out .5s both}
 }
+
+/* Header fluido (con retrato sin fondo): el inicio es una sola pieza, con el mismo fondo de
+   punta a punta y el doctor grande; en escritorio las olas cruzan todo el ancho */
+.hero-olas{display:none}
+@media(max-width:759px){
+  .hero-fluido{padding-top:0}
+  .hero-fluido .hero-grid>.hero-banner{margin:0 -16px;border-radius:0;box-shadow:none;aspect-ratio:1/1}
+  .hero-fluido .hb-titulo{top:10%;max-width:46%}
+  .hero-fluido .hb-titulo span,.hero-fluido .hb-titulo em{font-size:clamp(1.35rem,6.6vw,2rem)}
+  .hero-fluido .hero-banner img{height:86%!important;max-width:64%;margin:0 -7% 7% 0}
+}
+@media(min-width:760px){
+  .hero-fluido{position:relative;isolation:isolate;padding:36px 0 0;
+    background:radial-gradient(48% 75% at 80% 72%,color-mix(in srgb,var(--acento) 32%,#fff) 0,transparent 70%),linear-gradient(180deg,#fff 0,#fff7f1 48%,#ffe8d8 100%)}
+  .hero-fluido .hero-grid{align-items:end}
+  .hero-fluido .hero-copy{align-self:center;padding-bottom:120px}
+  .hero-fluido .hero-banner{isolation:auto;background:none;box-shadow:none;border-radius:0;overflow:visible;aspect-ratio:auto;height:min(680px,80vh);align-self:end}
+  .hero-fluido .hero-banner:before{top:14%;left:8%;width:84%}
+  .hero-fluido .hb-titulo,.hero-fluido .hb-olas{display:none}
+  .hero-fluido .hero-banner img{height:100%!important;max-width:none;margin:0}
+  .hero-olas{display:block;position:absolute;z-index:1;left:0;bottom:-1px;width:100%;height:120px;pointer-events:none}
+  .hero-fluido .hero-banner figcaption{z-index:3;left:auto;right:6%;bottom:26px;margin:0;width:auto;align-items:flex-start;text-align:left;background:#fff;padding:10px 16px;border-radius:14px;box-shadow:0 10px 26px #13203a26}
+}
