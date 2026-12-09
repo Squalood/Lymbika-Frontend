@@ -283,8 +283,9 @@ em{font-style:normal;color:var(--acento)}
 
 /* Inicio al estilo del banner impreso del consultorio: fondo claro desenfocado, letras grandes
    azul y naranja, persona sin fondo y las olas de la marca abajo */
-.hero-banner{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;aspect-ratio:4/5;isolation:isolate;background:#eef2f7 var(--fondo) center 40%/cover no-repeat}
-.hero-banner:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#fffffff2 0,#ffffffd9 34%,#ffffff40 62%,#ffffff1a 100%)}
+.hero-banner{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;aspect-ratio:4/5;isolation:isolate;
+  background:radial-gradient(70% 55% at 50% 62%,color-mix(in srgb,var(--acento) 34%,#fff) 0,color-mix(in srgb,var(--acento) 12%,#fff) 55%,transparent 80%),linear-gradient(180deg,#fff 0,#fff7f1 45%,#ffe9db 100%)}
+.hero-banner:before{content:"";position:absolute;z-index:-1;width:62%;aspect-ratio:1;border-radius:50%;left:19%;top:30%;background:radial-gradient(circle,color-mix(in srgb,var(--acento) 26%,#fff) 0,transparent 70%);filter:blur(6px)}
 .hb-titulo{position:absolute;top:7%;left:0;right:0;margin:0;text-align:center;line-height:.92;text-transform:uppercase;font-weight:800;letter-spacing:-.02em;font-stretch:condensed}
 .hb-titulo span{display:block;color:var(--marca);font-size:clamp(2rem,9vw,3.3rem)}
 .hb-titulo em{display:block;font-style:normal;color:var(--acento);font-size:clamp(2rem,9vw,3.3rem)}
@@ -299,7 +300,8 @@ em{font-style:normal;color:var(--acento)}
 /* Celular: el banner va primero, como tarjeta: título a la izquierda, el doctor a la derecha */
 @media(max-width:759px){
   .hero-grid>.hero-banner{order:-1;aspect-ratio:6/5;align-items:flex-end;border-radius:24px}
-  .hero-banner:before{background:linear-gradient(100deg,#fffffff5 0,#ffffffd9 42%,#ffffff33 70%,#ffffff0d 100%)}
+  .hero-banner{background:radial-gradient(60% 75% at 78% 62%,color-mix(in srgb,var(--acento) 34%,#fff) 0,color-mix(in srgb,var(--acento) 12%,#fff) 55%,transparent 82%),linear-gradient(100deg,#fff 0,#fff7f1 45%,#ffe9db 100%)}
+  .hero-banner:before{left:auto;right:2%;top:18%;width:58%}
   .hb-titulo{top:13%;left:6%;right:auto;text-align:left;max-width:52%}
   .hb-titulo span,.hb-titulo em{font-size:clamp(1.55rem,7.6vw,2.3rem)}
   .hb-titulo:before{width:54px;height:5px;margin:0 0 10px}
