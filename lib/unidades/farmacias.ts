@@ -56,6 +56,12 @@ export type Farmacia = {
   especialidades: string[];
   /** Nombre de la membresía en esta farmacia; null = el de site-config. */
   membresia: string | null;
+  /**
+   * Precio anual de la membresía local a partir del segundo año (el primero es sin costo), en
+   * MXN; null = no se publica. Va en la configuración porque no es un plan de Strapi (los de
+   * `memberships` son Lymbika+ y Lymbika+ Total, con otros precios).
+   */
+  preciosMembresia: { personal: number; familiar: number } | null;
   /** Enlace de Stripe para dar de alta la membresía; null = el botón abre WhatsApp. */
   enlaceMembresia: string | null;
   /** Indexar en Google. Apagado hasta que el Dr. Parra lo apruebe. */
@@ -114,6 +120,8 @@ export const FARMACIAS: Record<string, Farmacia> = {
     // Las del escaparate del local.
     especialidades: ["Cardiología", "Gastroenterología", "Traumatología", "Pediatría"],
     membresia: "R+C",
+    // Decisión del Dr. Parra (8-dic-2026): $49 personal y $99 familiar al año, desde el 2.º año.
+    preciosMembresia: { personal: 49, familiar: 99 },
     enlaceMembresia: null,
     indexar: false,
   },

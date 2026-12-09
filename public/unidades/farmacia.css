@@ -179,3 +179,17 @@ em{font-style:normal;color:var(--acento)}
   .receta .boton{grid-column:3;grid-row:1;align-self:end}
   .receta-fotos{grid-column:3;grid-row:2;margin-top:12px;justify-content:flex-end}
 }
+
+/* Planes de la membresía local (si la farmacia publica precio) */
+.planes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.plan{display:flex;flex-direction:column;gap:4px;background:#fff;border:1px solid color-mix(in srgb,var(--acento) 25%,#fff);border-radius:20px;padding:16px 14px;text-decoration:none;transition:transform .15s,box-shadow .15s}
+.plan:hover{transform:translateY(-2px);box-shadow:0 12px 28px #13203a14}
+.plan-nombre{font-weight:800;font-size:1.15rem;color:var(--marca)}
+.plan-gratis{align-self:flex-start;font-weight:800;color:#fff;background:var(--acento);font-size:.72rem;padding:4px 10px;border-radius:999px;margin:2px 0 8px;white-space:nowrap}.plan-gratis sup{font-size:.6em}
+.plan-precio{font-size:2rem;font-weight:800;color:var(--marca);letter-spacing:-.03em;line-height:1}.plan-precio small{display:block;margin-top:4px;font-size:.74rem;color:var(--suave);font-weight:700;letter-spacing:0}
+.plan-desde{font-size:.78rem;color:var(--suave)}
+.plan-boton{margin-top:10px;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;border-radius:999px;background:var(--acento);color:#fff;font-weight:750;font-size:.88rem}
+.plan:nth-child(2){background:var(--marca);border-color:var(--marca)}
+.plan:nth-child(2) .plan-nombre,.plan:nth-child(2) .plan-precio{color:#fff}.plan:nth-child(2) .plan-precio small,.plan:nth-child(2) .plan-desde{color:#c9d3ea}
+.plan:nth-child(2) .plan-boton{background:#fff;color:var(--marca)}
+@media(min-width:760px){.membresia:has(.planes){grid-template-columns:1fr 1.1fr}.plan{padding:22px 20px}}

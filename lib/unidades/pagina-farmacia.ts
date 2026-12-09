@@ -18,8 +18,9 @@ import { FARMACIAS, type Farmacia } from "./farmacias";
  *   médico". Se descarta todo lo que en Strapi tenga receta (o no lo diga), un principio
  *   activo antibiótico, o sea de la categoría "especiales".
  * - Los de receta van por "Surte tu receta" (foto por WhatsApp), sin marca ni precio.
- * - No se muestran precios de membresía. El precio de producto es `priceMember`, que en el
- *   nodo es el precio para todos (ver `precioNodo`).
+ * - La membresía solo muestra su precio anual si la farmacia lo configura (`preciosMembresia`).
+ *   El precio de producto es `priceMember`, que en el nodo es el precio para todos (ver
+ *   `precioNodo`).
  *
  * Contacto: todo abre WhatsApp con el mensaje escrito (solo el tipo de solicitud, nada
  * clínico) o llama al teléfono de la farmacia.
@@ -247,7 +248,21 @@ ${
 
 <section class="seccion" aria-labelledby="membresia"><div class="wrap membresia">
 <div><p class="kicker">Membresía digital ${html(membresia)}</p><h2 id="membresia">Tu primer año, <em>sin costo</em>.</h2><p>Te damos de alta con tu número de WhatsApp. Pregúntanos en mostrador o escríbenos.</p></div>
-<a class="boton" href="${html(altaMembresia)}" target="_blank" rel="noopener noreferrer">${icono("membresia")}Quiero mi membresía</a>
+${
+  f.preciosMembresia
+    ? `<div class="planes">${(
+        [
+          ["Personal", f.preciosMembresia.personal],
+          ["Familiar", f.preciosMembresia.familiar],
+        ] as const
+      )
+        .map(
+          ([plan, precio]) =>
+            `<a class="plan" href="${html(f.enlaceMembresia ?? whatsapp(f, `Quiero darme de alta en la membresía ${membresia} ${plan.toLowerCase()}.`))}" target="_blank" rel="noopener noreferrer"><span class="plan-nombre">${plan}</span><span class="plan-gratis">1.<sup>er</sup> año sin costo</span><span class="plan-precio">${pesos(precio)} <small>MXN al año</small></span><span class="plan-desde">a partir del segundo año</span><span class="plan-boton">La quiero</span></a>`
+        )
+        .join("")}</div>`
+    : `<a class="boton" href="${html(altaMembresia)}" target="_blank" rel="noopener noreferrer">${icono("membresia")}Quiero mi membresía</a>`
+}
 </div></section>
 
 <section class="seccion seccion-suave" aria-labelledby="ubicacion"><div class="wrap ubicacion">
