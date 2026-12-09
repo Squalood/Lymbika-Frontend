@@ -243,3 +243,4 @@ em{font-style:normal;color:var(--acento)}
 .plan:nth-child(2) .sello{box-shadow:0 0 0 4px var(--marca),0 0 0 6px var(--acento),0 10px 24px #0006}
 .plan-desde{text-align:left}
 @media(max-width:520px){.plan-zona{min-height:88px}.plan-zona .plan-precio{font-size:2.1rem}.sello{width:74px;height:74px;margin-top:-37px;right:-8px}.sello svg{width:14px;height:14px;margin-bottom:2px}.sello b{font-size:.62rem}.sello strong{font-size:.86rem}}
+@media(max-width:420px){.planes{grid-template-columns:1fr}.plan-zona{max-width:260px}.plan-zona .plan-precio{font-size:2.6rem}.sello{width:84px;height:84px;margin-top:-42px;right:0}.sello b{font-size:.7rem}.sello strong{font-size:.98rem}}
