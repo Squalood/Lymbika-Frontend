@@ -18,8 +18,9 @@ import { FARMACIAS, type Farmacia } from "./farmacias";
  *   médico". Se descarta todo lo que en Strapi tenga receta (o no lo diga), un principio
  *   activo antibiótico, o sea de la categoría "especiales".
  * - Los de receta van por "Surte tu receta" (foto por WhatsApp), sin marca ni precio.
- * - No se muestran precios de membresía. El precio de producto es `priceMember`, que en el
- *   nodo es el precio para todos (ver `precioNodo`).
+ * - La membresía solo muestra su precio anual si la farmacia lo configura (`preciosMembresia`).
+ *   El precio de producto es `priceMember`, que en el nodo es el precio para todos (ver
+ *   `precioNodo`).
  *
  * Contacto: todo abre WhatsApp con el mensaje escrito (solo el tipo de solicitud, nada
  * clínico) o llama al teléfono de la farmacia.
@@ -85,14 +86,14 @@ const icono = (id: string) =>
 function mosaicos(f: Farmacia, membresia: string) {
   const consulta = f.precioConsulta ? `${pesos(f.precioConsulta)} MXN en el consultorio de al lado` : "En el consultorio de al lado";
   const lista: Array<[id: string, titulo: string, detalle: string, mensaje: string]> = [
-    ["receta", "Surtir receta", "Manda la foto y te decimos precio", "Quiero surtir una receta, les mando la foto."],
     ["consulta", "Consulta médica", consulta, "Quiero una consulta médica general."],
-    ["enfermeria", "Enfermería", "Servicios de enfermería en el consultorio", "Quiero preguntar por un servicio de enfermería."],
     ["estudios", "Estudios y laboratorios", f.estudiosEn ? `En ${f.estudiosEn}; te ayudamos a agendarlos` : "Te ayudamos a agendarlos", "Quiero hacerme estudios o laboratorios."],
-    ["especialista", "Especialista", f.especialidades.length ? f.especialidades.slice(0, 3).join(", ") + " y más" : "Médicos de la red Lymbika", "Busco un especialista."],
+    ["receta", "Surtir receta", "Manda la foto y te decimos precio", "Quiero surtir una receta, les mando la foto."],
+    ["especialista", "Especialista", "Te referimos con el especialista", "Busco un especialista."],
+    ["enfermeria", "Enfermería", f.enfermeriaDomicilio ? `En el consultorio y a domicilio ${pesos(f.enfermeriaDomicilio)}` : "Servicios de enfermería en el consultorio", "Quiero preguntar por un servicio de enfermería."],
     ["cirugia", "Cirugía", "Precio y coordinación con Lymbika", "Me indicaron una cirugía y quiero informes."],
     ["membresia", "Membresía", "Primer año sin costo", `Quiero darme de alta en la membresía ${membresia}.`],
-    ["asesor", "Hablar con un asesor", "Te contestamos por WhatsApp", "Quiero hablar con un asesor."],
+    ["asesor", "Hablar con un asistente de salud", "Te contestamos por WhatsApp", "Quiero hablar con un asistente de salud."],
   ];
   return lista
     .map(
@@ -100,6 +101,39 @@ function mosaicos(f: Farmacia, membresia: string) {
         `<a class="mosaico m-${id}${i === lista.length - 1 ? " principal" : ""}" href="${html(whatsapp(f, mensaje))}" target="_blank" rel="noopener noreferrer">${icono(id)}<strong>${titulo}</strong><small>${html(detalle)}</small></a>`
     )
     .join("");
+}
+
+/** "a, b y c" (o "a, b o c") */
+const lista = (xs: string[], conjuncion = "y") =>
+  xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${conjuncion} ${xs[xs.length - 1]}`;
+
+/** El gancho del inicio: consulta barata, estudios, precios y especialistas, a un toque de WhatsApp. */
+function ganchos(f: Farmacia, desde: number | null) {
+  const items: Array<[id: string, titulo: string, detalle: string, mensaje: string]> = [];
+  if (f.precioConsulta) items.push(["consulta", `Consulta ${pesos(f.precioConsulta)}`, "Médico general junto a la farmacia", "Quiero una consulta médica general."]);
+  const todas = [...f.especialidades.quirurgicas, ...f.especialidades.otras];
+  items.push(["estudios", "Estudios", f.estudiosEn ? `Laboratorio e imagen en ${f.estudiosEn}` : "Laboratorio e imagen", "Quiero hacerme estudios o laboratorios."]);
+  items.push(["receta", "Precios", desde ? `Venta libre desde ${pesos(desde)}` : "Pregunta el precio de tu receta", "Quiero saber el precio de mis medicamentos."]);
+  items.push(["especialista", "Especialistas", todas.length ? `${todas.slice(0, 2).join(", ")} y más` : "De la red Lymbika", "Busco un especialista."]);
+  return items
+    .map(
+      ([id, titulo, detalle, mensaje]) =>
+        `<a class="gancho g-${id}" href="${html(whatsapp(f, mensaje))}" target="_blank" rel="noopener noreferrer">${icono(id)}<strong>${titulo}</strong><small>${html(detalle)}</small></a>`
+    )
+    .join("");
+}
+
+/** "¿Buscas una cirugía en Chihuahua o Ciudad Juárez?": conecta con la red en otras ciudades. */
+function otrasCiudades(f: Farmacia) {
+  if (!f.otrasCiudades.length) return "";
+  const nombres = lista(f.otrasCiudades.map((c) => html(c.ciudad)), "o");
+  const tarjetas = f.otrasCiudades
+    .map(
+      (c) =>
+        `<div class="ciudad"><strong>${html(c.ciudad)}</strong>${c.sedes.length ? `<span>Hospitales de la red: ${c.sedes.map((s) => `<a href="${s.ruta}">${html(s.nombre)}</a>`).join(" · ")}</span>` : "<span>Especialistas y hospitales de la red</span>"}<a class="boton boton-acento" href="${html(whatsapp(f, `Busco una cirugía en ${c.ciudad} y quiero que me conecten.`))}" target="_blank" rel="noopener noreferrer">Conectarme</a></div>`
+    )
+    .join("");
+  return `<div class="otras-ciudades"><h3>¿Buscas una cirugía en ${nombres}?</h3><p>Te conectamos con los especialistas y hospitales de la red Lymbika en esas ciudades. Tu asistente de salud te acompaña desde aquí.</p><div class="ciudades">${tarjetas}</div></div>`;
 }
 
 function tarjetaProducto(f: Farmacia, p: ProductoDeFarmacia) {
@@ -144,14 +178,17 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
   const membresia = f.membresia ?? config.membershipName;
   const indexar = f.indexar && esProduccion(request);
   const url = SITE_URL + f.ruta;
-  const titulo = `${f.nombre}, farmacia y consultorio en ${f.ciudad} | ${f.lema}`;
-  const descripcion = `${f.nombre} en ${f.ciudadCompleta}: surte tu receta por WhatsApp, medicamentos de venta libre, consulta médica, enfermería, estudios y especialistas de la red Lymbika. ${f.horario}.`;
-  const asesor = whatsapp(f, "Quiero hablar con un asesor.");
+  const titulo = f.precioConsulta
+    ? `${f.nombre}: consulta médica a ${pesos(f.precioConsulta)}, farmacia y estudios en ${f.ciudad}`
+    : `${f.nombre}, farmacia y consultorio en ${f.ciudad} | ${f.lema}`;
+  const descripcion = `${f.nombre} en ${f.ciudadCompleta}: tu asistente de salud. Consulta médica, estudios y laboratorios, medicamentos a buen precio, enfermería y especialistas de la red Lymbika. ${f.horario}.`;
+  const asesor = whatsapp(f, "Quiero hablar con un asistente de salud.");
+  const desde = visibles.length ? Math.min(...visibles.map(precioNodo)) : null;
   const receta = whatsapp(f, "Quiero surtir una receta, les mando la foto.");
   const altaMembresia = f.enlaceMembresia ?? whatsapp(f, `Quiero darme de alta en la membresía ${membresia}.`);
   const hospitales = f.hospitales.length
-    ? `Las cirugías de ${f.ciudad} se coordinan en ${f.hospitales.map(html).join(", ")}.`
-    : "Un asesor te dice en qué hospital y con qué especialista, y te acompaña en cada paso.";
+    ? `Las cirugías de ${f.ciudad} se coordinan en ${lista(f.hospitales.map(html))}.`
+    : "Tu asistente de salud te dice en qué hospital y con qué especialista, y te acompaña en cada paso.";
 
   const documento = `<!doctype html>
 <html lang="es-MX">
@@ -182,11 +219,12 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
 <main id="inicio">
 <section class="hero"><div class="wrap hero-grid">
 <div class="hero-copy">
-<p class="kicker">Farmacia y consultorio · ${html(f.ciudad)}</p>
-<h1>La farmacia que <em>sí</em> ayuda.</h1>
-<p class="hero-texto">Tus medicamentos, consulta médica y enfermería en el consultorio de al lado. Y detrás, los especialistas y la coordinación de cirugías de la red Lymbika.</p>
+<p class="kicker">Tu asistente de salud en ${html(f.ciudad)}</p>
+${f.precioConsulta ? `<h1>Consulta médica a <em>${pesos(f.precioConsulta)}</em>.</h1>` : `<h1>${html(f.lema)}.</h1>`}
+<div class="ganchos">${ganchos(f, desde)}</div>
+<p class="hero-texto">Farmacia, consultorio y enfermería en un solo lugar. Tu asistente de salud te ayuda con tus estudios, el precio de tus medicamentos y los especialistas de la red Lymbika.</p>
 <ul class="hero-datos"><li>${icono("reloj")}${html(f.horario)}</li><li>${icono("ubicacion")}${html(f.direccion)}</li></ul>
-<div class="hero-acciones"><a class="boton" href="${html(asesor)}" target="_blank" rel="noopener noreferrer">${icono("asesor")}Hablar con un asesor</a><a class="boton-sec" href="${comoLlegar(f)}" target="_blank" rel="noopener noreferrer">${icono("ubicacion")}Cómo llegar</a></div>
+<div class="hero-acciones"><a class="boton" href="${html(asesor)}" target="_blank" rel="noopener noreferrer">${icono("asesor")}Hablar con un asistente de salud</a><a class="boton-sec" href="${comoLlegar(f)}" target="_blank" rel="noopener noreferrer">${icono("ubicacion")}Cómo llegar</a></div>
 </div>
 ${
   f.foto
@@ -199,7 +237,7 @@ ${
 <div class="receta" id="receta">
 <span class="receta-ico">${icono("receta")}</span>
 <h2>Surte tu receta</h2>
-<p>Mándanos una foto de tu receta por WhatsApp y te decimos el precio y si lo tenemos. Patente, genérico o pedido especial.</p>
+<p>Mándanos una foto de tu receta por WhatsApp y te decimos el precio y si lo tenemos. Patente, genérico o pedido especial, y medicamentos de alta especialidad sobre pedido.</p>
 <a class="boton boton-blanco" href="${html(receta)}" target="_blank" rel="noopener noreferrer">Mandar foto de mi receta</a>
 ${visibles.length >= 3 ? `<div class="receta-fotos" aria-hidden="true">${visibles.slice(0, 3).map((p) => `<img src="${html(urlImagen(p.images[0].url, { width: 128 }))}" alt="">`).join("")}</div>` : ""}
 </div>
@@ -226,7 +264,7 @@ ${
 <h2 id="consultorio">Consultorio de al lado</h2>
 <div class="consultorio">
 <article class="tarjeta tarjeta-marca">${icono("consulta")}<h3>Consulta médica general</h3>${f.precioConsulta ? `<p class="precio-grande">${pesos(f.precioConsulta)} <small>MXN</small></p>` : ""}<p>Te atiende un médico general a un lado de la farmacia.</p><a class="boton boton-acento" href="${html(whatsapp(f, "Quiero una consulta médica general."))}" target="_blank" rel="noopener noreferrer">Agendar consulta</a></article>
-<article class="tarjeta">${icono("enfermeria")}<h3>Enfermería</h3><p>Pregunta por el servicio que necesitas y te decimos si se hace en el consultorio.</p><a class="enlace" href="${html(whatsapp(f, "Quiero preguntar por un servicio de enfermería."))}" target="_blank" rel="noopener noreferrer">Preguntar por WhatsApp →</a></article>
+<article class="tarjeta">${icono("enfermeria")}<h3>Enfermería</h3>${f.enfermeriaDomicilio ? `<p class="precio-medio">A domicilio ${pesos(f.enfermeriaDomicilio)} <small>MXN</small></p><p>En el consultorio o en tu casa. Pregunta por el servicio que necesitas.</p><a class="enlace" href="${html(whatsapp(f, "Quiero enfermería a domicilio."))}" target="_blank" rel="noopener noreferrer">Pedir enfermería a domicilio →</a>` : `<p>Pregunta por el servicio que necesitas y te decimos si se hace en el consultorio.</p><a class="enlace" href="${html(whatsapp(f, "Quiero preguntar por un servicio de enfermería."))}" target="_blank" rel="noopener noreferrer">Preguntar por WhatsApp →</a>`}</article>
 <article class="tarjeta">${icono("estudios")}<h3>Estudios y laboratorios</h3><p>${f.estudiosEn ? `Tus estudios y laboratorios en ${html(f.estudiosEn)}. ` : ""}Si tu médico te los pidió, te ayudamos a agendarlos.</p><a class="enlace" href="${html(whatsapp(f, "Quiero hacerme estudios o laboratorios."))}" target="_blank" rel="noopener noreferrer">Agendar estudios →</a></article>
 </div>
 </div></section>
@@ -234,26 +272,43 @@ ${
 <section class="seccion red" aria-labelledby="red-lymbika"><div class="wrap">
 <p class="kicker">Lo que hay detrás</p>
 <h2 id="red-lymbika">Especialistas y cirugías con la red Lymbika</h2>
-${f.especialidades.length ? `<ul class="chips">${f.especialidades.map((e) => `<li>${html(e)}</li>`).join("")}<li>y más especialidades de la red</li></ul>` : ""}
+<p class="red-intro">Desde el consultorio te referimos con el especialista que necesitas.</p>
+${f.especialidades.quirurgicas.length ? `<p class="chips-titulo">Especialidades quirúrgicas</p><ul class="chips chips-quirurgicas">${f.especialidades.quirurgicas.map((e) => `<li>${html(e)}</li>`).join("")}</ul>` : ""}
+${f.especialidades.otras.length ? `<p class="chips-titulo">También</p><ul class="chips">${f.especialidades.otras.map((e) => `<li>${html(e)}</li>`).join("")}<li>y más especialidades de la red</li></ul>` : ""}
 <ol class="camino"><li><b>Farmacia</b><span>Surtes tu receta en ${html(f.nombre)}.</span></li><li><b>Consultorio</b><span>El médico general te valora a un lado.</span></li><li><b>Red Lymbika</b><span>Si hace falta, te conectamos con el especialista o coordinamos tu cirugía.</span></li></ol>
 ${
   destacadas.length
     ? `<div class="cirugias">${destacadas.map(tarjetaCirugia).join("")}</div>
-<p class="nota nota-clara">Precios publicados en lymbika.com, en pesos mexicanos. ${hospitales} El precio final lo confirma un asesor después de la valoración médica.</p>`
+<p class="nota nota-clara">Precios publicados en lymbika.com, en pesos mexicanos. ${hospitales} El precio final lo confirma tu asistente de salud después de la valoración médica.</p>`
     : `<p class="nota nota-clara">${hospitales}</p>`
 }
+${otrasCiudades(f)}
 <div class="red-acciones"><a class="boton boton-acento" href="${html(whatsapp(f, "Busco un especialista."))}" target="_blank" rel="noopener noreferrer">Buscar especialista</a><a class="boton-sec boton-sec-claro" href="${html(whatsapp(f, "Me indicaron una cirugía y quiero informes."))}" target="_blank" rel="noopener noreferrer">Me indicaron una cirugía</a></div>
 </div></section>
 
 <section class="seccion" aria-labelledby="membresia"><div class="wrap membresia">
 <div><p class="kicker">Membresía digital ${html(membresia)}</p><h2 id="membresia">Tu primer año, <em>sin costo</em>.</h2><p>Te damos de alta con tu número de WhatsApp. Pregúntanos en mostrador o escríbenos.</p></div>
-<a class="boton" href="${html(altaMembresia)}" target="_blank" rel="noopener noreferrer">${icono("membresia")}Quiero mi membresía</a>
+${
+  f.preciosMembresia
+    ? `<div class="planes">${(
+        [
+          ["Personal", f.preciosMembresia.personal],
+          ["Familiar", f.preciosMembresia.familiar],
+        ] as const
+      )
+        .map(
+          ([plan, precio]) =>
+            `<a class="plan" href="${html(f.enlaceMembresia ?? whatsapp(f, `Quiero darme de alta en la membresía ${membresia} ${plan.toLowerCase()}.`))}" target="_blank" rel="noopener noreferrer"><span class="plan-nombre">${plan}</span><span class="plan-gratis">1.<sup>er</sup> año sin costo</span><span class="plan-precio">${pesos(precio)} <small>MXN al año</small></span><span class="plan-desde">a partir del segundo año</span><span class="plan-boton">La quiero</span></a>`
+        )
+        .join("")}</div>`
+    : `<a class="boton" href="${html(altaMembresia)}" target="_blank" rel="noopener noreferrer">${icono("membresia")}Quiero mi membresía</a>`
+}
 </div></section>
 
 <section class="seccion seccion-suave" aria-labelledby="ubicacion"><div class="wrap ubicacion">
 <div><h2 id="ubicacion">Visítanos</h2>
 <ul class="datos"><li>${icono("ubicacion")}<span>${html(f.direccion)}</span></li><li>${icono("reloj")}<span>${html(f.horario)}</span></li><li>${icono("telefono")}<span><a href="tel:+${f.whatsapp}">${f.telefonoVisible}</a> · WhatsApp y llamadas</span></li></ul>
-<div class="hero-acciones"><a class="boton" href="${comoLlegar(f)}" target="_blank" rel="noopener noreferrer">Cómo llegar</a><a class="boton-sec" href="${html(asesor)}" target="_blank" rel="noopener noreferrer">Hablar con un asesor</a></div></div>
+<div class="hero-acciones"><a class="boton" href="${comoLlegar(f)}" target="_blank" rel="noopener noreferrer">Cómo llegar</a><a class="boton-sec" href="${html(asesor)}" target="_blank" rel="noopener noreferrer">Hablar con un asistente de salud</a></div></div>
 ${
   // Sin dirección confirmada el mapa caía en otra parte de la ciudad, sin marcador: no se muestra.
   f.direccionConfirmada
@@ -268,7 +323,7 @@ ${
 <p>Consulte a su médico. Los medicamentos de venta libre se anuncian con precio en pesos mexicanos (MXN); los que requieren receta se surten presentándola.</p>
 <p class="legal">${AVISO_COFEPRIS} · <a href="/privacidad">Aviso de privacidad</a> · Powered by <a href="/">Lymbika</a></p>
 </div></footer>
-<nav class="cta-movil" aria-label="Contacto rápido"><a class="cta-wa" href="${html(asesor)}" target="_blank" rel="noopener noreferrer">${icono("asesor")}Hablar con un asesor</a><a class="cta-tel" href="tel:+${f.whatsapp}" aria-label="Llamar">${icono("telefono")}</a></nav>
+<nav class="cta-movil" aria-label="Contacto rápido"><a class="cta-wa" href="${html(asesor)}" target="_blank" rel="noopener noreferrer">${icono("asesor")}Asistente de salud</a><a class="cta-tel" href="tel:+${f.whatsapp}" aria-label="Llamar">${icono("telefono")}</a></nav>
 </body>
 </html>`;
 
