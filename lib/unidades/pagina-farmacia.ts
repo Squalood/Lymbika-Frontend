@@ -103,6 +103,10 @@ function mosaicos(f: Farmacia, membresia: string) {
     .join("");
 }
 
+/** Sello "1.er año GRATIS" con la cruz del isotipo, encima del precio anual (que va borroso). */
+const SELLO_GRATIS =
+  '<span class="sello" role="img" aria-label="Primer año gratis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><b>1.<sup>er</sup> año</b><strong>GRATIS</strong></span>';
+
 /** "a, b y c" (o "a, b o c") */
 const lista = (xs: string[], conjuncion = "y") =>
   xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${conjuncion} ${xs[xs.length - 1]}`;
@@ -305,7 +309,7 @@ ${
       )
         .map(
           ([plan, precio]) =>
-            `<a class="plan" href="${html(f.enlaceMembresia ?? whatsapp(f, `Quiero darme de alta en la membresía ${membresia} ${plan.toLowerCase()}.`))}" target="_blank" rel="noopener noreferrer"><span class="plan-nombre">${plan}</span><span class="plan-gratis">1.<sup>er</sup> año sin costo</span><span class="plan-precio">${pesos(precio)} <small>MXN al año</small></span><span class="plan-desde">a partir del segundo año</span><span class="plan-boton">La quiero</span></a>`
+            `<a class="plan" href="${html(f.enlaceMembresia ?? whatsapp(f, `Quiero darme de alta en la membresía ${membresia} ${plan.toLowerCase()}.`))}" target="_blank" rel="noopener noreferrer"><span class="plan-nombre">${plan}</span><span class="plan-zona"><span class="plan-precio" aria-hidden="true">${pesos(precio)}</span>${SELLO_GRATIS}</span><span class="plan-desde">Desde el 2.º año: ${pesos(precio)} MXN al año</span><span class="plan-boton">La quiero</span></a>`
         )
         .join("")}</div>`
     : `<a class="boton" href="${html(altaMembresia)}" target="_blank" rel="noopener noreferrer">${icono("membresia")}Quiero mi membresía</a>`
