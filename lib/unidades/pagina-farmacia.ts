@@ -113,7 +113,7 @@ function ganchos(f: Farmacia, desde: number | null) {
   if (f.precioConsulta) items.push(["consulta", `Consulta ${pesos(f.precioConsulta)}`, "Médico general junto a la farmacia", "Quiero una consulta médica general."]);
   const todas = [...f.especialidades.quirurgicas, ...f.especialidades.otras];
   items.push(["estudios", "Estudios", f.estudiosEn ? `Laboratorio e imagen en ${f.estudiosEn}` : "Laboratorio e imagen", "Quiero hacerme estudios o laboratorios."]);
-  items.push(["receta", "Precios", desde ? `Venta libre desde ${pesos(desde)}` : "Pregunta el precio de tu receta", "Quiero saber el precio de mis medicamentos."]);
+  items.push(["receta", "Ahorra", desde ? `En tus medicamentos, desde ${pesos(desde)}` : "Pregunta el precio de tu receta", "Quiero saber el precio de mis medicamentos."]);
   items.push(["especialista", "Especialistas", todas.length ? `${todas.slice(0, 2).join(", ")} y más` : "De la red Lymbika", "Busco un especialista."]);
   return items
     .map(
@@ -183,6 +183,7 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
     : `${f.nombre}, farmacia y consultorio en ${f.ciudad} | ${f.lema}`;
   const descripcion = `${f.nombre} en ${f.ciudadCompleta}: tu asistente de salud. Consulta médica, estudios y laboratorios, medicamentos a buen precio, enfermería y especialistas de la red Lymbika. ${f.horario}.`;
   const asesor = whatsapp(f, "Quiero hablar con un asistente de salud.");
+  const pedirConsulta = whatsapp(f, "Quiero pedir una consulta médica.");
   const desde = visibles.length ? Math.min(...visibles.map(precioNodo)) : null;
   const receta = whatsapp(f, "Quiero surtir una receta, les mando la foto.");
   const altaMembresia = f.enlaceMembresia ?? whatsapp(f, `Quiero darme de alta en la membresía ${membresia}.`);
@@ -222,15 +223,21 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
 <p class="kicker">Tu asistente de salud en ${html(f.ciudad)}</p>
 ${f.precioConsulta ? `<h1>Consulta médica a <em>${pesos(f.precioConsulta)}</em>.</h1>` : `<h1>${html(f.lema)}.</h1>`}
 <div class="ganchos">${ganchos(f, desde)}</div>
-<p class="hero-texto">Farmacia, consultorio y enfermería en un solo lugar. Tu asistente de salud te ayuda con tus estudios, el precio de tus medicamentos y los especialistas de la red Lymbika.</p>
+<p class="hero-texto">Farmacia, consultorio y enfermería en un solo lugar. Y ahorra en tus medicamentos.</p>
 <ul class="hero-datos"><li>${icono("reloj")}${html(f.horario)}</li><li>${icono("ubicacion")}${html(f.direccion)}</li></ul>
-<div class="hero-acciones"><a class="boton" href="${html(asesor)}" target="_blank" rel="noopener noreferrer">${icono("asesor")}Hablar con un asistente de salud</a><a class="boton-sec" href="${comoLlegar(f)}" target="_blank" rel="noopener noreferrer">${icono("ubicacion")}Cómo llegar</a></div>
+<div class="hero-acciones"><a class="boton" href="${html(pedirConsulta)}" target="_blank" rel="noopener noreferrer">${icono("asesor")}Pedir mi consulta por WhatsApp</a><a class="boton-sec" href="${comoLlegar(f)}" target="_blank" rel="noopener noreferrer">${icono("ubicacion")}Cómo llegar</a></div>
 </div>
 ${
   f.foto
     ? `<figure class="hero-foto"><img src="${f.foto.base}-640.webp" srcset="${f.foto.base}-640.webp 640w, ${f.foto.base}-1080.webp 1080w" sizes="(min-width: 760px) 45vw, 100vw" width="${f.foto.ancho}" height="${f.foto.alto}" alt="${html(f.foto.alt)}" fetchpriority="high"><figcaption>${icono("ubicacion")}Así nos encuentras</figcaption></figure>`
     : ""
 }
+</div></section>
+
+<section class="pasos" aria-labelledby="pasos-titulo"><div class="wrap">
+<h2 id="pasos-titulo">Así de fácil</h2>
+<ol class="pasos-lista"><li><b>Mándanos un WhatsApp</b><span>Al ${f.telefonoVisible}, o toca cualquier botón.</span></li><li><b>Pide lo que necesitas</b><span>Tu consulta, tu receta, tus estudios o un especialista.</span></li><li><b>Te confirmamos</b><span>Precio y hora. Solo llegas.</span></li></ol>
+<a class="boton" href="${html(pedirConsulta)}" target="_blank" rel="noopener noreferrer">${icono("asesor")}Pedir mi consulta</a>
 </div></section>
 
 <section class="receta-seccion"><div class="wrap">

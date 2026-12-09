@@ -223,3 +223,12 @@ em{font-style:normal;color:var(--acento)}
 .ciudad span{font-size:.86rem;color:var(--suave)}.ciudad span a{color:var(--marca);font-weight:750}
 .ciudad .boton{margin-top:6px;min-height:44px;align-self:flex-start}
 @media(min-width:760px){.ciudades{grid-template-columns:1fr 1fr}.otras-ciudades{padding:28px}}
+
+/* "Así de fácil": tres pasos para pedir por WhatsApp */
+.pasos{padding:10px 0 26px}
+.pasos h2{font-size:clamp(1.35rem,4vw,1.8rem);margin-bottom:12px}
+.pasos-lista{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:8px;counter-reset:p}
+.pasos-lista li{counter-increment:p;display:grid;grid-template-columns:34px 1fr;column-gap:12px;align-items:center;background:#fff;border:1px solid var(--linea);border-radius:16px;padding:12px 14px}
+.pasos-lista li:before{content:counter(p);grid-row:span 2;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--marca);color:#fff;font-weight:800}
+.pasos-lista b{color:var(--marca);font-size:.98rem}.pasos-lista span{font-size:.84rem;color:var(--suave)}
+@media(min-width:760px){.pasos .wrap{display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center}.pasos h2{margin:0}.pasos-lista{grid-template-columns:repeat(3,1fr);margin:0}}
