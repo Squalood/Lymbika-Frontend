@@ -48,6 +48,12 @@ export type Farmacia = {
     cargo: string;
     alt: string;
     /**
+     * Línea de ayuda para el público bajo el nombre (qué se resuelve aquí). Con ella, la
+     * tarjetita es un botón que abre la guía desde "¿Qué necesitas?". El responsable sanitario
+     * y su cédula van en el pie.
+     */
+    ayuda?: string;
+    /**
      * La misma persona sin fondo (WebP con transparencia, tamaño natural `ancho`×`alto`).
      * Con él, el inicio va al estilo del banner impreso del consultorio: fondo naranja deslavado
      * a blanco, letras grandes y las olas de la marca abajo.
@@ -122,14 +128,15 @@ export const FARMACIAS: Record<string, Farmacia> = {
       ancho: 1080,
       alto: 1350,
     },
-    // Foto del Dr. Parra en su consultorio (enviada por la usuaria, 8-dic-2026). Es el
-    // responsable sanitario; la consulta de $70 la da un médico general, por eso el cargo
-    // no dice que él atiende la consulta.
+    // Imagen del Dr. Parra que mandó la usuaria (8-dic-2026). La consulta de $70 la da un
+    // médico general: la tarjetita no dice que él la atiende. Responsable sanitario y cédula
+    // van en el pie (decisión de la usuaria: en la foto, algo que ayude al público).
     retrato: {
       base: "/unidades/rc-farma/dr-parra",
-      nombre: "Dr. Gabriel Omar Parra Pizarro",
-      cargo: "Responsable sanitario de R+C Farma",
-      alt: "Dr. Gabriel Omar Parra Pizarro, responsable sanitario de R+C Farma",
+      nombre: "Dr. Gabriel Omar Parra",
+      cargo: "Red médica Lymbika",
+      alt: "Dr. Gabriel Omar Parra Pizarro, de la red médica Lymbika",
+      ayuda: "Consulta, receta, estudios y especialistas en un solo lugar",
       // Recortado en local con Vision de macOS (8-dic-2026) de la imagen que mandó la usuaria
       // ("Consultorio R+C Farma: Cerca de Ti"), sin letras ni logo.
       recorte: { src: "/unidades/rc-farma/dr-parra-recorte.webp", ancho: 750, alto: 968 },

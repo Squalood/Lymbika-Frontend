@@ -22,6 +22,11 @@
     });
   }
 
+  /** "¿Qué necesitas?": solo lleva a otra guía, no cuenta como paso. */
+  function esMenu(p) {
+    return p.preguntas.length === 1 && p.preguntas[0].opciones.every(function (o) { return o.tipo; });
+  }
+
   function mensaje() {
     var p = datos.pasos[estado.tipo];
     var nombre = estado.nombre.trim().replace(/\s+/g, " ").slice(0, 40);
@@ -63,8 +68,8 @@
     }
     dialogo.innerHTML =
       '<div class="guia-caja">' +
-      '<div class="guia-cabeza"><p class="guia-avance">Paso ' + actual + " de " + total + '</p><button type="button" class="guia-cerrar" aria-label="Cerrar">×</button></div>' +
-      '<div class="guia-barra" aria-hidden="true"><span style="width:' + Math.round((actual / total) * 100) + '%"></span></div>' +
+      '<div class="guia-cabeza"><p class="guia-avance">' + (esMenu(p) ? "Elige una opción" : "Paso " + actual + " de " + total) + '</p><button type="button" class="guia-cerrar" aria-label="Cerrar">×</button></div>' +
+      (esMenu(p) ? "" : '<div class="guia-barra" aria-hidden="true"><span style="width:' + Math.round((actual / total) * 100) + '%"></span></div>') +
       '<h2 id="guia-titulo">' + escapar(p.titulo) + "</h2>" +
       cuerpo +
       (estado.paso > 0 ? '<button type="button" class="guia-atras">← Atrás</button>' : "") +
@@ -84,7 +89,7 @@
   function abrir(tipo) {
     estado = { tipo: tipo, paso: 0, respuestas: [], nombre: estado ? estado.nombre : "" };
     pintar();
-    dialogo.showModal();
+    if (!dialogo.open) dialogo.showModal();
   }
 
   document.addEventListener("click", function (e) {
@@ -104,7 +109,10 @@
     }
     var b = e.target.closest(".guia-opcion");
     if (b) {
-      estado.respuestas[estado.paso] = datos.pasos[estado.tipo].preguntas[estado.paso].opciones[Number(b.getAttribute("data-opcion"))];
+      var opcion = datos.pasos[estado.tipo].preguntas[estado.paso].opciones[Number(b.getAttribute("data-opcion"))];
+      // "¿Qué necesitas?": la opción lleva a la guía de ese servicio.
+      if (opcion.tipo && datos.pasos[opcion.tipo]) return abrir(opcion.tipo);
+      estado.respuestas[estado.paso] = opcion;
       estado.paso += 1;
       pintar();
       return;

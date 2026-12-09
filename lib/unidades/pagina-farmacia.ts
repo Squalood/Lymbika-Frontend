@@ -69,7 +69,8 @@ function seleccion(f: Farmacia, productos: ProductoDeFarmacia[]) {
 }
 
 // ── Guía antes de WhatsApp ──────────────────────────────────────────────────────
-type Opcion = { etiqueta: string; frase: string };
+/** `tipo`: en lugar de anotar una frase, sigue con la guía de ese tipo ("¿Qué necesitas?"). */
+type Opcion = { etiqueta: string; frase: string; tipo?: string };
 type Pregunta = { texto: string; opciones: Opcion[] };
 export type PasoGuia = { titulo: string; mensaje: string; preguntas: Pregunta[] };
 
@@ -87,6 +88,23 @@ const CUANDO = (texto: string, frase: string): Pregunta => ({
 export function guia(f: Farmacia, membresia: string): Record<string, PasoGuia> {
   const especialidades = [...f.especialidades.quirurgicas, ...f.especialidades.otras];
   const g: Record<string, PasoGuia> = {
+    inicio: {
+      titulo: "¿En qué te ayudamos?",
+      mensaje: "",
+      preguntas: [
+        {
+          texto: "¿Qué necesitas?",
+          opciones: [
+            { etiqueta: f.precioConsulta ? `Consulta médica · ${pesos(f.precioConsulta)}` : "Consulta médica", frase: "", tipo: "consulta" },
+            { etiqueta: "Medicamentos o receta", frase: "", tipo: "receta" },
+            { etiqueta: "Estudios y laboratorios", frase: "", tipo: "estudios" },
+            { etiqueta: "Un especialista", frase: "", tipo: "especialista" },
+            { etiqueta: "Enfermería", frase: "", tipo: "enfermeria" },
+            { etiqueta: "Informes de una cirugía", frase: "", tipo: "cirugia" },
+          ],
+        },
+      ],
+    },
     consulta: {
       titulo: f.precioConsulta ? `Consulta médica · ${pesos(f.precioConsulta)}` : "Consulta médica",
       mensaje: "Quiero una consulta médica general.",
@@ -317,7 +335,11 @@ ${f.precioConsulta ? `<h1>Consulta médica a <em>${pesos(f.precioConsulta)}</em>
 </div>
 ${
   f.retrato?.recorte
-    ? `<figure class="hero-foto hero-banner"><p class="hb-titulo" aria-hidden="true"><span>Atención</span><em>cerca de ti</em></p><img src="${f.retrato.recorte.src}" width="${f.retrato.recorte.ancho}" height="${f.retrato.recorte.alto}" alt="${html(f.retrato.alt)}" fetchpriority="high"><svg class="hb-olas" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18 C120 -4 250 40 400 6 V90 H0Z" fill="var(--acento)"/><path d="M0 30 C130 10 260 50 400 20 V90 H0Z" fill="#fff"/><path d="M0 80 C140 64 270 92 400 72 V90 H0Z" fill="var(--marca)"/></svg><figcaption><strong>${html(f.retrato.nombre)}</strong><span>${html(f.retrato.cargo)}${f.cedulaResponsable ? ` · Céd. ${html(f.cedulaResponsable)}` : ""}</span></figcaption></figure>`
+    ? `<figure class="hero-foto hero-banner"><p class="hb-titulo" aria-hidden="true"><span>Atención</span><em>cerca de ti</em></p><img src="${f.retrato.recorte.src}" width="${f.retrato.recorte.ancho}" height="${f.retrato.recorte.alto}" alt="${html(f.retrato.alt)}" fetchpriority="high"><svg class="hb-olas" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18 C120 -4 250 40 400 6 V90 H0Z" fill="var(--acento)"/><path d="M0 30 C130 10 260 50 400 20 V90 H0Z" fill="#fff"/><path d="M0 80 C140 64 270 92 400 72 V90 H0Z" fill="var(--marca)"/></svg><figcaption>${
+        f.retrato.ayuda
+          ? `<a class="hb-ayuda" href="${html(asesor)}"${conGuia("inicio")} target="_blank" rel="noopener noreferrer"><strong>${html(f.retrato.nombre)} · ${html(f.retrato.cargo)}</strong><span>${html(f.retrato.ayuda)}</span><b class="hb-flecha" aria-hidden="true">→</b></a>`
+          : `<strong>${html(f.retrato.nombre)}</strong><span>${html(f.retrato.cargo)}</span>`
+      }</figcaption></figure>`
     : f.retrato
     ? `<figure class="hero-foto hero-retrato"><img src="${f.retrato.base}-640.webp" srcset="${f.retrato.base}-640.webp 640w, ${f.retrato.base}-1200.webp 1200w" sizes="(min-width: 760px) 45vw, 100vw" width="1200" height="900" alt="${html(f.retrato.alt)}" fetchpriority="high"><figcaption><strong>${html(f.retrato.nombre)}</strong><span>${html(f.retrato.cargo)}${f.cedulaResponsable ? ` · Céd. ${html(f.cedulaResponsable)}` : ""}</span></figcaption></figure>`
     : f.foto
