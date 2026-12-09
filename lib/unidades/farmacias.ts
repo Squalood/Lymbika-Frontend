@@ -150,6 +150,7 @@ export const FARMACIAS: Record<string, Farmacia> = {
     // Decisión del Dr. Parra (8-dic-2026): $49 personal y $99 familiar al año, desde el 2.º año.
     preciosMembresia: { personal: 49, familiar: 99 },
     enlaceMembresia: null,
-    indexar: false,
+    // Indexada desde el 8-dic-2026 (decisión del Dr. Parra).
+    indexar: true,
   },
 };
