@@ -36,6 +36,13 @@ export type Farmacia = {
   cedulaResponsable: string | null;
   /** Foto de la farmacia (WebP en 640 y 1080 px de ancho, `<base>-640.webp`); null = sin foto. */
   foto: { base: string; alt: string; ancho: number; alto: number } | null;
+  /**
+   * Retrato real para el inicio (WebP en 640 y 1200 px, `<base>-640.webp`, 4:3). Solo una
+   * persona real de la farmacia, con su cargo verdadero: nunca un modelo de banco de imágenes,
+   * porque el paciente entiende que es quien lo atiende. Con retrato, la fachada pasa a
+   * "Visítanos". null = la fachada va en el inicio.
+   */
+  retrato: { base: string; nombre: string; cargo: string; alt: string } | null;
   /** Frase de la farmacia para la sección de productos (la de su anuncio). */
   fraseAhorro: string;
   /** Precio de la consulta general en MXN; null = no se publica. */
@@ -103,6 +110,15 @@ export const FARMACIAS: Record<string, Farmacia> = {
       alt: "Fachada de R+C Farma en Plaza Comercial Campanario, Delicias",
       ancho: 1080,
       alto: 1350,
+    },
+    // Foto del Dr. Parra en su consultorio (enviada por la usuaria, 8-dic-2026). Es el
+    // responsable sanitario; la consulta de $70 la da un médico general, por eso el cargo
+    // no dice que él atiende la consulta.
+    retrato: {
+      base: "/unidades/rc-farma/dr-parra",
+      nombre: "Dr. Gabriel Omar Parra Pizarro",
+      cargo: "Responsable sanitario de R+C Farma",
+      alt: "Dr. Gabriel Omar Parra Pizarro, responsable sanitario de R+C Farma, en su consultorio",
     },
     fraseAhorro: "Aquí cuidar tu salud cuesta menos.",
     precioConsulta: 70,
