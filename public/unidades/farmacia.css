@@ -295,3 +295,28 @@ em{font-style:normal;color:var(--acento)}
 .hero-banner figcaption strong{font-size:.95rem;color:var(--marca);font-weight:800}
 .hero-banner figcaption span{font-size:.74rem;font-weight:600;color:var(--suave)}
 @media(min-width:760px){.hb-titulo span,.hb-titulo em{font-size:clamp(2.2rem,3.6vw,3.6rem)}}
+
+/* Celular: el banner va primero, como tarjeta: título a la izquierda, el doctor a la derecha */
+@media(max-width:759px){
+  .hero-grid>.hero-banner{order:-1;aspect-ratio:6/5;align-items:flex-end;border-radius:24px}
+  .hero-banner:before{background:linear-gradient(100deg,#fffffff5 0,#ffffffd9 42%,#ffffff33 70%,#ffffff0d 100%)}
+  .hb-titulo{top:13%;left:6%;right:auto;text-align:left;max-width:52%}
+  .hb-titulo span,.hb-titulo em{font-size:clamp(1.55rem,7.6vw,2.3rem)}
+  .hb-titulo:before{width:54px;height:5px;margin:0 0 10px}
+  .hero-banner img{height:84%!important;max-width:62%;margin:0 -3% 8% 0}
+  .hb-olas{height:22%}
+  .hero-banner figcaption{left:6%;right:auto;bottom:4%;margin:0;align-items:flex-start;text-align:left}
+  .hero-banner figcaption strong{font-size:.84rem}
+  .hero-banner figcaption span{font-size:.68rem}
+}
+
+/* Entrada suave del banner (sin movimiento si la persona lo pidió) */
+@keyframes hb-sube{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes hb-titulo{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+@keyframes hb-ola{from{transform:translateY(30%)}to{transform:none}}
+@media(prefers-reduced-motion:no-preference){
+  .hero-banner img{animation:hb-sube .8s cubic-bezier(.2,.8,.2,1) .15s both}
+  .hb-titulo{animation:hb-titulo .7s cubic-bezier(.2,.8,.2,1) both}
+  .hb-olas{animation:hb-ola .9s cubic-bezier(.2,.8,.2,1) both}
+  .hero-banner figcaption{animation:hb-sube .6s ease-out .5s both}
+}
