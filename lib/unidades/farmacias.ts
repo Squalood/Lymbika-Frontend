@@ -49,9 +49,10 @@ export type Farmacia = {
     alt: string;
     /**
      * La misma persona sin fondo (WebP con transparencia, tamaño natural `ancho`×`alto`).
-     * Con él, el inicio va en versión comercial: fondo de marca, círculo y ola del banner.
+     * Con él, el inicio va al estilo del banner impreso del consultorio: fondo claro desenfocado
+     * (`fondo`), letras grandes y las olas de la marca abajo.
      */
-    recorte?: { src: string; ancho: number; alto: number };
+    recorte?: { src: string; ancho: number; alto: number; fondo: string };
   } | null;
   /** Frase de la farmacia para la sección de productos (la de su anuncio). */
   fraseAhorro: string;
@@ -130,7 +131,7 @@ export const FARMACIAS: Record<string, Farmacia> = {
       cargo: "Responsable sanitario de R+C Farma",
       alt: "Dr. Gabriel Omar Parra Pizarro, responsable sanitario de R+C Farma",
       // Fondo quitado en local con Vision de macOS (8-dic-2026), a pedido de la usuaria.
-      recorte: { src: "/unidades/rc-farma/dr-parra-recorte.webp", ancho: 514, alto: 593 },
+      recorte: { src: "/unidades/rc-farma/dr-parra-recorte.webp", ancho: 514, alto: 593, fondo: "/unidades/rc-farma/consultorio-fondo.webp" },
     },
     fraseAhorro: "Aquí cuidar tu salud cuesta menos.",
     precioConsulta: 70,
