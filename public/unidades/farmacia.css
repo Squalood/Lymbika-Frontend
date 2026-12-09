@@ -207,3 +207,19 @@ em{font-style:normal;color:var(--acento)}
 .g-consulta strong{color:#fff;font-size:1.1rem}.g-consulta small{color:#fff;opacity:.92}
 .hero h1 em{white-space:nowrap}
 @media(min-width:760px){.ganchos{gap:10px}.gancho{padding:14px}}
+
+/* Especialidades quirúrgicas primero, enfermería a domicilio y otras ciudades */
+.red-intro{color:#c9d3ea;margin-top:-4px}
+.chips-titulo{font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#c9d3ea;margin:16px 0 6px}
+.chips-quirurgicas li,.chips-quirurgicas li:last-child{background:var(--acento);border:1px solid var(--acento);color:#fff;font-weight:700}
+.precio-medio{font-size:1.6rem;font-weight:800;color:var(--marca)!important;letter-spacing:-.03em;margin:0 0 4px;line-height:1.1}
+.precio-medio small{font-size:.8rem;color:var(--suave)}
+.otras-ciudades{margin:28px 0 22px;padding:22px 20px;border-radius:22px;background:#ffffff10;border:1px solid #ffffff26}
+.otras-ciudades h3{color:#fff;font-size:1.35rem}
+.otras-ciudades>p{color:#c9d3ea}
+.ciudades{display:grid;gap:10px}
+.ciudad{display:flex;flex-direction:column;gap:6px;background:#fff;color:var(--tinta);border-radius:16px;padding:16px}
+.ciudad strong{font-size:1.1rem;color:var(--marca)}
+.ciudad span{font-size:.86rem;color:var(--suave)}.ciudad span a{color:var(--marca);font-weight:750}
+.ciudad .boton{margin-top:6px;min-height:44px;align-self:flex-start}
+@media(min-width:760px){.ciudades{grid-template-columns:1fr 1fr}.otras-ciudades{padding:28px}}

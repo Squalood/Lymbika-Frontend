@@ -52,8 +52,15 @@ export type Farmacia = {
   hospitales: string[];
   /** Dónde se hacen los estudios y laboratorios; null = no se nombra. */
   estudiosEn: string | null;
-  /** Especialidades que se anuncian (las del local). Vacío = texto genérico. */
-  especialidades: string[];
+  /**
+   * Especialidades que se anuncian: primero las quirúrgicas (prioridad del Dr. Parra), luego las
+   * demás. En configuración porque en Strapi no todas las cirugías traen su especialidad.
+   */
+  especialidades: { quirurgicas: string[]; otras: string[] };
+  /** Precio de la enfermería a domicilio en MXN; null = no se ofrece o no se publica. */
+  enfermeriaDomicilio: number | null;
+  /** Cirugías en otras ciudades de la red, con enlace a su subsitio si lo tienen. */
+  otrasCiudades: { ciudad: string; sedes: { nombre: string; ruta: string }[] }[];
   /** Nombre de la membresía en esta farmacia; null = el de site-config. */
   membresia: string | null;
   /**
@@ -117,8 +124,28 @@ export const FARMACIAS: Record<string, Farmacia> = {
     ],
     hospitales: ["Hospital Vistas del Sol", "Hospital San Felipe"],
     estudiosEn: "CIMAE",
-    // Las del escaparate del local.
-    especialidades: ["Cardiología", "Gastroenterología", "Traumatología", "Pediatría"],
+    especialidades: {
+      quirurgicas: [
+        "Cirugía general",
+        "Traumatología y ortopedia",
+        "Neurocirugía",
+        "Ginecología y obstetricia",
+        "Otorrinolaringología",
+        "Cirugía plástica",
+      ],
+      otras: ["Cardiología", "Gastroenterología", "Pediatría"],
+    },
+    enfermeriaDomicilio: 999,
+    otrasCiudades: [
+      { ciudad: "Chihuahua", sedes: [] },
+      {
+        ciudad: "Ciudad Juárez",
+        sedes: [
+          { nombre: "Star Médica", ruta: "/star-medica-juarez" },
+          { nombre: "UME", ruta: "/ume-juarez" },
+        ],
+      },
+    ],
     membresia: "R+C",
     // Decisión del Dr. Parra (8-dic-2026): $49 personal y $99 familiar al año, desde el 2.º año.
     preciosMembresia: { personal: 49, familiar: 99 },
