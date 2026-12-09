@@ -193,3 +193,17 @@ em{font-style:normal;color:var(--acento)}
 .plan:nth-child(2) .plan-nombre,.plan:nth-child(2) .plan-precio{color:#fff}.plan:nth-child(2) .plan-precio small,.plan:nth-child(2) .plan-desde{color:#c9d3ea}
 .plan:nth-child(2) .plan-boton{background:#fff;color:var(--marca)}
 @media(min-width:760px){.membresia:has(.planes){grid-template-columns:1fr 1.1fr}.plan{padding:22px 20px}}
+
+/* Gancho del inicio: consulta, estudios, precios y especialistas */
+.ganchos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0 14px}
+.gancho{--tono:var(--cielo);display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;padding:12px;border-radius:16px;background:#fff;border:1px solid var(--linea);text-decoration:none;box-shadow:0 6px 18px #13203a0d;transition:transform .15s,border-color .15s}
+.gancho:hover{transform:translateY(-2px);border-color:var(--tono)}
+.gancho .ico{grid-row:span 2;width:38px;height:38px;padding:8px;border-radius:12px;color:var(--tono);background:color-mix(in srgb,var(--tono) 13%,#fff)}
+.gancho strong{font-size:.98rem;color:var(--marca);line-height:1.15}
+.gancho small{font-size:.74rem;color:var(--suave);line-height:1.3}
+.g-estudios{--tono:var(--menta)}.g-receta{--tono:var(--acento)}
+.g-consulta{background:var(--acento);border-color:var(--acento)}
+.g-consulta .ico{background:#fff;color:var(--acento)}
+.g-consulta strong{color:#fff;font-size:1.1rem}.g-consulta small{color:#fff;opacity:.92}
+.hero h1 em{white-space:nowrap}
+@media(min-width:760px){.ganchos{gap:10px}.gancho{padding:14px}}

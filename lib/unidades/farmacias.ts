@@ -115,7 +115,7 @@ export const FARMACIAS: Record<string, Farmacia> = {
       "termometro-clinico-digital-sensi-medical-1-pieza",
       "curitas-transpiel-caja-c-10-unidades",
     ],
-    hospitales: ["Hospital San Felipe"],
+    hospitales: ["Hospital Vistas del Sol", "Hospital San Felipe"],
     estudiosEn: "CIMAE",
     // Las del escaparate del local.
     especialidades: ["Cardiología", "Gastroenterología", "Traumatología", "Pediatría"],
