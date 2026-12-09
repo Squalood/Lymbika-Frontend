@@ -316,7 +316,9 @@ ${f.precioConsulta ? `<h1>Consulta médica a <em>${pesos(f.precioConsulta)}</em>
 <div class="hero-acciones"><a class="boton" href="${html(pedirConsulta)}"${conGuia("consulta")} target="_blank" rel="noopener noreferrer">${icono("asesor")}Pedir mi consulta por WhatsApp</a><a class="boton-sec" href="${comoLlegar(f)}" target="_blank" rel="noopener noreferrer">${icono("ubicacion")}Cómo llegar</a></div>
 </div>
 ${
-  f.retrato
+  f.retrato?.recorte
+    ? `<figure class="hero-foto hero-comercial"><span class="hc-circulo" aria-hidden="true"></span><span class="hc-chip" aria-hidden="true">Farmacia · Consultorio · Enfermería</span><img src="${f.retrato.recorte.src}" width="${f.retrato.recorte.ancho}" height="${f.retrato.recorte.alto}" alt="${html(f.retrato.alt)}" fetchpriority="high"><svg class="hc-ola" viewBox="0 0 400 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 22 C110 0 250 46 400 12 V70 H0Z" fill="var(--acento)"/><path d="M0 38 C120 18 260 60 400 30 V70 H0Z" fill="#fff"/></svg><figcaption><strong>${html(f.retrato.nombre)}</strong><span>${html(f.retrato.cargo)}${f.cedulaResponsable ? ` · Céd. ${html(f.cedulaResponsable)}` : ""}</span></figcaption></figure>`
+    : f.retrato
     ? `<figure class="hero-foto hero-retrato"><img src="${f.retrato.base}-640.webp" srcset="${f.retrato.base}-640.webp 640w, ${f.retrato.base}-1200.webp 1200w" sizes="(min-width: 760px) 45vw, 100vw" width="1200" height="900" alt="${html(f.retrato.alt)}" fetchpriority="high"><figcaption><strong>${html(f.retrato.nombre)}</strong><span>${html(f.retrato.cargo)}${f.cedulaResponsable ? ` · Céd. ${html(f.cedulaResponsable)}` : ""}</span></figcaption></figure>`
     : f.foto
     ? `<figure class="hero-foto"><img src="${f.foto.base}-640.webp" srcset="${f.foto.base}-640.webp 640w, ${f.foto.base}-1080.webp 1080w" sizes="(min-width: 760px) 45vw, 100vw" width="${f.foto.ancho}" height="${f.foto.alto}" alt="${html(f.foto.alt)}" fetchpriority="high"><figcaption>${icono("ubicacion")}Así nos encuentras</figcaption></figure>`
