@@ -34,6 +34,12 @@ export type Farmacia = {
   responsableSanitario: string;
   /** Cédula profesional del responsable sanitario; null = no se muestra. */
   cedulaResponsable: string | null;
+  /**
+   * Franja de agradecimiento sobre el inicio: "Nace <nombre>, gracias a la gestión de …".
+   * `gracias`: en orden, la preposición ("del", "de") y el nombre, que va en negritas.
+   * null = sin franja.
+   */
+  agradecimiento: { titulo: string; gracias: { de: string; nombre: string }[] } | null;
   /** Foto de la farmacia (WebP en 640 y 1080 px de ancho, `<base>-640.webp`); null = sin foto. */
   foto: { base: string; alt: string; ancho: number; alto: number } | null;
   /**
@@ -131,6 +137,12 @@ export const FARMACIAS: Record<string, Farmacia> = {
     responsableSanitario: "Dr. Gabriel Omar Parra Pizarro",
     // Leída del aviso en el escaparate (foto del Dr. Parra, 8-dic-2026).
     cedulaResponsable: "10849164",
+    // Pedido de la usuaria (9-dic-2026), sobre un ejemplo suyo. Para quitarla: null.
+    agradecimiento: { titulo: "Nace R+C Farma", gracias: [
+        { de: "del", nombre: "Dip. Roberto Carreón" },
+        { de: "de", nombre: "Lymbika" },
+      ],
+    },
     foto: {
       base: "/unidades/rc-farma/fachada",
       alt: "Fachada de R+C Farma en Plaza Comercial Campanario, Delicias",
