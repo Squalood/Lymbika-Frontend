@@ -30,7 +30,7 @@
   function mensaje() {
     var p = datos.pasos[estado.tipo];
     var nombre = estado.nombre.trim().replace(/\s+/g, " ").slice(0, 40);
-    var lineas = ["Hola, " + datos.nombre + "." + (nombre ? " Soy " + nombre + "." : ""), p.mensaje];
+    var lineas = ["Hola, " + datos.nombre + "." + (nombre ? " Soy " + nombre + "." : ""), estado.mensaje || p.mensaje];
     estado.respuestas.forEach(function (r) {
       if (r) lineas.push(r.frase);
     });
@@ -86,8 +86,9 @@
     if (boton) boton.href = enlace();
   }
 
-  function abrir(tipo) {
-    estado = { tipo: tipo, paso: 0, respuestas: [], nombre: estado ? estado.nombre : "" };
+  /** `mensaje`: el de un botón con data-guia-mensaje (p. ej. la tarjeta de una cirugía). */
+  function abrir(tipo, mensaje) {
+    estado = { tipo: tipo, mensaje: mensaje || "", paso: 0, respuestas: [], nombre: estado ? estado.nombre : "" };
     pintar();
     if (!dialogo.open) dialogo.showModal();
   }
@@ -98,7 +99,7 @@
     var tipo = a.getAttribute("data-guia");
     if (!datos.pasos[tipo]) return;
     e.preventDefault();
-    abrir(tipo);
+    abrir(tipo, a.getAttribute("data-guia-mensaje"));
   });
 
   dialogo.addEventListener("click", function (e) {
