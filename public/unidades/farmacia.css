@@ -364,9 +364,9 @@ em{font-style:normal;color:var(--acento)}
 .fg-texto strong{color:#fff;font-weight:800}
 .fg-sello{flex:none;padding:6px 12px;border-radius:999px;background:var(--acento);color:#fff;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 @media(max-width:759px){
-  .franja-gracias{padding:12px 0 14px}
-  .franja-gracias .wrap{flex-direction:column;align-items:flex-start;gap:6px}
-  .fg-titulo{display:block;font-size:1.3rem}
-  .franja-gracias p{font-size:.95rem}
-  .fg-sello{font-size:.64rem;padding:4px 10px}
+  .franja-gracias{padding:9px 0 11px;background:linear-gradient(100deg,color-mix(in srgb,var(--marca) 78%,#2f6fe4) 0,color-mix(in srgb,var(--marca) 55%,#2f6fe4) 100%)}
+  .franja-gracias:after{height:3px}
+  .fg-sello{display:none}
+  .franja-gracias p{font-size:.84rem;line-height:1.35;text-align:center;width:100%}
+  .fg-titulo{display:inline;font-size:inherit}
 }
