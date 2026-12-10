@@ -95,6 +95,15 @@ export type Farmacia = {
   preciosMembresia: { personal: number; familiar: number } | null;
   /** Enlace de Stripe para dar de alta la membresía; null = el botón abre WhatsApp. */
   enlaceMembresia: string | null;
+  /** Mostrar la membresía (sección, mosaico y guía). R+C: no (decisión de la usuaria, 9-dic-2026). */
+  mostrarMembresia: boolean;
+  /**
+   * Precios de cirugía propios de la farmacia: el precio de lymbika.com (tarifa más barata) por
+   * `factor`, redondeado a ...,999. `primero`: slugs de servicios que van antes de las
+   * destacadas aunque no lo sean. Con esto las tarjetas abren la guía de WhatsApp en lugar de la
+   * landing (ahí se ve el precio de lymbika.com). null = precios de lymbika.com.
+   */
+  preciosCirugia: { factor: number; leyenda: string; primero: string[] } | null;
   /** Indexar en Google. Apagado hasta que el Dr. Parra lo apruebe. */
   indexar: boolean;
 };
@@ -187,6 +196,14 @@ export const FARMACIAS: Record<string, Farmacia> = {
     // Decisión del Dr. Parra (8-dic-2026): $49 personal y $99 familiar al año, desde el 2.º año.
     preciosMembresia: { personal: 49, familiar: 99 },
     enlaceMembresia: null,
+    mostrarMembresia: false,
+    // Evaluación con clientes de la usuaria (9-dic-2026): colecistectomía a $32,999 (en
+    // lymbika.com, $55,990) y las demás cirugías con el mismo descuento (~41 %).
+    preciosCirugia: {
+      factor: 32999 / 55990,
+      leyenda: "Precios para pacientes de R+C Farma en Delicias",
+      primero: ["colecistectomia-laparoscopica-vesicula"],
+    },
     // Indexada desde el 8-dic-2026 (decisión del Dr. Parra).
     indexar: true,
   },

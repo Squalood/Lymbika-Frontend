@@ -1,5 +1,5 @@
 import { getProductosPorSlug, type ProductoDeFarmacia } from "@/lib/strapi/products";
-import { getCirugiasDestacadas } from "@/lib/strapi/cirugias-destacadas";
+import { getCirugiasDestacadas, getCirugiasPorSlug } from "@/lib/strapi/cirugias-destacadas";
 import { getSiteConfig } from "@/lib/strapi/pages";
 import type { FeaturedSurgeryType } from "@/lib/featured-surgeries";
 import { urlImagen } from "@/lib/media";
@@ -161,6 +161,7 @@ export function guia(f: Farmacia, membresia: string): Record<string, PasoGuia> {
       preguntas: f.preciosMembresia ? [{ texto: "¿Qué plan te interesa?", opciones: [op("Personal", "El plan personal."), op("Familiar", "El plan familiar.")] }] : [],
     },
   };
+  if (!f.mostrarMembresia) delete g.membresia;
   return g;
 }
 
@@ -184,6 +185,28 @@ const ICONOS: Record<string, string> = {
 const icono = (id: string) =>
   `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONOS[id] ?? ""}</svg>`;
 
+/** Sección de la membresía de la farmacia (solo con `mostrarMembresia`). */
+function seccionMembresia(f: Farmacia, membresia: string, altaMembresia: string) {
+  return `<section class="seccion" aria-labelledby="membresia"><div class="wrap membresia">
+<div><p class="kicker">Membresía digital ${html(membresia)}</p><h2 id="membresia">Tu primer año, <em>sin costo</em>.</h2><p>Te damos de alta con tu número de WhatsApp. Pregúntanos en mostrador o escríbenos.</p></div>
+${
+  f.preciosMembresia
+    ? `<div class="planes">${(
+        [
+          ["Personal", f.preciosMembresia.personal],
+          ["Familiar", f.preciosMembresia.familiar],
+        ] as const
+      )
+        .map(
+          ([plan, precio]) =>
+            `<a class="plan" href="${html(f.enlaceMembresia ?? whatsapp(f, `Quiero darme de alta en la membresía ${membresia} ${plan.toLowerCase()}.`))}" target="_blank" rel="noopener noreferrer"><span class="plan-nombre">${plan}</span><span class="plan-zona"><span class="plan-precio" aria-hidden="true">${pesos(precio)}</span>${SELLO_GRATIS}</span><span class="plan-desde">Desde el 2.º año: ${pesos(precio)} MXN al año</span><span class="plan-boton">La quiero</span></a>`
+        )
+        .join("")}</div>`
+    : `<a class="boton" href="${html(altaMembresia)}"${f.enlaceMembresia ? "" : conGuia("membresia")} target="_blank" rel="noopener noreferrer">${icono("membresia")}Quiero mi membresía</a>`
+}
+</div></section>`;
+}
+
 /** "¿Qué necesitas hoy?": cada mosaico abre WhatsApp con su mensaje. */
 function mosaicos(f: Farmacia, membresia: string) {
   const consulta = f.precioConsulta ? `${pesos(f.precioConsulta)} MXN en el consultorio de al lado` : "En el consultorio de al lado";
@@ -198,6 +221,7 @@ function mosaicos(f: Farmacia, membresia: string) {
     ["asesor", "Hablar con un asistente de salud", "Te contestamos por WhatsApp", "Quiero hablar con un asistente de salud."],
   ];
   return lista
+    .filter(([id]) => f.mostrarMembresia || id !== "membresia")
     .map(
       ([id, titulo, detalle, mensaje], i) =>
         `<a class="mosaico m-${id}${i === lista.length - 1 ? " principal" : ""}" href="${html(whatsapp(f, mensaje))}"${id === "asesor" ? "" : conGuia(id)} target="_blank" rel="noopener noreferrer">${icono(id)}<strong>${titulo}</strong><small>${html(detalle)}</small></a>`
@@ -248,11 +272,27 @@ function tarjetaProducto(f: Farmacia, p: ProductoDeFarmacia) {
   return `<a class="producto" href="${html(whatsapp(f, `Quiero saber si tienen ${p.productName.trim()}.`))}" target="_blank" rel="noopener noreferrer"><span class="producto-foto"><img loading="lazy" src="${html(foto)}" alt="${html(p.productName)}" width="384" height="384"></span><span class="producto-nombre">${html(p.productName.trim())}</span><span class="producto-precio">${pesos(precio)} <small>MXN</small></span><span class="producto-pedir">Pedir por WhatsApp</span></a>`;
 }
 
-function tarjetaCirugia(c: FeaturedSurgeryType) {
+/** Precio de la farmacia: el de lymbika.com por el factor, redondeado a ...,999. */
+export function precioFarmacia(precio: number, factor: number) {
+  return Math.max(999, Math.round((precio * factor) / 1000) * 1000 - 1);
+}
+
+/**
+ * Tarjeta de cirugía. Sin precios propios enlaza a la landing de lymbika.com (mismo precio).
+ * Con `preciosCirugia` muestra el precio de la farmacia y abre la guía de WhatsApp con el
+ * nombre de la cirugía: la landing mostraría otro precio.
+ */
+function tarjetaCirugia(f: Farmacia, c: FeaturedSurgeryType) {
   const s = c.service;
-  const href = `/specialty/${encodeURIComponent(s.specialty!.slug)}/${encodeURIComponent(s.slug)}`;
   const foto = s.image?.url ? `<img loading="lazy" src="${html(urlImagen(s.image.url, { width: 640 }))}" alt="">` : "";
-  return `<a class="cirugia" href="${href}"><span class="cirugia-foto">${foto}</span><strong>${html(s.name)}</strong><span>desde <b>${pesos(c.minPrice)} MXN</b></span></a>`;
+  const propio = f.preciosCirugia;
+  if (!propio) {
+    const href = `/specialty/${encodeURIComponent(s.specialty!.slug)}/${encodeURIComponent(s.slug)}`;
+    return `<a class="cirugia" href="${href}"><span class="cirugia-foto">${foto}</span><strong>${html(s.name)}</strong><span>desde <b>${pesos(c.minPrice)} MXN</b></span></a>`;
+  }
+  const precio = precioFarmacia(c.minPrice, propio.factor);
+  const mensaje = `Quiero informes de ${s.name}; la vi desde ${pesos(precio)} MXN.`;
+  return `<a class="cirugia" href="${html(whatsapp(f, mensaje))}"${conGuia("cirugia")} data-guia-mensaje="${html(mensaje)}" target="_blank" rel="noopener noreferrer"><span class="cirugia-foto">${foto}</span><strong>${html(s.name)}</strong><span>desde <b>${pesos(precio)} MXN</b></span></a>`;
 }
 
 function datosEstructurados(f: Farmacia) {
@@ -279,8 +319,13 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
     getCirugiasDestacadas(),
     getSiteConfig(),
   ]);
+  // Las de `preciosCirugia.primero` (aunque no sean destacadas) van antes, sin repetir.
+  const primero = f.preciosCirugia?.primero.length ? await getCirugiasPorSlug(f.preciosCirugia.primero) : [];
+  const orden = new Map(f.preciosCirugia?.primero.map((s, i) => [s, i]));
+  primero.sort((a, b) => (orden.get(a.service.slug) ?? 0) - (orden.get(b.service.slug) ?? 0));
+  const todas = [...primero, ...cirugias.filter((c) => !orden.has(c.service.slug))];
   const visibles = seleccion(f, productos);
-  const destacadas = cirugias.filter((c) => c.service.specialty?.slug && c.minPrice > 0).slice(0, MAXIMO_CIRUGIAS);
+  const destacadas = todas.filter((c) => c.service.specialty?.slug && c.minPrice > 0).slice(0, MAXIMO_CIRUGIAS);
   const membresia = f.membresia ?? config.membershipName;
   const indexar = f.indexar && esProduccion(request);
   const url = SITE_URL + f.ruta;
@@ -399,32 +444,15 @@ ${f.especialidades.otras.length ? `<p class="chips-titulo">También</p><ul class
 <ol class="camino"><li><b>Farmacia</b><span>Surtes tu receta en ${html(f.nombre)}.</span></li><li><b>Consultorio</b><span>El médico general te valora a un lado.</span></li><li><b>Red Lymbika</b><span>Si hace falta, te conectamos con el especialista o coordinamos tu cirugía.</span></li></ol>
 ${
   destacadas.length
-    ? `<div class="cirugias">${destacadas.map(tarjetaCirugia).join("")}</div>
-<p class="nota nota-clara">Precios publicados en lymbika.com, en pesos mexicanos. ${hospitales} El precio final lo confirma tu asistente de salud después de la valoración médica.</p>`
+    ? `<div class="cirugias">${destacadas.map((c) => tarjetaCirugia(f, c)).join("")}</div>
+<p class="nota nota-clara">${f.preciosCirugia ? `${html(f.preciosCirugia.leyenda)}, en pesos mexicanos.` : "Precios publicados en lymbika.com, en pesos mexicanos."} ${hospitales} El precio final lo confirma tu asistente de salud después de la valoración médica.</p>`
     : `<p class="nota nota-clara">${hospitales}</p>`
 }
 ${otrasCiudades(f)}
 <div class="red-acciones"><a class="boton boton-acento" href="${html(whatsapp(f, "Busco un especialista."))}"${conGuia("especialista")} target="_blank" rel="noopener noreferrer">Buscar especialista</a><a class="boton-sec boton-sec-claro" href="${html(whatsapp(f, "Me indicaron una cirugía y quiero informes."))}"${conGuia("cirugia")} target="_blank" rel="noopener noreferrer">Me indicaron una cirugía</a></div>
 </div></section>
 
-<section class="seccion" aria-labelledby="membresia"><div class="wrap membresia">
-<div><p class="kicker">Membresía digital ${html(membresia)}</p><h2 id="membresia">Tu primer año, <em>sin costo</em>.</h2><p>Te damos de alta con tu número de WhatsApp. Pregúntanos en mostrador o escríbenos.</p></div>
-${
-  f.preciosMembresia
-    ? `<div class="planes">${(
-        [
-          ["Personal", f.preciosMembresia.personal],
-          ["Familiar", f.preciosMembresia.familiar],
-        ] as const
-      )
-        .map(
-          ([plan, precio]) =>
-            `<a class="plan" href="${html(f.enlaceMembresia ?? whatsapp(f, `Quiero darme de alta en la membresía ${membresia} ${plan.toLowerCase()}.`))}" target="_blank" rel="noopener noreferrer"><span class="plan-nombre">${plan}</span><span class="plan-zona"><span class="plan-precio" aria-hidden="true">${pesos(precio)}</span>${SELLO_GRATIS}</span><span class="plan-desde">Desde el 2.º año: ${pesos(precio)} MXN al año</span><span class="plan-boton">La quiero</span></a>`
-        )
-        .join("")}</div>`
-    : `<a class="boton" href="${html(altaMembresia)}"${f.enlaceMembresia ? "" : conGuia("membresia")} target="_blank" rel="noopener noreferrer">${icono("membresia")}Quiero mi membresía</a>`
-}
-</div></section>
+${f.mostrarMembresia ? seccionMembresia(f, membresia, altaMembresia) : ""}
 
 <section class="seccion seccion-suave" aria-labelledby="ubicacion"><div class="wrap ubicacion">
 <div><h2 id="ubicacion">Visítanos</h2>
