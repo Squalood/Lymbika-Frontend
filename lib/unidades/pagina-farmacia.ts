@@ -392,7 +392,7 @@ ${
   f.retrato?.recorte
     ? `<figure class="hero-foto hero-banner"><p class="hb-titulo" aria-hidden="true"><span>Atención</span><em>cerca de ti</em></p><img src="${f.retrato.recorte.src}" width="${f.retrato.recorte.ancho}" height="${f.retrato.recorte.alto}" alt="${html(f.retrato.alt)}" fetchpriority="high"><svg class="hb-olas" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18 C120 -4 250 40 400 6 V90 H0Z" fill="var(--acento)"/><path d="M0 30 C130 10 260 50 400 20 V90 H0Z" fill="#fff"/><path d="M0 80 C140 64 270 92 400 72 V90 H0Z" fill="var(--marca)"/></svg><figcaption>${
         f.retrato.ayuda
-          ? `<a class="hb-ayuda" href="${html(asesor)}"${conGuia("inicio")} target="_blank" rel="noopener noreferrer"><strong>${html(f.retrato.nombre)} · ${html(f.retrato.cargo)}</strong><span>${html(f.retrato.ayuda)}</span><b class="hb-flecha" aria-hidden="true">→</b></a>`
+          ? `<a class="hb-ayuda" href="${html(asesor)}"${conGuia("inicio")} target="_blank" rel="noopener noreferrer"><strong>${html(f.retrato.ayuda)}</strong><b class="hb-flecha" aria-hidden="true">→</b></a><span class="hb-nombre">${html(f.retrato.nombre)}</span>`
           : `<strong>${html(f.retrato.nombre)}</strong><span>${html(f.retrato.cargo)}</span>`
       }</figcaption></figure>`
     : f.retrato

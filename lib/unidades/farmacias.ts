@@ -54,9 +54,8 @@ export type Farmacia = {
     cargo: string;
     alt: string;
     /**
-     * Línea de ayuda para el público bajo el nombre (qué se resuelve aquí). Con ella, la
-     * tarjetita es un botón que abre la guía desde "¿Qué necesitas?". El responsable sanitario
-     * y su cédula van en el pie.
+     * Frase junto a la persona: botón que abre la guía desde "¿Qué necesitas?"; debajo va solo
+     * el nombre, en chico (sin cargo). El responsable sanitario y su cédula van en el pie.
      */
     ayuda?: string;
     /**
@@ -157,7 +156,8 @@ export const FARMACIAS: Record<string, Farmacia> = {
       nombre: "Dr. Gabriel Omar Parra",
       cargo: "Red médica Lymbika",
       alt: "Dr. Gabriel Omar Parra Pizarro, de la red médica Lymbika",
-      ayuda: "Consulta, receta, estudios y especialistas en un solo lugar",
+      // Frase junto al doctor (botón a la guía) y, debajo, solo su nombre en chico (usuaria, 9-dic-2026).
+      ayuda: "¿En qué te ayudamos hoy?",
       // Recortado en local con Vision de macOS (8-dic-2026) de la imagen que mandó la usuaria
       // ("Consultorio R+C Farma: Cerca de Ti"), sin letras ni logo.
       recorte: { src: "/unidades/rc-farma/dr-parra-recorte.webp", ancho: 750, alto: 968 },

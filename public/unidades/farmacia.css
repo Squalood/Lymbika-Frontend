@@ -370,3 +370,13 @@ em{font-style:normal;color:var(--acento)}
   .franja-gracias p{font-size:.84rem;line-height:1.35;text-align:center;width:100%}
   .fg-titulo{display:inline;font-size:inherit}
 }
+
+/* Frase junto al doctor (botón a la guía) y su nombre en chico debajo */
+.hero-banner figcaption:has(.hb-ayuda){background:none;box-shadow:none;padding:0;gap:6px;flex-direction:column}
+.hb-ayuda{flex-direction:row;align-items:center;gap:12px;padding:12px 12px 12px 18px;background:#fff;border-radius:999px;box-shadow:0 12px 28px #13203a2e}
+.hb-ayuda strong{font-size:1rem;letter-spacing:-.01em}
+.hb-ayuda .hb-flecha{position:static;transform:none;width:30px;height:30px}
+.hb-ayuda:hover .hb-flecha{transform:translateX(3px)}
+.hb-nombre{font-size:.72rem;font-weight:700;color:var(--marca);opacity:.75;letter-spacing:.02em;padding-left:18px}
+@media(min-width:760px){.hero-fluido .hero-banner figcaption:has(.hb-ayuda){background:none;box-shadow:none;padding:0;bottom:44px;align-items:flex-end;flex-direction:column-reverse}.hero-fluido .hb-nombre{padding:0 18px 0 0;text-shadow:0 0 8px #fff,0 0 2px #fff}}
+@media(max-width:759px){.hero-banner figcaption:has(.hb-ayuda){align-items:center}.hb-nombre{padding-left:0}.hb-ayuda{padding:9px 9px 9px 16px}.hb-ayuda strong{font-size:.92rem}.hb-ayuda .hb-flecha{width:26px;height:26px}}
