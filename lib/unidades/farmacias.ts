@@ -153,7 +153,7 @@ export const FARMACIAS: Record<string, Farmacia> = {
     // van en el pie (decisión de la usuaria: en la foto, algo que ayude al público).
     retrato: {
       base: "/unidades/rc-farma/dr-parra",
-      nombre: "Dr. Gabriel Omar Parra",
+      nombre: "Dr. Gabriel Omar Parra Pizarro",
       cargo: "Red médica Lymbika",
       alt: "Dr. Gabriel Omar Parra Pizarro, de la red médica Lymbika",
       // Frase junto al doctor (botón a la guía) y, debajo, solo su nombre en chico (usuaria, 9-dic-2026).

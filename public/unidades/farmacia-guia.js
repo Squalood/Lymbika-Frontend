@@ -73,6 +73,7 @@
       '<h2 id="guia-titulo">' + escapar(p.titulo) + "</h2>" +
       cuerpo +
       (estado.paso > 0 ? '<button type="button" class="guia-atras">← Atrás</button>' : "") +
+      '<p class="guia-911">¿Es una emergencia? <a href="tel:911">Llama al 911</a></p>' +
       "</div>";
     if (estado.paso >= p.preguntas.length) actualizarMensaje();
     var foco = dialogo.querySelector(".guia-opcion.elegida, .guia-opcion, .guia-enviar");

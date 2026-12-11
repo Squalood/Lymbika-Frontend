@@ -207,13 +207,19 @@ ${
 </div></section>`;
 }
 
-/** "Nace R+C Farma, gracias a la gestión del Dip. … y de Lymbika." (`agradecimiento`). */
-function franjaAgradecimiento(f: Farmacia) {
+/**
+ * Barra de arriba con el agradecimiento: "Nace R+C Farma gracias a la gestión del Dip. … y de
+ * Lymbika." (`agradecimiento`; el primer nombre va resaltado). Ocupa el lugar del aviso del 911
+ * (a la usuaria no le gustó dentro de la barra, 10-dic-2026): el 911 queda en la guía y en el
+ * pie. Sin agradecimiento, el aviso de siempre.
+ */
+function barraSuperior(f: Farmacia) {
   const a = f.agradecimiento;
-  if (!a?.gracias.length) return "";
-  const nombres = a.gracias.map((g) => `${html(g.de)} <strong>${html(g.nombre)}</strong>`);
+  if (!a?.gracias.length)
+    return `<div class="aviso-911"><div class="wrap"><span>¿Es una emergencia?</span> <a href="tel:911">Llama al 911</a></div></div>\n`;
+  const nombres = a.gracias.map((g, i) => `${html(g.de)} <strong${i === 0 ? ' class="fg-destacado"' : ""}>${html(g.nombre)}</strong>`);
   const lista = nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}` : nombres[0];
-  return `<section class="franja-gracias" aria-label="${html(a.titulo)}"><div class="wrap"><span class="fg-sello">Nuevo en ${html(f.ciudad)}</span><p><span class="fg-titulo">${html(a.titulo)}</span> <span class="fg-texto">gracias a la gestión ${lista}.</span></p></div></section>
+  return `<div class="franja-gracias"><div class="wrap"><span class="fg-sello">Nuevo en ${html(f.ciudad)}</span><p><span class="fg-titulo">${html(a.titulo)}</span> <span class="fg-texto">gracias a la gestión ${lista}.</span></p></div></div>
 `;
 }
 
@@ -376,10 +382,9 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
 <script type="application/ld+json">${jsonEnScript(datosEstructurados(f))}</script>
 </head>
 <body>
-<div class="aviso-911"><div class="wrap"><span>¿Es una emergencia?</span> <a href="tel:911">Llama al 911</a></div></div>
-<header class="barra"><div class="wrap"><a class="logo" href="#inicio"><img src="${f.logo}" alt="${html(f.nombre)}. ${html(f.lema)}." width="190" height="52"></a><span class="powered">Powered by <b>Lymbika</b></span><a class="barra-tel" href="tel:+${f.whatsapp}">${icono("telefono")}<span>${f.telefonoVisible}</span></a></div></header>
+${barraSuperior(f)}<header class="barra"><div class="wrap"><a class="logo" href="#inicio"><img src="${f.logo}" alt="${html(f.nombre)}. ${html(f.lema)}." width="190" height="52"></a><span class="powered">Powered by <b>Lymbika</b></span><a class="barra-tel" href="tel:+${f.whatsapp}">${icono("telefono")}<span>${f.telefonoVisible}</span></a></div></header>
 <main id="inicio">
-${franjaAgradecimiento(f)}<section class="hero${f.retrato?.recorte ? " hero-fluido" : ""}"><div class="wrap hero-grid">
+<section class="hero${f.retrato?.recorte ? " hero-fluido" : ""}"><div class="wrap hero-grid">
 <div class="hero-copy">
 <p class="kicker">Tu asistente de salud en ${html(f.ciudad)}</p>
 ${f.precioConsulta ? `<h1>Consulta médica a <em>${pesos(f.precioConsulta)}</em>.</h1>` : `<h1>${html(f.lema)}.</h1>`}
@@ -394,7 +399,7 @@ ${
         f.retrato.ayuda
           ? `<a class="hb-ayuda" href="${html(asesor)}"${conGuia("inicio")} target="_blank" rel="noopener noreferrer"><strong>${html(f.retrato.ayuda)}</strong><b class="hb-flecha" aria-hidden="true">→</b></a><span class="hb-nombre">${html(f.retrato.nombre)}</span>`
           : `<strong>${html(f.retrato.nombre)}</strong><span>${html(f.retrato.cargo)}</span>`
-      }</figcaption></figure>`
+      }</figcaption>${f.retrato.ayuda ? `<p class="hb-nombre-cel" aria-hidden="true">${html(f.retrato.nombre)}</p>` : ""}</figure>`
     : f.retrato
     ? `<figure class="hero-foto hero-retrato"><img src="${f.retrato.base}-640.webp" srcset="${f.retrato.base}-640.webp 640w, ${f.retrato.base}-1200.webp 1200w" sizes="(min-width: 760px) 45vw, 100vw" width="1200" height="900" alt="${html(f.retrato.alt)}" fetchpriority="high"><figcaption><strong>${html(f.retrato.nombre)}</strong><span>${html(f.retrato.cargo)}${f.cedulaResponsable ? ` · Céd. ${html(f.cedulaResponsable)}` : ""}</span></figcaption></figure>`
     : f.foto
@@ -481,6 +486,7 @@ ${
 <img src="${f.logo}" alt="${html(f.nombre)}" width="150" height="41" loading="lazy">
 <p><strong>Responsable sanitario:</strong> ${html(f.responsableSanitario)}${f.cedulaResponsable ? ` · Cédula profesional ${html(f.cedulaResponsable)}` : ""}</p>
 <p>Consulte a su médico. Los medicamentos de venta libre se anuncian con precio en pesos mexicanos (MXN); los que requieren receta se surten presentándola.</p>
+<p class="pie-911">¿Es una emergencia? <a href="tel:911">Llama al 911</a></p>
 <p class="legal">${AVISO_COFEPRIS} · <a href="/privacidad">Aviso de privacidad</a> · Powered by <a href="/">Lymbika</a></p>
 </div></footer>
 <dialog class="guia" id="guia" aria-labelledby="guia-titulo"></dialog>
