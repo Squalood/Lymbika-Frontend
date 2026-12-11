@@ -444,7 +444,7 @@ function bloqueDoctores(){
 }
 // Neurocirugía es la especialidad principal en ambas sedes: va justo después del buscador.
 const esNeuro = esp => /neuro|columna/.test(normalizeTerm((esp?.slug||'')+' '+(esp?.nombre||'')));
-const tarjetaDoctor = d => `<a class="doctor-card" href="/doctor/${encodeURIComponent(d.slug)}"><img loading="lazy" src="${escapar(d.foto)}" alt="${escapar(d.nombre)}" onerror="this.closest('a').remove()"><strong>${escapar(d.nombre)}</strong>${d.especialidad?`<small>${escapar(d.especialidad)}</small>`:''}</a>`;
+const tarjetaDoctor = d => `<a class="doctor-card" href="/doctor/${encodeURIComponent(d.slug)}"><img loading="lazy" src="${escapar(d.foto)}"${d.encuadre?` style="object-position:${escapar(d.encuadre)}"`:''} alt="${escapar(d.nombre)}" onerror="this.closest('a').remove()"><strong>${escapar(d.nombre)}</strong>${d.especialidad?`<small>${escapar(d.especialidad)}</small>`:''}</a>`;
 // Gancho del inicio: neurocirugía como escalera de atención de la columna, de menor a mayor:
 // consulta → infiltración → cirugía de hernia de disco lumbar. Cada tarjeta trae el precio de
 // lo que nombra (antes "Cirugía de columna, desde" tomaba el mínimo de neurocirugía y, al

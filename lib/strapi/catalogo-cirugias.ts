@@ -146,7 +146,14 @@ export type PreciosUnidad = {
 };
 
 /** Médico de la red que atiende en la sede ("Quién te atiende"). */
-export type DoctorUnidad = { nombre: string; slug: string; foto: string | null; especialidad: string | null };
+export type DoctorUnidad = {
+  nombre: string;
+  slug: string;
+  foto: string | null;
+  especialidad: string | null;
+  /** `object-position` de la foto en la tarjeta (4:5) cuando el retrato no está centrado arriba. */
+  encuadre?: string;
+};
 
 type DoctorStrapi = {
   doctorName: string;
@@ -154,6 +161,7 @@ type DoctorStrapi = {
   /** Precio de consulta del médico (MXN, con IVA). */
   priceCon?: number | null;
   image?: { url: string }[] | null;
+  mainImage?: { url: string } | null;
   services?: { serviceName: string }[] | null;
 };
 
@@ -530,23 +538,34 @@ const ESPECIALIDAD_EN_UNIDADES: Record<string, string> = {
   "dr-jorge-arturo-blanco": "Medicina interna",
 };
 
+/**
+ * Médicos cuya foto en la sede sale de `mainImage` en vez de `image[0]`, con su encuadre.
+ * Dra. Iracheta (8-dic-2026, pedido del Dr. Parra): su `image[0]` es un avatar de 160 px que
+ * se ve pixelado; la portada (820×756) la muestra escribiendo y ella queda a la derecha.
+ */
+const FOTO_EN_UNIDADES: Record<string, { encuadre: string }> = {
+  "dra-ana-karen-ramirez-iracheta": { encuadre: "78% 30%" },
+};
+
 async function doctoresDeSede(): Promise<DoctorUnidad[]> {
   const filtro = DOCTORES_UNIDADES.map((s, i) => `filters[slug][$in][${i}]=${encodeURIComponent(s)}`).join("&");
   const lista = await strapiLista<DoctorStrapi>(
     `doctors?${filtro}&fields[0]=doctorName&fields[1]=slug&populate[image][fields][0]=url` +
-      `&populate[services][fields][0]=serviceName&pagination[pageSize]=${DOCTORES_UNIDADES.length}`,
+      `&populate[mainImage][fields][0]=url&populate[services][fields][0]=serviceName&pagination[pageSize]=${DOCTORES_UNIDADES.length}`,
     "doctores-unidades"
   );
   const neuro = (d: DoctorUnidad) => (/neuro/i.test(d.especialidad ?? "") ? 0 : 1);
   return lista
     .map((d): DoctorUnidad => {
-      const foto = d.image?.[0]?.url;
+      const especial = FOTO_EN_UNIDADES[d.slug];
+      const foto = (especial && d.mainImage?.url) || d.image?.[0]?.url;
       return {
         nombre: d.doctorName.trim(),
         slug: d.slug,
         // image[0] es el retrato (mainImage suele ser una portada); variante de 384 px.
         foto: foto ? urlImagen(imgUrl(foto), { width: 384 }) : null,
         especialidad: ESPECIALIDAD_EN_UNIDADES[d.slug] ?? (d.services?.[0]?.serviceName?.trim() || null),
+        ...(especial && d.mainImage?.url ? { encuadre: especial.encuadre } : {}),
       };
     })
     .filter((d) => d.foto)
