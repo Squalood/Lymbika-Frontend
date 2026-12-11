@@ -207,13 +207,18 @@ ${
 </div></section>`;
 }
 
-/** "Nace R+C Farma, gracias a la gestión del Dip. … y de Lymbika." (`agradecimiento`). */
-function franjaAgradecimiento(f: Farmacia) {
+/**
+ * Barra de arriba con el agradecimiento: "Nace R+C Farma gracias a la gestión del Dip. … y de
+ * Lymbika." (`agradecimiento`; el primer nombre va resaltado). Ocupa el lugar del aviso del 911,
+ * que queda dentro de la misma barra, a la derecha. Sin agradecimiento, el aviso de siempre.
+ */
+function barraSuperior(f: Farmacia) {
   const a = f.agradecimiento;
-  if (!a?.gracias.length) return "";
-  const nombres = a.gracias.map((g) => `${html(g.de)} <strong>${html(g.nombre)}</strong>`);
+  if (!a?.gracias.length)
+    return `<div class="aviso-911"><div class="wrap"><span>¿Es una emergencia?</span> <a href="tel:911">Llama al 911</a></div></div>\n`;
+  const nombres = a.gracias.map((g, i) => `${html(g.de)} <strong${i === 0 ? ' class="fg-destacado"' : ""}>${html(g.nombre)}</strong>`);
   const lista = nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}` : nombres[0];
-  return `<section class="franja-gracias" aria-label="${html(a.titulo)}"><div class="wrap"><span class="fg-sello">Nuevo en ${html(f.ciudad)}</span><p><span class="fg-titulo">${html(a.titulo)}</span> <span class="fg-texto">gracias a la gestión ${lista}.</span></p></div></section>
+  return `<div class="franja-gracias"><div class="wrap"><span class="fg-sello">Nuevo en ${html(f.ciudad)}</span><p><span class="fg-titulo">${html(a.titulo)}</span> <span class="fg-texto">gracias a la gestión ${lista}.</span></p><a class="fg-911" href="tel:911" aria-label="¿Es una emergencia? Llama al 911"><span class="fg-911-largo">¿Emergencia?</span> <b>911</b></a></div></div>
 `;
 }
 
@@ -376,10 +381,9 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
 <script type="application/ld+json">${jsonEnScript(datosEstructurados(f))}</script>
 </head>
 <body>
-<div class="aviso-911"><div class="wrap"><span>¿Es una emergencia?</span> <a href="tel:911">Llama al 911</a></div></div>
-<header class="barra"><div class="wrap"><a class="logo" href="#inicio"><img src="${f.logo}" alt="${html(f.nombre)}. ${html(f.lema)}." width="190" height="52"></a><span class="powered">Powered by <b>Lymbika</b></span><a class="barra-tel" href="tel:+${f.whatsapp}">${icono("telefono")}<span>${f.telefonoVisible}</span></a></div></header>
+${barraSuperior(f)}<header class="barra"><div class="wrap"><a class="logo" href="#inicio"><img src="${f.logo}" alt="${html(f.nombre)}. ${html(f.lema)}." width="190" height="52"></a><span class="powered">Powered by <b>Lymbika</b></span><a class="barra-tel" href="tel:+${f.whatsapp}">${icono("telefono")}<span>${f.telefonoVisible}</span></a></div></header>
 <main id="inicio">
-${franjaAgradecimiento(f)}<section class="hero${f.retrato?.recorte ? " hero-fluido" : ""}"><div class="wrap hero-grid">
+<section class="hero${f.retrato?.recorte ? " hero-fluido" : ""}"><div class="wrap hero-grid">
 <div class="hero-copy">
 <p class="kicker">Tu asistente de salud en ${html(f.ciudad)}</p>
 ${f.precioConsulta ? `<h1>Consulta médica a <em>${pesos(f.precioConsulta)}</em>.</h1>` : `<h1>${html(f.lema)}.</h1>`}
