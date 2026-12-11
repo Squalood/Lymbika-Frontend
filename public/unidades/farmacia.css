@@ -395,10 +395,11 @@ em{font-style:normal;color:var(--acento)}
   .hero-fluido .hero-banner figcaption:has(.hb-ayuda){left:16px;right:auto;top:40%;bottom:auto;margin:0;width:47%;max-width:none;align-items:flex-start;text-align:left}
   .hero-fluido .hb-ayuda{padding:10px 8px 10px 14px;border-radius:20px;gap:8px}
   .hero-fluido .hb-ayuda strong{font-size:.9rem;line-height:1.2}
-  .hero-fluido .hb-nombre{padding-left:6px;font-size:.66rem;text-shadow:0 0 6px #fff}
   .hero-fluido .hero-banner figcaption:has(.hb-ayuda){width:44%}
-  .hero-fluido .hb-olas{height:11%}
-  .hero-fluido .hero-banner img{margin-bottom:4%}
+  /* El nombre se queda abajo, entre las olas, donde estaba; la frase sube al hueco */
+  .hero-fluido .hero-banner figcaption .hb-nombre{display:none}
+  .hb-nombre-cel{display:block;position:absolute;z-index:2;left:6%;width:60%;bottom:4.5%;margin:0;text-align:center;font-size:.72rem;font-weight:700;color:var(--marca);opacity:.75;letter-spacing:.02em}
 }
+@media(min-width:760px){.hb-nombre-cel{display:none}}
 .franja-gracias .wrap{justify-content:center}
 .franja-gracias p{flex:0 1 auto}
