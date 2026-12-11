@@ -385,3 +385,20 @@ em{font-style:normal;color:var(--acento)}
 .guia-911{margin:14px 0 0;font-size:.78rem;color:var(--suave);text-align:center}
 .guia-911 a,.pie-911 a{font-weight:800;color:#c62828}
 .pie-911{font-weight:700}
+
+/* Ajustes de la usuaria (10-dic-2026): texto de la barra azul centrado, "Powered by Lymbika"
+   al centro entre el logo y el teléfono, y en celular la frase en el hueco bajo el título */
+.franja-gracias p{text-align:center}
+.barra .powered{margin:0 auto;border-left:none;padding-left:0}
+.barra .barra-tel{margin-left:0}
+@media(max-width:759px){
+  .hero-fluido .hero-banner figcaption:has(.hb-ayuda){left:16px;right:auto;top:40%;bottom:auto;margin:0;width:47%;max-width:none;align-items:flex-start;text-align:left}
+  .hero-fluido .hb-ayuda{padding:10px 8px 10px 14px;border-radius:20px;gap:8px}
+  .hero-fluido .hb-ayuda strong{font-size:.9rem;line-height:1.2}
+  .hero-fluido .hb-nombre{padding-left:6px;font-size:.66rem;text-shadow:0 0 6px #fff}
+  .hero-fluido .hero-banner figcaption:has(.hb-ayuda){width:44%}
+  .hero-fluido .hb-olas{height:11%}
+  .hero-fluido .hero-banner img{margin-bottom:4%}
+}
+.franja-gracias .wrap{justify-content:center}
+.franja-gracias p{flex:0 1 auto}
