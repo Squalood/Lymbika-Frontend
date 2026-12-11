@@ -362,7 +362,7 @@ em{font-style:normal;color:var(--acento)}
 .franja-gracias p{flex:1;margin:0;font-size:clamp(.95rem,1.7vw,1.2rem);line-height:1.3;letter-spacing:-.01em;color:#dfe6f5}
 .fg-titulo{font-weight:800;color:#fff}
 .fg-texto strong{color:#fff;font-weight:800}
-.fg-texto .fg-destacado{color:color-mix(in srgb,var(--acento) 45%,#fff);font-size:1.12em;white-space:nowrap}
+.fg-texto .fg-destacado{color:color-mix(in srgb,var(--acento) 62%,#fff);font-size:1.28em;font-weight:900;letter-spacing:-.015em;white-space:nowrap;text-shadow:0 1px 12px color-mix(in srgb,var(--acento) 45%,transparent)}
 .fg-sello{flex:none;padding:5px 11px;border-radius:999px;background:var(--acento);color:#fff;font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 .fg-911{flex:none;display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;border:1px solid #ffffff40;color:#fff;font-size:.74rem;text-decoration:none}
 .fg-911 b{font-weight:800}
