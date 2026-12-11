@@ -208,10 +208,10 @@ ${
 }
 
 /**
- * Barra de arriba con el agradecimiento: "Nace R+C Farma gracias a la gestión del Dip. … y de
- * Lymbika." (`agradecimiento`; el primer nombre va resaltado). Ocupa el lugar del aviso del 911
- * (a la usuaria no le gustó dentro de la barra, 10-dic-2026): el 911 queda en la guía y en el
- * pie. Sin agradecimiento, el aviso de siempre.
+ * Franja del agradecimiento: "Nace R+C Farma gracias a la gestión del Dip. … y de Lymbika."
+ * (`agradecimiento`; el primer nombre va resaltado). Va justo debajo de la barra del logo, para
+ * que la marca sea lo primero (usuaria, 10-dic-2026), y reemplaza al aviso del 911, que queda en
+ * la guía y en el pie. Sin agradecimiento, devuelve el aviso del 911, que va arriba del logo.
  */
 function barraSuperior(f: Farmacia) {
   const a = f.agradecimiento;
@@ -382,9 +382,9 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
 <script type="application/ld+json">${jsonEnScript(datosEstructurados(f))}</script>
 </head>
 <body>
-${barraSuperior(f)}<header class="barra"><div class="wrap"><a class="logo" href="#inicio"><img src="${f.logo}" alt="${html(f.nombre)}. ${html(f.lema)}." width="190" height="52"></a><span class="powered">Powered by <b>Lymbika</b></span><a class="barra-tel" href="tel:+${f.whatsapp}">${icono("telefono")}<span>${f.telefonoVisible}</span></a></div></header>
+${f.agradecimiento ? "" : barraSuperior(f)}<header class="barra"><div class="wrap"><a class="logo" href="#inicio"><img src="${f.logo}" alt="${html(f.nombre)}. ${html(f.lema)}." width="190" height="52"></a><span class="powered">Powered by <b>Lymbika</b></span><a class="barra-tel" href="tel:+${f.whatsapp}">${icono("telefono")}<span>${f.telefonoVisible}</span></a></div></header>
 <main id="inicio">
-<section class="hero${f.retrato?.recorte ? " hero-fluido" : ""}"><div class="wrap hero-grid">
+${f.agradecimiento ? barraSuperior(f) : ""}<section class="hero${f.retrato?.recorte ? " hero-fluido" : ""}"><div class="wrap hero-grid">
 <div class="hero-copy">
 <p class="kicker">Tu asistente de salud en ${html(f.ciudad)}</p>
 ${f.precioConsulta ? `<h1>Consulta médica a <em>${pesos(f.precioConsulta)}</em>.</h1>` : `<h1>${html(f.lema)}.</h1>`}
