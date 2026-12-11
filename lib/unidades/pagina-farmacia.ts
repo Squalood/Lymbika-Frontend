@@ -209,8 +209,9 @@ ${
 
 /**
  * Barra de arriba con el agradecimiento: "Nace R+C Farma gracias a la gestión del Dip. … y de
- * Lymbika." (`agradecimiento`; el primer nombre va resaltado). Ocupa el lugar del aviso del 911,
- * que queda dentro de la misma barra, a la derecha. Sin agradecimiento, el aviso de siempre.
+ * Lymbika." (`agradecimiento`; el primer nombre va resaltado). Ocupa el lugar del aviso del 911
+ * (a la usuaria no le gustó dentro de la barra, 10-dic-2026): el 911 queda en la guía y en el
+ * pie. Sin agradecimiento, el aviso de siempre.
  */
 function barraSuperior(f: Farmacia) {
   const a = f.agradecimiento;
@@ -218,7 +219,7 @@ function barraSuperior(f: Farmacia) {
     return `<div class="aviso-911"><div class="wrap"><span>¿Es una emergencia?</span> <a href="tel:911">Llama al 911</a></div></div>\n`;
   const nombres = a.gracias.map((g, i) => `${html(g.de)} <strong${i === 0 ? ' class="fg-destacado"' : ""}>${html(g.nombre)}</strong>`);
   const lista = nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}` : nombres[0];
-  return `<div class="franja-gracias"><div class="wrap"><span class="fg-sello">Nuevo en ${html(f.ciudad)}</span><p><span class="fg-titulo">${html(a.titulo)}</span> <span class="fg-texto">gracias a la gestión ${lista}.</span></p><a class="fg-911" href="tel:911" aria-label="¿Es una emergencia? Llama al 911"><span class="fg-911-largo">¿Emergencia?</span> <b>911</b></a></div></div>
+  return `<div class="franja-gracias"><div class="wrap"><span class="fg-sello">Nuevo en ${html(f.ciudad)}</span><p><span class="fg-titulo">${html(a.titulo)}</span> <span class="fg-texto">gracias a la gestión ${lista}.</span></p></div></div>
 `;
 }
 
@@ -485,6 +486,7 @@ ${
 <img src="${f.logo}" alt="${html(f.nombre)}" width="150" height="41" loading="lazy">
 <p><strong>Responsable sanitario:</strong> ${html(f.responsableSanitario)}${f.cedulaResponsable ? ` · Cédula profesional ${html(f.cedulaResponsable)}` : ""}</p>
 <p>Consulte a su médico. Los medicamentos de venta libre se anuncian con precio en pesos mexicanos (MXN); los que requieren receta se surten presentándola.</p>
+<p class="pie-911">¿Es una emergencia? <a href="tel:911">Llama al 911</a></p>
 <p class="legal">${AVISO_COFEPRIS} · <a href="/privacidad">Aviso de privacidad</a> · Powered by <a href="/">Lymbika</a></p>
 </div></footer>
 <dialog class="guia" id="guia" aria-labelledby="guia-titulo"></dialog>
