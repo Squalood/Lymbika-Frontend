@@ -11,17 +11,17 @@ const hospital = {
   ]
 };
 const journeys = [
-  {id:'sintomas', label:'Tengo síntomas', question:'¿Qué área quieres explorar? Si tienes dudas, elige orientación general.', step:'Orientación inicial', next:'Un asesor te orienta sobre qué tipo de atención corresponde.'},
-  {id:'especialista', label:'Busco un especialista', question:'¿En qué especialidad quieres una valoración?', step:'Valoración especializada', next:'Un asesor te indica con quién agendar y confirma la fecha contigo.'},
+  {id:'sintomas', label:'Tengo síntomas', question:'¿Qué área quieres explorar? Si tienes dudas, elige orientación general.', step:'Orientación inicial', next:'Un asistente de salud te orienta sobre qué tipo de atención corresponde.'},
+  {id:'especialista', label:'Busco un especialista', question:'¿En qué especialidad quieres una valoración?', step:'Valoración especializada', next:'Un asistente de salud te indica con quién agendar y confirma la fecha contigo.'},
   {id:'diagnostico', label:'Ya tengo un diagnóstico', question:'¿En qué especialidad te gustaría revisar el diagnóstico que te dieron?', step:'Revisión de diagnóstico', next:'Preparar el informe previo y las preguntas para la valoración.'},
-  {id:'estudios', label:'Tengo estudios médicos', question:'¿Con qué especialidad quieres revisar tus estudios?', step:'Preparación de estudios', next:'Un asesor te indica cómo compartir tus estudios por un canal seguro.'},
+  {id:'estudios', label:'Tengo estudios médicos', question:'¿Con qué especialidad quieres revisar tus estudios?', step:'Preparación de estudios', next:'Un asistente de salud te indica cómo compartir tus estudios por un canal seguro.'},
   {id:'opinion', label:'Busco una segunda opinión', question:'¿Qué especialidad quieres que revise tu caso?', step:'Segunda opinión', next:'Reunir la indicación previa, informes disponibles y preguntas sobre alternativas.'},
   {id:'cirugia', label:'Me indicaron una cirugía', question:'¿A qué especialidad corresponde la indicación?', step:'Coordinación quirúrgica', next:'Revisar la indicación médica, documentación y requisitos con el equipo.'},
   {id:'costo', label:'Quiero cotizar un procedimiento', question:'¿Con qué especialidad está relacionado el procedimiento?', step:'Solicitud de presupuesto', next:'Confirmar procedimiento y alcance antes de preparar una cotización. El financiamiento se consulta según disponibilidad.'},
   {id:'organizar', label:'Necesito organizar mi atención', question:'¿Con qué especialidad deseas coordinar tu atención?', step:'Continuidad asistencial', next:'Revisar pendientes de estudios, citas, trámites o seguimiento con coordinación.'}
 ];
 const stages = [
-  ['Solicitud preparada','Nos cuentas el motivo y la especialidad, y un asesor te responde.'],
+  ['Solicitud preparada','Nos cuentas el motivo y la especialidad, y un asistente de salud te responde.'],
   ['Valoración y estudios','El equipo confirma agenda y el médico define los estudios que correspondan.'],
   ['Plan de atención','El especialista revisa alternativas. Si procede, coordinación prepara cotización y revisa opciones de pago.'],
   ['Programación y preparación','Si se confirma el procedimiento, el equipo valida requisitos y programación con el hospital.'],

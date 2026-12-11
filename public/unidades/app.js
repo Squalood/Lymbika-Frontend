@@ -12,7 +12,7 @@ const ACCIONES = [
   ['laboratorios','Laboratorios','hacerme laboratorios antes de mi cirugía','Análisis prequirúrgicos'],
   ['costo','Precio de mi cirugía','conocer el precio de una cirugía','En pesos, con lo que incluye'],
   ['seguro','Usar mi seguro médico','usar mi seguro médico para una cirugía','Requisitos de tu aseguradora'],
-  ['asesor','Hablar con un asesor','hablar con un asesor','Una persona te orienta']
+  ['asesor','Hablar con un asistente de salud','hablar con un asistente de salud','Una persona te orienta']
 ];
 const accion = id => ACCIONES.find(a=>a[0]===id);
 // Del botón se va directo a WhatsApp: ya no hay barra de pasos.
@@ -54,7 +54,7 @@ function appointment(unit){
   const sel=leerSeleccion();
   if(!unit&&sel?.unitId)unit=specialty(sel.unitId);
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Ciudad_Juarez'}).format(new Date());
-  return page('Solicitar cita','Elige cuándo te gustaría acudir. El equipo tendría que confirmar el horario contigo.',`<form class="panel" id="appointment">${sel?`<div class="folder-summary"><span class="eyebrow">Valoración para</span><strong>${escapar(sel.paciente)}</strong><p>${escapar(describirSeleccion(sel))}</p></div>`:''}<label class="field">Especialidad<select name="unit" required><option value="">Elige una especialidad</option>${hospital.specialties.map(s=>`<option value="${s.id}" ${unit?.id===s.id?"selected":""}>${s.name}</option>`).join('')}</select></label><p class="muted" id="booking-price" aria-live="polite">${unit?consultationPrice(unit):""}</p><label class="field">Fecha preferida<input type="date" name="day" min="${today}" required></label><label class="field">Turno preferido<select name="shift"><option>Mañana</option><option>Tarde</option><option>Sin preferencia</option></select></label><p class="notice">Tu fecha es una preferencia. Confirma el horario con un asesor.</p><button class="action">Revisar mi solicitud</button></form>`);
+  return page('Solicitar cita','Elige cuándo te gustaría acudir. El equipo tendría que confirmar el horario contigo.',`<form class="panel" id="appointment">${sel?`<div class="folder-summary"><span class="eyebrow">Valoración para</span><strong>${escapar(sel.paciente)}</strong><p>${escapar(describirSeleccion(sel))}</p></div>`:''}<label class="field">Especialidad<select name="unit" required><option value="">Elige una especialidad</option>${hospital.specialties.map(s=>`<option value="${s.id}" ${unit?.id===s.id?"selected":""}>${s.name}</option>`).join('')}</select></label><p class="muted" id="booking-price" aria-live="polite">${unit?consultationPrice(unit):""}</p><label class="field">Fecha preferida<input type="date" name="day" min="${today}" required></label><label class="field">Turno preferido<select name="shift"><option>Mañana</option><option>Tarde</option><option>Sin preferencia</option></select></label><p class="notice">Tu fecha es una preferencia. Confirma el horario con un asistente de salud.</p><button class="action">Revisar mi solicitud</button></form>`);
 }
 function consultationPrice(item){
   if(item.clinical){const c=PRECIOS.consultaRenal;return c?'Consulta renal · '+pesos(c.precio)+'. Estudios y laboratorios se cotizan aparte.':'Consulta renal · te damos el precio en pesos por WhatsApp. Estudios y laboratorios aparte.';}
@@ -124,8 +124,8 @@ function precioEntrada(e){
 }
 function textoPrecio(p){
   if(!p)return 'Te damos el precio total en pesos por WhatsApp o llamada.';
-  // Sin paquete de la sede en la landing: es el precio que publica lymbika.com y el asesor confirma el de la sede.
-  if(p.referencia)return `<strong class="price-tag">${p.desde?'Desde ':''}${pesos(p.precio)}</strong>, precio publicado en lymbika.com. Un asesor te confirma el precio en ${escapar(hospital.name)}.${p.url?` <a href="${escapar(p.url)}" target="_blank" rel="noopener">Ver qué incluye</a>`:''}<br><small>Antes de operarte: consulta con el especialista y, según tu caso, estudios de imagen y laboratorios.</small>`;
+  // Sin paquete de la sede en la landing: es el precio que publica lymbika.com y el asistente de salud confirma el de la sede.
+  if(p.referencia)return `<strong class="price-tag">${p.desde?'Desde ':''}${pesos(p.precio)}</strong>, precio publicado en lymbika.com. Un asistente de salud te confirma el precio en ${escapar(hospital.name)}.${p.url?` <a href="${escapar(p.url)}" target="_blank" rel="noopener">Ver qué incluye</a>`:''}<br><small>Antes de operarte: consulta con el especialista y, según tu caso, estudios de imagen y laboratorios.</small>`;
   return `<strong class="price-tag">${p.desde?'Desde ':''}${pesos(p.precio)}</strong> en ${escapar(hospital.name)}${p.paquete?' · '+escapar(p.paquete):''}.${p.url?` <a href="${escapar(p.url)}" target="_blank" rel="noopener">Ver qué incluye</a>`:''}<br><small>Antes de operarte: consulta con el especialista y, según tu caso, estudios de imagen y laboratorios.</small>`;
 }
 const datosCatalogo = typeof window!=='undefined'&&window.LYMBIKA_CATALOGO&&Array.isArray(window.LYMBIKA_CATALOGO.items)&&window.LYMBIKA_CATALOGO.items.length?window.LYMBIKA_CATALOGO.items:null;
@@ -205,7 +205,7 @@ function specialtyFilter(){
   return `<div class="filter-row" role="group" aria-label="Filtrar por especialidad"><button type="button" class="filter-chip" data-esp="" aria-pressed="true">Todas</button>${especialidadesCatalogo.map(s=>`<button type="button" class="filter-chip" data-esp="${escapar(s.slug)}" aria-pressed="false">${escapar(s.nombre)}</button>`).join('')}</div>`;
 }
 function quotePage(){
-  return `<section class="quote-shell">${pasos(0)}<div class="quote-intro"><span class="kicker">Cirugías en ${escapar(hospital.name)}</span><h1>¿Qué cirugía<br>te indicaron?</h1><p>Busca por el nombre que conoces o por el que aparece en tu indicación médica.</p></div><div class="quote-paper"><label for="procedure-search">Buscar cirugía</label><div class="search-box"><span aria-hidden="true">⚲</span><input id="procedure-search" type="search" placeholder="Por ejemplo, vesícula, hernia o rodilla" autocomplete="off" enterkeyhint="search"></div>${specialtyFilter()}<div id="quote-results" aria-live="polite"></div><button type="button" class="text-btn" id="all-procedures">Ver todas las cirugías de ${escapar(hospital.name)}</button><div id="quote-selection" class="stage-in" hidden></div></div><a class="quote-help" href="#accion/asesor">Prefiero hablar con un asesor</a></section>`;
+  return `<section class="quote-shell">${pasos(0)}<div class="quote-intro"><span class="kicker">Cirugías en ${escapar(hospital.name)}</span><h1>¿Qué cirugía<br>te indicaron?</h1><p>Busca por el nombre que conoces o por el que aparece en tu indicación médica.</p></div><div class="quote-paper"><label for="procedure-search">Buscar cirugía</label><div class="search-box"><span aria-hidden="true">⚲</span><input id="procedure-search" type="search" placeholder="Por ejemplo, vesícula, hernia o rodilla" autocomplete="off" enterkeyhint="search"></div>${specialtyFilter()}<div id="quote-results" aria-live="polite"></div><button type="button" class="text-btn" id="all-procedures">Ver todas las cirugías de ${escapar(hospital.name)}</button><div id="quote-selection" class="stage-in" hidden></div></div><a class="quote-help" href="#accion/asesor">Prefiero hablar con un asistente de salud</a></section>`;
 }
 // ── Selección (se conserva al pasar a presupuesto, seguro o valoración) ──
 const selKey = routeKey+'-seleccion';
@@ -241,7 +241,7 @@ specialty('columna').topics.push(...neuroReasons.map(r=>r.label));
 function reasonFor(q){return neuroReasons.find(r=>r.match.test(normalizeTerm(q)));}
 function concierge(reason){
   const motivo=reason?reason.label:'Orientación de especialidad';
-  return page(reason?motivo:'Hablar con coordinación',reason?'Elige cómo quieres revisar tu caso con neurocirugía. Pregunta cómo compartir tus estudios de forma segura.':'Te ayudamos a encontrar especialista y organizar estudios, cita, seguro y presupuesto.',`<section class="panel concise"><h2>¿Qué necesitas ahora?</h2><form id="concierge-form"><label class="field">${reason?'':'Especialidad (opcional)'}${reason?'':`<select name="unit"><option value="">Ayúdame a elegir</option><option value="red">Otra especialidad de la red</option>${hospital.specialties.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select>`}</label><div class="option-list"><button class="action" name="goal" value="especialista">Organizar una valoración</button><button class="secondary" name="goal" value="opinion">Pedir una segunda opinión</button><button class="secondary" name="goal" value="costo">Revisar un presupuesto</button></div></form><a class="text-btn" href="tel:+526561100446">Llamar al asesor de Farmacia Lymbika</a><p class="small muted">Elige una opción para contactar al equipo.</p></section>`);
+  return page(reason?motivo:'Hablar con coordinación',reason?'Elige cómo quieres revisar tu caso con neurocirugía. Pregunta cómo compartir tus estudios de forma segura.':'Te ayudamos a encontrar especialista y organizar estudios, cita, seguro y presupuesto.',`<section class="panel concise"><h2>¿Qué necesitas ahora?</h2><form id="concierge-form"><label class="field">${reason?'':'Especialidad (opcional)'}${reason?'':`<select name="unit"><option value="">Ayúdame a elegir</option><option value="red">Otra especialidad de la red</option>${hospital.specialties.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select>`}</label><div class="option-list"><button class="action" name="goal" value="especialista">Organizar una valoración</button><button class="secondary" name="goal" value="opinion">Pedir una segunda opinión</button><button class="secondary" name="goal" value="costo">Revisar un presupuesto</button></div></form><a class="text-btn" href="tel:+526561100446">Llamar al asistente de salud de Farmacia Lymbika</a><p class="small muted">Elige una opción para contactar al equipo.</p></section>`);
 }
 let pendingSearch='';
 let pendingPick='';
@@ -424,11 +424,11 @@ const enlaceWhatsapp = objetivo => 'https://wa.me/'+TEL+'?text=' + encodeURIComp
 function contacto(objetivo, tema, preferencia='') {
   return `<section class="panel prep-wrap contact-card">
     <div class="contact-head"><span class="eyebrow">Siguiente paso</span><h2>Escríbenos o llámanos</h2>
-    <p>Un asesor de Lymbika en ${escapar(hospital.name)} te responde para ${escapar(objetivo)}${tema?' de <strong>'+escapar(tema)+'</strong>':''}.</p>
+    <p>Un asistente de salud de Lymbika te responde para ${escapar(objetivo)}${tema?' de <strong>'+escapar(tema)+'</strong>':''}.</p>
     ${preferencia ? '<p class="muted">' + escapar(preferencia) + '</p>' : ''}</div>
     <div class="contact-buttons"><a class="action wa" href="${enlaceWhatsapp(objetivo)}" target="_blank" rel="noopener noreferrer">Continuar por WhatsApp</a>
     <a class="secondary" href="tel:+${TEL}">Llamar al ${TEL_VISIBLE}</a></div>
-    <p class="small muted">El mensaje solo lleva la sede y lo que necesitas; tú decides cuándo enviarlo. Pide al asesor un canal seguro antes de compartir estudios o documentos.</p>
+    <p class="small muted">El mensaje solo lleva la sede y lo que necesitas; tú decides cuándo enviarlo. Pide al asistente de salud un canal seguro antes de compartir estudios o documentos.</p>
   </section>`;
 }
 const RENAL={
@@ -463,7 +463,7 @@ function bloqueNeuro(){
   const infiltracion=entradaNeuro('infiltracion-de-columna','infiltracion columna');
   const lumbar=entradaNeuro('cirugia-de-hernias-lumbares','hernia disco lumbar');
   const v=videoEntrada(lumbar)||videoEntrada(infiltracion);
-  return `<section class="renal neuro-hook${v?' con-video':''}" aria-labelledby="neuro-titulo">${v?videoHtml(v,'neuro-video'):''}<h2 id="neuro-titulo">Neurocirugía y columna</h2><div class="renal-grid">${tarjeta(enlaceWhatsapp(NEURO.consulta[1]),'Consulta de neurocirugía',c?pesos(c.precio):'','Hernia de disco, ciática, dolor de espalda o cuello')}${procedimiento(infiltracion,'Infiltración de columna','Procedimiento sin cirugía abierta, si el especialista lo indica')}${procedimiento(lumbar,'Cirugía de hernia de disco lumbar','Cirugía de columna en '+escapar(hospital.name))}</div><p class="neuro-otro">¿Otra indicación, como tumor cerebral o neuralgia del trigémino? ${wa(NEURO.otro[1],'','Hablar con un asesor')}</p></section>`;
+  return `<section class="renal neuro-hook${v?' con-video':''}" aria-labelledby="neuro-titulo">${v?videoHtml(v,'neuro-video'):''}<h2 id="neuro-titulo">Neurocirugía y columna</h2><div class="renal-grid">${tarjeta(enlaceWhatsapp(NEURO.consulta[1]),'Consulta de neurocirugía',c?pesos(c.precio):'','Hernia de disco, ciática, dolor de espalda o cuello')}${procedimiento(infiltracion,'Infiltración de columna','Procedimiento sin cirugía abierta, si el especialista lo indica')}${procedimiento(lumbar,'Cirugía de hernia de disco lumbar','Cirugía de columna en '+escapar(hospital.name))}</div><p class="neuro-otro">¿Otra indicación, como tumor cerebral o neuralgia del trigémino? ${wa(NEURO.otro[1],'','Hablar con un asistente de salud')}</p></section>`;
 }
 const NEURO={
   consulta:['Consulta de neurocirugía','agendar una consulta de neurocirugía','valoracion'],
@@ -501,7 +501,7 @@ const ordenEsp=(a,b)=>(esNeuro({nombre:b[0]})?1:0)-(esNeuro({nombre:a[0]})?1:0)|
 // Todas las cirugías de la sede, por especialidad: selector visual y contenido para buscadores.
 // Catálogo a la vista desde el inicio: una fila por especialidad que se desliza de lado,
 // con la foto del procedimiento (la misma de lymbika.com) y su precio en MXN. La tarjeta
-// abre la ficha, donde está "Hablar con un asesor"; así la lista no se llena de botones.
+// abre la ficha, donde está "Hablar con un asistente de salud"; así la lista no se llena de botones.
 const FOTOS = (typeof window!=='undefined'&&window.LYMBIKA_CATALOGO&&window.LYMBIKA_CATALOGO.precios&&window.LYMBIKA_CATALOGO.precios.fotos)||{};
 const fotoEntrada = e => e.opciones.map(o=>FOTOS[o.clave]).find(Boolean)||null;
 // ── Video: el mismo del hero de la landing de lymbika.com (mp4 de 1 a 5 MB en CloudFront) ──
@@ -546,7 +546,7 @@ function revelar(raiz=document){
 }
 function tarjetaCirugia(e){
   const p=precioEntrada(e),f=fotoEntrada(e);
-  return `<a class="cx-card" href="#cirugia/${encodeURIComponent(e.id)}"><span class="cx-foto">${f?`<img loading="lazy" src="${escapar(f)}" alt="" onerror="this.remove()">`:''}</span><span class="cx-body"><strong>${escapar(e.paciente)}</strong>${p?`<span class="cx-precio">${p.desde?'Desde ':''}${pesos(p.precio)}</span>`:'<span class="cx-sin">Precio con un asesor</span>'}</span></a>`;
+  return `<a class="cx-card" href="#cirugia/${encodeURIComponent(e.id)}"><span class="cx-foto">${f?`<img loading="lazy" src="${escapar(f)}" alt="" onerror="this.remove()">`:''}</span><span class="cx-body"><strong>${escapar(e.paciente)}</strong>${p?`<span class="cx-precio">${p.desde?'Desde ':''}${pesos(p.precio)}</span>`:'<span class="cx-sin">Precio con un asistente de salud</span>'}</span></a>`;
 }
 // ── "¿Qué te indicaron?": mosaicos por área del cuerpo, antes de las filas ──
 // Cada mosaico junta las búsquedas de su área (matchingProcedures, que ya amplía con
@@ -617,7 +617,7 @@ function catalogoSede(){
 function home(){
   const choices = items => items.map(j=>`<button type="button" class="choice" data-intent="${j.id}" aria-pressed="${j===activeIntent}">${j.label}<b aria-hidden="true">›</b></button>`).join('');
   const previa=leerSeleccion();
-  return `<section class="editorial"><div class="wrap editorial-grid"><div class="editorial-copy"><h1><span class="kicker">Cirugías en ${escapar(hospital.name)} · Ciudad Juárez</span>¿Qué cirugía <em>te indicaron?</em></h1><p>Precio en pesos, consulta con el especialista, estudios y laboratorios. Un asesor te acompaña en cada paso.</p><form id="home-search" class="home-search" role="search" autocomplete="off"><label for="home-procedure">Escribe el nombre de tu cirugía</label><div class="combo"><span class="combo-icon" aria-hidden="true"></span><input type="search" id="home-procedure" name="term" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="home-suggest" placeholder="Vesícula, hernia, rodilla…" enterkeyhint="search"><button class="action">Buscar</button></div><ul id="home-suggest" class="suggest" role="listbox" aria-label="Cirugías sugeridas" hidden></ul></form><div class="direct-picks" aria-label="Búsquedas frecuentes">${Object.entries(ACCESOS_CIRUGIA).map(([id,nombre])=>`<a href="#cotizar/${id}">${nombre}</a>`).join('')}</div>${leerCaso()?`<a class="resume-card" href="/case/${encodeURIComponent(leerCaso().token)}"><small>Tu caso</small><strong>${escapar(leerCaso().folio)} · ${escapar(leerCaso().paciente)}</strong><span aria-hidden="true">→</span></a>`:previa?`<a class="resume-card" href="#mi-ruta"><small>Continuar con</small><strong>${escapar(previa.paciente)}</strong><span aria-hidden="true">→</span></a>`:''}</div><figure class="operating"><img src="${assets.team}" fetchpriority="high" alt="Equipo quirúrgico durante una intervención">${isUme?'<figcaption>Imagen ilustrativa</figcaption>':''}</figure></div></section>
+  return `<section class="editorial"><div class="wrap editorial-grid"><div class="editorial-copy"><h1><span class="kicker">Cirugías en ${escapar(hospital.name)} · Ciudad Juárez</span>¿Qué cirugía <em>te indicaron?</em></h1><p>Precio en pesos, consulta con el especialista, estudios y laboratorios. Un asistente de salud te acompaña en cada paso.</p><form id="home-search" class="home-search" role="search" autocomplete="off"><label for="home-procedure">Escribe el nombre de tu cirugía</label><div class="combo"><span class="combo-icon" aria-hidden="true"></span><input type="search" id="home-procedure" name="term" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="home-suggest" placeholder="Vesícula, hernia, rodilla…" enterkeyhint="search"><button class="action">Buscar</button></div><ul id="home-suggest" class="suggest" role="listbox" aria-label="Cirugías sugeridas" hidden></ul></form><div class="direct-picks" aria-label="Búsquedas frecuentes">${Object.entries(ACCESOS_CIRUGIA).map(([id,nombre])=>`<a href="#cotizar/${id}">${nombre}</a>`).join('')}</div>${leerCaso()?`<a class="resume-card" href="/case/${encodeURIComponent(leerCaso().token)}"><small>Tu caso</small><strong>${escapar(leerCaso().folio)} · ${escapar(leerCaso().paciente)}</strong><span aria-hidden="true">→</span></a>`:previa?`<a class="resume-card" href="#mi-ruta"><small>Continuar con</small><strong>${escapar(previa.paciente)}</strong><span aria-hidden="true">→</span></a>`:''}</div><figure class="operating"><img src="${assets.team}" fetchpriority="high" alt="Equipo quirúrgico durante una intervención">${isUme?'<figcaption>Imagen ilustrativa</figcaption>':''}</figure></div></section>
   <div class="wrap">${bloqueNeuro()}</div>
   ${mosaicos()}
   ${catalogoInicio()}
@@ -679,7 +679,7 @@ function myRoute() {
 // Lo inicial lo resuelve el subsitio sin IA y sin texto libre de un bot: señales de alarma
 // primero, luego qué necesita, si ya lo revisó un médico, estudios y forma de pago. Con sus
 // datos se crea el caso en Strapi (/api/unidades/caso → intake de casos, source unidad:<sede>)
-// y se pasa a WhatsApp al 656 110 0446 con el folio y el resumen, para que el asesor lo reciba
+// y se pasa a WhatsApp al 656 110 0446 con el folio y el resumen, para que el asistente de salud lo reciba
 // ordenado. El asistente del dashboard lo ve en "Hoy" y propone el seguimiento; una persona
 // decide. Si el alta falla, se ofrece el mismo resumen por WhatsApp sin folio.
 const ALARMAS=['Dolor de pecho o falta de aire','Sangrado abundante','Dolor muy fuerte que no se calma con medicamento','Fiebre alta con dolor','Pérdida de fuerza en las piernas o no poder controlar la orina','Desmayo o confusión'];
@@ -697,7 +697,7 @@ function caso(id){
   const entrada=id?entradas.find(e=>e.id===decodeURIComponent(id))||null:null;
   triage={entrada,paso:'alarma',r:{}};
   const volver=entrada?'#cirugia/'+encodeURIComponent(entrada.id):'#inicio';
-  return `<section class="wrap page triage-page"><a class="crumb" href="${volver}">← ${entrada?escapar(entrada.paciente):'Inicio'}</a><p class="list-label">Coordinar mi caso · ${escapar(hospital.name)}</p><h1 tabindex="-1">${entrada?escapar(entrada.paciente):'Te orientamos'}</h1><p class="intro">Seis pasos rápidos y un asesor te atiende por WhatsApp con tu caso ya ordenado.</p><div id="triage" class="triage" aria-live="polite"></div></section>`;
+  return `<section class="wrap page triage-page"><a class="crumb" href="${volver}">← ${entrada?escapar(entrada.paciente):'Inicio'}</a><p class="list-label">Coordinar mi caso · ${escapar(hospital.name)}</p><h1 tabindex="-1">${entrada?escapar(entrada.paciente):'Te orientamos'}</h1><p class="intro">Seis pasos rápidos y un asistente de salud te atiende por WhatsApp con tu caso ya ordenado.</p><div id="triage" class="triage" aria-live="polite"></div></section>`;
 }
 function resumenCaso(folio){
   const t=triage,r=t.r,[vio,indico]=(r.medico||'').split('|');
@@ -748,10 +748,10 @@ function pintarTriage(){
       <input type="text" name="website" tabindex="-1" autocomplete="off" class="triage-hp" aria-hidden="true">
       <p class="triage-error" role="alert" hidden></p>
       <button class="action wa triage-enviar">Enviar y continuar por WhatsApp</button>
-      <p class="small muted">No escribas diagnósticos ni datos de otras personas. Tus estudios los compartes después con tu asesor.</p></form>`;
+      <p class="small muted">No escribas diagnósticos ni datos de otras personas. Tus estudios los compartes después con tu asistente de salud.</p></form>`;
   }else if(t.paso==='listo'){
     const {texto}=resumenCaso(t.folio);
-    html=`<div class="triage-listo"><span class="triage-ok" aria-hidden="true">${svgIcono('<path d="M5 12.5l4.2 4.2L19 7"/>')}</span><h2>Listo, ${escapar(t.r.nombre.split(' ')[0])}</h2>${t.folio?`<p>Tu folio es <strong class="triage-folio">${escapar(t.folio)}</strong>. Guárdalo: con él das seguimiento a tu caso.</p>`:`<p>No pudimos registrar tu caso en este momento, pero un asesor te atiende igual por WhatsApp.</p>`}<p><strong>Último paso:</strong> envíanos el mensaje y un asesor de ${escapar(hospital.name)} te responde.</p><a class="action wa triage-enviar" href="${escapar('https://wa.me/'+TEL+'?text='+encodeURIComponent(texto))}" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>${t.token?`<a class="secondary triage-mi-caso" href="/case/${encodeURIComponent(t.token)}">Ver mi caso</a>`:''}<details class="triage-msg"><summary>Ver el mensaje</summary><pre>${escapar(texto)}</pre></details></div>`;
+    html=`<div class="triage-listo"><span class="triage-ok" aria-hidden="true">${svgIcono('<path d="M5 12.5l4.2 4.2L19 7"/>')}</span><h2>Listo, ${escapar(t.r.nombre.split(' ')[0])}</h2>${t.folio?`<p>Tu folio es <strong class="triage-folio">${escapar(t.folio)}</strong>. Guárdalo: con él das seguimiento a tu caso.</p>`:`<p>No pudimos registrar tu caso en este momento, pero un asistente de salud te atiende igual por WhatsApp.</p>`}<p><strong>Último paso:</strong> envíanos el mensaje y un asistente de salud de Lymbika te responde.</p><a class="action wa triage-enviar" href="${escapar('https://wa.me/'+TEL+'?text='+encodeURIComponent(texto))}" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>${t.token?`<a class="secondary triage-mi-caso" href="/case/${encodeURIComponent(t.token)}">Ver mi caso</a>`:''}<details class="triage-msg"><summary>Ver el mensaje</summary><pre>${escapar(texto)}</pre></details></div>`;
   }else{
     const p=PREGUNTAS.find(x=>x.id===t.paso);
     html=`<h2>${p.titulo}</h2>${p.ayuda?`<p class="muted">${p.ayuda}</p>`:''}<div class="triage-ops">${p.opciones.map(([v,txt])=>`<button type="button" class="triage-op" data-tr-op="${v}" aria-pressed="${t.r[p.id]===v}">${txt}</button>`).join('')}</div>`;
@@ -896,7 +896,7 @@ main.addEventListener('click',event=>{
   if(access){
     if(window.speechSynthesis){
       window.speechSynthesis.cancel();
-      const speech=new SpeechSynthesisUtterance('¿Qué cirugía te indicaron? Escribe su nombre en el buscador. También puedes elegir: Agendar consulta, Estudios de imagen, Laboratorios, Precio de mi cirugía, Usar mi seguro médico o Hablar con un asesor. Para hablar con una persona, llama al 6 5 6, 1 1 0, 0 4 4 6.');
+      const speech=new SpeechSynthesisUtterance('¿Qué cirugía te indicaron? Escribe su nombre en el buscador. También puedes elegir: Agendar consulta, Estudios de imagen, Laboratorios, Precio de mi cirugía, Usar mi seguro médico o Hablar con un asistente de salud. Para hablar con una persona, llama al 6 5 6, 1 1 0, 0 4 4 6.');
       speech.lang='es-MX';speech.rate=.85;window.speechSynthesis.speak(speech);
     }else{document.querySelector('#voice-status').textContent='Este navegador no tiene lectura en voz alta.';}
     return;
