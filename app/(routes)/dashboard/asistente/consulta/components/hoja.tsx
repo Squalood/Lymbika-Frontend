@@ -25,19 +25,40 @@ function lineaReceta(l: LineaReceta) {
 
 export default function Hoja({ consulta, contenido }: { consulta: Consulta; contenido: ContenidoHoja | null }) {
   if (!contenido) return null;
+  return (
+    <>
+      <style>{CSS_IMPRESION}</style>
+      <div id="hoja-consulta" className="hidden bg-white text-[12px] leading-snug text-slate-900">
+        <HojaContenido consulta={consulta} contenido={contenido} />
+      </div>
+    </>
+  );
+}
+
+/** Vista previa en pantalla: la misma hoja, en tarjeta, mientras el doctor escribe. */
+export function VistaHoja({ consulta, contenido }: { consulta: Consulta; contenido: ContenidoHoja }) {
+  return (
+    <div className="rounded-2xl bg-slate-200/70 p-3">
+      <p className="mb-2 px-1 text-xs font-medium text-slate-600">Así se va a imprimir</p>
+      <div className="aspect-[8.5/11] overflow-hidden rounded-lg bg-white p-5 text-[10px] leading-snug text-slate-900 shadow-md">
+        <HojaContenido consulta={consulta} contenido={contenido} compacta />
+      </div>
+    </div>
+  );
+}
+
+function HojaContenido({ consulta, contenido, compacta = false }: { consulta: Consulta; contenido: ContenidoHoja; compacta?: boolean }) {
   const m = consulta.membrete ?? {};
   const receta = consulta.receta ?? [];
   const signos = resumenSignos(consulta);
   return (
     <>
-      <style>{CSS_IMPRESION}</style>
-      <div id="hoja-consulta" className="hidden bg-white text-[12px] leading-snug text-slate-900">
-        <div className="flex min-h-[250mm] flex-col">
+        <div className={`flex flex-col ${compacta ? "h-full" : "min-h-[250mm]"}`}>
           <header className="flex items-start justify-between gap-6 border-b-2 border-[hsl(227.6_76%_42.5%)] pb-3">
             {/* eslint-disable-next-line @next/next/no-img-element -- en impresión next/image no siempre alcanza a cargar */}
-            <img src="/logos/logo-lymbika.svg" alt="Lymbika" className="h-12 w-auto" />
+            <img src="/logos/logo-lymbika.svg" alt="Lymbika" className={compacta ? "h-7 w-auto" : "h-12 w-auto"} />
             <div className="text-right">
-              <p className="text-base font-bold">{m.nombre ?? ""}</p>
+              <p className={compacta ? "text-xs font-bold" : "text-base font-bold"}>{m.nombre || "Tu nombre (en «Mis datos»)"}</p>
               {m.especialidad && <p>{m.especialidad}</p>}
               {m.universidad && <p className="text-slate-600">{m.universidad}</p>}
               <p className="text-slate-600">
@@ -76,7 +97,7 @@ export default function Hoja({ consulta, contenido }: { consulta: Consulta; cont
                     {consulta.diagnostico}
                   </p>
                 )}
-                <p className="mb-2 text-2xl font-bold italic text-[hsl(227.6_76%_42.5%)]">Rx</p>
+                <p className={`mb-2 font-bold italic text-[hsl(227.6_76%_42.5%)] ${compacta ? "text-base" : "text-2xl"}`}>Rx</p>
                 <ol className="space-y-3">
                   {receta.map((l, i) => {
                     const r = lineaReceta(l);
@@ -110,7 +131,7 @@ export default function Hoja({ consulta, contenido }: { consulta: Consulta; cont
             )}
           </main>
 
-          <footer className="mt-10">
+          <footer className={compacta ? "mt-4" : "mt-10"}>
             <div className="mx-auto w-64 border-t border-slate-500 pt-1 text-center">
               <p className="font-semibold">{m.nombre ?? "Firma del médico"}</p>
               {m.cedula && <p className="text-slate-600">Céd. prof. {m.cedula}</p>}
@@ -120,7 +141,6 @@ export default function Hoja({ consulta, contenido }: { consulta: Consulta; cont
             </p>
           </footer>
         </div>
-      </div>
     </>
   );
 }
