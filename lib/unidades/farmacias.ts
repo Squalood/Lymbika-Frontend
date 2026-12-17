@@ -253,15 +253,15 @@ export const FARMACIAS: Record<string, Farmacia> = {
       primero: ["colecistectomia-laparoscopica-vesicula"],
     },
     // Pedido del Dr. Parra (17-dic-2026): agendar directo con tres doctores; empieza el
-    // Dr. David Fernando Rodríguez Chávez, de 9:00 a 19:00 (días: los de la farmacia hasta
-    // confirmar). Su precio en R+C está por confirmar: null no lo publica.
+    // Dr. David Fernando Rodríguez Chávez: todos los días, de 9:00 a 19:00, consulta a $70
+    // (Dr. Parra, 17-dic-2026).
     agenda: [
       {
         slug: "dr-david-fernando-rodriguez-chavez",
         especialidad: "Medicina general",
         enfoque: "Manejo del dolor, enfermedades crónicas y urgencias",
-        precio: null,
-        dias: [1, 2, 3, 4, 5, 6],
+        precio: 70,
+        dias: [0, 1, 2, 3, 4, 5, 6],
         desde: "09:00",
         hasta: "19:00",
         duracion: 30,

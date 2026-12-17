@@ -347,6 +347,7 @@ const NOMBRES_DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "vie
 export function rangoDias(dias: number[]) {
   const d = [...new Set(dias)].sort((a, b) => a - b);
   if (!d.length) return "";
+  if (d.length === 7) return "Todos los días";
   const corrido = d.length > 2 && d.every((x, i) => i === 0 || x === d[i - 1] + 1);
   const texto = corrido ? `${NOMBRES_DIAS[d[0]]} a ${NOMBRES_DIAS[d.at(-1)!]}` : lista(d.map((x) => NOMBRES_DIAS[x]));
   return texto.charAt(0).toUpperCase() + texto.slice(1);
