@@ -6,8 +6,8 @@ import type { MetadataRoute } from "next";
  * proxy.ts pide sesión si hace falta). No toca títulos, descripciones ni
  * canónicas: el SEO público sigue en cada page.tsx.
  *
- * Íconos: los que ya usa el sitio (apple-touch-icon de 180 px y el logo
- * cuadrado de 1280 px).
+ * Íconos: apple-touch-icon (180 px, iPhone) y el logo cuadrado en PNG de 192 y
+ * 512 px, los tamaños que Chrome pide para ofrecer «Instalar app» en Android.
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -24,7 +24,8 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: "es-MX",
     icons: [
       { src: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
-      { src: "/logo-lymbika.jpg", sizes: "1280x1280", type: "image/jpeg" },
+      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
     ],
   };
 }
