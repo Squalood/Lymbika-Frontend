@@ -500,6 +500,7 @@ em{font-style:normal;color:var(--acento)}
 .ei-lista{list-style:none;margin:0;padding:0;display:grid}
 .ei-lista li{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:10px;border-radius:12px;border-bottom:1px solid #f0f2f6}
 .ei-lista li:last-child{border-bottom:0}
+.ei-lista li[hidden],.ei-panel[hidden],.ei-vacio[hidden]{display:none}
 .ei-lista li:hover{background:var(--papel)}
 .ei-nombre{font-size:.9rem;font-weight:600;line-height:1.3}
 .ei-precio{font-weight:800;color:var(--marca);font-size:1.02rem;white-space:nowrap}
@@ -559,3 +560,15 @@ em{font-style:normal;color:var(--acento)}
   .especialistas{padding:22px 20px 18px}
 }
 .esp-nota{font-style:normal;font-size:.74rem;color:#c9d3ea;line-height:1.3}
+
+/* Hospitales de la red con foto (17-dic-2026) */
+.hospitales{display:grid;gap:12px;margin:6px 0 22px}
+.hosp{border-radius:20px;overflow:hidden;background:#ffffff10;border:1px solid #ffffff22}
+.hosp-foto{aspect-ratio:3/2;background:linear-gradient(140deg,color-mix(in srgb,var(--acento) 30%,var(--marca)),var(--marca))}
+.hosp-foto img{width:100%;height:100%;object-fit:cover}
+.hosp-sinfoto{display:grid;place-items:center;height:100%;color:#ffffff66}.hosp-sinfoto .ico{width:72px;height:72px}
+.hosp-texto{padding:14px 16px 16px}
+.hosp-texto h3{color:#fff;margin:0 0 4px;font-size:1.15rem}
+.hosp-texto p{display:flex;gap:6px;align-items:flex-start;margin:0;color:#c9d3ea;font-size:.86rem}
+.hosp-texto .ico{width:16px;height:16px;color:#ffb98f;margin-top:3px}
+@media(min-width:760px){.hospitales{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.hospitales-uno{grid-template-columns:minmax(0,560px)}}

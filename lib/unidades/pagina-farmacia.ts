@@ -224,6 +224,7 @@ const ICONOS: Record<string, string> = {
   reloj: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   buscar: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   calendario: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h3v3H8z"/>',
+  hospital: '<path d="M4 21V7l8-4 8 4v14"/><path d="M9 21v-5h6v5"/><path d="M12 7v5M9.5 9.5h5"/>',
   telefono: '<path d="M5 3h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
 };
 const icono = (id: string) =>
@@ -488,6 +489,20 @@ function seccionEstudiosImagen(f: Farmacia) {
 </div></section>`;
 }
 
+/** Tarjetas de los hospitales de la red en la ciudad, con su foto si la hay. */
+function hospitalesRed(f: Farmacia) {
+  if (!f.hospitales.length) return "";
+  const tarjetas = f.hospitales
+    .map((h) => {
+      const foto = h.foto
+        ? `<img loading="lazy" src="${h.foto.base}-640.webp" srcset="${h.foto.base}-640.webp 640w, ${h.foto.base}-1080.webp 1080w" sizes="(min-width: 760px) 50vw, 100vw" width="1080" height="720" alt="${html(h.foto.alt)}">`
+        : `<span class="hosp-sinfoto" aria-hidden="true">${icono("hospital")}</span>`;
+      return `<article class="hosp"><div class="hosp-foto">${foto}</div><div class="hosp-texto"><h3>${html(h.nombre)}</h3>${h.direccion ? `<p>${icono("ubicacion")}${html(h.direccion)}, ${html(f.ciudad)}</p>` : ""}</div></article>`;
+    })
+    .join("");
+  return `<p class="chips-titulo">Hospitales de la red en ${html(f.ciudad)}</p><div class="hospitales${f.hospitales.length === 1 ? " hospitales-uno" : ""}">${tarjetas}</div>`;
+}
+
 function datosEstructurados(f: Farmacia) {
   const url = SITE_URL + f.ruta;
   return {
@@ -534,7 +549,7 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
   const receta = whatsapp(f, "Quiero surtir una receta, les mando la foto.");
   const altaMembresia = f.enlaceMembresia ?? whatsapp(f, `Quiero darme de alta en la membresía ${membresia}.`);
   const hospitales = f.hospitales.length
-    ? `Las cirugías de ${f.ciudad} se coordinan en ${lista(f.hospitales.map(html))}.`
+    ? `Las cirugías de ${f.ciudad} se coordinan en ${lista(f.hospitales.map((h) => html(h.nombre)))}.`
     : "Tu asistente de salud te dice en qué hospital y con qué especialista, y te acompaña en cada paso.";
 
   const documento = `<!doctype html>
@@ -641,6 +656,7 @@ ${seccionEstudiosImagen(f)}
 <p class="red-intro">Desde el consultorio te referimos con el especialista que necesitas.</p>
 ${f.especialidades.quirurgicas.length ? `<p class="chips-titulo">Especialidades quirúrgicas</p><ul class="chips chips-quirurgicas">${f.especialidades.quirurgicas.map((e) => `<li>${html(e)}</li>`).join("")}</ul>` : ""}
 ${f.especialidades.otras.length ? `<p class="chips-titulo">También</p><ul class="chips">${f.especialidades.otras.map((e) => `<li>${html(e)}</li>`).join("")}<li>y más especialidades de la red</li></ul>` : ""}
+${hospitalesRed(f)}
 <ol class="camino"><li><b>Farmacia</b><span>Surtes tu receta en ${html(f.nombre)}.</span></li><li><b>Consultorio</b><span>El médico general te valora a un lado.</span></li><li><b>Red Lymbika</b><span>Si hace falta, te conectamos con el especialista o coordinamos tu cirugía.</span></li></ol>
 ${
   destacadas.length
