@@ -527,3 +527,35 @@ em{font-style:normal;color:var(--acento)}
 
 /* Barra de abajo en celular: Agendar */
 .cta-agenda{display:flex;align-items:center;justify-content:center;gap:6px;min-height:50px;padding:0 16px;border-radius:999px;background:var(--marca);color:#fff;font-weight:800;text-decoration:none}
+
+/* Especialistas presenciales con cita por asistencia (17-dic-2026) */
+.agenda-grid{display:grid;gap:14px;margin-top:10px}
+.agenda-grid .doctores{margin-top:0}
+.doctores-columna{grid-template-columns:minmax(0,1fr)!important}
+.especialistas{background:var(--marca);color:#fff;border-radius:24px;padding:20px 16px 14px;box-shadow:0 18px 40px #13203a22}
+.esp-cabeza h3{color:#fff;font-size:1.3rem;margin:0 0 4px}
+.esp-cabeza p{margin:0 0 14px;color:#c9d3ea;font-size:.88rem}
+.esp-cabeza a{color:#ffb98f;font-weight:750;text-decoration:none;white-space:nowrap}
+.esp-lista{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.esp{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 8px 8px 8px;border-radius:16px;background:#ffffff0f;border:1px solid #ffffff1a}
+.esp-foto{width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:50% 20%;background:#fff}
+.esp-iniciales{display:grid;place-items:center;font-weight:800;font-size:.85rem;color:var(--marca);background:color-mix(in srgb,var(--acento) 22%,#fff)}
+.esp-iniciales .ico{width:22px;height:22px}
+.esp-texto{display:flex;flex-direction:column;gap:1px;min-width:0}
+.esp-texto small{font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#ffb98f}
+.esp-texto strong{font-size:.92rem;line-height:1.25;color:#fff}
+.esp-agendar{font-size:.78rem;font-weight:800;color:#fff;background:var(--acento);text-decoration:none;padding:9px 14px;border-radius:999px;white-space:nowrap}
+.esp-agendar:hover{background:color-mix(in srgb,var(--acento) 88%,#000)}
+.esp-mas{background:#fff;border-color:#fff}
+.esp-mas .esp-texto strong{color:var(--marca)}
+.esp-mas .esp-texto small{text-transform:none;letter-spacing:0;font-weight:500;font-size:.8rem;color:var(--suave)}
+@media(min-width:760px){
+  .agenda-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:start}
+  .agenda-sin-doctores{grid-template-columns:minmax(0,1fr)}
+  .agenda-grid .doctor{grid-template-columns:150px 1fr}
+  .agenda-grid .doctor-foto{width:150px;height:150px}
+  .esp-lista{grid-template-columns:1fr 1fr}
+  .esp-mas{grid-column:1/-1}
+  .especialistas{padding:22px 20px 18px}
+}
+.esp-nota{font-style:normal;font-size:.74rem;color:#c9d3ea;line-height:1.3}

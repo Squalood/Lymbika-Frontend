@@ -6,7 +6,7 @@ import type { FeaturedSurgeryType } from "@/lib/featured-surgeries";
 import { urlImagen } from "@/lib/media";
 import { SITE_URL } from "@/lib/seo";
 import { AVISO_COFEPRIS, esProduccion, html, jsonEnScript } from "./pagina";
-import { FARMACIAS, type DoctorAgenda, type Farmacia } from "./farmacias";
+import { FARMACIAS, type DoctorAgenda, type Especialista, type Farmacia } from "./farmacias";
 import type { GrupoEstudios } from "./estudios-imagen";
 
 /**
@@ -85,6 +85,9 @@ type Pregunta =
   | { texto: string; dinamica: "dia"; dias: number[]; hasta: string; duracion: number }
   | { texto: string; dinamica: "hora"; desde: string; hasta: string; duracion: number };
 
+/** Especialista con la foto de su perfil (si tiene). */
+type EspecialistaResuelto = Especialista & { foto: string | null };
+
 /** Doctor de la agenda con su ficha de Strapi ya resuelta. */
 type DoctorResuelto = DoctorAgenda & { nombre: string; foto: string | null; cedula: string | null };
 export type PasoGuia = { titulo: string; mensaje: string; preguntas: Pregunta[] };
@@ -100,7 +103,7 @@ const CUANDO = (texto: string, frase: string): Pregunta => ({
  * quién, cuándo, si ya tiene orden o receta, especialidad); nada de síntomas: el mensaje viaja
  * en la URL de WhatsApp.
  */
-export function guia(f: Farmacia, membresia: string, doctores: DoctorResuelto[] = []): Record<string, PasoGuia> {
+export function guia(f: Farmacia, membresia: string, doctores: DoctorResuelto[] = [], especialistas: Especialista[] = []): Record<string, PasoGuia> {
   const especialidades = [...f.especialidades.quirurgicas, ...f.especialidades.otras];
   const g: Record<string, PasoGuia> = {
     inicio: {
@@ -150,7 +153,9 @@ export function guia(f: Farmacia, membresia: string, doctores: DoctorResuelto[] 
       mensaje: "Busco un especialista.",
       preguntas: [
         { texto: "¿Qué especialidad buscas?", opciones: [...especialidades.map((e) => op(e, `La especialidad: ${e}.`)), op("No sé cuál", "No sé qué especialidad necesito.")] },
-        { texto: "¿Ya te valoró un médico?", opciones: [op("Sí", "Ya me valoró un médico."), op("Todavía no", "Todavía no me valora un médico.")] },
+        f.especialistasMas
+          ? { texto: "¿Cómo prefieres la consulta?", opciones: [op(`En ${f.ciudad}`, `De preferencia en ${f.ciudad}.`), op("En Chihuahua", "Puedo ir a Chihuahua."), op("Por videollamada", "Prefiero videollamada.")] }
+          : { texto: "¿Ya te valoró un médico?", opciones: [op("Sí", "Ya me valoró un médico."), op("Todavía no", "Todavía no me valora un médico.")] },
       ],
     },
     enfermeria: {
@@ -185,6 +190,16 @@ export function guia(f: Farmacia, membresia: string, doctores: DoctorResuelto[] 
         { texto: "¿Para quién es la cita?", opciones: [op("Para mí", "Es para mí."), op("Para un familiar", "Es para un familiar."), op("Para un niño o niña", "Es para un niño o niña.")] },
         { texto: "¿Qué día te acomoda?", dinamica: "dia", dias: d.dias, hasta: d.hasta, duracion: d.duracion },
         { texto: "¿A qué hora?", dinamica: "hora", desde: d.desde, hasta: d.hasta, duracion: d.duracion },
+      ],
+    };
+  });
+  especialistas.forEach((e, i) => {
+    g[`esp-${i}`] = {
+      titulo: `Cita con ${e.nombre}`,
+      mensaje: `Quiero una cita con ${e.nombre} (${e.especialidad}) en ${f.ciudad}.`,
+      preguntas: [
+        { texto: "¿Para quién es la cita?", opciones: [op("Para mí", "Es para mí."), op("Para un familiar", "Es para un familiar."), op("Para un niño o niña", "Es para un niño o niña.")] },
+        CUANDO("¿Cuándo te gustaría?", "Me gustaría"),
       ],
     };
   });
@@ -371,6 +386,39 @@ async function resolverDoctores(f: Farmacia): Promise<DoctorResuelto[]> {
   });
 }
 
+/** Foto del perfil de los especialistas que tienen `slug`. */
+async function resolverEspecialistas(f: Farmacia): Promise<EspecialistaResuelto[]> {
+  const fichas = await Promise.all(f.especialistas.map((e) => (e.slug ? getDoctorBySlug(e.slug) : null)));
+  return f.especialistas.map((e, i) => {
+    const img = fichas[i]?.image?.[0]?.url;
+    return { ...e, foto: img ? urlImagen(img, { width: 384 }) : null };
+  });
+}
+
+/** "Dr. Javier García Rubio" → "JG" */
+const iniciales = (nombre: string) =>
+  nombre.replace(/^Dra?\.\s+/i, "").split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
+
+function bloqueEspecialistas(f: Farmacia, especialistas: EspecialistaResuelto[]) {
+  if (!especialistas.length) return "";
+  const tarjetas = especialistas
+    .map((e, i) => {
+      const mensaje = `Quiero una cita con ${e.nombre} (${e.especialidad}) en ${f.ciudad}.`;
+      const cara = e.foto
+        ? `<img class="esp-foto" src="${html(e.foto)}" alt="${html(e.nombre)}" width="384" height="384" loading="lazy">`
+        : `<span class="esp-foto esp-iniciales" aria-hidden="true">${html(iniciales(e.nombre))}</span>`;
+      return `<li class="esp">${cara}<span class="esp-texto"><small>${html(e.especialidad)}</small><strong>${html(e.nombre)}</strong>${e.nota ? `<em class="esp-nota">${html(e.nota)}</em>` : ""}</span><a class="esp-agendar" href="${html(whatsapp(f, mensaje))}"${conGuia(`esp-${i}`)} target="_blank" rel="noopener noreferrer" aria-label="Agendar con ${html(e.nombre)}">Agendar</a></li>`;
+    })
+    .join("");
+  const mas = f.especialistasMas
+    ? `<li class="esp esp-mas"><span class="esp-foto esp-iniciales">${icono("especialista")}</span><span class="esp-texto"><strong>${html(f.especialistasMas.titulo)}</strong><small>${html(f.especialistasMas.texto)}</small></span><a class="esp-agendar" href="${html(whatsapp(f, "Busco un especialista."))}"${conGuia("especialista")} target="_blank" rel="noopener noreferrer">Buscar</a></li>`
+    : "";
+  return `<div class="especialistas">
+<div class="esp-cabeza"><div><h3>Especialistas en ${html(f.ciudad)}</h3><p>Consulta presencial en ${html(f.ciudad)}. Te agendamos con asistencia por WhatsApp o por llamada al <a href="tel:+${f.whatsapp}">${f.telefonoVisible}</a>.</p></div></div>
+<ul class="esp-lista">${tarjetas}${mas}</ul>
+</div>`;
+}
+
 function tarjetaDoctor(f: Farmacia, d: DoctorResuelto, i: number) {
   const mensaje = `Quiero agendar una cita con ${d.nombre} (${d.especialidad}).`;
   const foto = d.foto
@@ -388,15 +436,19 @@ ${d.enfoque ? `<p class="doctor-enfoque">${html(d.enfoque)}</p>` : ""}
 </article>`;
 }
 
-function seccionAgenda(f: Farmacia, doctores: DoctorResuelto[]) {
-  if (!doctores.length) return "";
+function seccionAgenda(f: Farmacia, doctores: DoctorResuelto[], especialistas: EspecialistaResuelto[]) {
+  if (!doctores.length && !especialistas.length) return "";
   const pronto =
-    doctores.length < 3
+    doctores.length < 3 && !especialistas.length
       ? `<aside class="doctor doctor-pronto"><span class="dp-ico">${icono("especialista")}</span><h3>Muy pronto, más médicos</h3><p>Estamos sumando especialistas a la agenda de ${html(f.nombre)}. Mientras, te referimos con la red Lymbika.</p><a class="enlace" href="${html(whatsapp(f, "Busco un especialista."))}"${conGuia("especialista")} target="_blank" rel="noopener noreferrer">Buscar especialista →</a></aside>`
       : "";
   return `<section class="seccion agenda" id="agenda" aria-labelledby="agenda-titulo"><div class="wrap">
 <div class="encabezado"><div><p class="kicker">Agenda en línea</p><h2 id="agenda-titulo">Agenda tu cita <em>en un minuto</em>.</h2></div><p class="leyenda">Eliges día y hora; te confirmamos por WhatsApp.</p></div>
-<div class="doctores${doctores.length === 1 ? " doctores-uno" : ""}">${doctores.map((d, i) => tarjetaDoctor(f, d, i)).join("")}${pronto}</div>
+${
+  especialistas.length
+    ? `<div class="agenda-grid${doctores.length ? "" : " agenda-sin-doctores"}">${doctores.length ? `<div class="doctores doctores-columna">${doctores.map((d, i) => tarjetaDoctor(f, d, i)).join("")}</div>` : ""}${bloqueEspecialistas(f, especialistas)}</div>`
+    : `<div class="doctores${doctores.length === 1 ? " doctores-uno" : ""}">${doctores.map((d, i) => tarjetaDoctor(f, d, i)).join("")}${pronto}</div>`
+}
 </div></section>`;
 }
 
@@ -455,11 +507,12 @@ function datosEstructurados(f: Farmacia) {
 
 export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Request): Promise<Response> {
   const f = FARMACIAS[clave];
-  const [productos, cirugias, config, doctores] = await Promise.all([
+  const [productos, cirugias, config, doctores, especialistas] = await Promise.all([
     getProductosPorSlug(f.productos),
     getCirugiasDestacadas(),
     getSiteConfig(),
     resolverDoctores(f),
+    resolverEspecialistas(f),
   ]);
   // Las de `preciosCirugia.primero` (aunque no sean destacadas) van antes, sin repetir.
   const primero = f.preciosCirugia?.primero.length ? await getCirugiasPorSlug(f.preciosCirugia.primero) : [];
@@ -534,7 +587,7 @@ ${
 }
 </div>${f.retrato?.recorte ? `<svg class="hero-olas" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46 C360 4 900 104 1440 34 V120 H0Z" fill="var(--acento)"/><path d="M0 70 C380 30 920 118 1440 60 V120 H0Z" fill="#fff"/></svg>` : ""}</section>
 
-${seccionAgenda(f, doctores)}
+${seccionAgenda(f, doctores, especialistas)}
 
 ${seccionBuscador(f)}
 
@@ -622,10 +675,10 @@ ${
 <p class="legal">${AVISO_COFEPRIS} · <a href="/privacidad">Aviso de privacidad</a> · Powered by <a href="/">Lymbika</a></p>
 </div></footer>
 <dialog class="guia" id="guia" aria-labelledby="guia-titulo"></dialog>
-<script>window.FARMACIA_GUIA=${jsonEnScript({ nombre: f.nombre, whatsapp: f.whatsapp, telefono: f.telefonoVisible, correo: f.correo, pasos: guia(f, membresia, doctores) })}</script>
+<script>window.FARMACIA_GUIA=${jsonEnScript({ nombre: f.nombre, whatsapp: f.whatsapp, telefono: f.telefonoVisible, correo: f.correo, pasos: guia(f, membresia, doctores, f.especialistas) })}</script>
 <script src="/unidades/farmacia-guia.js" defer></script>
 ${f.buscador || f.estudiosImagen ? `<script src="/unidades/farmacia-buscador.js" defer></script>` : ""}
-<nav class="cta-movil" aria-label="Contacto rápido">${doctores.length ? `<a class="cta-agenda" href="#agenda">${icono("calendario")}Agendar</a>` : ""}<a class="cta-wa" href="${html(asesor)}" target="_blank" rel="noopener noreferrer">${icono("asesor")}Asistente de salud</a><a class="cta-tel" href="tel:+${f.whatsapp}" aria-label="Llamar">${icono("telefono")}</a></nav>
+<nav class="cta-movil" aria-label="Contacto rápido">${doctores.length || especialistas.length ? `<a class="cta-agenda" href="#agenda">${icono("calendario")}Agendar</a>` : ""}<a class="cta-wa" href="${html(asesor)}" target="_blank" rel="noopener noreferrer">${icono("asesor")}Asistente de salud</a><a class="cta-tel" href="tel:+${f.whatsapp}" aria-label="Llamar">${icono("telefono")}</a></nav>
 </body>
 </html>`;
 
