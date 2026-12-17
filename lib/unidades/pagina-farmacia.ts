@@ -7,7 +7,7 @@ import { urlImagen } from "@/lib/media";
 import { SITE_URL } from "@/lib/seo";
 import { AVISO_COFEPRIS, esProduccion, html, jsonEnScript } from "./pagina";
 import { FARMACIAS, type DoctorAgenda, type Especialista, type Farmacia } from "./farmacias";
-import type { GrupoEstudios } from "./estudios-imagen";
+import type { Estudio } from "./estudios-imagen";
 
 /**
  * Landing de un nodo de farmacia (R+C Farma, después Farmacia Lymbika Juárez). Mismo esquema
@@ -84,9 +84,6 @@ type Pregunta =
   | { texto: string; opciones: Opcion[] }
   | { texto: string; dinamica: "dia"; dias: number[]; hasta: string; duracion: number }
   | { texto: string; dinamica: "hora"; desde: string; hasta: string; duracion: number };
-
-/** Especialista con la foto de su perfil (si tiene). */
-type EspecialistaResuelto = Especialista & { foto: string | null };
 
 /** Doctor de la agenda con su ficha de Strapi ya resuelta. */
 type DoctorResuelto = DoctorAgenda & { nombre: string; foto: string | null; cedula: string | null };
@@ -195,8 +192,8 @@ export function guia(f: Farmacia, membresia: string, doctores: DoctorResuelto[] 
   });
   especialistas.forEach((e, i) => {
     g[`esp-${i}`] = {
-      titulo: `Cita con ${e.nombre}`,
-      mensaje: `Quiero una cita con ${e.nombre} (${e.especialidad}) en ${f.ciudad}.`,
+      titulo: `Cita de ${e.especialidad.toLowerCase()}`,
+      mensaje: `Quiero una cita de ${e.especialidad.toLowerCase()} en ${f.ciudad}.`,
       preguntas: [
         { texto: "¿Para quién es la cita?", opciones: [op("Para mí", "Es para mí."), op("Para un familiar", "Es para un familiar."), op("Para un niño o niña", "Es para un niño o niña.")] },
         CUANDO("¿Cuándo te gustaría?", "Me gustaría"),
@@ -327,12 +324,6 @@ function otrasCiudades(f: Farmacia) {
   return `<div class="otras-ciudades"><h3>¿Buscas una cirugía en ${nombres}?</h3><p>Te conectamos con los especialistas y hospitales de la red Lymbika en esas ciudades. Tu asistente de salud te acompaña desde aquí.</p><div class="ciudades">${tarjetas}</div></div>`;
 }
 
-function tarjetaProducto(f: Farmacia, p: ProductoDeFarmacia) {
-  const precio = precioNodo(p);
-  const foto = urlImagen(p.images[0].url, { width: 384 });
-  return `<a class="producto" href="${html(whatsapp(f, `Quiero saber si tienen ${p.productName.trim()}.`))}" target="_blank" rel="noopener noreferrer"><span class="producto-foto"><img loading="lazy" src="${html(foto)}" alt="${html(p.productName)}" width="384" height="384"></span><span class="producto-nombre">${html(p.productName.trim())}</span><span class="producto-precio">${pesos(precio)} <small>MXN</small></span><span class="producto-pedir">Pedir por WhatsApp</span></a>`;
-}
-
 /** Precio de la farmacia: el de lymbika.com por el factor, redondeado a ...,999. */
 export function precioFarmacia(precio: number, factor: number) {
   return Math.max(999, Math.round((precio * factor) / 1000) * 1000 - 1);
@@ -387,36 +378,22 @@ async function resolverDoctores(f: Farmacia): Promise<DoctorResuelto[]> {
   });
 }
 
-/** Foto del perfil de los especialistas que tienen `slug`. */
-async function resolverEspecialistas(f: Farmacia): Promise<EspecialistaResuelto[]> {
-  const fichas = await Promise.all(f.especialistas.map((e) => (e.slug ? getDoctorBySlug(e.slug) : null)));
-  return f.especialistas.map((e, i) => {
-    const img = fichas[i]?.image?.[0]?.url;
-    return { ...e, foto: img ? urlImagen(img, { width: 384 }) : null };
-  });
-}
-
-/** "Dr. Javier García Rubio" → "JG" */
-const iniciales = (nombre: string) =>
-  nombre.replace(/^Dra?\.\s+/i, "").split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
-
-function bloqueEspecialistas(f: Farmacia, especialistas: EspecialistaResuelto[]) {
+/** Especialidades presenciales, sin nombres: cada una abre la guía de su cita (`esp-<i>`). */
+function bloqueEspecialistas(f: Farmacia, especialistas: Especialista[]) {
   if (!especialistas.length) return "";
   const tarjetas = especialistas
     .map((e, i) => {
-      const mensaje = `Quiero una cita con ${e.nombre} (${e.especialidad}) en ${f.ciudad}.`;
-      const cara = e.foto
-        ? `<img class="esp-foto" src="${html(e.foto)}" alt="${html(e.nombre)}" width="384" height="384" loading="lazy">`
-        : `<span class="esp-foto esp-iniciales" aria-hidden="true">${html(iniciales(e.nombre))}</span>`;
-      return `<li class="esp">${cara}<span class="esp-texto"><small>${html(e.especialidad)}</small><strong>${html(e.nombre)}</strong>${e.nota ? `<em class="esp-nota">${html(e.nota)}</em>` : ""}</span><a class="esp-agendar" href="${html(whatsapp(f, mensaje))}"${conGuia(`esp-${i}`)} target="_blank" rel="noopener noreferrer" aria-label="Agendar con ${html(e.nombre)}">Agendar</a></li>`;
+      const mensaje = `Quiero una cita de ${e.especialidad.toLowerCase()} en ${f.ciudad}.`;
+      return `<li><a class="esp" href="${html(whatsapp(f, mensaje))}"${conGuia(`esp-${i}`)} target="_blank" rel="noopener noreferrer"><span class="esp-texto"><strong>${html(e.especialidad)}</strong>${e.nota ? `<em class="esp-nota">${html(e.nota)}</em>` : ""}</span><span class="esp-agendar">Agendar</span></a></li>`;
     })
     .join("");
   const mas = f.especialistasMas
-    ? `<li class="esp esp-mas"><span class="esp-foto esp-iniciales">${icono("especialista")}</span><span class="esp-texto"><strong>${html(f.especialistasMas.titulo)}</strong><small>${html(f.especialistasMas.texto)}</small></span><a class="esp-agendar" href="${html(whatsapp(f, "Busco un especialista."))}"${conGuia("especialista")} target="_blank" rel="noopener noreferrer">Buscar</a></li>`
+    ? `<a class="esp-mas" href="${html(whatsapp(f, "Busco un especialista."))}"${conGuia("especialista")} target="_blank" rel="noopener noreferrer"><span class="esp-mas-ico">${icono("especialista")}</span><span class="esp-texto"><strong>${html(f.especialistasMas.titulo)}</strong><small>${html(f.especialistasMas.texto)}</small></span><span class="esp-agendar">Buscar</span></a>`
     : "";
   return `<div class="especialistas">
-<div class="esp-cabeza"><div><h3>Especialistas en ${html(f.ciudad)}</h3><p>Consulta presencial en ${html(f.ciudad)}. Te agendamos con asistencia por WhatsApp o por llamada al <a href="tel:+${f.whatsapp}">${f.telefonoVisible}</a>.</p></div></div>
-<ul class="esp-lista">${tarjetas}${mas}</ul>
+<div class="esp-cabeza"><h3>Especialistas en ${html(f.ciudad)}</h3><p>Consulta presencial en ${html(f.ciudad)}. Elige la especialidad y te agendamos por WhatsApp, o llámanos al <a href="tel:+${f.whatsapp}">${f.telefonoVisible}</a>.</p></div>
+<ul class="esp-lista">${tarjetas}</ul>
+${mas}
 </div>`;
 }
 
@@ -437,7 +414,7 @@ ${d.enfoque ? `<p class="doctor-enfoque">${html(d.enfoque)}</p>` : ""}
 </article>`;
 }
 
-function seccionAgenda(f: Farmacia, doctores: DoctorResuelto[], especialistas: EspecialistaResuelto[]) {
+function seccionAgenda(f: Farmacia, doctores: DoctorResuelto[], especialistas: Especialista[]) {
   if (!doctores.length && !especialistas.length) return "";
   const pronto =
     doctores.length < 3 && !especialistas.length
@@ -471,19 +448,18 @@ function seccionEstudiosImagen(f: Farmacia) {
   const ei = f.estudiosImagen;
   if (!ei?.grupos.length) return "";
   const minimo = Math.min(...ei.grupos.flatMap((g) => g.estudios.map((e) => e.precio)));
-  const fila = (g: GrupoEstudios) =>
-    g.estudios
-      .map((e) => {
-        const mensaje = `Quiero agendar un estudio: ${e.nombre} (${pesos(e.precio)} MXN).`;
-        return `<li data-nombre="${html(e.nombre + " " + g.titulo)}"><span class="ei-nombre">${html(e.nombre)}</span><span class="ei-precio">${pesos(e.precio)}</span><a class="ei-agendar" href="${html(whatsapp(f, mensaje))}"${conGuia("estudios")} data-guia-mensaje="${html(mensaje)}" target="_blank" rel="noopener noreferrer" aria-label="Agendar ${html(e.nombre)}">Agendar</a></li>`;
-      })
-      .join("");
+  const fila = (e: Estudio, grupo: string) => {
+    const mensaje = `Quiero agendar un estudio: ${e.nombre} (${pesos(e.precio)} MXN).`;
+    return `<li data-nombre="${html(e.nombre + " " + grupo)}"><span class="ei-nombre">${html(e.nombre)}</span><span class="ei-precio">${pesos(e.precio)}</span><a class="ei-agendar" href="${html(whatsapp(f, mensaje))}"${conGuia("estudios")} data-guia-mensaje="${html(mensaje)}" target="_blank" rel="noopener noreferrer" aria-label="Agendar ${html(e.nombre)}">Agendar</a></li>`;
+  };
+  const todos = ei.grupos.flatMap((g) => g.estudios.map((e) => ({ e, g })));
+  const destacados = ei.destacados.flatMap((n) => todos.filter((t) => t.e.nombre === n).slice(0, 1));
   return `<section class="seccion seccion-suave estudios-imagen" id="estudios-imagen" aria-labelledby="ei-titulo"><div class="wrap">
 <div class="encabezado"><div><p class="kicker">Estudios de imagen${ei.lugar ? ` en ${html(ei.lugar)}` : ""}</p><h2 id="ei-titulo">Ultrasonido, rayos X y tomografía, <em>con su precio</em>.</h2></div><p class="leyenda">Desde ${pesos(minimo)} MXN</p></div>
-<div class="ei-barra"><div class="ei-pestanas" role="tablist" aria-label="Tipo de estudio">${ei.grupos.map((g, i) => `<button type="button" role="tab" data-grupo="${g.clave}" aria-selected="${i === 0}"><strong>${html(g.titulo)}</strong><small>${g.estudios.length} estudios · desde ${pesos(Math.min(...g.estudios.map((e) => e.precio)))}</small></button>`).join("")}</div>
-<label class="ei-filtro">${icono("buscar")}<span class="sr">Busca tu estudio</span><input type="search" placeholder="Busca tu estudio: rodilla, tórax, abdomen…" autocomplete="off" maxlength="40"></label></div>
-<div class="ei-paneles">${ei.grupos.map((g) => `<div class="ei-panel" data-panel="${g.clave}" data-titulo="${html(g.titulo)}"><h3 class="ei-panel-titulo">${html(g.titulo)} <small>${html(g.descripcion)}</small></h3><ul class="ei-lista">${fila(g)}</ul></div>`).join("")}</div>
-<button type="button" class="boton-sec ei-mas" hidden></button>
+<label class="ei-filtro">${icono("buscar")}<span class="sr">Busca tu estudio</span><input type="search" placeholder="¿Qué estudio te pidieron? Ej. rodilla, tórax, abdomen…" autocomplete="off" maxlength="40"></label>
+${destacados.length ? `<div class="ei-destacados"><p class="chips-titulo">Los más pedidos</p><ul class="ei-lista">${destacados.map((t) => fila(t.e, t.g.titulo)).join("")}</ul></div>` : ""}
+<p class="chips-titulo ei-todos-titulo">Todos los estudios</p>
+<div class="ei-grupos">${ei.grupos.map((g) => `<details class="ei-grupo"><summary><strong>${html(g.titulo)}</strong><small>${g.estudios.length} estudios · desde ${pesos(Math.min(...g.estudios.map((e) => e.precio)))}</small></summary><ul class="ei-lista">${g.estudios.map((e) => fila(e, g.titulo)).join("")}</ul></details>`).join("")}</div>
 <p class="ei-vacio" hidden>No encontramos ese estudio en la lista. <a href="${html(whatsapp(f, "Quiero preguntar por un estudio de imagen."))}" target="_blank" rel="noopener noreferrer">Pregúntanos por WhatsApp →</a></p>
 <p class="nota">Precios en pesos mexicanos (MXN), sujetos a cambio. Trae la orden de tu médico; si no la tienes, consulta primero en el consultorio. Te confirmamos fecha, hora y preparación por WhatsApp.</p>
 </div></section>`;
@@ -522,12 +498,12 @@ function datosEstructurados(f: Farmacia) {
 
 export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Request): Promise<Response> {
   const f = FARMACIAS[clave];
-  const [productos, cirugias, config, doctores, especialistas] = await Promise.all([
+  const especialistas = f.especialistas;
+  const [productos, cirugias, config, doctores] = await Promise.all([
     getProductosPorSlug(f.productos),
     getCirugiasDestacadas(),
     getSiteConfig(),
     resolverDoctores(f),
-    resolverEspecialistas(f),
   ]);
   // Las de `preciosCirugia.primero` (aunque no sean destacadas) van antes, sin repetir.
   const primero = f.preciosCirugia?.primero.length ? await getCirugiasPorSlug(f.preciosCirugia.primero) : [];
@@ -627,16 +603,6 @@ ${visibles.length >= 3 ? `<div class="receta-fotos" aria-hidden="true">${visible
 <p class="intro">Toca una opción y te contestamos por WhatsApp.</p>
 <div class="mosaicos">${mosaicos(f, membresia)}</div>
 </div></section>
-
-${
-  visibles.length
-    ? `<section class="seccion seccion-suave" aria-labelledby="venta-libre"><div class="wrap">
-<div class="encabezado"><div><p class="kicker">Venta libre</p><h2 id="venta-libre">${html(f.fraseAhorro)}</h2></div><p class="leyenda">Consulte a su médico.</p></div>
-<div class="productos">${visibles.map((p) => tarjetaProducto(f, p)).join("")}</div>
-<p class="nota">Precios en pesos mexicanos (MXN), sujetos a cambio y a disponibilidad. ¿Buscas otro? <a href="${html(asesor)}" target="_blank" rel="noopener noreferrer">Pregúntanos por WhatsApp</a>. Los medicamentos con receta se surten presentando la receta.</p>
-</div></section>`
-    : ""
-}
 
 <section class="seccion" aria-labelledby="consultorio"><div class="wrap">
 <p class="kicker">Junto a la farmacia</p>

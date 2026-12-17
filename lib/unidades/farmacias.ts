@@ -7,7 +7,7 @@
  * Aquí no van precios: los de productos y cirugías salen de Strapi. La única excepción es la
  * consulta general, que no tiene tarifa en Strapi y la fija el responsable de cada farmacia.
  */
-import { ESTUDIOS_DELICIAS, type GrupoEstudios } from "./estudios-imagen";
+import { DESTACADOS_DELICIAS, ESTUDIOS_DELICIAS, type GrupoEstudios } from "./estudios-imagen";
 
 /**
  * Doctor con el que se agenda directo desde la página. Nombre, foto y cédula salen de su ficha
@@ -33,16 +33,18 @@ export type DoctorAgenda = {
 };
 
 /**
- * Especialista de la red que atiende en la ciudad de la farmacia y aún no tiene agenda en línea:
- * se agenda "con asistencia" (la guía arma el WhatsApp, o se llama). `slug` = su perfil en
- * Strapi, solo para la foto; sin perfil se muestran sus iniciales.
+ * Especialidad con médico presencial en la ciudad de la farmacia, aún sin agenda en línea: se
+ * anuncia por especialidad, sin nombres (decisión del Dr. Parra, 17-dic-2026: el paciente busca
+ * "ginecólogo", no un nombre, y los médicos todavía no están en la plataforma). Se agenda con
+ * asistencia: la guía arma el WhatsApp o se llama. `medico` es solo referencia interna para el
+ * equipo y no se muestra.
  */
 export type Especialista = {
-  nombre: string;
   especialidad: string;
-  slug?: string;
-  /** Línea corta bajo el nombre (p. ej. su papel en la red). */
+  /** Línea corta bajo la especialidad (p. ej. su papel en la red). */
   nota?: string;
+  /** Referencia interna; no se publica. */
+  medico?: string;
 };
 
 /**
@@ -155,7 +157,7 @@ export type Farmacia = {
   preciosCirugia: { factor: number; leyenda: string; primero: string[] } | null;
   /** Doctores para agendar directo (sección "Agenda tu cita"). Vacío = sin sección. */
   agenda: DoctorAgenda[];
-  /** Especialistas presenciales en la ciudad, con cita por asistencia. Vacío = sin bloque. */
+  /** Especialidades presenciales en la ciudad, con cita por asistencia. Vacío = sin bloque. */
   especialistas: Especialista[];
   /** Tarjeta final: más especialistas en otra ciudad o por videollamada; null = sin tarjeta. */
   especialistasMas: { titulo: string; texto: string } | null;
@@ -165,7 +167,7 @@ export type Farmacia = {
    * Estudios de imagen con precio (`estudios-imagen.ts`) y dónde se hacen; null = sin sección.
    * Cada farmacia trae su lista con sus precios.
    */
-  estudiosImagen: { lugar: string | null; grupos: GrupoEstudios[] } | null;
+  estudiosImagen: { lugar: string | null; grupos: GrupoEstudios[]; destacados: string[] } | null;
   /** Buscador de medicamentos del catálogo de Lymbika (`/api/unidades/medicamentos`). */
   buscador: boolean;
   /** Indexar en Google. Apagado hasta que el Dr. Parra lo apruebe. */
@@ -307,24 +309,24 @@ export const FARMACIAS: Record<string, Farmacia> = {
         duracion: 30,
       },
     ],
-    // Especialistas presenciales en Delicias (Dr. Parra, 17-dic-2026). Aún no están en la
-    // plataforma: se agenda con asistencia por WhatsApp o llamada. Guinto tiene perfil (foto).
+    // Especialidades presenciales en Delicias (Dr. Parra, 17-dic-2026). Se anuncian sin nombres;
+    // se agenda con asistencia por WhatsApp o llamada.
     especialistas: [
-      { nombre: "Dr. Javier García Rubio", especialidad: "Cirugía general" },
-      { nombre: "Dr. Fernando Jiménez", especialidad: "Ginecología" },
-      { nombre: "Dra. Yazmín Guadalupe García", especialidad: "Pediatría" },
-      { nombre: "Dr. César Morales", especialidad: "Ortopedia" },
-      { nombre: "Dra. Flor Benavidez", especialidad: "Cardiología" },
-      { nombre: "Dr. José Orlando Guinto Nava", especialidad: "Neurocirugía", slug: "dr-jose-orlando-guinto-nava" },
-      // Radio-oncólogo; funge como agente oncológico de la red (Dr. Parra, 17-dic-2026).
-      { nombre: "Dr. Christhian Helbert Holguín", especialidad: "Radio-oncología", nota: "Coordina tu atención oncológica" },
+      { especialidad: "Cirugía general", medico: "Dr. Javier García Rubio" },
+      { especialidad: "Ginecología", medico: "Dr. Fernando Jiménez" },
+      { especialidad: "Pediatría", medico: "Dra. Yazmín Guadalupe García" },
+      { especialidad: "Ortopedia", medico: "Dr. César Morales" },
+      { especialidad: "Cardiología", medico: "Dra. Flor Benavidez" },
+      { especialidad: "Neurocirugía", medico: "Dr. José Orlando Guinto Nava" },
+      // Radio-oncólogo; funge como agente oncológico de la red.
+      { especialidad: "Oncología", nota: "Te acompañamos en todo tu tratamiento", medico: "Dr. Christhian Helbert Holguín" },
     ],
     especialistasMas: {
       titulo: "¿Otra especialidad?",
       texto: "Tenemos muchos más especialistas en Chihuahua y por videollamada. Dinos qué necesitas y te conectamos.",
     },
     correo: "lymbikagroup@gmail.com",
-    estudiosImagen: { lugar: null, grupos: ESTUDIOS_DELICIAS },
+    estudiosImagen: { lugar: null, grupos: ESTUDIOS_DELICIAS, destacados: DESTACADOS_DELICIAS },
     buscador: true,
     // Indexada desde el 8-dic-2026 (decisión del Dr. Parra).
     indexar: true,

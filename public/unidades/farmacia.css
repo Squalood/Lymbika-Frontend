@@ -478,43 +478,40 @@ em{font-style:normal;color:var(--acento)}
   .bm-lista{grid-template-columns:1fr 1fr;column-gap:6px}
 }
 
-/* Estudios de imagen */
-.ei-barra{display:grid;gap:12px;margin:8px 0 14px}
-.ei-pestanas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.ei-pestanas button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font:inherit;text-align:left;padding:12px;border-radius:16px;border:1.5px solid var(--linea);background:#fff;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
-.ei-pestanas strong{color:var(--marca);font-size:.95rem}
-.ei-pestanas small{color:var(--suave);font-size:.7rem;line-height:1.3}
-.ei-pestanas button:hover{transform:translateY(-1px);border-color:var(--acento)}
-.ei-pestanas [aria-selected="true"]{background:var(--marca);border-color:var(--marca)}
-.ei-pestanas [aria-selected="true"] strong{color:#fff}.ei-pestanas [aria-selected="true"] small{color:#c9d3ea}
-.ei-filtro{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--linea);border-radius:999px;padding:4px 16px}
+/* Estudios de imagen: buscador, los más pedidos y listas cerradas por tipo */
+.ei-filtro{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid var(--linea);border-radius:999px;padding:6px 20px;margin:6px 0 20px;box-shadow:0 10px 26px #13203a0d}
 .ei-filtro:focus-within{border-color:var(--acento)}
-.ei-filtro .ico{color:var(--suave)}
-.ei-filtro input{flex:1;min-width:0;border:0;outline:0;font:inherit;padding:10px 0;background:none}
-.ei-pestanas,.ei-filtro{display:none}
-.ei-js .ei-pestanas{display:grid}.ei-js .ei-filtro{display:flex}
-.ei-panel{background:#fff;border:1px solid var(--linea);border-radius:22px;padding:8px 8px 4px;margin-bottom:12px}
-.ei-panel-titulo{padding:10px 10px 6px;margin:0;font-size:1.05rem}
-.ei-panel-titulo small{font-weight:600;font-size:.76rem;color:var(--suave);letter-spacing:0}
-.ei-js:not(.ei-buscando) .ei-panel-titulo{display:none}
+.ei-filtro .ico{color:var(--acento)}
+.ei-filtro input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:1.02rem;padding:10px 0;background:none}
+.ei-destacados .ei-lista,.ei-grupo .ei-lista{background:#fff;border:1px solid var(--linea);border-radius:20px;padding:6px}
 .ei-lista{list-style:none;margin:0;padding:0;display:grid}
 .ei-lista li{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:10px;border-radius:12px;border-bottom:1px solid #f0f2f6}
 .ei-lista li:last-child{border-bottom:0}
-.ei-lista li[hidden],.ei-panel[hidden],.ei-vacio[hidden]{display:none}
 .ei-lista li:hover{background:var(--papel)}
+.ei-lista li[hidden],.ei-grupo[hidden],.ei-vacio[hidden],.ei-destacados[hidden]{display:none}
 .ei-nombre{font-size:.9rem;font-weight:600;line-height:1.3}
 .ei-precio{font-weight:800;color:var(--marca);font-size:1.02rem;white-space:nowrap}
 .ei-agendar{font-size:.78rem;font-weight:800;color:#fff;background:var(--acento);text-decoration:none;padding:7px 12px;border-radius:999px}
 .ei-agendar:hover{background:color-mix(in srgb,var(--acento) 88%,#000)}
-.ei-mas{display:flex;margin:4px auto 0;font:inherit;font-weight:750;cursor:pointer}.ei-mas[hidden]{display:none}
-.ei-vacio{background:#fff;border:1px dashed var(--linea);border-radius:16px;padding:16px;text-align:center}
+.ei-todos-titulo{margin-top:22px}
+.ei-grupos{display:grid;gap:10px}
+.ei-grupo{border-radius:20px}
+.ei-grupo summary{list-style:none;display:flex;align-items:center;gap:12px;cursor:pointer;background:#fff;border:1.5px solid var(--linea);border-radius:18px;padding:14px 18px}
+.ei-grupo summary::-webkit-details-marker{display:none}
+.ei-grupo summary strong{color:var(--marca);font-size:1.02rem}
+.ei-grupo summary small{color:var(--suave);font-size:.8rem;flex:1}
+.ei-grupo summary:after{content:"";width:10px;height:10px;border-right:2.5px solid var(--acento);border-bottom:2.5px solid var(--acento);transform:rotate(45deg);margin:-4px 4px 0 0;transition:transform .15s}
+.ei-grupo[open] summary{border-color:var(--marca)}
+.ei-grupo[open] summary:after{transform:rotate(225deg);margin-top:4px}
+.ei-grupo .ei-lista{margin-top:8px}
+.ei-vacio{background:#fff;border:1px dashed var(--linea);border-radius:16px;padding:16px;text-align:center;margin-top:10px}
 .ei-vacio a{color:var(--acento);font-weight:750}
 @media(min-width:760px){
-  .ei-barra{grid-template-columns:1.4fr 1fr;align-items:stretch}
   .ei-lista{grid-template-columns:1fr 1fr;column-gap:10px}
-  .ei-panel{padding:12px}
+  .ei-grupos{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+  .ei-grupo[open]{grid-column:1/-1}
 }
-@media(max-width:420px){.ei-pestanas small{display:none}.ei-agendar{padding:7px 10px}}
+@media(max-width:420px){.ei-agendar{padding:7px 10px}}
 
 /* Guía: horarios en tres columnas, dirección y correo */
 .guia-horas{grid-template-columns:repeat(3,minmax(0,1fr));max-height:46dvh;overflow:auto;padding:2px}
@@ -529,37 +526,34 @@ em{font-style:normal;color:var(--acento)}
 /* Barra de abajo en celular: Agendar */
 .cta-agenda{display:flex;align-items:center;justify-content:center;gap:6px;min-height:50px;padding:0 16px;border-radius:999px;background:var(--marca);color:#fff;font-weight:800;text-decoration:none}
 
-/* Especialistas presenciales con cita por asistencia (17-dic-2026) */
+/* Especialidades presenciales, sin nombres, con cita por asistencia (17-dic-2026) */
 .agenda-grid{display:grid;gap:14px;margin-top:10px}
 .agenda-grid .doctores{margin-top:0}
 .doctores-columna{grid-template-columns:minmax(0,1fr)!important}
-.especialistas{background:var(--marca);color:#fff;border-radius:24px;padding:20px 16px 14px;box-shadow:0 18px 40px #13203a22}
+.especialistas{background:var(--marca);color:#fff;border-radius:24px;padding:20px 16px 16px;box-shadow:0 18px 40px #13203a22}
 .esp-cabeza h3{color:#fff;font-size:1.3rem;margin:0 0 4px}
 .esp-cabeza p{margin:0 0 14px;color:#c9d3ea;font-size:.88rem}
 .esp-cabeza a{color:#ffb98f;font-weight:750;text-decoration:none;white-space:nowrap}
-.esp-lista{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.esp{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 8px 8px 8px;border-radius:16px;background:#ffffff0f;border:1px solid #ffffff1a}
-.esp-foto{width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:50% 20%;background:#fff}
-.esp-iniciales{display:grid;place-items:center;font-weight:800;font-size:.85rem;color:var(--marca);background:color-mix(in srgb,var(--acento) 22%,#fff)}
-.esp-iniciales .ico{width:22px;height:22px}
+.esp-lista{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.esp{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:54px;padding:10px 10px 10px 14px;border-radius:14px;background:#ffffff12;border:1px solid #ffffff22;text-decoration:none;transition:background .15s,border-color .15s}
+.esp:hover{background:#ffffff22;border-color:#ffffff55}
 .esp-texto{display:flex;flex-direction:column;gap:1px;min-width:0}
-.esp-texto small{font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#ffb98f}
-.esp-texto strong{font-size:.92rem;line-height:1.25;color:#fff}
-.esp-agendar{font-size:.78rem;font-weight:800;color:#fff;background:var(--acento);text-decoration:none;padding:9px 14px;border-radius:999px;white-space:nowrap}
-.esp-agendar:hover{background:color-mix(in srgb,var(--acento) 88%,#000)}
-.esp-mas{background:#fff;border-color:#fff}
+.esp-texto strong{font-size:.95rem;line-height:1.2;color:#fff}
+.esp-nota{font-style:normal;font-size:.72rem;color:#c9d3ea;line-height:1.3}
+.esp-agendar{flex:none;font-size:.74rem;font-weight:800;color:#fff;background:var(--acento);padding:7px 11px;border-radius:999px}
+.esp-mas{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:#fff;text-decoration:none}
 .esp-mas .esp-texto strong{color:var(--marca)}
-.esp-mas .esp-texto small{text-transform:none;letter-spacing:0;font-weight:500;font-size:.8rem;color:var(--suave)}
+.esp-mas .esp-texto small{font-size:.8rem;color:var(--suave);line-height:1.35}
+.esp-mas .esp-agendar{margin-left:auto}
+.esp-mas-ico .ico{width:40px;height:40px;padding:9px;border-radius:12px;color:var(--acento);background:color-mix(in srgb,var(--acento) 14%,#fff)}
+@media(max-width:400px){.esp-lista{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:760px){
   .agenda-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:start}
   .agenda-sin-doctores{grid-template-columns:minmax(0,1fr)}
   .agenda-grid .doctor{grid-template-columns:150px 1fr}
   .agenda-grid .doctor-foto{width:150px;height:150px}
-  .esp-lista{grid-template-columns:1fr 1fr}
-  .esp-mas{grid-column:1/-1}
   .especialistas{padding:22px 20px 18px}
 }
-.esp-nota{font-style:normal;font-size:.74rem;color:#c9d3ea;line-height:1.3}
 
 /* Hospitales de la red con foto (17-dic-2026) */
 .hospitales{display:grid;gap:12px;margin:6px 0 22px}
@@ -572,3 +566,4 @@ em{font-style:normal;color:var(--acento)}
 .hosp-texto p{display:flex;gap:6px;align-items:flex-start;margin:0;color:#c9d3ea;font-size:.86rem}
 .hosp-texto .ico{width:16px;height:16px;color:#ffb98f;margin-top:3px}
 @media(min-width:760px){.hospitales{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.hospitales-uno{grid-template-columns:minmax(0,560px)}}
+.estudios-imagen .chips-titulo{color:var(--suave)}
