@@ -32,6 +32,13 @@ export type DoctorAgenda = {
   duracion: number;
 };
 
+/**
+ * Especialista de la red que atiende en la ciudad de la farmacia y aún no tiene agenda en línea:
+ * se agenda "con asistencia" (la guía arma el WhatsApp, o se llama). `slug` = su perfil en
+ * Strapi, solo para la foto; sin perfil se muestran sus iniciales.
+ */
+export type Especialista = { nombre: string; especialidad: string; slug?: string };
+
 export type Farmacia = {
   clave: string;
   ruta: string;
@@ -136,6 +143,10 @@ export type Farmacia = {
   preciosCirugia: { factor: number; leyenda: string; primero: string[] } | null;
   /** Doctores para agendar directo (sección "Agenda tu cita"). Vacío = sin sección. */
   agenda: DoctorAgenda[];
+  /** Especialistas presenciales en la ciudad, con cita por asistencia. Vacío = sin bloque. */
+  especialistas: Especialista[];
+  /** Tarjeta final: más especialistas en otra ciudad o por videollamada; null = sin tarjeta. */
+  especialistasMas: { titulo: string; texto: string } | null;
   /** Correo que recibe solicitudes (citas, enfermería) como alternativa a WhatsApp; null = solo WhatsApp. */
   correo: string | null;
   /**
@@ -227,7 +238,7 @@ export const FARMACIAS: Record<string, Farmacia> = {
         "Otorrinolaringología",
         "Cirugía plástica",
       ],
-      otras: ["Cardiología", "Gastroenterología", "Pediatría"],
+      otras: ["Cardiología", "Oncología", "Pediatría", "Gastroenterología"],
     },
     enfermeriaDomicilio: 999,
     otrasCiudades: [
@@ -267,6 +278,21 @@ export const FARMACIAS: Record<string, Farmacia> = {
         duracion: 30,
       },
     ],
+    // Especialistas presenciales en Delicias (Dr. Parra, 17-dic-2026). Aún no están en la
+    // plataforma: se agenda con asistencia por WhatsApp o llamada. Guinto tiene perfil (foto).
+    especialistas: [
+      { nombre: "Dr. Javier García Rubio", especialidad: "Cirugía general" },
+      { nombre: "Dr. Fernando Jiménez", especialidad: "Ginecología" },
+      { nombre: "Dra. Yazmina Guadalupe García", especialidad: "Pediatría" },
+      { nombre: "Dr. César Morales", especialidad: "Ortopedia" },
+      { nombre: "Dra. Flor Benavidez", especialidad: "Cardiología" },
+      { nombre: "Dr. José Orlando Guinto Nava", especialidad: "Neurocirugía", slug: "dr-jose-orlando-guinto-nava" },
+      { nombre: "Dr. Christian Holguín", especialidad: "Oncología" },
+    ],
+    especialistasMas: {
+      titulo: "¿Otra especialidad?",
+      texto: "Tenemos muchos más especialistas en Chihuahua y por videollamada. Dinos qué necesitas y te conectamos.",
+    },
     correo: "lymbikagroup@gmail.com",
     estudiosImagen: { lugar: null, grupos: ESTUDIOS_DELICIAS },
     buscador: true,
