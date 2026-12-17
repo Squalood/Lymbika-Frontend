@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarCheck, CalendarDays, ClipboardList, Compass, GraduationCap, History, PhoneForwarded, Stethoscope, Timer, Users, type LucideIcon } from "lucide-react";
+import { Archive, CalendarCheck, CalendarDays, ClipboardList, Compass, GraduationCap, History, PhoneForwarded, Stethoscope, Timer, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ConfiguracionOperacion, CorreoRutinas, DatosAprendizajes, DatosContexto, DatosSemana, RutinasCargadas } from "@/types/configuracion";
 import SeccionAgendas from "./seccion-agendas";
@@ -13,9 +13,10 @@ import SeccionCitas from "./seccion-citas";
 import SeccionAprendizajes from "./seccion-aprendizajes";
 import SeccionContexto from "./seccion-contexto";
 import SeccionSemana from "./seccion-semana";
+import SeccionArchivar from "./seccion-archivar";
 import { fechaHoraJuarez } from "./campos";
 
-type Pestana = "contexto" | "semana" | "equipo" | "funciones" | "agendas" | "citas" | "triage" | "rutinas" | "aprendizajes" | "bitacora";
+type Pestana = "contexto" | "semana" | "equipo" | "funciones" | "agendas" | "citas" | "triage" | "rutinas" | "aprendizajes" | "archivar" | "bitacora";
 
 const PESTANAS: Array<{ id: Pestana; etiqueta: string; icono: LucideIcon }> = [
   // Qué construye la empresa y por qué: lo leen el asistente y el planeador.
@@ -31,6 +32,8 @@ const PESTANAS: Array<{ id: Pestana; etiqueta: string; icono: LucideIcon }> = [
   { id: "rutinas", etiqueta: "Rutinas", icono: Timer },
   // Memoria con aprobación del asistente: lo que propone al ser corregido.
   { id: "aprendizajes", etiqueta: "Aprendizajes", icono: GraduationCap },
+  // Limpieza: cancela (con motivo, reversible) las tareas abiertas anteriores a una fecha.
+  { id: "archivar", etiqueta: "Archivar tareas", icono: Archive },
   { id: "bitacora", etiqueta: "Bitácora", icono: History },
 ];
 
@@ -108,6 +111,7 @@ export default function Configuracion({
         {pestana === "contexto" && <SeccionContexto key={contexto?.actual?.version ?? 0} datos={contexto} />}
         {pestana === "semana" && <SeccionSemana datos={semana} />}
         {pestana === "aprendizajes" && <SeccionAprendizajes datos={aprendizajes} />}
+        {pestana === "archivar" && <SeccionArchivar />}
         {pestana === "bitacora" && (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">Últimos cambios de configuración, con quién los hizo. Se guardan en la bitácora de Strapi.</p>
