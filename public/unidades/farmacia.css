@@ -403,3 +403,127 @@ em{font-style:normal;color:var(--acento)}
 @media(min-width:760px){.hb-nombre-cel{display:none}}
 .franja-gracias .wrap{justify-content:center}
 .franja-gracias p{flex:0 1 auto}
+
+/* ── Agenda, buscador de medicamentos y estudios de imagen (17-dic-2026) ───────────────── */
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* Agenda con doctores */
+.agenda{background:linear-gradient(180deg,#fff 0,color-mix(in srgb,var(--cielo) 6%,#fff) 100%)}
+.doctores{display:grid;gap:14px;margin-top:10px}
+.doctor{position:relative;display:grid;grid-template-columns:96px 1fr;gap:16px;align-items:start;padding:16px;border-radius:24px;background:#fff;border:1px solid var(--linea);box-shadow:0 18px 40px #13203a12}
+.doctor-retrato{position:relative}
+.doctor-foto{display:block;width:96px;height:96px;object-fit:cover;object-position:50% 20%;border-radius:20px;background:color-mix(in srgb,var(--cielo) 10%,#fff)}
+.doctor-sinfoto{display:grid;place-items:center;color:var(--cielo)}.doctor-sinfoto .ico{width:44px;height:44px}
+.doctor-sello{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:4px;white-space:nowrap;background:var(--menta);color:#fff;font-size:.64rem;font-weight:800;letter-spacing:.02em;padding:4px 8px;border-radius:999px;box-shadow:0 6px 14px color-mix(in srgb,var(--menta) 40%,transparent)}
+.doctor-sello .ico{width:12px;height:12px}
+.doctor-esp{margin:0 0 4px;font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--cielo)}
+.doctor h3{font-size:1.22rem;margin:0 0 4px}
+.doctor-enfoque{margin:0 0 10px;font-size:.88rem;color:var(--suave);line-height:1.45}
+.doctor-datos{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:6px;font-size:.86rem}
+.doctor-datos li{display:flex;gap:8px;align-items:flex-start}.doctor-datos .ico{width:18px;height:18px;color:var(--acento);margin-top:1px}
+.doctor-datos b{color:var(--marca)}
+.doctor-cedula{font-size:.74rem;color:var(--suave)}
+.doctor-pie{display:flex;margin-top:auto;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:14px;border-top:1px dashed var(--linea)}
+.doctor-pie .boton{flex:1;min-width:180px}
+.doctor-precio{margin:0;font-size:1.7rem;font-weight:800;color:var(--marca);letter-spacing:-.03em;line-height:1}
+.doctor-precio small{display:block;font-size:.68rem;font-weight:700;letter-spacing:.04em;color:var(--suave);text-transform:uppercase}
+.doctor-precio small:last-child{display:inline;text-transform:none}
+.doctor-info{display:flex;flex-direction:column;min-width:0;height:100%}
+.doctor-pronto{display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:color-mix(in srgb,var(--marca) 4%,#fff);border-style:dashed;box-shadow:none}
+.doctor-pronto h3{margin:6px 0 0}.doctor-pronto p{margin:0 0 6px;color:var(--suave);font-size:.9rem}
+.dp-ico .ico{width:44px;height:44px;padding:10px;border-radius:14px;background:#fff;color:var(--marca)}
+@media(min-width:760px){
+  .doctores{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .doctores-uno{grid-template-columns:1.8fr 1fr}
+  .doctores-uno .doctor:not(.doctor-pronto){grid-template-columns:200px 1fr;padding:22px;gap:22px}
+  .doctores-uno .doctor-foto{width:200px;height:200px}
+  .doctores-uno .doctor h3{font-size:1.6rem}
+  .doctor-pronto{padding:22px;justify-content:center}
+}
+
+/* Buscador de medicamentos */
+.buscador-seccion{padding:8px 0 36px}
+.buscador{position:relative;overflow:hidden;border-radius:28px;padding:26px 20px 22px;color:#fff;background:radial-gradient(120% 90% at 100% 0,color-mix(in srgb,var(--acento) 55%,var(--marca)) 0,transparent 55%),var(--marca)}
+.buscador:after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;border:28px solid #ffffff10;pointer-events:none}
+.buscador .kicker{color:#ffb98f}
+.buscador h2{color:#fff}.buscador h2 em{color:#ffb98f}
+.buscador-copy p{color:#d5ddef;margin-top:0;max-width:560px}
+.buscador-form{position:relative;z-index:1;display:flex;align-items:center;gap:8px;background:#fff;border-radius:999px;padding:6px 6px 6px 16px;margin-top:6px;box-shadow:0 18px 40px #0007}
+.buscador-form>.ico{color:var(--suave)}
+.buscador-form input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:1.02rem;color:var(--tinta);background:none;padding:10px 0}
+.buscador-form input::-webkit-search-cancel-button{cursor:pointer}
+.buscador-form .boton{min-height:46px;padding:10px 20px}
+.buscador-sugerencias{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0 0;font-size:.8rem;color:#c9d3ea}
+.buscador-sugerencias span{margin-right:2px}
+.buscador-sugerencias button{font:inherit;font-weight:700;color:#fff;background:#ffffff1a;border:1px solid #ffffff33;border-radius:999px;padding:5px 11px;cursor:pointer}
+.buscador-sugerencias button:hover{background:#ffffff2e}
+.buscador-resultados{position:relative;z-index:1;margin-top:14px;background:#fff;color:var(--tinta);border-radius:20px;padding:6px}
+.bm-lista{list-style:none;margin:0;padding:0;display:grid}
+.bm-item{display:grid;grid-template-columns:56px 1fr auto;grid-template-rows:auto auto;column-gap:12px;align-items:center;padding:10px;border-radius:14px;text-decoration:none}
+.bm-item:hover{background:var(--papel)}
+.bm-item img,.bm-sinfoto{grid-row:1/3;width:56px;height:56px;object-fit:contain;border-radius:12px;background:#f5f6fa}
+.bm-nombre{font-weight:650;font-size:.92rem;line-height:1.3;color:var(--tinta)}
+.bm-precio{grid-row:1/3;grid-column:3;font-size:1.2rem;font-weight:800;color:var(--acento);white-space:nowrap}
+.bm-precio small{font-size:.66rem;color:var(--suave)}
+.bm-receta{grid-row:1/3;grid-column:3;font-size:.74rem;font-weight:800;color:var(--marca);background:color-mix(in srgb,var(--cielo) 10%,#fff);border-radius:999px;padding:6px 10px;white-space:nowrap}
+.bm-pedir{font-size:.74rem;font-weight:750;color:#1a9c55}
+.bm-pedir:before{content:"WhatsApp · "}
+.bm-nota,.bm-vacio,.bm-cargando{margin:6px 10px 8px;font-size:.8rem;color:var(--suave)}
+.bm-vacio a{color:var(--acento);font-weight:750}
+@media(min-width:760px){
+  .buscador{display:grid;grid-template-columns:1fr 1.15fr;column-gap:32px;align-items:center;padding:34px 34px 28px}
+  .buscador-copy{grid-row:1/3}
+  .buscador-sugerencias{grid-column:2}
+  .buscador-resultados{grid-column:1/-1}
+  .bm-lista{grid-template-columns:1fr 1fr;column-gap:6px}
+}
+
+/* Estudios de imagen */
+.ei-barra{display:grid;gap:12px;margin:8px 0 14px}
+.ei-pestanas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ei-pestanas button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font:inherit;text-align:left;padding:12px;border-radius:16px;border:1.5px solid var(--linea);background:#fff;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+.ei-pestanas strong{color:var(--marca);font-size:.95rem}
+.ei-pestanas small{color:var(--suave);font-size:.7rem;line-height:1.3}
+.ei-pestanas button:hover{transform:translateY(-1px);border-color:var(--acento)}
+.ei-pestanas [aria-selected="true"]{background:var(--marca);border-color:var(--marca)}
+.ei-pestanas [aria-selected="true"] strong{color:#fff}.ei-pestanas [aria-selected="true"] small{color:#c9d3ea}
+.ei-filtro{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--linea);border-radius:999px;padding:4px 16px}
+.ei-filtro:focus-within{border-color:var(--acento)}
+.ei-filtro .ico{color:var(--suave)}
+.ei-filtro input{flex:1;min-width:0;border:0;outline:0;font:inherit;padding:10px 0;background:none}
+.ei-pestanas,.ei-filtro{display:none}
+.ei-js .ei-pestanas{display:grid}.ei-js .ei-filtro{display:flex}
+.ei-panel{background:#fff;border:1px solid var(--linea);border-radius:22px;padding:8px 8px 4px;margin-bottom:12px}
+.ei-panel-titulo{padding:10px 10px 6px;margin:0;font-size:1.05rem}
+.ei-panel-titulo small{font-weight:600;font-size:.76rem;color:var(--suave);letter-spacing:0}
+.ei-js:not(.ei-buscando) .ei-panel-titulo{display:none}
+.ei-lista{list-style:none;margin:0;padding:0;display:grid}
+.ei-lista li{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:10px;border-radius:12px;border-bottom:1px solid #f0f2f6}
+.ei-lista li:last-child{border-bottom:0}
+.ei-lista li:hover{background:var(--papel)}
+.ei-nombre{font-size:.9rem;font-weight:600;line-height:1.3}
+.ei-precio{font-weight:800;color:var(--marca);font-size:1.02rem;white-space:nowrap}
+.ei-agendar{font-size:.78rem;font-weight:800;color:#fff;background:var(--acento);text-decoration:none;padding:7px 12px;border-radius:999px}
+.ei-agendar:hover{background:color-mix(in srgb,var(--acento) 88%,#000)}
+.ei-mas{display:flex;margin:4px auto 0;font:inherit;font-weight:750;cursor:pointer}.ei-mas[hidden]{display:none}
+.ei-vacio{background:#fff;border:1px dashed var(--linea);border-radius:16px;padding:16px;text-align:center}
+.ei-vacio a{color:var(--acento);font-weight:750}
+@media(min-width:760px){
+  .ei-barra{grid-template-columns:1.4fr 1fr;align-items:stretch}
+  .ei-lista{grid-template-columns:1fr 1fr;column-gap:10px}
+  .ei-panel{padding:12px}
+}
+@media(max-width:420px){.ei-pestanas small{display:none}.ei-agendar{padding:7px 10px}}
+
+/* Guía: horarios en tres columnas, dirección y correo */
+.guia-horas{grid-template-columns:repeat(3,minmax(0,1fr));max-height:46dvh;overflow:auto;padding:2px}
+.guia-horas .guia-opcion{text-align:center;padding:10px 6px}
+.guia-nombre textarea{font:inherit;padding:12px 14px;border-radius:12px;border:1.5px solid var(--linea);resize:vertical}.guia-nombre textarea:focus{outline:none;border-color:var(--acento)}
+.guia-vacio{margin:0;font-size:.88rem;color:var(--suave)}
+.guia-correo{border:1px solid var(--linea);border-radius:14px;padding:10px 14px}
+.guia-correo summary{cursor:pointer;font-weight:700;color:var(--marca);font-size:.9rem}
+.guia-correo[open]{display:flex;flex-direction:column;gap:10px}
+.guia-enviar-correo{width:100%;font-size:.86rem;overflow-wrap:anywhere;text-align:center}
+
+/* Barra de abajo en celular: Agendar */
+.cta-agenda{display:flex;align-items:center;justify-content:center;gap:6px;min-height:50px;padding:0 16px;border-radius:999px;background:var(--marca);color:#fff;font-weight:800;text-decoration:none}

@@ -7,6 +7,31 @@
  * Aquí no van precios: los de productos y cirugías salen de Strapi. La única excepción es la
  * consulta general, que no tiene tarifa en Strapi y la fija el responsable de cada farmacia.
  */
+import { ESTUDIOS_DELICIAS, type GrupoEstudios } from "./estudios-imagen";
+
+/**
+ * Doctor con el que se agenda directo desde la página. Nombre, foto y cédula salen de su ficha
+ * en Strapi (`slug`); aquí solo lo propio de esta farmacia: precio, días y horario en que
+ * atiende ahí. La cita no se reserva en un sistema: el paciente elige día y hora y la solicitud
+ * llega por WhatsApp (o correo) a la farmacia, que la confirma.
+ */
+export type DoctorAgenda = {
+  slug: string;
+  /** Como se anuncia al paciente ("Medicina general", "Cirugía general"…). */
+  especialidad: string;
+  /** Frase corta bajo el nombre; null = sin frase. */
+  enfoque: string | null;
+  /** Precio de su consulta en esta farmacia, MXN; null = no se publica. */
+  precio: number | null;
+  /** Días que atiende: 0 = domingo … 6 = sábado. */
+  dias: number[];
+  /** Horario de citas en HH:MM (24 h); la última cita empieza `duracion` minutos antes de `hasta`. */
+  desde: string;
+  hasta: string;
+  /** Minutos por cita (separación entre horarios ofrecidos). */
+  duracion: number;
+};
+
 export type Farmacia = {
   clave: string;
   ruta: string;
@@ -109,6 +134,17 @@ export type Farmacia = {
    * landing (ahí se ve el precio de lymbika.com). null = precios de lymbika.com.
    */
   preciosCirugia: { factor: number; leyenda: string; primero: string[] } | null;
+  /** Doctores para agendar directo (sección "Agenda tu cita"). Vacío = sin sección. */
+  agenda: DoctorAgenda[];
+  /** Correo que recibe solicitudes (citas, enfermería) como alternativa a WhatsApp; null = solo WhatsApp. */
+  correo: string | null;
+  /**
+   * Estudios de imagen con precio (`estudios-imagen.ts`) y dónde se hacen; null = sin sección.
+   * Cada farmacia trae su lista con sus precios.
+   */
+  estudiosImagen: { lugar: string | null; grupos: GrupoEstudios[] } | null;
+  /** Buscador de medicamentos del catálogo de Lymbika (`/api/unidades/medicamentos`). */
+  buscador: boolean;
   /** Indexar en Google. Apagado hasta que el Dr. Parra lo apruebe. */
   indexar: boolean;
 };
@@ -216,6 +252,24 @@ export const FARMACIAS: Record<string, Farmacia> = {
       leyenda: "Precios para pacientes de R+C Farma en Delicias",
       primero: ["colecistectomia-laparoscopica-vesicula"],
     },
+    // Pedido del Dr. Parra (17-dic-2026): agendar directo con tres doctores; empieza el
+    // Dr. David Fernando Rodríguez Chávez: todos los días, de 9:00 a 19:00, consulta a $70
+    // (Dr. Parra, 17-dic-2026).
+    agenda: [
+      {
+        slug: "dr-david-fernando-rodriguez-chavez",
+        especialidad: "Medicina general",
+        enfoque: "Manejo del dolor, enfermedades crónicas y urgencias",
+        precio: 70,
+        dias: [0, 1, 2, 3, 4, 5, 6],
+        desde: "09:00",
+        hasta: "19:00",
+        duracion: 30,
+      },
+    ],
+    correo: "lymbikagroup@gmail.com",
+    estudiosImagen: { lugar: null, grupos: ESTUDIOS_DELICIAS },
+    buscador: true,
     // Indexada desde el 8-dic-2026 (decisión del Dr. Parra).
     indexar: true,
   },
