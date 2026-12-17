@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
-import { guardarRutinas } from "@/app/data/actions/configuracion-actions";
+import { correrTablero, guardarRutinas } from "@/app/data/actions/configuracion-actions";
+import { Button } from "@/components/ui/button";
 import type { ConfiguracionOperacion } from "@/types/configuracion";
 import { fechaHoraJuarez } from "./campos";
 
@@ -29,6 +30,8 @@ const NOMBRE_RUTINA: Record<string, { nombre: string; que: string }> = {
   cierre: { nombre: "Cierre del día", que: "% de cumplimiento por persona, para dirección médica." },
   resumen_dia: { nombre: "Resumen del día", que: "19:00, dirección general: toda la actividad del día (casos con nombre de pila y folio en el correo, equipo, construir empresa, asistente y lo que espera de él). Reemplaza al cierre." },
   deteccion: { nombre: "Detección", que: "Revisa casos atorados y crea tareas." },
+  vigia: { nombre: "Vigía", que: "9:30, 12:30 y 16:30 en días hábiles: lo que se atora en atención, proceso, sistema y plataforma." },
+  tablero: { nombre: "Tablero del Dr. Parra", que: "Lunes 08:15: atención y comercial, control, POS y red, plataforma y web. Lo que falta va a supervisión." },
 };
 
 /**
@@ -41,6 +44,17 @@ export default function SeccionRutinas({ rutinas }: { rutinas: ConfiguracionOper
   const router = useRouter();
   const [correo, setCorreo] = useState(rutinas.correoRutinas);
   const [guardando, startTransition] = useTransition();
+  const [tablero, setTablero] = useState<string | null>(null);
+  const [corriendo, startTablero] = useTransition();
+
+  function verTablero() {
+    startTablero(async () => {
+      const r = await correrTablero();
+      if (!r.ok) return void toast.error(r.error);
+      setTablero(r.texto);
+      toast.success(r.preguntas ? `Tablero listo. ${r.preguntas} preguntas enviadas a supervisión.` : "Tablero listo.");
+    });
+  }
 
   function cambiar(valor: boolean) {
     const antes = correo;
@@ -83,6 +97,20 @@ export default function SeccionRutinas({ rutinas }: { rutinas: ConfiguracionOper
           OPERACION_CRON está apagado en el servidor: las rutinas no corren solas (solo a mano).
         </p>
       )}
+
+      <div className="space-y-3 rounded-xl border bg-background p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="font-medium">Tablero del Dr. Parra</p>
+            <p className="text-sm text-muted-foreground">Sale solo los lunes a las 08:15. Aquí puedes correrlo y verlo ahora.</p>
+          </div>
+          <Button type="button" variant="outline" onClick={verTablero} disabled={corriendo}>
+            {corriendo && <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden />}
+            Correr tablero ahora
+          </Button>
+        </div>
+        {tablero && <pre className="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm leading-relaxed">{tablero}</pre>}
+      </div>
 
       <ul className="divide-y rounded-xl border bg-background">
         {rutinas.lista.map((r) => {
