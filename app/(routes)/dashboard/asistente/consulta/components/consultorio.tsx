@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Calculator, Check, ClipboardList, FileText, Loader2, Mic, MicOff, Pill, Plus, Printer, Search, Send, Settings2, Sparkles } from "lucide-react";
+import { Calculator, Check, ClipboardList, FileText, Loader2, MessageCircle, Mic, MicOff, Pill, Plus, Printer, Search, Send, Settings2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,20 +14,33 @@ import { fechaLarga } from "../plantillas";
 import type { Consulta, DatosConsultorio, Membrete, ResumenConsulta, Signos } from "../tipos";
 import Calculadoras from "./calculadoras";
 import Documentos from "./documentos";
-import Hoja, { type ContenidoHoja } from "./hoja";
+import Hoja, { VistaHoja, type ContenidoHoja } from "./hoja";
 import Receta from "./receta";
 import Seguimiento from "./seguimiento";
 
 type Pestana = "nota" | "receta" | "documentos" | "calculadoras" | "farmacia";
 type EstadoGuardado = "guardado" | "pendiente" | "guardando" | "error";
 
-const PESTANAS: { id: Pestana; titulo: string; icono: typeof Pill }[] = [
-  { id: "nota", titulo: "Consulta", icono: ClipboardList },
-  { id: "receta", titulo: "Receta", icono: Pill },
-  { id: "documentos", titulo: "Documentos", icono: FileText },
-  { id: "calculadoras", titulo: "Calculadoras", icono: Calculator },
-  { id: "farmacia", titulo: "Farmacia y seguimiento", icono: Send },
+// Pasos de la consulta, en el orden en que se trabaja. Calculadoras va aparte: es una herramienta.
+const PESTANAS: { id: Pestana; titulo: string; corto: string; icono: typeof Pill; paso: number | null }[] = [
+  { id: "nota", titulo: "Consulta", corto: "Consulta", icono: ClipboardList, paso: 1 },
+  { id: "receta", titulo: "Receta", corto: "Receta", icono: Pill, paso: 2 },
+  { id: "documentos", titulo: "Documentos", corto: "Docs", icono: FileText, paso: 3 },
+  { id: "farmacia", titulo: "Entregar", corto: "Entregar", icono: Send, paso: 4 },
+  { id: "calculadoras", titulo: "Calculadoras", corto: "Calc.", icono: Calculator, paso: null },
 ];
+
+/** Qué paso ya tiene algo: para la palomita del paso. */
+function pasoListo(id: Pestana, c: Consulta): boolean {
+  if (id === "nota") return Boolean(c.motivo || c.diagnostico);
+  if (id === "receta") return (c.receta ?? []).length > 0;
+  if (id === "documentos") return (c.documentos ?? []).length > 0;
+  if (id === "farmacia") return c.pedidoEstado !== "sin_pedido" || (c.seguimientos ?? []).length > 0;
+  return false;
+}
+
+const iniciales = (nombre: string | null) =>
+  (nombre ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "?";
 
 const CAMPOS_NOTA: { campo: "motivo" | "antecedentes" | "exploracion" | "diagnostico" | "plan"; titulo: string; filas: number; ayuda: string }[] = [
   { campo: "motivo", titulo: "Motivo y padecimiento actual", filas: 3, ayuda: "Qué le pasa, desde cuándo, cómo ha evolucionado" },
@@ -268,13 +281,26 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
       </aside>
 
       {!consulta ? (
-        <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed bg-background p-8 text-center">
-          <ClipboardList className="h-10 w-10 text-primary" />
-          <p className="text-lg font-semibold">Tu consultorio</p>
-          <p className="max-w-md text-sm text-muted-foreground">
-            Dicta la consulta y se acomoda sola, arma la receta con lo que hay en la farmacia, imprime con el logo de Lymbika, saca certificados y constancias, y deja el seguimiento guardado.
-          </p>
-          <Button onClick={nueva} disabled={creando}><Plus className="mr-1 h-4 w-4" /> Empezar una consulta</Button>
+        <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[hsl(227.6_76%_42.5%)] to-[hsl(227.6_76%_30%)] p-6 text-white sm:p-10">
+          <p className="text-sm text-white/70">Tu consultorio Lymbika</p>
+          <h1 className="mt-1 max-w-xl text-3xl font-bold leading-tight sm:text-4xl">Atiende, receta e imprime en un solo lugar</h1>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { n: 1, t: "Dicta la consulta", d: "Habla o escribe de corrido; se acomoda sola en la nota." },
+              { n: 2, t: "Arma la receta", d: "Ves qué hay en la farmacia y a qué precio." },
+              { n: 3, t: "Imprime con el logo", d: "Receta, certificados, constancias, incapacidad." },
+              { n: 4, t: "Entrega y da seguimiento", d: "La farmacia la recibe en su caja y tú mandas el WhatsApp." },
+            ].map((x) => (
+              <div key={x.n} className="rounded-2xl bg-white/10 p-4">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-sm font-bold text-[hsl(227.6_76%_42.5%)]">{x.n}</span>
+                <p className="mt-3 font-semibold">{x.t}</p>
+                <p className="mt-1 text-sm text-white/75">{x.d}</p>
+              </div>
+            ))}
+          </div>
+          <Button onClick={nueva} disabled={creando} size="lg" className="mt-6 h-12 bg-white px-6 text-base text-[hsl(227.6_76%_42.5%)] hover:bg-white/90">
+            {creando ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Plus className="mr-2 h-5 w-5" />} Empezar una consulta
+          </Button>
         </div>
       ) : (
         <section className="min-w-0 space-y-4">
@@ -287,17 +313,10 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
                   {etiquetaGuardado}
                 </span>
               </p>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" onClick={() => imprimir({ tipo: "receta" })} disabled={!(consulta.receta ?? []).length && !consulta.indicaciones}>
-                  <Printer className="mr-1 h-4 w-4" /> Imprimir receta
-                </Button>
-                <Button size="sm" onClick={() => setPestana("farmacia")}>
-                  <Send className="mr-1 h-4 w-4" /> Farmacia y seguimiento
-                </Button>
-              </div>
             </div>
-            <div className="mt-3 grid gap-2 sm:grid-cols-[2fr_1fr_auto_1.2fr]">
-              <Input value={consulta.pacienteNombre ?? ""} onChange={(e) => cambiar({ pacienteNombre: e.target.value })} placeholder="Nombre del paciente" className="font-medium" />
+            <div className="mt-3 grid items-center gap-2 sm:grid-cols-[auto_2fr_1fr_auto_1.2fr]">
+              <span className="hidden h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary sm:flex">{iniciales(consulta.pacienteNombre)}</span>
+              <Input value={consulta.pacienteNombre ?? ""} onChange={(e) => cambiar({ pacienteNombre: e.target.value })} placeholder="Nombre del paciente" className="h-11 text-base font-semibold" />
               <Input value={consulta.pacienteEdad ?? ""} onChange={(e) => cambiar({ pacienteEdad: e.target.value })} placeholder="Edad (34 años)" />
               <div className="flex gap-1">
                 {(["F", "M"] as const).map((x) => (
@@ -311,19 +330,25 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
             <Input value={consulta.alergias ?? ""} onChange={(e) => cambiar({ alergias: e.target.value })} placeholder="Alergias" className="mt-2 border-red-200 placeholder:text-red-300" />
           </div>
 
-          <nav className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">
-            {PESTANAS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setPestana(p.id)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm transition ${pestana === p.id ? "bg-background font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-              >
-                <p.icono className="h-4 w-4" />
-                {p.titulo}
-                {p.id === "receta" && (consulta.receta ?? []).length > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{(consulta.receta ?? []).length}</span>}
-              </button>
-            ))}
+          <nav className="grid grid-cols-5 gap-1 rounded-2xl bg-slate-100 p-1">
+            {PESTANAS.map((p) => {
+              const listo = pasoListo(p.id, consulta);
+              const activo = pestana === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setPestana(p.id)}
+                  className={`flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-xs transition sm:flex-row sm:justify-center sm:gap-2 sm:text-sm ${activo ? "bg-background font-semibold text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${listo ? "bg-emerald-500 text-white" : activo ? "bg-primary text-primary-foreground" : "bg-slate-300 text-slate-700"}`}>
+                    {listo ? <Check className="h-3.5 w-3.5" /> : p.paso ?? <p.icono className="h-3.5 w-3.5" />}
+                  </span>
+                  <span className="sm:hidden">{p.corto}</span>
+                  <span className="hidden sm:inline">{p.titulo}</span>
+                </button>
+              );
+            })}
           </nav>
 
           {pestana === "nota" && (
@@ -369,7 +394,16 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
             </div>
           )}
 
-          {pestana === "receta" && <Receta consulta={consulta} farmacia={farmacia} onCambiar={cambiar} />}
+          {pestana === "receta" && (
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
+              <Receta consulta={consulta} farmacia={farmacia} onCambiar={cambiar} />
+              <div className="hidden xl:block">
+                <div className="sticky top-4">
+                  <VistaHoja consulta={consulta} contenido={{ tipo: "receta" }} />
+                </div>
+              </div>
+            </div>
+          )}
 
           {pestana === "documentos" && (
             <Documentos consulta={consulta} hoy={hoy} onGuardar={(documentos) => cambiar({ documentos })} onImprimir={(d) => imprimir({ tipo: "documento", ...d })} />
@@ -392,6 +426,20 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
               }}
             />
           )}
+
+          <div className="sticky bottom-0 z-10 -mx-2 mt-2 border-t bg-slate-50/95 px-2 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border sm:bg-background/95 sm:px-3">
+            <div className="grid grid-cols-3 gap-2">
+              <Button variant="outline" className="h-12" onClick={() => imprimir({ tipo: "receta" })} disabled={!(consulta.receta ?? []).length && !consulta.indicaciones}>
+                <Printer className="mr-1.5 h-5 w-5" /> <span className="truncate">Imprimir<span className="hidden sm:inline"> receta</span></span>
+              </Button>
+              <Button variant="outline" className="h-12" onClick={() => setPestana("farmacia")}>
+                <Send className="mr-1.5 h-5 w-5" /> <span className="truncate">Farmacia</span>
+              </Button>
+              <Button className="h-12" onClick={() => setPestana("farmacia")}>
+                <MessageCircle className="mr-1.5 h-5 w-5" /> <span className="truncate">Seguimiento</span>
+              </Button>
+            </div>
+          </div>
 
           <Hoja consulta={consulta} contenido={hoja} />
         </section>
