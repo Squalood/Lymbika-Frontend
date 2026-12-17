@@ -1,0 +1,78 @@
+"use server";
+
+/**
+ * Llamadas del consultorio a Strapi (`/api/consultas/*`) con la sesión del
+ * doctor. Quién ve qué lo decide Strapi (su doctor o dirección médica).
+ * Nunca lanzan: devuelven `{ ok, data | error }` para que la pantalla avise.
+ */
+
+import { getAuthToken } from "@/app/data/services/get-token";
+import type { Consulta, DatosConsultorio, Dictado, ProductoReceta, ResumenConsulta } from "./tipos";
+
+type Resultado<T> = { ok: true; data: T; extra?: Record<string, unknown> } | { ok: false; error: string };
+
+const ID = /^[a-z0-9]{20,32}$/;
+
+async function pedir<T>(metodo: "GET" | "POST" | "PUT", ruta: string, cuerpo?: unknown): Promise<Resultado<T>> {
+  const token = await getAuthToken();
+  if (!token) return { ok: false, error: "Tu sesión terminó. Vuelve a entrar." };
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api${ruta}`, {
+      method: metodo,
+      headers: { Authorization: `Bearer ${token}`, ...(cuerpo ? { "Content-Type": "application/json" } : {}) },
+      body: cuerpo ? JSON.stringify({ data: cuerpo }) : undefined,
+      cache: "no-store",
+      signal: AbortSignal.timeout(metodo === "POST" && ruta.endsWith("/dictado") ? 90_000 : 20_000),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) return { ok: false, error: json?.error?.message ?? (res.status === 403 ? "Solo médicos o dirección médica." : `No se pudo (${res.status}).`) };
+    const { data, ...extra } = json ?? {};
+    return { ok: true, data: data as T, extra };
+  } catch {
+    return { ok: false, error: "Sin conexión con el servidor. Intenta de nuevo." };
+  }
+}
+
+export async function listarConsultas(q?: string) {
+  return pedir<ResumenConsulta[]>("GET", `/consultas${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+}
+
+export async function verConsulta(id: string) {
+  if (!ID.test(id)) return { ok: false as const, error: "Consulta no válida." };
+  return pedir<Consulta>("GET", `/consultas/${id}`);
+}
+
+export async function datosConsultorio() {
+  return pedir<DatosConsultorio>("GET", "/consultas/doctor/membrete");
+}
+
+export async function crearConsulta(datos: Partial<Consulta>) {
+  return pedir<Consulta>("POST", "/consultas", datos);
+}
+
+export async function guardarConsulta(id: string, datos: Record<string, unknown>) {
+  if (!ID.test(id)) return { ok: false as const, error: "Consulta no válida." };
+  return pedir<Consulta>("PUT", `/consultas/${id}`, datos);
+}
+
+export async function enviarAFarmacia(id: string, farmacia: string, cancelar = false) {
+  return pedir<Consulta>("POST", `/consultas/${id}/pedido`, cancelar ? { cancelar: true } : { farmacia });
+}
+
+export async function programarSeguimiento(id: string, fecha: string, mensaje: string) {
+  return pedir<Consulta>("POST", `/consultas/${id}/seguimiento`, { fecha, mensaje });
+}
+
+export async function referirPaciente(id: string, especialidad: string, motivo: string, urgente: boolean) {
+  return pedir<Consulta>("POST", `/consultas/${id}/referir`, { especialidad, motivo, urgente });
+}
+
+export async function dictarConsulta(texto: string) {
+  return pedir<Dictado>("POST", "/consultas/doctor/dictado", { texto });
+}
+
+export async function buscarProductos(q: string, farmacia: string | null) {
+  const params = new URLSearchParams({ q });
+  if (farmacia) params.set("farmacia", farmacia);
+  return pedir<ProductoReceta[]>("GET", `/consultas/doctor/productos?${params}`);
+}

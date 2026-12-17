@@ -47,6 +47,12 @@ export default async function AsistenteLayout({ children }: { children: React.Re
           </div>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <Link
+              href="/dashboard/asistente/consulta"
+              className="whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline"
+            >
+              Consultorio
+            </Link>
+            <Link
               href="/dashboard/operations"
               className="whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline"
             >
