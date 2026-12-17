@@ -31,6 +31,8 @@ const NOMBRE_RUTINA: Record<string, { nombre: string; que: string }> = {
   resumen_dia: { nombre: "Resumen del día", que: "19:00, dirección general: toda la actividad del día (casos con nombre de pila y folio en el correo, equipo, construir empresa, asistente y lo que espera de él). Reemplaza al cierre." },
   deteccion: { nombre: "Detección", que: "Revisa casos atorados y crea tareas." },
   vigia: { nombre: "Vigía", que: "9:30, 12:30 y 16:30 en días hábiles: lo que se atora en atención, proceso, sistema y plataforma." },
+  caducidades: { nombre: "Medicamentos por caducar", que: "Lunes y jueves 09:00: por farmacia, lo vencido y lo que caduca en 30 días, como tarea de farmacia." },
+  farmacias: { nombre: "Revisión de farmacias", que: "Lunes a sábado 09:15: ventas, cortes de caja, facturas por cobrar e inventario de cada farmacia; lo que pide acción se vuelve tarea." },
   tablero: { nombre: "Tablero del Dr. Parra", que: "Lunes 08:15: atención y comercial, control, POS y red, plataforma y web. Lo que falta va a supervisión." },
 };
 
