@@ -90,3 +90,31 @@ export function finDeReposo(desde: string, dias: number) {
 export function sumarDiasIso(desde: string, dias: number) {
   return isoDe(fechaUTC(desde) + dias * DIA);
 }
+
+export type NivelSigno = "normal" | "atencion" | "alerta";
+
+/**
+ * Marca de color de un signo vital tecleado, solo para que salte a la vista
+ * un valor fuera de rango (fiebre, saturación baja, taquicardia, TA alta).
+ * No interpreta ni sugiere nada: el doctor decide.
+ */
+export function nivelSigno(k: string, v: string | null | undefined): { nivel: NivelSigno; etiqueta: string | null } {
+  const ok = { nivel: "normal" as const, etiqueta: null };
+  if (!v) return ok;
+  if (k === "ta") {
+    const [s, d] = v.split("/").map((x) => Number(x));
+    if (!s || !d) return ok;
+    if (s >= 180 || d >= 120) return { nivel: "alerta", etiqueta: "TA muy alta" };
+    if (s >= 140 || d >= 90) return { nivel: "atencion", etiqueta: "TA alta" };
+    if (s < 90 || d < 60) return { nivel: "atencion", etiqueta: "TA baja" };
+    return ok;
+  }
+  const n = Number(v.replace(",", "."));
+  if (!Number.isFinite(n) || n <= 0) return ok;
+  if (k === "temp") return n >= 38 ? { nivel: "alerta", etiqueta: "Fiebre" } : n >= 37.5 ? { nivel: "atencion", etiqueta: "Febrícula" } : n < 35 ? { nivel: "alerta", etiqueta: "Hipotermia" } : ok;
+  if (k === "spo2") return n < 92 ? { nivel: "alerta", etiqueta: "Saturación baja" } : n < 95 ? { nivel: "atencion", etiqueta: "Saturación limítrofe" } : ok;
+  if (k === "fc") return n > 120 || n < 50 ? { nivel: "alerta", etiqueta: n > 120 ? "Taquicardia" : "Bradicardia" } : n > 100 ? { nivel: "atencion", etiqueta: "FC alta" } : ok;
+  if (k === "fr") return n > 24 ? { nivel: "alerta", etiqueta: "FR alta" } : n > 20 ? { nivel: "atencion", etiqueta: "FR alta" } : ok;
+  if (k === "glucosa") return n >= 250 || n < 70 ? { nivel: "alerta", etiqueta: n < 70 ? "Glucosa baja" : "Glucosa muy alta" } : n >= 140 ? { nivel: "atencion", etiqueta: "Glucosa alta" } : ok;
+  return ok;
+}
