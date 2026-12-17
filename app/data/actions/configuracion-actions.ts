@@ -331,3 +331,22 @@ export async function deshacerArchivo(lote: string): Promise<Resultado<{ recuper
   if (!r.ok) return r;
   return { ok: true, recuperadas: Number(r.data.recuperadas ?? 0) };
 }
+
+// ── Tablero del Dr. Parra ────────────────────────────────────────────────────
+
+/**
+ * Corre el tablero ahora (lo mismo que el lunes 08:15). Strapi lo entrega a
+ * dirección general y le deja a supervisión lo que falta; una vez por semana
+ * (si ya corrió, solo devuelve el texto). Lo disparan control, datos o dirección.
+ */
+export async function correrTablero(): Promise<Resultado<{ texto: string; preguntas: number; entregas: number }>> {
+  try {
+    const r = await mutateData("POST", "/api/operacion/rutinas/tablero", {});
+    if (r?.error) return { ok: false, error: r.error.status === 403 ? "Solo dirección o supervisión pueden correr el tablero." : "No se pudo correr el tablero." };
+    const t = r?.data?.tablero ?? {};
+    return { ok: true, texto: String(t.texto ?? ""), preguntas: Number(t.preguntas ?? 0), entregas: Number(t.entregas ?? 0) };
+  } catch (e) {
+    console.error("[configuracion] tablero falló", e);
+    return { ok: false, error: "No se pudo correr el tablero. Intenta de nuevo." };
+  }
+}
