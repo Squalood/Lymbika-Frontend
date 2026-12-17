@@ -187,3 +187,18 @@ export const ESTUDIOS_DELICIAS: GrupoEstudios[] = [
     ],
   },
 ];
+
+/**
+ * Los más pedidos, que se ven sin abrir las listas (nombres exactos de `ESTUDIOS_DELICIAS`). Las
+ * listas completas van cerradas por tipo: con 150 estudios abiertos la sección no se podía usar.
+ */
+export const DESTACADOS_DELICIAS = [
+  "USG abdomen total o completo",
+  "USG obstétrico",
+  "USG abdomen inferior o pélvico",
+  "USG mamario",
+  "Tórax PA",
+  "Lumbosacra AP y lateral",
+  "Rodilla AP y lateral (un lado)",
+  "TAC de cráneo I",
+];

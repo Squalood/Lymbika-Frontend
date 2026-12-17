@@ -102,56 +102,34 @@
   }
 
   // ── Estudios de imagen ─────────────────────────────────────────────────────
+  // Sin texto: los más pedidos y las listas completas cerradas por tipo (<details>). Con texto:
+  // se ocultan los más pedidos y se abren solo los tipos con coincidencias.
   var estudios = document.getElementById("estudios-imagen");
   if (estudios) {
-    var pestanas = estudios.querySelectorAll("[data-grupo]");
-    var paneles = estudios.querySelectorAll(".ei-panel");
     var filtro = estudios.querySelector(".ei-filtro input");
+    var destacados = estudios.querySelector(".ei-destacados");
+    var titulo = estudios.querySelector(".ei-todos-titulo");
+    var grupos = estudios.querySelectorAll(".ei-grupo");
     var vacio = estudios.querySelector(".ei-vacio");
-    var activo = pestanas.length ? pestanas[0].getAttribute("data-grupo") : null;
-    var LIMITE = 12, completo = false;
-    var mas = estudios.querySelector(".ei-mas");
-    estudios.classList.add("ei-js");
 
     function aplicar() {
-      var q = filtro ? sinAcentos(filtro.value.trim()) : "";
+      var q = sinAcentos(filtro.value.trim());
       var total = 0;
-      paneles.forEach(function (p) {
-        // Con texto se busca en todos los tipos; sin texto, solo en la pestaña activa.
-        var visibles = 0, i = 0;
-        p.querySelectorAll("li").forEach(function (li) {
-          // Sin texto, solo los primeros LIMITE de la pestaña hasta tocar "Ver todos".
-          var ok = q ? sinAcentos(li.getAttribute("data-nombre")).indexOf(q) >= 0 : completo || i++ < LIMITE;
+      grupos.forEach(function (g) {
+        var n = 0;
+        g.querySelectorAll("li").forEach(function (li) {
+          var ok = !q || sinAcentos(li.getAttribute("data-nombre")).indexOf(q) >= 0;
           li.hidden = !ok;
-          if (ok) visibles++;
+          if (ok) n++;
         });
-        p.hidden = q ? visibles === 0 : p.getAttribute("data-panel") !== activo;
-        if (!p.hidden) total += visibles;
+        g.hidden = !!q && n === 0;
+        g.open = !!q && n > 0;
+        total += n;
       });
-      pestanas.forEach(function (b) {
-        var sel = !q && b.getAttribute("data-grupo") === activo;
-        b.setAttribute("aria-selected", sel ? "true" : "false");
-      });
-      estudios.classList.toggle("ei-buscando", !!q);
-      if (mas) {
-        var panel = estudios.querySelector('.ei-panel[data-panel="' + activo + '"]');
-        var n = panel ? panel.querySelectorAll("li").length : 0;
-        mas.hidden = !!q || completo || n <= LIMITE;
-        mas.textContent = "Ver los " + n + " estudios de " + (panel ? panel.getAttribute("data-titulo") : "");
-      }
-      if (vacio) vacio.hidden = total > 0;
+      if (destacados) destacados.hidden = !!q;
+      if (titulo) titulo.textContent = q ? "Resultados" : "Todos los estudios";
+      if (vacio) vacio.hidden = !q || total > 0;
     }
-
-    pestanas.forEach(function (b) {
-      b.addEventListener("click", function () {
-        activo = b.getAttribute("data-grupo");
-        completo = false;
-        if (filtro) filtro.value = "";
-        aplicar();
-      });
-    });
     if (filtro) filtro.addEventListener("input", aplicar);
-    if (mas) mas.addEventListener("click", function () { completo = true; aplicar(); });
-    aplicar();
   }
 })();
