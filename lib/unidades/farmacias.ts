@@ -45,6 +45,12 @@ export type Especialista = {
   nota?: string;
 };
 
+/**
+ * Hospital de la red en la ciudad de la farmacia. `foto`: base de un WebP 3:2 en 640 y 1080 px
+ * (`<base>-640.webp`) en `public/unidades/<farmacia>/`; sin foto sale una tarjeta con su nombre.
+ */
+export type Hospital = { nombre: string; direccion?: string; foto?: { base: string; alt: string } };
+
 export type Farmacia = {
   clave: string;
   ruta: string;
@@ -116,7 +122,7 @@ export type Farmacia = {
    */
   productos: string[];
   /** Hospitales a los que se envían los casos. Vacío = no se nombra ninguno. */
-  hospitales: string[];
+  hospitales: Hospital[];
   /** Dónde se hacen los estudios y laboratorios; null = no se nombra. */
   estudiosEn: string | null;
   /**
@@ -233,7 +239,16 @@ export const FARMACIAS: Record<string, Farmacia> = {
       "termometro-clinico-digital-sensi-medical-1-pieza",
       "curitas-transpiel-caja-c-10-unidades",
     ],
-    hospitales: ["Hospital Vistas del Sol", "Hospital San Felipe"],
+    // Foto de Vistas del Sol: fachada de su sitio oficial (hospitalvistasdelsol.com, 17-dic-2026).
+    // San Felipe solo publica fotos en Facebook: sin foto hasta que el equipo mande una.
+    hospitales: [
+      {
+        nombre: "Hospital Vistas del Sol",
+        direccion: "Av. 12a Sur y Calle Novena Sur, col. Centro",
+        foto: { base: "/unidades/rc-farma/hospital-vistas-del-sol", alt: "Fachada del Hospital Vistas del Sol en Delicias" },
+      },
+      { nombre: "Hospital San Felipe", direccion: "Carretera Delicias-Ortiz Norte 2605" },
+    ],
     estudiosEn: "CIMAE",
     especialidades: {
       quirurgicas: [
