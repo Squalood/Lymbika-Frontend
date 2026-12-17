@@ -407,7 +407,7 @@ function bloqueEspecialistas(f: Farmacia, especialistas: EspecialistaResuelto[])
       const cara = e.foto
         ? `<img class="esp-foto" src="${html(e.foto)}" alt="${html(e.nombre)}" width="384" height="384" loading="lazy">`
         : `<span class="esp-foto esp-iniciales" aria-hidden="true">${html(iniciales(e.nombre))}</span>`;
-      return `<li class="esp">${cara}<span class="esp-texto"><small>${html(e.especialidad)}</small><strong>${html(e.nombre)}</strong></span><a class="esp-agendar" href="${html(whatsapp(f, mensaje))}"${conGuia(`esp-${i}`)} target="_blank" rel="noopener noreferrer" aria-label="Agendar con ${html(e.nombre)}">Agendar</a></li>`;
+      return `<li class="esp">${cara}<span class="esp-texto"><small>${html(e.especialidad)}</small><strong>${html(e.nombre)}</strong>${e.nota ? `<em class="esp-nota">${html(e.nota)}</em>` : ""}</span><a class="esp-agendar" href="${html(whatsapp(f, mensaje))}"${conGuia(`esp-${i}`)} target="_blank" rel="noopener noreferrer" aria-label="Agendar con ${html(e.nombre)}">Agendar</a></li>`;
     })
     .join("");
   const mas = f.especialistasMas

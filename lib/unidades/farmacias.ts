@@ -37,7 +37,13 @@ export type DoctorAgenda = {
  * se agenda "con asistencia" (la guía arma el WhatsApp, o se llama). `slug` = su perfil en
  * Strapi, solo para la foto; sin perfil se muestran sus iniciales.
  */
-export type Especialista = { nombre: string; especialidad: string; slug?: string };
+export type Especialista = {
+  nombre: string;
+  especialidad: string;
+  slug?: string;
+  /** Línea corta bajo el nombre (p. ej. su papel en la red). */
+  nota?: string;
+};
 
 export type Farmacia = {
   clave: string;
@@ -283,11 +289,12 @@ export const FARMACIAS: Record<string, Farmacia> = {
     especialistas: [
       { nombre: "Dr. Javier García Rubio", especialidad: "Cirugía general" },
       { nombre: "Dr. Fernando Jiménez", especialidad: "Ginecología" },
-      { nombre: "Dra. Yazmina Guadalupe García", especialidad: "Pediatría" },
+      { nombre: "Dra. Yazmín Guadalupe García", especialidad: "Pediatría" },
       { nombre: "Dr. César Morales", especialidad: "Ortopedia" },
       { nombre: "Dra. Flor Benavidez", especialidad: "Cardiología" },
       { nombre: "Dr. José Orlando Guinto Nava", especialidad: "Neurocirugía", slug: "dr-jose-orlando-guinto-nava" },
-      { nombre: "Dr. Christian Holguín", especialidad: "Oncología" },
+      // Radio-oncólogo; funge como agente oncológico de la red (Dr. Parra, 17-dic-2026).
+      { nombre: "Dr. Christhian Helbert Holguín", especialidad: "Radio-oncología", nota: "Coordina tu atención oncológica" },
     ],
     especialistasMas: {
       titulo: "¿Otra especialidad?",
