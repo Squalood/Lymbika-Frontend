@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { AnimatePresence, motion } from "framer-motion";
 import { Calculator, Check, ClipboardList, FileText, Loader2, MessageCircle, Mic, MicOff, Pill, Plus, Printer, Search, Send, Settings2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { crearConsulta, dictarConsulta, guardarConsulta, listarConsultas, verConsulta } from "../acciones";
-import { imc } from "../calculos";
+import { imc, nivelSigno } from "../calculos";
 import { fechaLarga } from "../plantillas";
 import type { Consulta, DatosConsultorio, Membrete, ResumenConsulta, Signos } from "../tipos";
 import Calculadoras from "./calculadoras";
@@ -151,6 +152,19 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
     return () => window.removeEventListener("beforeunload", avisar);
   }, [guardarYa]);
 
+  // Ctrl/Cmd + P imprime la receta de la consulta abierta (en lugar de la página entera).
+  const imprimirRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    const atajo = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        imprimirRef.current();
+      }
+    };
+    window.addEventListener("keydown", atajo);
+    return () => window.removeEventListener("keydown", atajo);
+  }, []);
+
   async function abrir(id: string) {
     if (!(await guardarYa())) return;
     const r = await verConsulta(id);
@@ -246,9 +260,26 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
     setTimeout(() => window.print(), 150);
   }
 
+  imprimirRef.current = () => {
+    if (consulta) void imprimir({ tipo: "receta" });
+  };
+
   const etiquetaGuardado = { guardado: "Guardado", pendiente: "Sin guardar…", guardando: "Guardando…", error: "Sin guardar" }[estado];
 
   return (
+    <div className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-background px-4 py-3 shadow-sm">
+      <div className="flex items-center gap-3">
+        {/* eslint-disable-next-line @next/next/no-img-element -- SVG local; el loader de next/image es para la media de S3 */}
+        <img src="/logos/logo-lymbika.svg" alt="Lymbika" className="h-8 w-auto" />
+        <span className="hidden h-6 w-px bg-slate-200 sm:block" />
+        <span className="hidden font-semibold sm:block">Consultorio</span>
+      </div>
+      <div className="flex items-center gap-3 text-sm text-muted-foreground">
+        <span>{fechaLarga(hoy)}</span>
+        {membreteBase.nombre && <span className="hidden rounded-full bg-primary/10 px-3 py-1 font-medium text-primary sm:inline">{membreteBase.nombre}</span>}
+      </div>
+    </div>
     <div className="grid gap-4 lg:grid-cols-[17rem_1fr]">
       <aside className="space-y-3">
         <Button className="w-full" onClick={nueva} disabled={creando}>
@@ -339,22 +370,25 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
                   key={p.id}
                   type="button"
                   onClick={() => setPestana(p.id)}
-                  className={`flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-xs transition sm:flex-row sm:justify-center sm:gap-2 sm:text-sm ${activo ? "bg-background font-semibold text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                  className={`relative flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-xs transition sm:flex-row sm:justify-center sm:gap-2 sm:text-sm ${activo ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                 >
-                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${listo ? "bg-emerald-500 text-white" : activo ? "bg-primary text-primary-foreground" : "bg-slate-300 text-slate-700"}`}>
+                  {activo && <motion.span layoutId="paso-activo" className="absolute inset-0 rounded-xl bg-background shadow-sm" transition={{ type: "spring", bounce: 0.2, duration: 0.4 }} />}
+                  <span className={`relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${listo ? "bg-emerald-500 text-white" : activo ? "bg-primary text-primary-foreground" : "bg-slate-300 text-slate-700"}`}>
                     {listo ? <Check className="h-3.5 w-3.5" /> : p.paso ?? <p.icono className="h-3.5 w-3.5" />}
                   </span>
-                  <span className="sm:hidden">{p.corto}</span>
-                  <span className="hidden sm:inline">{p.titulo}</span>
+                  <span className="relative sm:hidden">{p.corto}</span>
+                  <span className="relative hidden sm:inline">{p.titulo}</span>
                 </button>
               );
             })}
           </nav>
 
+          <AnimatePresence mode="wait">
+          <motion.div key={pestana} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
           {pestana === "nota" && (
             <div className="space-y-4">
               <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
-                <p className="mb-2 flex items-center gap-2 text-sm font-semibold"><Sparkles className="h-4 w-4 text-primary" /> Dicta la consulta de corrido</p>
+                <p className="mb-2 flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 text-primary" /> {escuchando ? "Te escucho… habla con naturalidad" : "Dicta la consulta de corrido"}</p>
                 <Textarea
                   value={dictado}
                   onChange={(e) => setDictado(e.target.value)}
@@ -362,13 +396,19 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
                   placeholder="Ej.: Femenino de 34 años, dolor de garganta de 3 días, fiebre de 38, TA 120/80, faringe hiperémica sin exudado. Dx faringitis viral. Paracetamol 500 mg una tableta cada 8 horas por 3 días…"
                   className="bg-background"
                 />
-                <div className="mt-2 flex flex-wrap items-center gap-2">
+                <div className="mt-3 flex flex-wrap items-center gap-3">
                   {hayVoz && (
-                    <Button type="button" variant={escuchando ? "destructive" : "outline"} size="sm" onClick={dictar}>
-                      {escuchando ? <MicOff className="mr-1 h-4 w-4" /> : <Mic className="mr-1 h-4 w-4" />} {escuchando ? "Detener" : "Dictar con voz"}
-                    </Button>
+                    <button
+                      type="button"
+                      onClick={dictar}
+                      aria-label={escuchando ? "Detener dictado" : "Dictar con voz"}
+                      className={`relative flex h-14 w-14 items-center justify-center rounded-full text-white shadow-lg transition ${escuchando ? "bg-red-500" : "bg-primary hover:scale-105"}`}
+                    >
+                      {escuchando && <span className="absolute inset-0 animate-ping rounded-full bg-red-400 opacity-60 motion-reduce:animate-none" />}
+                      {escuchando ? <MicOff className="relative h-6 w-6" /> : <Mic className="relative h-6 w-6" />}
+                    </button>
                   )}
-                  <Button type="button" size="sm" onClick={acomodar} disabled={acomodando}>
+                  <Button type="button" onClick={acomodar} disabled={acomodando} className="h-11 px-5">
                     {acomodando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Sparkles className="mr-1 h-4 w-4" />} Acomodar en la nota
                   </Button>
                   <span className="text-xs text-muted-foreground">Solo acomoda lo que dijiste; no agrega diagnósticos ni medicamentos.</span>
@@ -376,14 +416,19 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
               </div>
 
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-                {SIGNOS.map((s) => (
-                  <div key={s.k} className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">{s.t}</Label>
-                    <Input value={consulta.signos?.[s.k] ?? ""} onChange={(e) => cambiarSigno(s.k, e.target.value)} placeholder={s.p} className="h-9 px-2" inputMode={s.k === "ta" ? "text" : "decimal"} />
-                  </div>
-                ))}
+                {SIGNOS.map((s) => {
+                  const n = nivelSigno(s.k, consulta.signos?.[s.k]);
+                  const color = n.nivel === "alerta" ? "border-red-400 bg-red-50 text-red-800" : n.nivel === "atencion" ? "border-amber-400 bg-amber-50 text-amber-900" : "";
+                  return (
+                    <div key={s.k} className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">{s.t}</Label>
+                      <Input value={consulta.signos?.[s.k] ?? ""} onChange={(e) => cambiarSigno(s.k, e.target.value)} placeholder={s.p} className={`h-10 px-2 text-center font-semibold transition-colors ${color}`} inputMode={s.k === "ta" ? "text" : "decimal"} />
+                      {n.etiqueta && <p className={`text-[11px] font-medium ${n.nivel === "alerta" ? "text-red-700" : "text-amber-700"}`}>{n.etiqueta}</p>}
+                    </div>
+                  );
+                })}
               </div>
-              {consulta.signos?.imc && <p className="-mt-2 text-xs text-muted-foreground">IMC {consulta.signos.imc}</p>}
+              {consulta.signos?.imc && <p className="-mt-1 inline-flex rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">IMC {consulta.signos.imc}</p>}
 
               {CAMPOS_NOTA.map((c) => (
                 <div key={c.campo} className="space-y-1">
@@ -426,6 +471,8 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
               }}
             />
           )}
+          </motion.div>
+          </AnimatePresence>
 
           <div className="sticky bottom-0 z-10 -mx-2 mt-2 border-t bg-slate-50/95 px-2 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border sm:bg-background/95 sm:px-3">
             <div className="grid grid-cols-3 gap-2">
@@ -456,6 +503,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
           toast.success("Tus datos quedan en esta y en tus siguientes consultas.");
         }}
       />
+    </div>
     </div>
   );
 }

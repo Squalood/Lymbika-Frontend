@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +9,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatPrice } from "@/lib/format-price";
 import { buscarProductos } from "../acciones";
 import type { Consulta, LineaReceta, ProductoReceta } from "../tipos";
+
+// Lo que más se teclea, a un toque. El doctor puede escribir otra cosa en el campo.
+const RAPIDOS: { campo: "frecuencia" | "duracion" | "via"; opciones: string[] }[] = [
+  { campo: "frecuencia", opciones: ["cada 6 horas", "cada 8 horas", "cada 12 horas", "cada 24 horas"] },
+  { campo: "duracion", opciones: ["3 días", "5 días", "7 días", "10 días"] },
+  { campo: "via", opciones: ["oral", "tópica", "intramuscular", "inhalada"] },
+];
 
 const VACIA: LineaReceta = { producto: null, nombre: "", presentacion: null, dosis: null, via: null, frecuencia: null, duracion: null, cantidad: 1, indicaciones: null };
 
@@ -95,10 +103,11 @@ export default function Receta({
       {lineas.length === 0 && <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">Busca arriba o agrega un medicamento a mano.</p>}
 
       <ol className="space-y-3">
+        <AnimatePresence initial={false}>
         {lineas.map((l, i) => {
           const p = l.producto ? precios[l.producto] : undefined;
           return (
-            <li key={i} className="rounded-xl border bg-background p-3">
+            <motion.li key={i} layout initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, height: 0 }} className="rounded-xl border bg-background p-3 shadow-sm">
               <div className="flex items-start gap-2">
                 <span className="mt-2 text-sm font-semibold text-muted-foreground">{i + 1}.</span>
                 <div className="grid flex-1 gap-2 sm:grid-cols-2">
@@ -120,6 +129,23 @@ export default function Receta({
                   </label>
                 </div>
               </div>
+              <div className="mt-2 flex flex-wrap gap-1.5 pl-6">
+                {RAPIDOS.map((r) =>
+                  r.opciones.map((o) => {
+                    const puesto = l[r.campo] === o;
+                    return (
+                      <button
+                        key={`${r.campo}-${o}`}
+                        type="button"
+                        onClick={() => editar(i, { [r.campo]: puesto ? null : o })}
+                        className={`rounded-full border px-2.5 py-1 text-xs transition ${puesto ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary hover:text-primary"}`}
+                      >
+                        {o}
+                      </button>
+                    );
+                  }),
+                )}
+              </div>
               {p && (
                 <p className="mt-2 pl-6 text-xs text-muted-foreground">
                   {p.existencia > 0 ? `En farmacia: ${p.existencia}` : "Sin existencia en la farmacia elegida"}
@@ -127,9 +153,10 @@ export default function Receta({
                   {p.posologia ? ` · Ficha: ${p.posologia}` : ""}
                 </p>
               )}
-            </li>
+            </motion.li>
           );
         })}
+        </AnimatePresence>
       </ol>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
