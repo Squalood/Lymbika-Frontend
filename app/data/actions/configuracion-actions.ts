@@ -300,3 +300,34 @@ export async function decidirPropuestaContexto(documentId: string, accion: "acep
     return { ok: false, error: "No se pudo guardar. Intenta de nuevo." };
   }
 }
+
+// ── Archivar tareas viejas ───────────────────────────────────────────────────
+
+export type ResultadoArchivo = {
+  antes: string;
+  total: number;
+  porPersona: Array<{ nombre: string; n: number }>;
+  porTipo: Array<{ nombre: string; n: number }>;
+  clinicasQueQuedan: number;
+  archivadas: number;
+  lote?: string;
+};
+
+/**
+ * Sin `confirmar` Strapi solo cuenta (vista previa). Con `confirmar` cancela
+ * las tareas abiertas creadas antes de la fecha, con un motivo que permite
+ * deshacerlo por lote. No borra nada.
+ */
+export async function archivarTareas(antes: string, confirmar: boolean, incluirClinicas = false): Promise<Resultado<{ resultado: ResultadoArchivo }>> {
+  if (typeof antes !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(antes)) return { ok: false, error: "Elige la fecha de corte." };
+  const r = await llamar("POST", "/archivar", { antes, confirmar: confirmar === true, incluirClinicas: incluirClinicas === true }, "No se pudieron archivar las tareas.");
+  if (!r.ok) return r;
+  return { ok: true, resultado: r.data as unknown as ResultadoArchivo };
+}
+
+export async function deshacerArchivo(lote: string): Promise<Resultado<{ recuperadas: number }>> {
+  if (typeof lote !== "string" || !/^arch-\d{8}-\d{4}$/.test(lote)) return { ok: false, error: "Lote inválido." };
+  const r = await llamar("POST", "/archivar/deshacer", { lote }, "No se pudo deshacer.");
+  if (!r.ok) return r;
+  return { ok: true, recuperadas: Number(r.data.recuperadas ?? 0) };
+}
