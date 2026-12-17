@@ -239,15 +239,23 @@ export const FARMACIAS: Record<string, Farmacia> = {
       "termometro-clinico-digital-sensi-medical-1-pieza",
       "curitas-transpiel-caja-c-10-unidades",
     ],
-    // Foto de Vistas del Sol: fachada de su sitio oficial (hospitalvistasdelsol.com, 17-dic-2026).
-    // San Felipe solo publica fotos en Facebook: sin foto hasta que el equipo mande una.
+    // Fotos (17-dic-2026): San Felipe y Clínica Delicias las mandó el Dr. Parra; Vistas del Sol,
+    // fachada de su sitio oficial (la que mandó era de Street View, con marca de Google).
     hospitales: [
       {
         nombre: "Hospital Vistas del Sol",
         direccion: "Av. 12a Sur y Calle Novena Sur, col. Centro",
         foto: { base: "/unidades/rc-farma/hospital-vistas-del-sol", alt: "Fachada del Hospital Vistas del Sol en Delicias" },
       },
-      { nombre: "Hospital San Felipe", direccion: "Carretera Delicias-Ortiz Norte 2605" },
+      {
+        nombre: "Clínica Hospital San Felipe",
+        direccion: "Carretera Delicias-Ortiz Norte 2605",
+        foto: { base: "/unidades/rc-farma/hospital-san-felipe", alt: "Vista aérea de la Clínica Hospital San Felipe en Delicias" },
+      },
+      {
+        nombre: "Clínica Delicias",
+        foto: { base: "/unidades/rc-farma/clinica-delicias", alt: "Fachada de Clínica Delicias" },
+      },
     ],
     estudiosEn: "CIMAE",
     especialidades: {
