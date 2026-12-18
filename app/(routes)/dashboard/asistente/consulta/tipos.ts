@@ -51,6 +51,8 @@ export type ResumenConsulta = Pick<Consulta, "documentId" | "folio" | "fecha" | 
 export type DatosConsultorio = {
   membrete: Membrete;
   farmacias: { documentId: string; nombre: string }[];
+  /** La farmacia de su última receta enviada (o la única activa): el doctor no tiene que elegirla. */
+  farmaciaPorOmision?: string | null;
   cobros: { documentId: string; nombre: string; precio: number | null }[];
 };
 

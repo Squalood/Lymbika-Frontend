@@ -43,6 +43,7 @@ export default function Seguimiento({
 }) {
   const pila = (consulta.pacienteNombre ?? "").split(/\s+/)[0] || "";
   const doctor = consulta.membrete?.nombre ?? "tu médico";
+  const [cambiarFarmacia, setCambiarFarmacia] = useState(false);
   const [fecha, setFecha] = useState(sumarDiasIso(hoy, 3));
   const [mensaje, setMensaje] = useState(`Hola${pila ? ` ${pila}` : ""}, soy ${doctor}. ¿Cómo te has sentido desde la consulta? Cuéntame si mejoraste o si tienes alguna molestia.`);
   const [especialidad, setEspecialidad] = useState("");
@@ -105,10 +106,20 @@ export default function Seguimiento({
           Estado: <b className="text-foreground">{ESTADO_PEDIDO[consulta.pedidoEstado]}</b>
           {consulta.farmacia && consulta.pedidoEstado !== "sin_pedido" ? ` · ${consulta.farmacia.nombre}` : ""}
         </p>
-        <select value={farmacia ?? ""} onChange={(e) => onFarmacia(e.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
-          <option value="">Elige la farmacia</option>
-          {datos.farmacias.map((f) => <option key={f.documentId} value={f.documentId}>{f.nombre}</option>)}
-        </select>
+        {/* Con farmacia ya puesta (la suya por omisión) no se pregunta: solo «cambiar». */}
+        {farmacia && !cambiarFarmacia ? (
+          <p className="flex items-center justify-between gap-2 rounded-md border bg-slate-50 px-3 py-2 text-sm">
+            <span>Va a <b>{datos.farmacias.find((f) => f.documentId === farmacia)?.nombre ?? "tu farmacia"}</b></span>
+            {datos.farmacias.length > 1 && (
+              <button type="button" onClick={() => setCambiarFarmacia(true)} className="text-xs text-primary underline underline-offset-4">cambiar</button>
+            )}
+          </p>
+        ) : (
+          <select value={farmacia ?? ""} onChange={(e) => { onFarmacia(e.target.value); setCambiarFarmacia(false); }} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+            <option value="">Elige la farmacia</option>
+            {datos.farmacias.map((f) => <option key={f.documentId} value={f.documentId}>{f.nombre}</option>)}
+          </select>
+        )}
         {datos.cobros.length > 0 && (
           <select value={cobro} onChange={(e) => setCobro(e.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
             <option value="">Sin cobrar consulta en la farmacia</option>

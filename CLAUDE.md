@@ -102,6 +102,8 @@ El doctor manda diseños en HTML hechos con IA; antes de integrar uno, mapear ca
 - En las páginas de farmacia, la tarjeta del doctor lleva `data-practica="<slug>"`.
   - `public/unidades/farmacia-practica.js` pide `GET /api/practicas/publico` desde el navegador, porque la página está en caché 1 h, y cambia el sello por «Atendiendo ahora», «En videollamada» o «Llega a las…».
   - Si falla, se queda «Agenda abierta».
+- Simplificado el mismo día («el doctor es muy flojo»): todo es de un toque. El círculo hace lo que toca en cada momento: «Llegué» (abre en consultorio), «Ya llegué» (si iba en camino) y «toca para terminar», que pide un segundo toque en 4 s. Abajo, «Voy en camino» (15 min, 30 min o 1 h) y «Videollamada». Ya no hay hoja de opciones ni textos de ayuda.
+- Farmacia por omisión: `GET /consultas/doctor/membrete` da `farmaciaPorOmision`, que es la de la última receta que envió el doctor o la única activa. El consultorio la usa sin preguntar; en «Entregar» sale «Va a <farmacia> · cambiar».
 - Fase 2, pendiente: cotización de cirugía para la Dra. Calleros, orden de imagen y labs sin precios, envíos rápidos al WhatsApp del paciente y al asistente, y correo a lymbikagroup@gmail.com.
 
 ## Agentes de IA trabajando en este repo

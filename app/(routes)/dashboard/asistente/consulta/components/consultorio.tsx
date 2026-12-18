@@ -83,10 +83,12 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
   const idActual = useRef<string | null>(inicial?.documentId ?? null);
 
   useEffect(() => {
+    // Primero la del doctor (su última receta enviada, la da Strapi); luego la de este aparato.
     const guardada = window.localStorage.getItem(FARMACIA_LOCAL);
-    if (guardada && datos.farmacias.some((f) => f.documentId === guardada)) setFarmaciaEstado(guardada);
+    if (datos.farmaciaPorOmision) setFarmaciaEstado(datos.farmaciaPorOmision);
+    else if (guardada && datos.farmacias.some((f) => f.documentId === guardada)) setFarmaciaEstado(guardada);
     else if (datos.farmacias.length === 1) setFarmaciaEstado(datos.farmacias[0].documentId);
-  }, [datos.farmacias]);
+  }, [datos.farmacias, datos.farmaciaPorOmision]);
 
   const setFarmacia = (f: string) => {
     setFarmaciaEstado(f || null);

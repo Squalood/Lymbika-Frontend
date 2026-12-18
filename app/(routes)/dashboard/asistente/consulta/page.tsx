@@ -52,9 +52,8 @@ export default async function ConsultaPage({ searchParams }: { searchParams: Pro
         <ModoPractica
           inicial={p}
           nombre={m.nombre || p?.doctor?.nombre?.trim() || "Tu práctica"}
-          especialidad={m.especialidad || "Consultorio"}
           foto={img ? urlImagen(img, { width: 256 }) : null}
-          lugar={datos.data.farmacias.length === 1 ? datos.data.farmacias[0].nombre : "Tu consultorio"}
+          lugar={datos.data.farmacias.find((f) => f.documentId === datos.data.farmaciaPorOmision)?.nombre ?? (m.especialidad || "Tu consultorio")}
         />
       )}
       <Consultorio datos={datos.data} lista={lista.ok ? lista.data : []} inicial={inicial?.ok ? inicial.data : null} hoy={hoyEnJuarez()} />
