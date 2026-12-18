@@ -577,7 +577,9 @@ em{font-style:normal;color:var(--acento)}
 /* Buscador: el isotipo de Lymbika en lugar del círculo liso */
 .buscador:after{right:-50px;top:-50px;width:230px;height:230px;border:0;border-radius:0;background:#ffffff1c;-webkit-mask:url(/logos/isotipo-lymbika.svg) center/contain no-repeat;mask:url(/logos/isotipo-lymbika.svg) center/contain no-repeat}
 /* "Lo que hay detrás": azul de la marca que se abre a turquesa, con un brillo naranja */
-.red{background:radial-gradient(70% 45% at 100% 0,color-mix(in srgb,var(--acento) 32%,transparent),transparent 70%),radial-gradient(60% 40% at 0 100%,color-mix(in srgb,var(--menta) 45%,transparent),transparent 75%),linear-gradient(165deg,var(--marca) 0%,#0a3784 55%,#0b5a86 100%)}
+.red{background:radial-gradient(70% 45% at 100% 0,color-mix(in srgb,var(--acento) 28%,transparent),transparent 70%),radial-gradient(60% 40% at 0 100%,color-mix(in srgb,var(--menta) 45%,transparent),transparent 75%),linear-gradient(165deg,#0d3d9e 0%,#1553c0 50%,#0f7590 100%)}
+.red .nota-clara,.red .red-intro,.red .chips-titulo,.otras-ciudades p,.hosp-texto p{color:#e6ecfa}
+.otras-ciudades,.hosp{background:#ffffff1a}
 .cirugia{box-shadow:0 14px 30px #00113a40}
 .cirugia b{color:var(--acento)}
 /* Estudios: elegir varios y agendarlos juntos */
