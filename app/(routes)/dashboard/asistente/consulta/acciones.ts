@@ -7,7 +7,7 @@
  */
 
 import { getAuthToken } from "@/app/data/services/get-token";
-import type { Consulta, DatosConsultorio, Dictado, PlanAgente, ProductoReceta, ResumenConsulta } from "./tipos";
+import type { Consulta, DatosConsultorio, Dictado, PlanAgente, Practica, ProductoReceta, ResumenConsulta } from "./tipos";
 
 type Resultado<T> = { ok: true; data: T; extra?: Record<string, unknown> } | { ok: false; error: string };
 
@@ -81,4 +81,30 @@ export async function buscarProductos(q: string, farmacia: string | null) {
 export async function preguntarAgente(id: string, mensaje: string, farmacia: string | null) {
   if (!ID.test(id)) return { ok: false as const, error: "Consulta no válida." };
   return pedir<PlanAgente>("POST", `/consultas/${id}/agente`, { mensaje, farmacia });
+}
+
+// ── Modo práctica (dic-2026) ─────────────────────────────────────────────────
+// El doctor abre su práctica (ya está, por videollamada o en camino), avisa que llegó y la
+// cierra; el equipo ve el registro en /dashboard/asistente/practicas.
+
+export async function miPractica() {
+  return pedir<{ doctor?: { documentId: string; nombre: string; slug: string | null }; abierta: Practica | null; registro: Practica[] }>("GET", "/practicas/mia");
+}
+
+export async function abrirPractica(modalidad: "consultorio" | "videollamada", minutos: number | null) {
+  if (minutos !== null && (!Number.isInteger(minutos) || minutos < 5 || minutos > 180)) return { ok: false as const, error: "Minutos no válidos." };
+  return pedir<Practica>("POST", "/practicas/abrir", { modalidad, minutos });
+}
+
+export async function avisarLlegada() {
+  return pedir<Practica>("POST", "/practicas/llegue", {});
+}
+
+export async function cerrarPractica() {
+  return pedir<Practica>("POST", "/practicas/cerrar", {});
+}
+
+export async function practicasEquipo(desde?: string) {
+  if (desde && !/^\d{4}-\d{2}-\d{2}$/.test(desde)) return { ok: false as const, error: "Fecha no válida." };
+  return pedir<Practica[]>("GET", `/practicas/equipo${desde ? `?desde=${desde}` : ""}`);
 }

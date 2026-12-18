@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { hoyEnJuarez } from "@/lib/case/operations";
-import { datosConsultorio, listarConsultas, verConsulta } from "./acciones";
+import { getDoctorBySlug } from "@/lib/strapi/doctors";
+import { urlImagen } from "@/lib/media";
+import { datosConsultorio, listarConsultas, miPractica, verConsulta } from "./acciones";
 import Consultorio from "./components/consultorio";
+import ModoPractica from "./components/modo-practica";
 
 export const metadata: Metadata = {
   title: "Consultorio | Lymbika",
@@ -19,10 +22,11 @@ export const dynamic = "force-dynamic";
  */
 export default async function ConsultaPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const { id } = await searchParams;
-  const [datos, lista, inicial] = await Promise.all([
+  const [datos, lista, inicial, practica] = await Promise.all([
     datosConsultorio(),
     listarConsultas(),
     typeof id === "string" && /^[a-z0-9]{20,32}$/.test(id) ? verConsulta(id) : Promise.resolve(null),
+    miPractica(),
   ]);
 
   if (!datos.ok) {
@@ -35,5 +39,24 @@ export default async function ConsultaPage({ searchParams }: { searchParams: Pro
     );
   }
 
-  return <Consultorio datos={datos.data} lista={lista.ok ? lista.data : []} inicial={inicial?.ok ? inicial.data : null} hoy={hoyEnJuarez()} />;
+  // Modo práctica: solo para quien está ligado a un doctor (dirección médica sin ficha no abre práctica).
+  const p = practica.ok ? practica.data : null;
+  const slug = p?.doctor?.slug ?? null;
+  const ficha = slug ? await getDoctorBySlug(slug) : null;
+  const img = ficha?.image?.[0]?.url;
+  const m = datos.data.membrete;
+
+  return (
+    <div className="space-y-4">
+      {practica.ok && (
+        <ModoPractica
+          inicial={p}
+          nombre={m.nombre || p?.doctor?.nombre?.trim() || "Tu práctica"}
+          foto={img ? urlImagen(img, { width: 256 }) : null}
+          lugar={datos.data.farmacias.find((f) => f.documentId === datos.data.farmaciaPorOmision)?.nombre ?? (m.especialidad || "Tu consultorio")}
+        />
+      )}
+      <Consultorio datos={datos.data} lista={lista.ok ? lista.data : []} inicial={inicial?.ok ? inicial.data : null} hoy={hoyEnJuarez()} />
+    </div>
+  );
 }
