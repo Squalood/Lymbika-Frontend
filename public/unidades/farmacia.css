@@ -543,7 +543,7 @@ em{font-style:normal;color:var(--acento)}
 .franja-enf{display:flex;align-items:center;gap:12px;margin-top:14px;padding:14px 16px;border-radius:18px;background:#fff;border:1px solid var(--linea);text-decoration:none;color:var(--tinta);font-size:.9rem;transition:border-color .15s}
 .franja-enf:hover{border-color:var(--acento)}
 .franja-enf>.ico{flex:none;width:42px;height:42px;padding:9px;border-radius:13px;color:var(--acento);background:color-mix(in srgb,var(--acento) 13%,#fff)}
-.franja-enf span{flex:1;line-height:1.4}.franja-enf strong{display:block;color:var(--marca);font-size:1rem}.franja-enf b{color:var(--marca)}
+.franja-enf>span:not(.franja-enf-ico){flex:1;line-height:1.4}.franja-enf strong{display:block;color:var(--marca);font-size:1rem}.franja-enf b{color:var(--marca)}
 .franja-enf .franja-flecha{flex:none;color:var(--acento);white-space:nowrap}
 .otras-ciudades{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:18px 0;padding:14px 16px;border-radius:16px;background:#ffffff10;border:1px solid #ffffff26}
 .otras-ciudades p{margin:0;flex:1;min-width:220px;color:#c9d3ea;font-size:.9rem}
@@ -560,3 +560,44 @@ em{font-style:normal;color:var(--acento)}
   .fachada img{aspect-ratio:16/9}
   .mapa{min-height:220px}
 }
+
+/* Ajustes del 18-dic-2026 (Dr. Parra) */
+/* Especialistas: nombre arriba y "Agendar" abajo, para que el botón nunca tape el nombre. */
+.esp{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;min-height:84px;padding:12px 12px 12px 14px}
+.esp-texto strong{overflow-wrap:anywhere}
+.esp-agendar{align-self:flex-start;padding:5px 11px}
+.esp-agendar:after{content:" →"}
+.esp-lista li:last-child:nth-child(odd){grid-column:1/-1}
+.esp-lista li:last-child:nth-child(odd) .esp{flex-direction:row;align-items:center;min-height:0}
+.esp-mas-foto{flex:none;width:58px;height:58px;border-radius:16px;object-fit:cover;object-position:50% 15%;background:color-mix(in srgb,var(--cielo) 10%,#fff)}
+/* Enfermería: ícono grande de enfermera */
+.franja-enf{gap:14px}
+.franja-enf-ico{flex:none;display:grid;place-items:center;width:64px;height:64px;border-radius:18px;background:color-mix(in srgb,var(--menta) 14%,#fff);color:var(--menta)}
+.franja-enf-ico .ico{width:40px;height:40px;stroke-width:1.6}
+/* Buscador: el isotipo de Lymbika en lugar del círculo liso */
+.buscador:after{right:-50px;top:-50px;width:230px;height:230px;border:0;border-radius:0;background:#ffffff1c;-webkit-mask:url(/logos/isotipo-lymbika.svg) center/contain no-repeat;mask:url(/logos/isotipo-lymbika.svg) center/contain no-repeat}
+/* "Lo que hay detrás": azul de la marca que se abre a turquesa, con un brillo naranja */
+.red{background:radial-gradient(70% 45% at 100% 0,color-mix(in srgb,var(--acento) 32%,transparent),transparent 70%),radial-gradient(60% 40% at 0 100%,color-mix(in srgb,var(--menta) 45%,transparent),transparent 75%),linear-gradient(165deg,var(--marca) 0%,#0a3784 55%,#0b5a86 100%)}
+.cirugia{box-shadow:0 14px 30px #00113a40}
+.cirugia b{color:var(--acento)}
+/* Estudios: elegir varios y agendarlos juntos */
+.ei-ayuda{margin:-4px 0 12px;font-size:.88rem;color:var(--suave)}
+.ei-ayuda b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acento);color:#fff;font-size:.8rem}
+.ei-tocable{cursor:pointer;transition:background .15s}
+.ei-tocable:hover{background:color-mix(in srgb,var(--acento) 5%,#fff)}
+.ei-mas{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid var(--acento);background:#fff;color:var(--acento);font-family:inherit;font-weight:800;font-size:1.2rem;line-height:1;padding:0;cursor:pointer;display:grid;place-items:center;transition:background .15s,color .15s,transform .15s}
+.ei-mas:active{transform:scale(.9)}
+.ei-sel{background:color-mix(in srgb,var(--menta) 9%,#fff)}
+.ei-sel .ei-mas{background:var(--menta);border-color:var(--menta);color:#fff}
+.ei-carrito{position:sticky;z-index:5;bottom:78px;display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 10px 10px 16px;border-radius:20px;background:var(--marca);color:#fff;box-shadow:0 16px 36px #13203a55;animation:ei-entra .2s ease-out}
+.ei-carrito[hidden]{display:none}
+.ei-carrito-texto{flex:1;min-width:0;display:flex;flex-direction:column}
+.ei-carrito-n{font-size:.95rem}
+.ei-carrito-lista{font-size:.74rem;color:#c9d3ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ei-carrito-total{font-weight:800;font-size:1.15rem;white-space:nowrap}
+.ei-carrito-limpiar{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid #ffffff44;background:transparent;color:#fff;font-size:1.1rem;cursor:pointer}
+.ei-carrito-agendar{min-height:44px;padding:0 16px}
+@keyframes ei-entra{from{transform:translateY(12px);opacity:0}}
+@media(min-width:760px){.ei-carrito{bottom:18px}}
+@media(max-width:420px){.ei-carrito{flex-wrap:wrap}.ei-carrito-texto{flex-basis:calc(100% - 120px)}.ei-carrito-agendar{flex:1}}
+@media(prefers-reduced-motion:reduce){.ei-carrito{animation:none}}
