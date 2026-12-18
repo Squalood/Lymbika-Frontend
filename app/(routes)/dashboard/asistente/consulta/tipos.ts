@@ -72,3 +72,30 @@ export type Dictado = {
   receta: LineaReceta[];
   faltan: string[];
 };
+
+export type DocumentoPedido = {
+  tipo: Exclude<TipoDocumento, "referencia" | "nota">;
+  dias?: number;
+  desde?: string;
+  proposito?: string;
+  institucion?: string;
+  estudios?: string;
+  horaEntrada?: string;
+  horaSalida?: string;
+};
+
+/** Lo que propone el agente para la consulta abierta (Strapi no guarda nada). */
+export type PlanAgente = {
+  respuesta: string;
+  paciente: { nombre?: string; edad?: string; sexo?: "F" | "M" };
+  campos: Dictado["campos"];
+  signos: Signos | null;
+  recetaAgregar: LineaReceta[];
+  recetaQuitar: string[];
+  documentos: DocumentoPedido[];
+  seguimiento: { dias: number; motivo: string } | null;
+  referencia: { especialidad: string; motivo: string } | null;
+  avisos: string[];
+  preguntas: string[];
+  productos: ({ documentId: string; nombre: string; presentacion: string | null; precio: number | null; existencia: number } | null)[];
+};
