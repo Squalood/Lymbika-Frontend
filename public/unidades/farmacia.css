@@ -63,18 +63,9 @@ em{font-style:normal;color:var(--acento)}
 .intro{color:var(--suave);margin-top:-4px}
 
 /* Mosaicos */
-.mosaicos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
-.mosaico{--tono:var(--acento);display:flex;flex-direction:column;gap:6px;padding:16px 14px;min-height:132px;border-radius:var(--radio);border:1px solid var(--linea);background:#fff;text-decoration:none;transition:transform .15s,box-shadow .15s,border-color .15s}
-.mosaico:hover{transform:translateY(-2px);box-shadow:0 12px 28px #13203a14;border-color:var(--tono)}
-.mosaico .ico{width:42px;height:42px;padding:9px;border-radius:13px;color:var(--tono);background:color-mix(in srgb,var(--tono) 13%,#fff);margin-bottom:4px}
-.mosaico strong{font-size:1rem;line-height:1.2;color:var(--marca)}
-.mosaico small{font-size:.8rem;color:var(--suave);line-height:1.35}
 .m-consulta,.m-especialista{--tono:var(--cielo)}
 .m-enfermeria,.m-estudios{--tono:var(--menta)}
 .m-cirugia{--tono:var(--marca)}
-.mosaico.principal{background:var(--marca);border-color:var(--marca)}
-.mosaico.principal strong{color:#fff}.mosaico.principal small{color:#c9d3ea}
-.mosaico.principal .ico{background:var(--acento);color:#fff}
 
 /* Productos */
 .encabezado{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
@@ -104,10 +95,6 @@ em{font-style:normal;color:var(--acento)}
 /* Red Lymbika */
 .red{background:var(--marca);color:#fff}
 .red h2{color:#fff}.red .kicker{color:var(--acento)}
-.camino{list-style:none;padding:0;margin:20px 0 26px;display:grid;gap:10px;counter-reset:paso}
-.camino li{counter-increment:paso;display:grid;grid-template-columns:40px 1fr;column-gap:12px;align-items:center;background:#ffffff12;border:1px solid #ffffff1f;border-radius:16px;padding:12px 14px}
-.camino li:before{content:counter(paso);grid-row:span 2;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--acento);font-weight:800}
-.camino b{font-size:1rem}.camino span{font-size:.86rem;color:#c9d3ea}
 .cirugias{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .cirugia{display:flex;flex-direction:column;gap:4px;background:#fff;color:var(--tinta);border-radius:var(--radio);padding:8px 8px 14px;text-decoration:none;transition:transform .15s}
 .cirugia:hover{transform:translateY(-2px)}
@@ -149,11 +136,8 @@ em{font-style:normal;color:var(--acento)}
   .hero-grid{grid-template-columns:1.1fr .9fr;gap:48px;align-items:center}
   .receta{padding:34px 32px}
   .seccion{padding:72px 0}
-  .mosaicos{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-  .mosaico{padding:20px 18px;min-height:156px}
   .productos{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
   .consultorio{grid-template-columns:1.2fr 1fr 1fr}
-  .camino{grid-template-columns:repeat(3,1fr)}
   .cirugias{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
   .membresia{grid-template-columns:1fr auto;padding:40px 44px}
   .ubicacion{grid-template-columns:1fr 1.2fr;align-items:center}
@@ -168,9 +152,6 @@ em{font-style:normal;color:var(--acento)}
 .hero-foto figcaption{position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:7px;background:#fff;color:var(--marca);font-weight:750;font-size:.8rem;padding:8px 12px;border-radius:999px;box-shadow:0 6px 16px #13203a26}
 .hero-foto figcaption .ico{width:16px;height:16px;color:var(--acento)}
 .receta-seccion{padding:6px 0 0}
-.chips{list-style:none;padding:0;margin:6px 0 4px;display:flex;flex-wrap:wrap;gap:8px}
-.chips li{background:#ffffff14;border:1px solid #ffffff2e;border-radius:999px;padding:7px 13px;font-size:.84rem;font-weight:700}
-.chips li:last-child{background:transparent;border-style:dashed;color:#c9d3ea;font-weight:600}
 @media(min-width:760px){
   .hero-foto img{aspect-ratio:4/5}
   .receta{display:grid;grid-template-columns:auto 1fr auto;column-gap:26px;align-items:center}
@@ -211,27 +192,12 @@ em{font-style:normal;color:var(--acento)}
 /* Especialidades quirúrgicas primero, enfermería a domicilio y otras ciudades */
 .red-intro{color:#c9d3ea;margin-top:-4px}
 .chips-titulo{font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#c9d3ea;margin:16px 0 6px}
-.chips-quirurgicas li,.chips-quirurgicas li:last-child{background:var(--acento);border:1px solid var(--acento);color:#fff;font-weight:700}
 .precio-medio{font-size:1.6rem;font-weight:800;color:var(--marca)!important;letter-spacing:-.03em;margin:0 0 4px;line-height:1.1}
 .precio-medio small{font-size:.8rem;color:var(--suave)}
 .otras-ciudades{margin:28px 0 22px;padding:22px 20px;border-radius:22px;background:#ffffff10;border:1px solid #ffffff26}
 .otras-ciudades h3{color:#fff;font-size:1.35rem}
 .otras-ciudades>p{color:#c9d3ea}
-.ciudades{display:grid;gap:10px}
-.ciudad{display:flex;flex-direction:column;gap:6px;background:#fff;color:var(--tinta);border-radius:16px;padding:16px}
-.ciudad strong{font-size:1.1rem;color:var(--marca)}
-.ciudad span{font-size:.86rem;color:var(--suave)}.ciudad span a{color:var(--marca);font-weight:750}
-.ciudad .boton{margin-top:6px;min-height:44px;align-self:flex-start}
-@media(min-width:760px){.ciudades{grid-template-columns:1fr 1fr}.otras-ciudades{padding:28px}}
 
-/* "Así de fácil": tres pasos para pedir por WhatsApp */
-.pasos{padding:10px 0 26px}
-.pasos h2{font-size:clamp(1.35rem,4vw,1.8rem);margin-bottom:12px}
-.pasos-lista{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:8px;counter-reset:p}
-.pasos-lista li{counter-increment:p;display:grid;grid-template-columns:34px 1fr;column-gap:12px;align-items:center;background:#fff;border:1px solid var(--linea);border-radius:16px;padding:12px 14px}
-.pasos-lista li:before{content:counter(p);grid-row:span 2;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--marca);color:#fff;font-weight:800}
-.pasos-lista b{color:var(--marca);font-size:.98rem}.pasos-lista span{font-size:.84rem;color:var(--suave)}
-@media(min-width:760px){.pasos .wrap{display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center}.pasos h2{margin:0}.pasos-lista{grid-template-columns:repeat(3,1fr);margin:0}}
 
 /* Sello "1.er año GRATIS" sobre el precio anual borroso */
 .plan-zona{position:relative;display:flex;align-items:center;min-height:104px;margin:4px 0 6px}
@@ -567,3 +533,30 @@ em{font-style:normal;color:var(--acento)}
 .hosp-texto .ico{width:16px;height:16px;color:#ffb98f;margin-top:3px}
 @media(min-width:760px){.hospitales{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.hospitales-uno{grid-template-columns:minmax(0,560px)}}
 .estudios-imagen .chips-titulo{color:var(--suave)}
+
+/* Página compacta (17-dic-2026): receta dentro del buscador, enfermería bajo la agenda,
+   hospitales y cirugías en carrusel en celular. */
+.buscador-receta{position:relative;z-index:1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 0;padding:12px 14px;border-radius:16px;background:#ffffff14;border:1px solid #ffffff26;font-size:.88rem;color:#e4e9f5}
+.buscador-receta .ico{width:22px;height:22px;color:#ffb98f;flex:none}
+.buscador-receta span{flex:1;min-width:180px}
+.buscador-receta a{color:#fff;background:var(--acento);font-weight:800;text-decoration:none;padding:8px 14px;border-radius:999px;white-space:nowrap}
+.franja-enf{display:flex;align-items:center;gap:12px;margin-top:14px;padding:14px 16px;border-radius:18px;background:#fff;border:1px solid var(--linea);text-decoration:none;color:var(--tinta);font-size:.9rem;transition:border-color .15s}
+.franja-enf:hover{border-color:var(--acento)}
+.franja-enf>.ico{flex:none;width:42px;height:42px;padding:9px;border-radius:13px;color:var(--acento);background:color-mix(in srgb,var(--acento) 13%,#fff)}
+.franja-enf span{flex:1;line-height:1.4}.franja-enf strong{display:block;color:var(--marca);font-size:1rem}.franja-enf b{color:var(--marca)}
+.franja-enf .franja-flecha{flex:none;color:var(--acento);white-space:nowrap}
+.otras-ciudades{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:18px 0;padding:14px 16px;border-radius:16px;background:#ffffff10;border:1px solid #ffffff26}
+.otras-ciudades p{margin:0;flex:1;min-width:220px;color:#c9d3ea;font-size:.9rem}
+.otras-ciudades strong{color:#fff}.otras-ciudades p a{color:#fff;font-weight:750}
+.enlace-claro{color:#ffb98f;font-weight:800;text-decoration:none;white-space:nowrap}
+@media(max-width:759px){
+  .carrusel{display:flex!important;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;margin-left:-16px;margin-right:-16px;padding:0 16px 6px;scroll-padding:0 16px;scrollbar-width:none}
+  .carrusel::-webkit-scrollbar{display:none}
+  .carrusel>*{flex:0 0 78%;scroll-snap-align:start}
+  .cirugias.carrusel>*{flex-basis:46%}
+  .hospitales.carrusel .hosp-texto{padding:10px 12px 12px}.hospitales.carrusel .hosp-texto h3{font-size:1rem}
+}
+@media(max-width:759px){
+  .fachada img{aspect-ratio:16/9}
+  .mapa{min-height:220px}
+}
