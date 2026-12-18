@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "framer-motion";
-import { Calculator, Check, ClipboardList, FileText, Loader2, MessageCircle, Pill, Plus, Printer, Search, Send, Settings2, Sparkles } from "lucide-react";
+import { Calculator, Check, ClipboardList, FileText, Loader2, MessageCircle, Pill, Plus, Printer, Search, Send, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -224,7 +224,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
     </div>
     <div className="grid gap-4 lg:grid-cols-[17rem_1fr]">
       <aside className="space-y-3">
-        <Button className="h-11 w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 font-semibold shadow-md shadow-indigo-500/20 hover:from-violet-700 hover:to-indigo-700" onClick={nueva} disabled={creando}>
+        <Button className="h-11 w-full rounded-full bg-navy font-semibold text-white hover:bg-navy/90" onClick={nueva} disabled={creando}>
           {creando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />} Nueva consulta
         </Button>
         <div className="relative">
@@ -254,27 +254,31 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
       </aside>
 
       {!consulta ? (
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-violet-600 via-indigo-600 to-sky-500 p-6 text-white shadow-xl shadow-indigo-500/20 sm:p-10">
-          <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-fuchsia-400/30 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-20 left-1/3 h-64 w-64 rounded-full bg-cyan-300/30 blur-3xl" />
-          <div className="relative">
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-medium backdrop-blur"><Sparkles className="h-4 w-4" /> Tu asistente de consulta</span>
-            <h1 className="mt-3 max-w-2xl text-3xl font-bold leading-tight sm:text-5xl">Dímelo como te salga. Yo lo ordeno.</h1>
-            <p className="mt-3 max-w-xl text-white/85">Escribe o dicta todo revuelto: paciente, síntomas, signos, diagnóstico, medicamentos, la incapacidad y cuándo lo revisas. Queda en la nota, la receta con lo que hay en farmacia, los documentos y el seguimiento.</p>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="relative overflow-hidden rounded-3xl bg-navy p-6 text-white sm:p-10">
+          {/* El isotipo grande, con los colores del logo, es la imagen de la portada. */}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -bottom-16 -right-16 h-72 w-72 bg-gradient-to-br from-[#2F6BFF] via-[#5FB0C9] to-[#D7F53B] opacity-90 sm:h-[26rem] sm:w-[26rem]"
+            style={{ WebkitMaskImage: "url(/logos/isotipo-lymbika.svg)", maskImage: "url(/logos/isotipo-lymbika.svg)", WebkitMaskSize: "contain", maskSize: "contain" }}
+          />
+          <div className="relative max-w-xl">
+            <p className="text-sm font-semibold text-[#D7F53B]">Consultorio Lymbika</p>
+            <h1 className="mt-2 text-4xl font-extrabold leading-[1.05] sm:text-5xl">Dímelo como te salga. Yo lo ordeno.</h1>
+            <p className="mt-4 text-white/75">Escribe o dicta todo revuelto: paciente, síntomas, signos, diagnóstico, medicamentos, la incapacidad y cuándo lo revisas. Queda en la nota, la receta con lo que hay en farmacia, los documentos y el seguimiento.</p>
+            <ul className="mt-6 space-y-3">
               {[
-                { t: "Nota ordenada", d: "Motivo, exploración, diagnóstico y plan en su lugar.", c: "from-sky-400/40" },
-                { t: "Receta con existencias", d: "Cada medicamento con lo que hay y su precio.", c: "from-emerald-400/40" },
-                { t: "Documentos al instante", d: "Incapacidad, constancia, certificado, estudios.", c: "from-fuchsia-400/40" },
-                { t: "Seguimiento por WhatsApp", d: "Te lo deja listo; tú lo mandas.", c: "from-amber-300/40" },
+                { t: "Nota ordenada", d: "motivo, exploración, diagnóstico y plan en su lugar", i: ClipboardList },
+                { t: "Receta con existencias", d: "cada medicamento con lo que hay y su precio", i: Pill },
+                { t: "Documentos al instante", d: "incapacidad, constancia, certificado, estudios", i: FileText },
+                { t: "Seguimiento por WhatsApp", d: "te lo deja listo; tú lo mandas", i: MessageCircle },
               ].map((x) => (
-                <div key={x.t} className={`rounded-2xl bg-gradient-to-br ${x.c} to-white/5 p-4 ring-1 ring-white/20 backdrop-blur`}>
-                  <p className="font-semibold">{x.t}</p>
-                  <p className="mt-1 text-sm text-white/80">{x.d}</p>
-                </div>
+                <li key={x.t} className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-[#D7F53B]"><x.i className="h-4 w-4" /></span>
+                  <span><b>{x.t}</b> <span className="text-white/60">· {x.d}</span></span>
+                </li>
               ))}
-            </div>
-            <Button onClick={nueva} disabled={creando} size="lg" className="mt-7 h-14 rounded-2xl bg-white px-7 text-base font-bold text-indigo-700 shadow-lg hover:bg-white/90">
+            </ul>
+            <Button onClick={nueva} disabled={creando} size="lg" className="mt-8 h-14 rounded-full bg-[#D7F53B] px-7 text-base font-bold text-navy hover:bg-[#D7F53B]/90">
               {creando ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Plus className="mr-2 h-5 w-5" />} Empezar una consulta
             </Button>
           </div>
@@ -322,7 +326,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
             }}
           />
 
-          <nav className="grid grid-cols-5 gap-1 rounded-2xl bg-gradient-to-r from-violet-100 via-indigo-100 to-sky-100 p-1">
+          <nav className="grid grid-cols-5 gap-1 rounded-2xl bg-navy/[0.06] p-1 sm:rounded-full">
             {PESTANAS.map((p) => {
               const listo = pasoListo(p.id, consulta);
               const activo = pestana === p.id;
@@ -331,10 +335,10 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
                   key={p.id}
                   type="button"
                   onClick={() => setPestana(p.id)}
-                  className={`relative flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-xs transition sm:flex-row sm:justify-center sm:gap-2 sm:text-sm ${activo ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                  className={`relative flex flex-col items-center gap-1 rounded-xl px-1 sm:rounded-full py-2 text-xs transition sm:flex-row sm:justify-center sm:gap-2 sm:text-sm ${activo ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                 >
-                  {activo && <motion.span layoutId="paso-activo" className="absolute inset-0 rounded-xl bg-background shadow-sm" transition={{ type: "spring", bounce: 0.2, duration: 0.4 }} />}
-                  <span className={`relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${listo ? "bg-emerald-500 text-white" : activo ? "bg-gradient-to-br from-violet-600 to-indigo-600 text-white" : "bg-white text-indigo-700"}`}>
+                  {activo && <motion.span layoutId="paso-activo" className="absolute inset-0 rounded-xl bg-background shadow-sm sm:rounded-full" transition={{ type: "spring", bounce: 0.2, duration: 0.4 }} />}
+                  <span className={`relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${listo ? "bg-[#D7F53B] text-navy" : activo ? "bg-[#2F6BFF] text-white" : "bg-white text-navy/70"}`}>
                     {listo ? <Check className="h-3.5 w-3.5" /> : p.paso ?? <p.icono className="h-3.5 w-3.5" />}
                   </span>
                   <span className="relative sm:hidden">{p.corto}</span>
