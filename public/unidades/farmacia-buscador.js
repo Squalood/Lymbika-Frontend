@@ -131,5 +131,64 @@
       if (vacio) vacio.hidden = !q || total > 0;
     }
     if (filtro) filtro.addEventListener("input", aplicar);
+
+    // Selección de varios estudios: el "Agendar" de cada fila se vuelve un botón +/✓ y una
+    // barra fija suma el total y abre la guía con la lista. Sin JS cada fila sigue siendo su enlace.
+    var carrito = estudios.querySelector(".ei-carrito");
+    var elegidos = []; // [{ nombre, precio }], en el orden en que se tocaron
+    var filas = estudios.querySelectorAll("li[data-estudio]");
+
+    function pintarCarrito() {
+      filas.forEach(function (li) {
+        var sel = elegidos.some(function (x) { return x.nombre === li.getAttribute("data-estudio"); });
+        li.classList.toggle("ei-sel", sel);
+        var b = li.querySelector(".ei-mas");
+        if (b) {
+          b.setAttribute("aria-pressed", sel ? "true" : "false");
+          b.textContent = sel ? "✓" : "+";
+        }
+      });
+      if (!carrito) return;
+      carrito.hidden = !elegidos.length;
+      if (!elegidos.length) return;
+      var total = elegidos.reduce(function (t, x) { return t + x.precio; }, 0);
+      carrito.querySelector(".ei-carrito-n").textContent = elegidos.length === 1 ? "1 estudio" : elegidos.length + " estudios";
+      carrito.querySelector(".ei-carrito-lista").textContent = elegidos.map(function (x) { return x.nombre; }).join(" · ");
+      carrito.querySelector(".ei-carrito-total").textContent = pesos(total);
+      var mensaje = "Quiero agendar " + (elegidos.length === 1 ? "este estudio" : "estos estudios") + ": " +
+        elegidos.map(function (x) { return x.nombre + " (" + pesos(x.precio) + ")"; }).join(", ") +
+        ". Total " + pesos(total) + " MXN.";
+      var boton = carrito.querySelector(".ei-carrito-agendar");
+      boton.setAttribute("data-guia-mensaje", mensaje);
+      boton.href = whatsapp(mensaje);
+    }
+
+    function alternar(li) {
+      var nombre = li.getAttribute("data-estudio");
+      var i = elegidos.findIndex(function (x) { return x.nombre === nombre; });
+      if (i >= 0) elegidos.splice(i, 1);
+      else elegidos.push({ nombre: nombre, precio: Number(li.getAttribute("data-precio")) });
+      pintarCarrito();
+    }
+
+    filas.forEach(function (li) {
+      var enlace = li.querySelector(".ei-agendar");
+      if (!enlace) return;
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "ei-mas";
+      b.textContent = "+";
+      b.setAttribute("aria-pressed", "false");
+      b.setAttribute("aria-label", "Agregar " + li.getAttribute("data-estudio"));
+      enlace.replaceWith(b);
+      li.classList.add("ei-tocable");
+      li.addEventListener("click", function () { alternar(li); });
+    });
+    if (carrito) {
+      carrito.querySelector(".ei-carrito-limpiar").addEventListener("click", function () {
+        elegidos = [];
+        pintarCarrito();
+      });
+    }
   }
 })();

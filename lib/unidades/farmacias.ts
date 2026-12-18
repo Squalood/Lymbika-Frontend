@@ -160,7 +160,12 @@ export type Farmacia = {
   /** Especialidades presenciales en la ciudad, con cita por asistencia. Vacío = sin bloque. */
   especialistas: Especialista[];
   /** Tarjeta final: más especialistas en otra ciudad o por videollamada; null = sin tarjeta. */
-  especialistasMas: { titulo: string; texto: string } | null;
+  especialistasMas: {
+    titulo: string;
+    texto: string;
+    /** Slug en Strapi de un doctor de la red cuya foto acompaña la tarjeta (sin foto: ícono). */
+    fotoDe?: string;
+  } | null;
   /** Correo que recibe solicitudes (citas, enfermería) como alternativa a WhatsApp; null = solo WhatsApp. */
   correo: string | null;
   /**
@@ -256,6 +261,8 @@ export const FARMACIAS: Record<string, Farmacia> = {
       },
       {
         nombre: "Clínica Delicias",
+        // De directorios (Sección Amarilla, Doctoralia; 18-dic-2026): confirmar con la clínica.
+        direccion: "Av. 4a Oriente 300, sector Oriente",
         foto: { base: "/unidades/rc-farma/clinica-delicias", alt: "Fachada de Clínica Delicias" },
       },
     ],
@@ -324,6 +331,8 @@ export const FARMACIAS: Record<string, Farmacia> = {
     especialistasMas: {
       titulo: "¿Otra especialidad?",
       texto: "Tenemos muchos más especialistas en Chihuahua y por videollamada. Dinos qué necesitas y te conectamos.",
+      // Pedido del Dr. Parra (18-dic-2026): la foto del Dr. Guinto, neurocirujano de la red.
+      fotoDe: "dr-jose-orlando-guinto-nava",
     },
     correo: "lymbikagroup@gmail.com",
     estudiosImagen: { lugar: null, grupos: ESTUDIOS_DELICIAS, destacados: DESTACADOS_DELICIAS },

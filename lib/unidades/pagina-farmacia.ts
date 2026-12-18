@@ -212,6 +212,7 @@ const ICONOS: Record<string, string> = {
   receta: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h5"/>',
   consulta: '<path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v3a4 4 0 0 0 8 0v-2"/><circle cx="18" cy="12" r="2"/>',
   enfermeria: '<path d="m18 3 3 3M15 6l3 3M8 13l-4 4v3h3l4-4"/><path d="m9 12 7-7 3 3-7 7z"/>',
+  enfermera: '<path d="M6 9.5V6.6C6 5.2 8.7 3 12 3s6 2.2 6 3.6v2.9c-1.8-.9-3.9-1.3-6-1.3s-4.2.4-6 1.3z"/><path d="M12 4.6v2.6M10.7 5.9h2.6"/><path d="M7.6 11a4.4 4.4 0 0 0 8.8 0"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/><path d="M9.5 17.5 12 20l2.5-2.5"/>',
   estudios: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7.5 15h9"/>',
   especialista: '<circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/><path d="M12 14v4M10 16h4"/>',
   cirugia: '<path d="M3 21 14 10M14 10l3-7 4 4-7 3"/><path d="M8 16l-2-2"/>',
@@ -341,6 +342,13 @@ export function horaLegible(hhmm: string) {
 }
 
 /** Ficha de Strapi de cada doctor de la agenda; si un doctor no se encuentra, no sale. */
+/** Retrato (`image[0]`) de un doctor de Strapi, a 128 px; null si no hay slug, ficha o foto. */
+async function fotoDoctor(slug?: string) {
+  if (!slug) return null;
+  const img = (await getDoctorBySlug(slug))?.image?.[0]?.url;
+  return img ? urlImagen(img, { width: 128 }) : null;
+}
+
 async function resolverDoctores(f: Farmacia): Promise<DoctorResuelto[]> {
   const fichas = await Promise.all(f.agenda.map((d) => getDoctorBySlug(d.slug)));
   return f.agenda.flatMap((d, i) => {
@@ -353,7 +361,7 @@ async function resolverDoctores(f: Farmacia): Promise<DoctorResuelto[]> {
 }
 
 /** Especialidades presenciales, sin nombres: cada una abre la guía de su cita (`esp-<i>`). */
-function bloqueEspecialistas(f: Farmacia, especialistas: Especialista[]) {
+function bloqueEspecialistas(f: Farmacia, especialistas: Especialista[], fotoMas: string | null = null) {
   if (!especialistas.length) return "";
   const tarjetas = especialistas
     .map((e, i) => {
@@ -362,7 +370,7 @@ function bloqueEspecialistas(f: Farmacia, especialistas: Especialista[]) {
     })
     .join("");
   const mas = f.especialistasMas
-    ? `<a class="esp-mas" href="${html(whatsapp(f, "Busco un especialista."))}"${conGuia("especialista")} target="_blank" rel="noopener noreferrer"><span class="esp-mas-ico">${icono("especialista")}</span><span class="esp-texto"><strong>${html(f.especialistasMas.titulo)}</strong><small>${html(f.especialistasMas.texto)}</small></span><span class="esp-agendar">Buscar</span></a>`
+    ? `<a class="esp-mas" href="${html(whatsapp(f, "Busco un especialista."))}"${conGuia("especialista")} target="_blank" rel="noopener noreferrer">${fotoMas ? `<img class="esp-mas-foto" src="${html(fotoMas)}" alt="" width="64" height="64" loading="lazy">` : `<span class="esp-mas-ico">${icono("especialista")}</span>`}<span class="esp-texto"><strong>${html(f.especialistasMas.titulo)}</strong><small>${html(f.especialistasMas.texto)}</small></span><span class="esp-agendar">Buscar</span></a>`
     : "";
   return `<div class="especialistas">
 <div class="esp-cabeza"><h3>Especialistas en ${html(f.ciudad)}</h3><p>Consulta presencial en ${html(f.ciudad)}. Elige la especialidad y te agendamos por WhatsApp, o llámanos al <a href="tel:+${f.whatsapp}">${f.telefonoVisible}</a>.</p></div>
@@ -394,10 +402,10 @@ function franjaEnfermeria(f: Farmacia) {
     ? `En el consultorio o en tu casa, <b>a domicilio ${pesos(f.enfermeriaDomicilio)} MXN</b>.`
     : "Pregunta por el servicio que necesitas.";
   const mensaje = f.enfermeriaDomicilio ? "Quiero enfermería a domicilio." : "Quiero preguntar por un servicio de enfermería.";
-  return `<a class="franja-enf" href="${html(whatsapp(f, mensaje))}"${conGuia("enfermeria")} target="_blank" rel="noopener noreferrer">${icono("enfermeria")}<span><strong>Enfermería</strong>${texto}</span><b class="franja-flecha">Pedir →</b></a>`;
+  return `<a class="franja-enf" href="${html(whatsapp(f, mensaje))}"${conGuia("enfermeria")} target="_blank" rel="noopener noreferrer"><span class="franja-enf-ico">${icono("enfermera")}</span><span><strong>Enfermería</strong>${texto}</span><b class="franja-flecha">Pedir →</b></a>`;
 }
 
-function seccionAgenda(f: Farmacia, doctores: DoctorResuelto[], especialistas: Especialista[]) {
+function seccionAgenda(f: Farmacia, doctores: DoctorResuelto[], especialistas: Especialista[], fotoMas: string | null = null) {
   if (!doctores.length && !especialistas.length) return "";
   const pronto =
     doctores.length < 3 && !especialistas.length
@@ -407,7 +415,7 @@ function seccionAgenda(f: Farmacia, doctores: DoctorResuelto[], especialistas: E
 <div class="encabezado"><div><p class="kicker">Agenda en línea</p><h2 id="agenda-titulo">Agenda tu cita <em>en un minuto</em>.</h2></div><p class="leyenda">Eliges día y hora; te confirmamos por WhatsApp.</p></div>
 ${
   especialistas.length
-    ? `<div class="agenda-grid${doctores.length ? "" : " agenda-sin-doctores"}">${doctores.length ? `<div class="doctores doctores-columna">${doctores.map((d, i) => tarjetaDoctor(f, d, i)).join("")}</div>` : ""}${bloqueEspecialistas(f, especialistas)}</div>`
+    ? `<div class="agenda-grid${doctores.length ? "" : " agenda-sin-doctores"}">${doctores.length ? `<div class="doctores doctores-columna">${doctores.map((d, i) => tarjetaDoctor(f, d, i)).join("")}</div>` : ""}${bloqueEspecialistas(f, especialistas, fotoMas)}</div>`
     : `<div class="doctores${doctores.length === 1 ? " doctores-uno" : ""}">${doctores.map((d, i) => tarjetaDoctor(f, d, i)).join("")}${pronto}</div>`
 }
 ${doctores.length ? franjaEnfermeria(f) : ""}
@@ -429,22 +437,31 @@ function seccionBuscador(f: Farmacia, receta: string) {
 }
 
 // ── Estudios de imagen ──────────────────────────────────────────────────────────
+/**
+ * Precio publicado de un estudio: el de la tabla menos un peso cuando es redondo ($950 → $949),
+ * pedido del Dr. Parra (18-dic-2026). La tabla (`estudios-imagen.ts`) se queda como el PDF.
+ */
+export const precioEstudio = (p: number) => (p % 10 === 0 ? p - 1 : p);
+
 function seccionEstudiosImagen(f: Farmacia) {
   const ei = f.estudiosImagen;
   if (!ei?.grupos.length) return "";
-  const minimo = Math.min(...ei.grupos.flatMap((g) => g.estudios.map((e) => e.precio)));
+  const minimo = precioEstudio(Math.min(...ei.grupos.flatMap((g) => g.estudios.map((e) => e.precio))));
   const fila = (e: Estudio, grupo: string) => {
-    const mensaje = `Quiero agendar un estudio: ${e.nombre} (${pesos(e.precio)} MXN).`;
-    return `<li data-nombre="${html(e.nombre + " " + grupo)}"><span class="ei-nombre">${html(e.nombre)}</span><span class="ei-precio">${pesos(e.precio)}</span><a class="ei-agendar" href="${html(whatsapp(f, mensaje))}"${conGuia("estudios")} data-guia-mensaje="${html(mensaje)}" target="_blank" rel="noopener noreferrer" aria-label="Agendar ${html(e.nombre)}">Agendar</a></li>`;
+    const precio = precioEstudio(e.precio);
+    const mensaje = `Quiero agendar un estudio: ${e.nombre} (${pesos(precio)} MXN).`;
+    return `<li data-nombre="${html(e.nombre + " " + grupo)}" data-estudio="${html(e.nombre)}" data-precio="${precio}"><span class="ei-nombre">${html(e.nombre)}</span><span class="ei-precio">${pesos(precio)}</span><a class="ei-agendar" href="${html(whatsapp(f, mensaje))}"${conGuia("estudios")} data-guia-mensaje="${html(mensaje)}" target="_blank" rel="noopener noreferrer" aria-label="Agendar ${html(e.nombre)}">Agendar</a></li>`;
   };
   const todos = ei.grupos.flatMap((g) => g.estudios.map((e) => ({ e, g })));
   const destacados = ei.destacados.flatMap((n) => todos.filter((t) => t.e.nombre === n).slice(0, 1));
   return `<section class="seccion seccion-suave estudios-imagen" id="estudios-imagen" aria-labelledby="ei-titulo"><div class="wrap">
 <div class="encabezado"><div><p class="kicker">Estudios de imagen${ei.lugar ? ` en ${html(ei.lugar)}` : ""}</p><h2 id="ei-titulo">Ultrasonido, rayos X y tomografía, <em>con su precio</em>.</h2></div><p class="leyenda">Desde ${pesos(minimo)} MXN</p></div>
+<p class="ei-ayuda">Toca <b>+</b> en los estudios que te pidieron y agéndalos juntos.</p>
 <label class="ei-filtro">${icono("buscar")}<span class="sr">Busca tu estudio</span><input type="search" placeholder="¿Qué estudio te pidieron? Ej. rodilla, tórax, abdomen…" autocomplete="off" maxlength="40"></label>
 ${destacados.length ? `<div class="ei-destacados"><p class="chips-titulo">Los más pedidos</p><ul class="ei-lista">${destacados.map((t) => fila(t.e, t.g.titulo)).join("")}</ul></div>` : ""}
 <p class="chips-titulo ei-todos-titulo">Todos los estudios</p>
-<div class="ei-grupos">${ei.grupos.map((g) => `<details class="ei-grupo"><summary><strong>${html(g.titulo)}</strong><small>${g.estudios.length} estudios · desde ${pesos(Math.min(...g.estudios.map((e) => e.precio)))}</small></summary><ul class="ei-lista">${g.estudios.map((e) => fila(e, g.titulo)).join("")}</ul></details>`).join("")}</div>
+<div class="ei-grupos">${ei.grupos.map((g) => `<details class="ei-grupo"><summary><strong>${html(g.titulo)}</strong><small>${g.estudios.length} estudios · desde ${pesos(precioEstudio(Math.min(...g.estudios.map((e) => e.precio))))}</small></summary><ul class="ei-lista">${g.estudios.map((e) => fila(e, g.titulo)).join("")}</ul></details>`).join("")}</div>
+<div class="ei-carrito" hidden aria-live="polite"><div class="ei-carrito-texto"><strong class="ei-carrito-n"></strong><span class="ei-carrito-lista"></span></div><span class="ei-carrito-total"></span><button type="button" class="ei-carrito-limpiar" aria-label="Quitar todos">×</button><a class="boton boton-acento ei-carrito-agendar" href="${html(whatsapp(f, "Quiero agendar estudios de imagen."))}"${conGuia("estudios")} target="_blank" rel="noopener noreferrer">${icono("calendario")}Agendar</a></div>
 <p class="ei-vacio" hidden>No encontramos ese estudio en la lista. <a href="${html(whatsapp(f, "Quiero preguntar por un estudio de imagen."))}" target="_blank" rel="noopener noreferrer">Pregúntanos por WhatsApp →</a></p>
 <p class="nota">Precios en pesos mexicanos (MXN), sujetos a cambio. Trae la orden de tu médico; si no la tienes, consulta primero en el consultorio. Te confirmamos fecha, hora y preparación por WhatsApp.</p>
 </div></section>`;
@@ -484,11 +501,12 @@ function datosEstructurados(f: Farmacia) {
 export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Request): Promise<Response> {
   const f = FARMACIAS[clave];
   const especialistas = f.especialistas;
-  const [productos, cirugias, config, doctores] = await Promise.all([
+  const [productos, cirugias, config, doctores, fotoMas] = await Promise.all([
     getProductosPorSlug(f.productos),
     getCirugiasDestacadas(),
     getSiteConfig(),
     resolverDoctores(f),
+    fotoDoctor(f.especialistasMas?.fotoDe),
   ]);
   // Las de `preciosCirugia.primero` (aunque no sean destacadas) van antes, sin repetir.
   const primero = f.preciosCirugia?.primero.length ? await getCirugiasPorSlug(f.preciosCirugia.primero) : [];
@@ -562,7 +580,7 @@ ${
 }
 </div>${f.retrato?.recorte ? `<svg class="hero-olas" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46 C360 4 900 104 1440 34 V120 H0Z" fill="var(--acento)"/><path d="M0 70 C380 30 920 118 1440 60 V120 H0Z" fill="#fff"/></svg>` : ""}</section>
 
-${seccionAgenda(f, doctores, especialistas)}
+${seccionAgenda(f, doctores, especialistas, fotoMas)}
 
 ${seccionBuscador(f, receta)}
 
