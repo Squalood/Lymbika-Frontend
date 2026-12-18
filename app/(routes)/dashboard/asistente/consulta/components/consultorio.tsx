@@ -3,16 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "framer-motion";
-import { Calculator, Check, ClipboardList, FileText, Loader2, MessageCircle, Mic, MicOff, Pill, Plus, Printer, Search, Send, Settings2, Sparkles } from "lucide-react";
+import { Calculator, Check, ClipboardList, FileText, Loader2, MessageCircle, Pill, Plus, Printer, Search, Send, Settings2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { crearConsulta, dictarConsulta, guardarConsulta, listarConsultas, verConsulta } from "../acciones";
+import { crearConsulta, guardarConsulta, listarConsultas, verConsulta } from "../acciones";
 import { imc, nivelSigno } from "../calculos";
 import { fechaLarga } from "../plantillas";
 import type { Consulta, DatosConsultorio, Membrete, ResumenConsulta, Signos } from "../tipos";
+import Agente from "./agente";
 import Calculadoras from "./calculadoras";
 import Documentos from "./documentos";
 import Hoja, { VistaHoja, type ContenidoHoja } from "./hoja";
@@ -62,16 +63,6 @@ const SIGNOS: { k: keyof Signos; t: string; p: string }[] = [
   { k: "glucosa", t: "Glucosa", p: "mg/dL" },
 ];
 
-// Dictado por voz del navegador (Chrome y Edge en es-MX). Sin él, el botón no sale.
-type ResultadoVoz = { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> };
-type Reconocedor = { lang: string; continuous: boolean; interimResults: boolean; start(): void; stop(): void; onresult: ((e: ResultadoVoz) => void) | null; onend: (() => void) | null };
-type ConstructorVoz = new () => Reconocedor;
-function constructorVoz(): ConstructorVoz | null {
-  if (typeof window === "undefined") return null;
-  const w = window as unknown as { SpeechRecognition?: ConstructorVoz; webkitSpeechRecognition?: ConstructorVoz };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-}
-
 const FARMACIA_LOCAL = "consultorio:farmacia";
 
 export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }: { datos: DatosConsultorio; lista: ResumenConsulta[]; inicial: Consulta | null; hoy: string }) {
@@ -81,10 +72,6 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
   const [estado, setEstado] = useState<EstadoGuardado>("guardado");
   const [busqueda, setBusqueda] = useState("");
   const [hoja, setHoja] = useState<ContenidoHoja | null>(null);
-  const [dictado, setDictado] = useState("");
-  const [acomodando, setAcomodando] = useState(false);
-  const [escuchando, setEscuchando] = useState(false);
-  const [hayVoz, setHayVoz] = useState(false);
   const [editarMembrete, setEditarMembrete] = useState(false);
   const [farmacia, setFarmaciaEstado] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
@@ -94,10 +81,8 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
   const pendiente = useRef<Record<string, unknown>>({});
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idActual = useRef<string | null>(inicial?.documentId ?? null);
-  const voz = useRef<Reconocedor | null>(null);
 
   useEffect(() => {
-    setHayVoz(Boolean(constructorVoz()));
     const guardada = window.localStorage.getItem(FARMACIA_LOCAL);
     if (guardada && datos.farmacias.some((f) => f.documentId === guardada)) setFarmaciaEstado(guardada);
     else if (datos.farmacias.length === 1) setFarmaciaEstado(datos.farmacias[0].documentId);
@@ -186,7 +171,6 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
     setConsulta(r.data);
     setEstado("guardado");
     setPestana("nota");
-    setDictado("");
     setLista((l) => [{ documentId: r.data.documentId, folio: r.data.folio, fecha: r.data.fecha, estado: r.data.estado, pacienteNombre: null, pacienteEdad: null, diagnostico: null, pedidoEstado: r.data.pedidoEstado }, ...l]);
     window.history.replaceState(null, "", `/dashboard/asistente/consulta?id=${r.data.documentId}`);
   }
@@ -209,48 +193,6 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
       signos.imc = r ? String(r.valor) : "";
     }
     cambiar({ signos });
-  }
-
-  function dictar() {
-    const C = constructorVoz();
-    if (!C) return;
-    if (escuchando) {
-      voz.current?.stop();
-      return;
-    }
-    const r = new C();
-    r.lang = "es-MX";
-    r.continuous = true;
-    r.interimResults = false;
-    r.onresult = (e) => {
-      let nuevo = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) nuevo += e.results[i][0].transcript;
-      if (nuevo) setDictado((d) => `${d}${d && !d.endsWith(" ") ? " " : ""}${nuevo.trim()}`);
-    };
-    r.onend = () => setEscuchando(false);
-    voz.current = r;
-    r.start();
-    setEscuchando(true);
-  }
-
-  async function acomodar() {
-    if (!consulta || dictado.trim().length < 15) return toast.error("Dicta o escribe un poco más de la consulta.");
-    voz.current?.stop();
-    setAcomodando(true);
-    const r = await dictarConsulta(dictado);
-    setAcomodando(false);
-    if (!r.ok) return toast.error(r.error);
-    const cambios: Partial<Consulta> = { ...r.data.campos };
-    if (r.data.signos) {
-      const signos: Signos = { ...(consulta.signos ?? {}), ...r.data.signos };
-      const i = imc(signos.peso, signos.talla);
-      if (i) signos.imc = String(i.valor);
-      cambios.signos = signos;
-    }
-    if (r.data.receta.length) cambios.receta = [...(consulta.receta ?? []), ...r.data.receta];
-    cambiar(cambios);
-    toast.success(r.data.receta.length ? `Listo: nota acomodada y ${r.data.receta.length} medicamento(s) en Receta. Revisa antes de imprimir.` : "Listo: nota acomodada. Revisa antes de imprimir.");
-    if (r.data.faltan.length) toast.info(`No dictaste: ${r.data.faltan.join(", ")}.`);
   }
 
   async function imprimir(contenido: ContenidoHoja) {
@@ -282,7 +224,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
     </div>
     <div className="grid gap-4 lg:grid-cols-[17rem_1fr]">
       <aside className="space-y-3">
-        <Button className="w-full" onClick={nueva} disabled={creando}>
+        <Button className="h-11 w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 font-semibold shadow-md shadow-indigo-500/20 hover:from-violet-700 hover:to-indigo-700" onClick={nueva} disabled={creando}>
           {creando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />} Nueva consulta
         </Button>
         <div className="relative">
@@ -312,26 +254,30 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
       </aside>
 
       {!consulta ? (
-        <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[hsl(227.6_76%_42.5%)] to-[hsl(227.6_76%_30%)] p-6 text-white sm:p-10">
-          <p className="text-sm text-white/70">Tu consultorio Lymbika</p>
-          <h1 className="mt-1 max-w-xl text-3xl font-bold leading-tight sm:text-4xl">Atiende, receta e imprime en un solo lugar</h1>
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { n: 1, t: "Dicta la consulta", d: "Habla o escribe de corrido; se acomoda sola en la nota." },
-              { n: 2, t: "Arma la receta", d: "Ves qué hay en la farmacia y a qué precio." },
-              { n: 3, t: "Imprime con el logo", d: "Receta, certificados, constancias, incapacidad." },
-              { n: 4, t: "Entrega y da seguimiento", d: "La farmacia la recibe en su caja y tú mandas el WhatsApp." },
-            ].map((x) => (
-              <div key={x.n} className="rounded-2xl bg-white/10 p-4">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-sm font-bold text-[hsl(227.6_76%_42.5%)]">{x.n}</span>
-                <p className="mt-3 font-semibold">{x.t}</p>
-                <p className="mt-1 text-sm text-white/75">{x.d}</p>
-              </div>
-            ))}
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-violet-600 via-indigo-600 to-sky-500 p-6 text-white shadow-xl shadow-indigo-500/20 sm:p-10">
+          <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-fuchsia-400/30 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 left-1/3 h-64 w-64 rounded-full bg-cyan-300/30 blur-3xl" />
+          <div className="relative">
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-medium backdrop-blur"><Sparkles className="h-4 w-4" /> Tu asistente de consulta</span>
+            <h1 className="mt-3 max-w-2xl text-3xl font-bold leading-tight sm:text-5xl">Dímelo como te salga. Yo lo ordeno.</h1>
+            <p className="mt-3 max-w-xl text-white/85">Escribe o dicta todo revuelto: paciente, síntomas, signos, diagnóstico, medicamentos, la incapacidad y cuándo lo revisas. Queda en la nota, la receta con lo que hay en farmacia, los documentos y el seguimiento.</p>
+            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                { t: "Nota ordenada", d: "Motivo, exploración, diagnóstico y plan en su lugar.", c: "from-sky-400/40" },
+                { t: "Receta con existencias", d: "Cada medicamento con lo que hay y su precio.", c: "from-emerald-400/40" },
+                { t: "Documentos al instante", d: "Incapacidad, constancia, certificado, estudios.", c: "from-fuchsia-400/40" },
+                { t: "Seguimiento por WhatsApp", d: "Te lo deja listo; tú lo mandas.", c: "from-amber-300/40" },
+              ].map((x) => (
+                <div key={x.t} className={`rounded-2xl bg-gradient-to-br ${x.c} to-white/5 p-4 ring-1 ring-white/20 backdrop-blur`}>
+                  <p className="font-semibold">{x.t}</p>
+                  <p className="mt-1 text-sm text-white/80">{x.d}</p>
+                </div>
+              ))}
+            </div>
+            <Button onClick={nueva} disabled={creando} size="lg" className="mt-7 h-14 rounded-2xl bg-white px-7 text-base font-bold text-indigo-700 shadow-lg hover:bg-white/90">
+              {creando ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Plus className="mr-2 h-5 w-5" />} Empezar una consulta
+            </Button>
           </div>
-          <Button onClick={nueva} disabled={creando} size="lg" className="mt-6 h-12 bg-white px-6 text-base text-[hsl(227.6_76%_42.5%)] hover:bg-white/90">
-            {creando ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Plus className="mr-2 h-5 w-5" />} Empezar una consulta
-          </Button>
         </div>
       ) : (
         <section className="min-w-0 space-y-4">
@@ -361,7 +307,22 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
             <Input value={consulta.alergias ?? ""} onChange={(e) => cambiar({ alergias: e.target.value })} placeholder="Alergias" className="mt-2 border-red-200 placeholder:text-red-300" />
           </div>
 
-          <nav className="grid grid-cols-5 gap-1 rounded-2xl bg-slate-100 p-1">
+          <Agente
+            key={consulta.documentId}
+            consulta={consulta}
+            hoy={hoy}
+            farmacia={farmacia}
+            onCambiar={cambiar}
+            onIr={setPestana}
+            onImprimir={(d) => imprimir({ tipo: "documento", ...d })}
+            antes={guardarYa}
+            onActualizada={(c) => {
+              setConsulta(c);
+              setLista((l) => l.map((x) => (x.documentId === c.documentId ? { ...x, pedidoEstado: c.pedidoEstado } : x)));
+            }}
+          />
+
+          <nav className="grid grid-cols-5 gap-1 rounded-2xl bg-gradient-to-r from-violet-100 via-indigo-100 to-sky-100 p-1">
             {PESTANAS.map((p) => {
               const listo = pasoListo(p.id, consulta);
               const activo = pestana === p.id;
@@ -373,7 +334,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
                   className={`relative flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-xs transition sm:flex-row sm:justify-center sm:gap-2 sm:text-sm ${activo ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                 >
                   {activo && <motion.span layoutId="paso-activo" className="absolute inset-0 rounded-xl bg-background shadow-sm" transition={{ type: "spring", bounce: 0.2, duration: 0.4 }} />}
-                  <span className={`relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${listo ? "bg-emerald-500 text-white" : activo ? "bg-primary text-primary-foreground" : "bg-slate-300 text-slate-700"}`}>
+                  <span className={`relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${listo ? "bg-emerald-500 text-white" : activo ? "bg-gradient-to-br from-violet-600 to-indigo-600 text-white" : "bg-white text-indigo-700"}`}>
                     {listo ? <Check className="h-3.5 w-3.5" /> : p.paso ?? <p.icono className="h-3.5 w-3.5" />}
                   </span>
                   <span className="relative sm:hidden">{p.corto}</span>
@@ -387,34 +348,6 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
           <motion.div key={pestana} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
           {pestana === "nota" && (
             <div className="space-y-4">
-              <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
-                <p className="mb-2 flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 text-primary" /> {escuchando ? "Te escucho… habla con naturalidad" : "Dicta la consulta de corrido"}</p>
-                <Textarea
-                  value={dictado}
-                  onChange={(e) => setDictado(e.target.value)}
-                  rows={4}
-                  placeholder="Ej.: Femenino de 34 años, dolor de garganta de 3 días, fiebre de 38, TA 120/80, faringe hiperémica sin exudado. Dx faringitis viral. Paracetamol 500 mg una tableta cada 8 horas por 3 días…"
-                  className="bg-background"
-                />
-                <div className="mt-3 flex flex-wrap items-center gap-3">
-                  {hayVoz && (
-                    <button
-                      type="button"
-                      onClick={dictar}
-                      aria-label={escuchando ? "Detener dictado" : "Dictar con voz"}
-                      className={`relative flex h-14 w-14 items-center justify-center rounded-full text-white shadow-lg transition ${escuchando ? "bg-red-500" : "bg-primary hover:scale-105"}`}
-                    >
-                      {escuchando && <span className="absolute inset-0 animate-ping rounded-full bg-red-400 opacity-60 motion-reduce:animate-none" />}
-                      {escuchando ? <MicOff className="relative h-6 w-6" /> : <Mic className="relative h-6 w-6" />}
-                    </button>
-                  )}
-                  <Button type="button" onClick={acomodar} disabled={acomodando} className="h-11 px-5">
-                    {acomodando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Sparkles className="mr-1 h-4 w-4" />} Acomodar en la nota
-                  </Button>
-                  <span className="text-xs text-muted-foreground">Solo acomoda lo que dijiste; no agrega diagnósticos ni medicamentos.</span>
-                </div>
-              </div>
-
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
                 {SIGNOS.map((s) => {
                   const n = nivelSigno(s.k, consulta.signos?.[s.k]);

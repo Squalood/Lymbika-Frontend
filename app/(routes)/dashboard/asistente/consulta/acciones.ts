@@ -7,7 +7,7 @@
  */
 
 import { getAuthToken } from "@/app/data/services/get-token";
-import type { Consulta, DatosConsultorio, Dictado, ProductoReceta, ResumenConsulta } from "./tipos";
+import type { Consulta, DatosConsultorio, Dictado, PlanAgente, ProductoReceta, ResumenConsulta } from "./tipos";
 
 type Resultado<T> = { ok: true; data: T; extra?: Record<string, unknown> } | { ok: false; error: string };
 
@@ -22,7 +22,7 @@ async function pedir<T>(metodo: "GET" | "POST" | "PUT", ruta: string, cuerpo?: u
       headers: { Authorization: `Bearer ${token}`, ...(cuerpo ? { "Content-Type": "application/json" } : {}) },
       body: cuerpo ? JSON.stringify({ data: cuerpo }) : undefined,
       cache: "no-store",
-      signal: AbortSignal.timeout(metodo === "POST" && ruta.endsWith("/dictado") ? 90_000 : 20_000),
+      signal: AbortSignal.timeout(metodo === "POST" && (ruta.endsWith("/dictado") || ruta.endsWith("/agente")) ? 90_000 : 20_000),
     });
     const json = await res.json().catch(() => null);
     if (!res.ok) return { ok: false, error: json?.error?.message ?? (res.status === 403 ? "Solo médicos o dirección médica." : `No se pudo (${res.status}).`) };
@@ -75,4 +75,10 @@ export async function buscarProductos(q: string, farmacia: string | null) {
   const params = new URLSearchParams({ q });
   if (farmacia) params.set("farmacia", farmacia);
   return pedir<ProductoReceta[]>("GET", `/consultas/doctor/productos?${params}`);
+}
+
+/** El agente de la consulta: ordena lo que el doctor escribió revuelto. No guarda nada. */
+export async function preguntarAgente(id: string, mensaje: string, farmacia: string | null) {
+  if (!ID.test(id)) return { ok: false as const, error: "Consulta no válida." };
+  return pedir<PlanAgente>("POST", `/consultas/${id}/agente`, { mensaje, farmacia });
 }
