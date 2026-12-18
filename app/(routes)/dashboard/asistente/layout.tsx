@@ -53,6 +53,12 @@ export default async function AsistenteLayout({ children }: { children: React.Re
               Consultorio
             </Link>
             <Link
+              href="/dashboard/asistente/practicas"
+              className="hidden whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline sm:inline"
+            >
+              Prácticas
+            </Link>
+            <Link
               href="/dashboard/operations"
               className="whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline"
             >
