@@ -51,6 +51,8 @@ export type ResumenConsulta = Pick<Consulta, "documentId" | "folio" | "fecha" | 
 export type DatosConsultorio = {
   membrete: Membrete;
   farmacias: { documentId: string; nombre: string }[];
+  /** La farmacia de su última receta enviada (o la única activa): el doctor no tiene que elegirla. */
+  farmaciaPorOmision?: string | null;
   cobros: { documentId: string; nombre: string; precio: number | null }[];
 };
 
@@ -98,4 +100,23 @@ export type PlanAgente = {
   avisos: string[];
   preguntas: string[];
   productos: ({ documentId: string; nombre: string; presentacion: string | null; precio: number | null; existencia: number } | null)[];
+};
+
+/** Una práctica del doctor (Strapi `api::practica.practica`, resumida por el servidor). */
+export type EventoPractica = { en: string; tipo: "abrio" | "en_camino" | "llego" | "cambio" | "cerro" | "cierre_automatico"; texto: string };
+export type Practica = {
+  documentId: string;
+  doctor: { documentId: string; nombre: string; slug: string | null } | null;
+  estado: "en_camino" | "activa" | "cerrada";
+  modalidad: "consultorio" | "videollamada";
+  abiertaEn: string;
+  llegadaEstimada: string | null;
+  llegoEn: string | null;
+  cerradaEn: string | null;
+  cierreAutomatico: boolean;
+  /** Minutos atendiendo (desde que llegó o abrió por videollamada). */
+  minutos: number;
+  /** Minutos tarde contra la hora que dijo; negativo = antes. */
+  retraso: number | null;
+  eventos: EventoPractica[];
 };

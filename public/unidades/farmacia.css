@@ -382,6 +382,12 @@ em{font-style:normal;color:var(--acento)}
 .doctor-sinfoto{display:grid;place-items:center;color:var(--cielo)}.doctor-sinfoto .ico{width:44px;height:44px}
 .doctor-sello{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:4px;white-space:nowrap;background:var(--menta);color:#fff;font-size:.64rem;font-weight:800;letter-spacing:.02em;padding:4px 8px;border-radius:999px;box-shadow:0 6px 14px color-mix(in srgb,var(--menta) 40%,transparent)}
 .doctor-sello .ico{width:12px;height:12px}
+/* Modo práctica: el sello cambia cuando el doctor abrió su práctica (farmacia-practica.js). */
+.doctor-activo .doctor-sello{background:#0f9d8a;padding-left:18px}
+.doctor-activo .doctor-sello:before{content:"";position:absolute;left:8px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#fff;animation:latido 1.6s ease-in-out infinite}
+.doctor-camino .doctor-sello{background:#fd5704}
+@keyframes latido{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.doctor-activo .doctor-sello:before{animation:none}}
 .doctor-esp{margin:0 0 4px;font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--cielo)}
 .doctor h3{font-size:1.22rem;margin:0 0 4px}
 .doctor-enfoque{margin:0 0 10px;font-size:.88rem;color:var(--suave);line-height:1.45}

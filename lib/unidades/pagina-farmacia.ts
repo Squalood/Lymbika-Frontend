@@ -377,7 +377,9 @@ function tarjetaDoctor(f: Farmacia, d: DoctorResuelto, i: number) {
   const foto = d.foto
     ? `<img class="doctor-foto" src="${html(d.foto)}" alt="${html(d.nombre)}" width="640" height="640">`
     : `<span class="doctor-foto doctor-sinfoto" aria-hidden="true">${icono("especialista")}</span>`;
-  return `<article class="doctor">
+  // `data-practica`: farmacia-practica.js pide al cargar si el doctor abrió su práctica (modo
+  // práctica del consultorio) y cambia el sello por "Atendiendo ahora" o "Llega a las…".
+  return `<article class="doctor" data-practica="${html(d.slug)}">
 <div class="doctor-retrato">${foto}<span class="doctor-sello">${icono("calendario")}Agenda abierta</span></div>
 <div class="doctor-info">
 <p class="doctor-esp">${html(d.especialidad)}</p>
@@ -636,6 +638,7 @@ ${
 <script>window.FARMACIA_GUIA=${jsonEnScript({ nombre: f.nombre, whatsapp: f.whatsapp, telefono: f.telefonoVisible, correo: f.correo, pasos: guia(f, membresia, doctores, f.especialistas) })}</script>
 <script src="/unidades/farmacia-guia.js" defer></script>
 ${f.buscador || f.estudiosImagen ? `<script src="/unidades/farmacia-buscador.js" defer></script>` : ""}
+${doctores.length && process.env.NEXT_PUBLIC_BACKEND_URL ? `<script src="/unidades/farmacia-practica.js" data-backend="${html(process.env.NEXT_PUBLIC_BACKEND_URL)}" defer></script>` : ""}
 <nav class="cta-movil" aria-label="Contacto rápido">${doctores.length ? `<a class="cta-agenda" href="#agenda">${icono("calendario")}Agendar</a>` : ""}<a class="cta-wa" href="${html(asesor)}" target="_blank" rel="noopener noreferrer">${icono("asesor")}Asistente de salud</a><a class="cta-tel" href="tel:+${f.whatsapp}" aria-label="Llamar">${icono("telefono")}</a></nav>
 </body>
 </html>`;
