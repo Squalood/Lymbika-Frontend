@@ -202,12 +202,8 @@ export const FARMACIAS: Record<string, Farmacia> = {
     responsableSanitario: "Dr. Gabriel Omar Parra Pizarro",
     // Leída del aviso en el escaparate (foto del Dr. Parra, 8-dic-2026).
     cedulaResponsable: "10849164",
-    // Pedido de la usuaria (9-dic-2026), sobre un ejemplo suyo. Para quitarla: null.
-    agradecimiento: { titulo: "Nace R+C Farma", gracias: [
-        { de: "del", nombre: "Dip. Roberto Carreón" },
-        { de: "de", nombre: "Lymbika" },
-      ],
-    },
+    // Franja de agradecimiento retirada el 18-dic-2026: terminó la precampaña (pedido de la usuaria).
+    agradecimiento: null,
     foto: {
       base: "/unidades/rc-farma/fachada",
       alt: "Fachada de R+C Farma en Plaza Comercial Campanario, Delicias",
