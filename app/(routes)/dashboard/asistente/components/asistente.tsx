@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Camera, CheckCheck, ChevronDown, ClipboardPaste, History, Info, Loader2, Maximize2, Mic, MicOff, Minimize2, RotateCcw, SendHorizontal, SlidersHorizontal, X } from "lucide-react";
+import { CheckCheck, Paperclip, ChevronDown, ClipboardPaste, History, Info, Loader2, Maximize2, Mic, MicOff, Minimize2, RotateCcw, SendHorizontal, SlidersHorizontal, X } from "lucide-react";
 import TuDia from "./tu-dia";
 import MiTrabajoVista from "./mi-trabajo";
 import PestanasPrincipales, { COOKIE_VISTA } from "./pestanas-principales";
@@ -28,7 +28,7 @@ import TarjetaWhatsapp from "./tarjeta-whatsapp";
 import PanelHoy from "./panel-hoy";
 import Bandeja, { primerNombre, type CasoChat } from "./bandeja";
 import AvisosAgrupados from "./avisos-agrupados";
-import { CATEGORIAS, accionesRapidas, type Accion } from "./acciones-rapidas";
+import { CATEGORIAS, accionesRapidas, opcionesInicio, type Accion } from "./acciones-rapidas";
 import Sugerencias from "./sugerencias";
 import TarjetaPropuesta from "./tarjeta-propuesta";
 import { useDictado } from "./use-dictado";
@@ -792,20 +792,27 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
           <div
             className={cn(
               "min-h-0 flex-1 space-y-5 px-3 py-4 sm:px-5 sm:py-5 max-lg:overflow-y-auto lg:min-h-0 lg:overflow-y-auto",
-              completo ? "bg-white lg:px-[max(1.5rem,calc((100%-48rem)/2))] lg:py-8" : enIA ? "!overflow-visible" : "bg-slate-50"
+              completo ? "bg-[#F4F8FF] lg:px-[max(1.5rem,calc((100%-48rem)/2))] lg:py-8" : enIA ? "!overflow-visible" : "bg-[#F4F8FF]"
             )}
             aria-live="polite"
           >
             {mensajes.length === 0 && (
               <div className="space-y-4">
-                <BienvenidaChat nombre={nombre} acciones={acciones} deshabilitado={pensando} onAccion={accion} amplio={completo || enIA} />
+                <BienvenidaChat
+                  nombre={nombre}
+                  opciones={opcionesInicio(hoy, ["direccion", "direccion_medica", "control"].includes(hoyInicial?.persona?.nivel ?? ""))}
+                  deshabilitado={pensando}
+                  onAccion={accion}
+                  onDocumento={() => accion({ foto: true })}
+                  amplio={completo || enIA}
+                />
                 {/* El resto de los atajos, plegados. */}
-                <details className="group rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200">
-                  <summary className="cursor-pointer list-none text-[15px] font-semibold text-primary marker:hidden">
-                    Más atajos <span className="inline-block transition-transform group-open:rotate-180">▾</span>
+                <details className="group mx-auto w-full max-w-3xl rounded-2xl bg-white px-4 py-3 ring-1 ring-[#E3EAF7]">
+                  <summary className="cursor-pointer list-none text-[15px] font-bold text-[#1F4FD1] marker:hidden">
+                    También puedo… <span className="inline-block transition-transform group-open:rotate-180">▾</span>
                   </summary>
                   <div className="mt-3">
-                    <Sugerencias acciones={acciones.slice(4)} deshabilitado={pensando} onAccion={accion} />
+                    <Sugerencias acciones={acciones} deshabilitado={pensando} onAccion={accion} />
                   </div>
                 </details>
               </div>
@@ -962,12 +969,12 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-11 w-11 shrink-0 rounded-full text-slate-600"
+                className="h-11 w-11 shrink-0 rounded-full text-[#2F6BFF] hover:bg-[#EEF3FF]"
                 onClick={() => accion({ foto: true })}
                 disabled={pensando}
-                aria-label="Foto al paciente"
+                aria-label="Adjuntar foto o PDF"
               >
-                <Camera className="h-5 w-5" aria-hidden />
+                <Paperclip className="h-5 w-5" aria-hidden />
               </Button>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -985,7 +992,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
                 </TooltipTrigger>
                 <TooltipContent className="max-w-xs">Pega lo que copiaste de WhatsApp y el asistente lo trabaja.</TooltipContent>
               </Tooltip>
-              <Button type="submit" size="icon" className="ml-auto h-11 w-11 shrink-0 rounded-full bg-navy text-white hover:bg-navy/90 disabled:bg-slate-300 disabled:opacity-100" disabled={pensando || !texto.trim()} aria-label="Enviar">
+              <Button type="submit" size="icon" className="ml-auto h-11 w-11 shrink-0 rounded-full bg-[#2F6BFF] text-white hover:bg-[#245AE0] disabled:bg-slate-300 disabled:opacity-100" disabled={pensando || !texto.trim()} aria-label="Enviar">
                 <SendHorizontal className="h-5 w-5" aria-hidden />
               </Button>
               </div>

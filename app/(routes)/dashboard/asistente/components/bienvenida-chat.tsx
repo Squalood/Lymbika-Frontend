@@ -1,49 +1,94 @@
-import { ArrowUpRight } from "lucide-react";
+import { Camera, FileText, Paperclip } from "lucide-react";
 import { cn } from "@/lib/utils";
-import OrbeIA from "./orbe-ia";
-import { CATEGORIAS, type Accion } from "./acciones-rapidas";
+import { type Accion } from "./acciones-rapidas";
 
 /**
- * Chat vacío: el agente saluda y ofrece cuatro cosas que puede hacer ya, como
- * tarjetas grandes (lo primero que se toca en el teléfono). Son los mismos
- * atajos de siempre (`accionesRapidas`); el resto sigue en "Más atajos".
+ * Chat vacío, «¿Cómo te asisto hoy?» (dic-2026, Dr. Parra: «el oscuro no me
+ * gusta, más animoso; título cálido; varias opciones; subir documentos»).
+ * Fondo claro, seis opciones grandes con su color y la tarjeta para subir una
+ * foto o PDF. Los colores salen de la marca (azul, verdeazul y lima) más
+ * naranja, verde y violeta para distinguir las opciones; el texto siempre va
+ * en navy sobre blanco para que se lea.
  */
+
+const FICHAS = [
+  "bg-[#2F6BFF] text-white",
+  "bg-[#25D366] text-white",
+  "bg-[#5FB0C9] text-white",
+  "bg-[#D7F53B] text-navy",
+  "bg-[#FF8A3D] text-white",
+  "bg-[#7A5CFA] text-white",
+];
+
+function saludo(): string {
+  const h = Number(new Intl.DateTimeFormat("es-MX", { hour: "numeric", hour12: false, timeZone: "America/Ciudad_Juarez" }).format(new Date()));
+  return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
+}
+
 export default function BienvenidaChat({
   nombre,
-  acciones,
+  opciones,
   deshabilitado,
   onAccion,
+  onDocumento,
   amplio = false,
 }: {
   nombre: string | null;
-  /** Pantalla completa (Lymbika IA): saludo grande y atajos en dos columnas. */
-  amplio?: boolean;
-  acciones: Accion[];
+  /** Las seis opciones grandes (`opcionesInicio`). */
+  opciones: Accion[];
   deshabilitado: boolean;
   onAccion: (a: Accion) => void;
+  /** Abre «Subir documento» (foto o PDF al caso). */
+  onDocumento: () => void;
+  /** Pantalla completa (Lymbika IA): más aire y opciones en tres columnas. */
+  amplio?: boolean;
 }) {
   return (
-    <div className={cn("flex flex-col items-center px-1 pb-2 text-center", amplio ? "pt-[8vh]" : "pt-4", " motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95")}>
-      <OrbeIA tamano={amplio ? "xl" : "lg"} />
-      <h3 className={cn("mt-3 font-bold tracking-tight text-slate-900", amplio ? "text-2xl sm:text-3xl" : "text-xl")}>{nombre ? `¿En qué te ayudo, ${nombre}?` : "¿En qué te ayudo?"}</h3>
-      <p className={cn("mt-1 text-[15px] text-slate-500", amplio ? "max-w-md" : "max-w-xs")}>Pídemelo como a un compañero. Nada se guarda hasta que tú lo apruebas.</p>
-      <div className={cn("mt-5 grid w-full gap-2", amplio && "mt-8 sm:grid-cols-2")}>
-        {acciones.slice(0, 4).map((a, i) => (
+    <div className={cn("mx-auto w-full max-w-3xl px-1 pb-2", amplio ? "pt-[5vh]" : "pt-2", "motion-safe:animate-in motion-safe:fade-in-0")}>
+      <span className="inline-flex rounded-full bg-[#E6EEFF] px-3 py-1 text-[13px] font-bold text-[#1F4FD1]">
+        {saludo()}
+        {nombre ? `, ${nombre}` : ""}
+      </span>
+      <h3 className={cn("mt-2 font-extrabold tracking-tight text-navy", amplio ? "text-3xl sm:text-4xl" : "text-[28px] leading-tight")}>¿Cómo te asisto hoy?</h3>
+      <p className="mt-1 max-w-xl text-[15px] leading-snug text-slate-600">Elige una opción o escríbeme como a un compañero. Nada se guarda hasta que tú lo apruebas.</p>
+
+      <div className={cn("mt-5 grid grid-cols-2 gap-2.5", amplio && "sm:grid-cols-3")}>
+        {opciones.slice(0, 6).map((a, i) => (
           <button
             key={a.etiqueta}
             type="button"
             onClick={() => onAccion(a)}
             disabled={deshabilitado && !a.plantilla}
-            style={{ animationDelay: `${120 + i * 70}ms` }}
-            className="group flex min-h-14 items-center gap-3 rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-navy/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] disabled:opacity-50 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:fill-mode-both"
+            style={{ animationDelay: `${80 + i * 50}ms` }}
+            className="flex min-h-[96px] flex-col items-start gap-2 rounded-[18px] bg-white p-3 text-left shadow-sm ring-1 ring-[#E3EAF7] transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF] active:scale-[0.98] disabled:opacity-50 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:fill-mode-both"
           >
-            <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl", a.categoria === "whatsapp" ? CATEGORIAS.whatsapp.ficha : "bg-navy/[0.07] text-navy")} aria-hidden>
-              <a.icono className="h-5 w-5" />
+            <span className={cn("grid h-9 w-9 place-items-center rounded-xl", FICHAS[i % FICHAS.length])} aria-hidden>
+              <a.icono className="h-[19px] w-[19px]" />
             </span>
-            <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-slate-900">{a.etiqueta}</span>
-            <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:text-navy" aria-hidden />
+            <span className="text-[15px] font-bold leading-tight text-navy">{a.etiqueta}</span>
+            <span className="text-[12.5px] leading-snug text-slate-600">{a.descripcion}</span>
           </button>
         ))}
+      </div>
+
+      <div className="mt-3 rounded-[20px] border-2 border-dashed border-[#9DB8FF] bg-white p-4">
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#E6EEFF] text-[#2F6BFF]" aria-hidden>
+            <FileText className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-base font-bold text-navy">Sube un documento</p>
+            <p className="text-[13.5px] leading-snug text-slate-600">Foto o PDF de una receta, estudio, comprobante o documento: lo guardo en el caso del paciente.</p>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button type="button" onClick={onDocumento} className="flex h-11 items-center justify-center gap-2 rounded-2xl bg-[#2F6BFF] text-[15px] font-bold text-white transition hover:bg-[#245AE0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF] focus-visible:ring-offset-2">
+            <Camera className="h-[18px] w-[18px]" aria-hidden /> Tomar foto
+          </button>
+          <button type="button" onClick={onDocumento} className="flex h-11 items-center justify-center gap-2 rounded-2xl bg-[#EEF3FF] text-[15px] font-bold text-[#1F4FD1] transition hover:bg-[#E0E9FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF]">
+            <Paperclip className="h-[18px] w-[18px]" aria-hidden /> Elegir archivo
+          </button>
+        </div>
       </div>
     </div>
   );
