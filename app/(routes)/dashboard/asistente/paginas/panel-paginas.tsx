@@ -18,6 +18,7 @@ const GUIAS: Record<string, string> = {
   receta: "su receta",
   inicio: "«¿En qué te ayudamos?»",
   membresia: "membresía",
+  presupuesto: "su presupuesto",
 };
 
 const titulo = (s: string) => s.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -32,6 +33,10 @@ function etiqueta(e: string): string {
     "como-llegar": "Tocó «Cómo llegar»",
     estudio: "Agregó un estudio al carrito",
     buscador: "Usó el buscador de medicamentos",
+    "presupuesto-consulta": "Presupuesto: agregó consulta",
+    "presupuesto-enfermeria": "Presupuesto: agregó enfermería",
+    "presupuesto-cirugia": "Presupuesto: agregó una cirugía",
+    "presupuesto-medicamento": "Presupuesto: agregó un medicamento",
   };
   if (fijos[e]) return fijos[e];
   const m = /^(abre|envia|correo)-(.+)$/.exec(e);

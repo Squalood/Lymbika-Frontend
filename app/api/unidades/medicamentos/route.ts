@@ -33,6 +33,11 @@ export type ResultadoMedicamento = {
   nombre: string;
   /** null = con receta o no anunciable: se pregunta por WhatsApp. */
   precio: number | null;
+  /**
+   * Precio de la tienda en línea (`price`) cuando es mayor que el de la farmacia: el "te
+   * ahorras" del simulador de presupuesto. Solo con `precio`; null si no hay diferencia.
+   */
+  normal: number | null;
   foto: string | null;
 };
 
@@ -49,7 +54,8 @@ export async function GET(request: Request) {
   const resultados: ResultadoMedicamento[] = productos.map((p) => {
     const precio = conPrecio(p) ? precioNodo(p) : 0;
     const foto = p.images?.[0]?.url;
-    return { nombre: p.productName.trim(), precio: precio > 0 ? precio : null, foto: foto ? urlImagen(foto, { width: 128 }) : null };
+    const normal = precio > 0 && p.price > precio ? p.price : null;
+    return { nombre: p.productName.trim(), precio: precio > 0 ? precio : null, normal, foto: foto ? urlImagen(foto, { width: 128 }) : null };
   });
   // Primero los que traen lo buscado en el nombre (no solo en la sal); luego los que tienen precio.
   const buscado = sinAcentos(q);

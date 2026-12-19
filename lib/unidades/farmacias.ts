@@ -175,6 +175,12 @@ export type Farmacia = {
   estudiosImagen: { lugar: string | null; grupos: GrupoEstudios[]; destacados: string[] } | null;
   /** Buscador de medicamentos del catálogo de Lymbika (`/api/unidades/medicamentos`). */
   buscador: boolean;
+  /**
+   * Simulador «Arma tu presupuesto» (19-dic-2026, pedido del Dr. Parra): el paciente suma
+   * consulta, estudios, medicamentos con precio, enfermería y cirugía «desde», ve el total y lo
+   * manda por WhatsApp. Sin él, el carrito solo junta estudios.
+   */
+  presupuesto: boolean;
   /** Indexar en Google. Apagado hasta que el Dr. Parra lo apruebe. */
   indexar: boolean;
 };
@@ -333,6 +339,7 @@ export const FARMACIAS: Record<string, Farmacia> = {
     correo: "lymbikagroup@gmail.com",
     estudiosImagen: { lugar: null, grupos: ESTUDIOS_DELICIAS, destacados: DESTACADOS_DELICIAS },
     buscador: true,
+    presupuesto: true,
     // Indexada desde el 8-dic-2026 (decisión del Dr. Parra).
     indexar: true,
   },

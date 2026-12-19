@@ -10,6 +10,7 @@
  *   envia-<guía>               dentro de la guía, tocó "Enviar por WhatsApp" (la conversión)
  *   correo-<guía>              la mandó por correo
  *   llamar · asistente · whatsapp · como-llegar · estudio (agregó uno al carrito) · buscador (primer uso)
+ *   presupuesto-<consulta|enfermeria|cirugia|medicamento>  tocó + en el simulador o en el buscador
  * La página es `location.pathname` sin la diagonal: cada unidad y sus subsitios se cuentan aparte.
  */
 (function () {
@@ -74,6 +75,12 @@
     if (a.matches(".guia-enviar")) return contar("envia-" + (guia || "guia"));
     if (a.matches(".guia-enviar-correo")) return contar("correo-" + (guia || "guia"));
     if (a.closest("li[data-estudio]")) return contar("estudio");
+    if (a.matches(".bm-mas")) return contar("presupuesto-medicamento");
+    if (a.matches(".pp-mas")) {
+      var clave = "";
+      try { clave = JSON.parse(a.getAttribute("data-pp") || "{}").clave || ""; } catch (err) { clave = ""; }
+      return contar("presupuesto-" + (a.matches(".pp-mas-cirugia") ? "cirugia" : limpio(clave.split(":")[0]) || "otro"));
+    }
     var href = a.getAttribute("href") || "";
     if (/^tel:/.test(href)) return contar(href === "tel:911" ? "llamar-911" : "llamar");
     if (a.matches(".cta-wa")) return contar("asistente");
