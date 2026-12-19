@@ -617,16 +617,53 @@ em{font-style:normal;color:var(--acento)}
 /* Medicamentos: el + va junto a "Pedir" */
 .bm-fila{display:flex;align-items:center;gap:8px}
 .bm-fila .bm-item{flex:1;min-width:0}
-/* Barra fija: arriba de la barra de contacto en celular */
-.pp-barra{position:fixed;z-index:7;left:12px;right:12px;bottom:84px;max-width:720px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border-radius:20px;background:var(--marca);color:#fff;box-shadow:0 16px 36px #13203a55;animation:ei-entra .2s ease-out}
+/* Barra «Tu cotización» (19-dic-2026): se abre al tocarla y salta al agregar algo */
+.pp-barra{position:fixed;z-index:7;left:12px;right:12px;bottom:84px;max-width:560px;margin:0 auto;border-radius:20px;background:var(--marca);color:#fff;box-shadow:0 16px 36px #13203a55;animation:ei-entra .2s ease-out;overflow:hidden}
 .pp-barra[hidden]{display:none}
-.pp-barra-texto{flex:1;min-width:0;display:flex;flex-direction:column;color:#fff;text-decoration:none}
-.pp-barra-n{font-size:.92rem}
+.pp-barra-fila{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 10px}
+.pp-barra-abrir{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:4px;border:0;background:none;color:#fff;font:inherit;text-align:left;cursor:pointer}
+.pp-barra-cuenta{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--acento);font-weight:800;font-size:.9rem}
+.pp-barra-texto{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.pp-barra-texto strong{font-size:.92rem}
 .pp-barra-lista{font-size:.74rem;color:#c9d3ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pp-barra-total{font-weight:800;font-size:1.1rem;white-space:nowrap}
-.pp-barra-limpiar{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid #ffffff44;background:transparent;color:#fff;font-size:1.1rem;cursor:pointer}
-.pp-barra-enviar{min-height:44px;padding:0 16px}
+.pp-barra-total{font-weight:800;font-size:1.05rem;white-space:nowrap}
+.pp-barra-flecha{flex:none;font-size:.9rem;opacity:.7;transition:transform .2s}
+.pp-abierta .pp-barra-flecha{transform:rotate(180deg)}
+.pp-barra-enviar{flex:none;min-height:44px;padding:0 16px}
+.pp-barra-panel{padding:12px 14px 4px;border-bottom:1px solid #ffffff22;max-height:min(46vh,320px);overflow:auto;animation:pp-abre .22s ease-out}
+.pp-barra-panel[hidden]{display:none}
+.pp-barra-items{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pp-barra-items li{display:flex;align-items:center;gap:8px;padding:8px 6px 8px 12px;border-radius:12px;background:#ffffff12;font-size:.86rem}
+.pp-item-nombre{flex:1;min-width:0;overflow-wrap:anywhere}
+.pp-item-ref{color:#9fb0d6;font-size:.76rem}
+.pp-item-precio{font-weight:800;white-space:nowrap}
+.pp-quitar{flex:none;width:28px;height:28px;border-radius:50%;border:0;background:#ffffff1f;color:#fff;font-size:1.05rem;line-height:1;cursor:pointer}
+.pp-barra-ahorro{margin:10px 0 0;font-size:.8rem;font-weight:700;color:#d8f27a}
+.pp-barra-vaciar{margin:8px 0 6px;padding:4px 0;border:0;background:none;color:#c9d3ea;font:inherit;font-size:.78rem;text-decoration:underline;cursor:pointer}
+.pp-salta{animation:pp-salta .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pp-salta{0%{transform:translateY(0) scale(1)}35%{transform:translateY(-8px) scale(1.03)}100%{transform:none}}
+@keyframes pp-abre{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 body.con-presupuesto{padding-bottom:160px}
 @media(min-width:760px){.pp-barra{bottom:18px}body.con-presupuesto{padding-bottom:90px}}
-@media(max-width:420px){.pp-barra{flex-wrap:wrap}.pp-barra-texto{flex-basis:calc(100% - 120px)}.pp-barra-enviar{flex:1}}
-@media(prefers-reduced-motion:reduce){.pp-barra{animation:none}}
+@media(prefers-reduced-motion:reduce){.pp-barra,.pp-salta,.pp-barra-panel{animation:none}}
+
+/* Menú de inicio de la guía (19-dic-2026): tarjetas con precio o para qué sirve */
+.guia-menu{grid-template-columns:repeat(2,minmax(0,1fr))}
+.guia-menu .guia-opcion{display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:68px;padding:10px 12px;line-height:1.2}
+.guia-menu .guia-opcion strong{font-size:.95rem;overflow-wrap:anywhere}
+.guia-menu .guia-opcion small{font-weight:500;font-size:.76rem;color:var(--suave);line-height:1.3}
+.guia-menu .guia-opcion:last-child:nth-child(even){grid-column:1/-1;min-height:60px}
+.guia-menu .guia-opcion:first-child{grid-column:1/-1;background:color-mix(in srgb,var(--acento) 8%,#fff);border-color:color-mix(in srgb,var(--acento) 45%,var(--linea))}
+@media(max-width:340px){.guia-menu{grid-template-columns:minmax(0,1fr)}}
+
+/* Barra de abajo en celular (19-dic-2026): Agendar abre la guía de cita ahí mismo; Llamar marca */
+.cta-movil .cta-agenda,.cta-movil .cta-llamar{flex:1}
+.cta-llamar{display:flex;align-items:center;justify-content:center;gap:6px;min-height:50px;padding:0 16px;border-radius:999px;background:var(--acento);color:#fff;font-weight:800;text-decoration:none}
+.cta-llamar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+/* Nombre del doctor con cédula: franja corta */
+.hb-nombre,.hb-nombre-cel{font-size:.66rem;letter-spacing:0;white-space:nowrap}
+@media(max-width:759px){.hb-nombre-cel{left:50%;width:auto;transform:translateX(-50%);bottom:3.2%;padding:3px 10px;border-radius:999px;background:#ffffffd9;opacity:1;color:var(--marca)}}
+/* «Somos tu familia médica»: aire para el acento de la É en mayúsculas */
+.hb-titulo{line-height:1.02}
+.hb-titulo em{padding-top:.08em}
+@media(min-width:760px){.hero-fluido .hb-nombre{padding:3px 10px;border-radius:999px;background:#ffffffe6;opacity:1;text-shadow:none;margin-right:12px}}
