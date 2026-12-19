@@ -663,3 +663,7 @@ body.con-presupuesto{padding-bottom:160px}
 /* Nombre del doctor con cédula: franja corta */
 .hb-nombre,.hb-nombre-cel{font-size:.66rem;letter-spacing:0;white-space:nowrap}
 @media(max-width:759px){.hb-nombre-cel{left:50%;width:auto;transform:translateX(-50%);bottom:3.2%;padding:3px 10px;border-radius:999px;background:#ffffffd9;opacity:1;color:var(--marca)}}
+/* «Somos tu familia médica»: aire para el acento de la É en mayúsculas */
+.hb-titulo{line-height:1.02}
+.hb-titulo em{padding-top:.08em}
+@media(min-width:760px){.hero-fluido .hb-nombre{padding:3px 10px;border-radius:999px;background:#ffffffe6;opacity:1;text-shadow:none;margin-right:12px}}
