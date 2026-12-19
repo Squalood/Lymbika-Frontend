@@ -342,13 +342,6 @@ export function horaLegible(hhmm: string) {
 }
 
 /** Ficha de Strapi de cada doctor de la agenda; si un doctor no se encuentra, no sale. */
-/** Retrato (`image[0]`) de un doctor de Strapi, a 128 px; null si no hay slug, ficha o foto. */
-async function fotoDoctor(slug?: string) {
-  if (!slug) return null;
-  const img = (await getDoctorBySlug(slug))?.image?.[0]?.url;
-  return img ? urlImagen(img, { width: 128 }) : null;
-}
-
 async function resolverDoctores(f: Farmacia): Promise<DoctorResuelto[]> {
   const fichas = await Promise.all(f.agenda.map((d) => getDoctorBySlug(d.slug)));
   return f.agenda.flatMap((d, i) => {
@@ -360,23 +353,23 @@ async function resolverDoctores(f: Farmacia): Promise<DoctorResuelto[]> {
   });
 }
 
-/** Especialidades presenciales, sin nombres: cada una abre la guía de su cita (`esp-<i>`). */
-function bloqueEspecialistas(f: Farmacia, especialistas: Especialista[], fotoMas: string | null = null) {
+/**
+ * Especialidades presenciales, sin nombres, como botones compactos dentro de "Lo que hay detrás"
+ * (junto a hospitales y cirugías). Cada una abre la guía de su cita (`esp-<i>`). Antes era un
+ * bloque azul aparte en la agenda, con una tarjeta alta por especialidad: en celular medía ~950 px
+ * (Dr. Parra, 19-dic-2026). "¿Otra especialidad?" la cubre el botón "Buscar especialista".
+ */
+function chipsEspecialistas(f: Farmacia, especialistas: Especialista[]) {
   if (!especialistas.length) return "";
-  const tarjetas = especialistas
+  const chips = especialistas
     .map((e, i) => {
       const mensaje = `Quiero una cita de ${e.especialidad.toLowerCase()} en ${f.ciudad}.`;
-      return `<li><a class="esp" href="${html(whatsapp(f, mensaje))}"${conGuia(`esp-${i}`)} target="_blank" rel="noopener noreferrer"><span class="esp-texto"><strong>${html(e.especialidad)}</strong>${e.nota ? `<em class="esp-nota">${html(e.nota)}</em>` : ""}</span><span class="esp-agendar">Agendar</span></a></li>`;
+      return `<li><a class="esp-chip" href="${html(whatsapp(f, mensaje))}"${conGuia(`esp-${i}`)} target="_blank" rel="noopener noreferrer"><span class="esp-chip-texto"><strong>${html(e.especialidad)}</strong>${e.nota ? `<small>${html(e.nota)}</small>` : ""}</span><span class="esp-chip-flecha" aria-hidden="true">→</span></a></li>`;
     })
     .join("");
-  const mas = f.especialistasMas
-    ? `<a class="esp-mas" href="${html(whatsapp(f, "Busco un especialista."))}"${conGuia("especialista")} target="_blank" rel="noopener noreferrer">${fotoMas ? `<img class="esp-mas-foto" src="${html(fotoMas)}" alt="" width="64" height="64" loading="lazy">` : `<span class="esp-mas-ico">${icono("especialista")}</span>`}<span class="esp-texto"><strong>${html(f.especialistasMas.titulo)}</strong><small>${html(f.especialistasMas.texto)}</small></span><span class="esp-agendar">Buscar</span></a>`
-    : "";
-  return `<div class="especialistas">
-<div class="esp-cabeza"><h3>Especialistas en ${html(f.ciudad)}</h3><p>Consulta presencial en ${html(f.ciudad)}. Elige la especialidad y te agendamos por WhatsApp, o llámanos al <a href="tel:+${f.whatsapp}">${f.telefonoVisible}</a>.</p></div>
-<ul class="esp-lista">${tarjetas}</ul>
-${mas}
-</div>`;
+  return `<p class="chips-titulo">Especialistas en ${html(f.ciudad)}</p>
+<p class="esp-chips-nota">Consulta presencial. Toca la especialidad y te agendamos, o llama al <a href="tel:+${f.whatsapp}">${f.telefonoVisible}</a>.</p>
+<ul class="esp-chips">${chips}</ul>`;
 }
 
 function tarjetaDoctor(f: Farmacia, d: DoctorResuelto, i: number) {
@@ -405,20 +398,16 @@ function franjaEnfermeria(f: Farmacia) {
   return `<a class="franja-enf" href="${html(whatsapp(f, mensaje))}"${conGuia("enfermeria")} target="_blank" rel="noopener noreferrer"><span class="franja-enf-ico">${icono("enfermera")}</span><span><strong>Enfermería</strong>${texto}</span><b class="franja-flecha">Pedir →</b></a>`;
 }
 
-function seccionAgenda(f: Farmacia, doctores: DoctorResuelto[], especialistas: Especialista[], fotoMas: string | null = null) {
-  if (!doctores.length && !especialistas.length) return "";
+function seccionAgenda(f: Farmacia, doctores: DoctorResuelto[], especialistas: Especialista[]) {
+  if (!doctores.length) return "";
   const pronto =
     doctores.length < 3 && !especialistas.length
       ? `<aside class="doctor doctor-pronto"><span class="dp-ico">${icono("especialista")}</span><h3>Muy pronto, más médicos</h3><p>Estamos sumando especialistas a la agenda de ${html(f.nombre)}. Mientras, te referimos con la red Lymbika.</p><a class="enlace" href="${html(whatsapp(f, "Busco un especialista."))}"${conGuia("especialista")} target="_blank" rel="noopener noreferrer">Buscar especialista →</a></aside>`
       : "";
   return `<section class="seccion agenda" id="agenda" aria-labelledby="agenda-titulo"><div class="wrap">
 <div class="encabezado"><div><p class="kicker">Agenda en línea</p><h2 id="agenda-titulo">Agenda tu cita <em>en un minuto</em>.</h2></div><p class="leyenda">Eliges día y hora; te confirmamos por WhatsApp.</p></div>
-${
-  especialistas.length
-    ? `<div class="agenda-grid${doctores.length ? "" : " agenda-sin-doctores"}">${doctores.length ? `<div class="doctores doctores-columna">${doctores.map((d, i) => tarjetaDoctor(f, d, i)).join("")}</div>` : ""}${bloqueEspecialistas(f, especialistas, fotoMas)}</div>`
-    : `<div class="doctores${doctores.length === 1 ? " doctores-uno" : ""}">${doctores.map((d, i) => tarjetaDoctor(f, d, i)).join("")}${pronto}</div>`
-}
-${doctores.length ? franjaEnfermeria(f) : ""}
+<div class="doctores${doctores.length === 1 ? ` doctores-uno${pronto ? "" : " doctores-solo"}` : ""}">${doctores.map((d, i) => tarjetaDoctor(f, d, i)).join("")}${pronto}</div>
+${franjaEnfermeria(f)}
 </div></section>`;
 }
 
@@ -501,12 +490,11 @@ function datosEstructurados(f: Farmacia) {
 export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Request): Promise<Response> {
   const f = FARMACIAS[clave];
   const especialistas = f.especialistas;
-  const [productos, cirugias, config, doctores, fotoMas] = await Promise.all([
+  const [productos, cirugias, config, doctores] = await Promise.all([
     getProductosPorSlug(f.productos),
     getCirugiasDestacadas(),
     getSiteConfig(),
     resolverDoctores(f),
-    fotoDoctor(f.especialistasMas?.fotoDe),
   ]);
   // Las de `preciosCirugia.primero` (aunque no sean destacadas) van antes, sin repetir.
   const primero = f.preciosCirugia?.primero.length ? await getCirugiasPorSlug(f.preciosCirugia.primero) : [];
@@ -580,7 +568,7 @@ ${
 }
 </div>${f.retrato?.recorte ? `<svg class="hero-olas" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46 C360 4 900 104 1440 34 V120 H0Z" fill="var(--acento)"/><path d="M0 70 C380 30 920 118 1440 60 V120 H0Z" fill="#fff"/></svg>` : ""}</section>
 
-${seccionAgenda(f, doctores, especialistas, fotoMas)}
+${seccionAgenda(f, doctores, especialistas)}
 
 ${seccionBuscador(f, receta)}
 
@@ -608,8 +596,9 @@ ${seccionEstudiosImagen(f)}
 
 <section class="seccion red" aria-labelledby="red-lymbika"><div class="wrap">
 <p class="kicker">Lo que hay detrás</p>
-<h2 id="red-lymbika">Especialistas y cirugías con la red Lymbika</h2>
-<p class="red-intro">Si hace falta, desde el consultorio te conectamos con el especialista, el hospital o tu cirugía.</p>
+<h2 id="red-lymbika">Especialistas, hospitales y cirugías</h2>
+<p class="red-intro">${especialistas.length ? `Especialistas aquí en ${html(f.ciudad)} y, si hace falta, el hospital o tu cirugía con la red Lymbika.` : "Si hace falta, desde el consultorio te conectamos con el especialista, el hospital o tu cirugía."}</p>
+${chipsEspecialistas(f, especialistas)}
 ${hospitalesRed(f)}
 ${
   destacadas.length
@@ -647,7 +636,7 @@ ${
 <script>window.FARMACIA_GUIA=${jsonEnScript({ nombre: f.nombre, whatsapp: f.whatsapp, telefono: f.telefonoVisible, correo: f.correo, pasos: guia(f, membresia, doctores, f.especialistas) })}</script>
 <script src="/unidades/farmacia-guia.js" defer></script>
 ${f.buscador || f.estudiosImagen ? `<script src="/unidades/farmacia-buscador.js" defer></script>` : ""}
-<nav class="cta-movil" aria-label="Contacto rápido">${doctores.length || especialistas.length ? `<a class="cta-agenda" href="#agenda">${icono("calendario")}Agendar</a>` : ""}<a class="cta-wa" href="${html(asesor)}" target="_blank" rel="noopener noreferrer">${icono("asesor")}Asistente de salud</a><a class="cta-tel" href="tel:+${f.whatsapp}" aria-label="Llamar">${icono("telefono")}</a></nav>
+<nav class="cta-movil" aria-label="Contacto rápido">${doctores.length ? `<a class="cta-agenda" href="#agenda">${icono("calendario")}Agendar</a>` : ""}<a class="cta-wa" href="${html(asesor)}" target="_blank" rel="noopener noreferrer">${icono("asesor")}Asistente de salud</a><a class="cta-tel" href="tel:+${f.whatsapp}" aria-label="Llamar">${icono("telefono")}</a></nav>
 </body>
 </html>`;
 
