@@ -313,9 +313,10 @@ export const FARMACIAS: Record<string, Farmacia> = {
         enfoque: "Manejo del dolor, enfermedades crónicas y urgencias",
         precio: 70,
         dias: [0, 1, 2, 3, 4, 5, 6],
-        desde: "09:00",
-        hasta: "19:00",
-        duracion: 30,
+        // Citas de 20 min de 10:00 a 19:30 (Dr. Parra, 19-dic-2026): la última empieza a las 19:10.
+        desde: "10:00",
+        hasta: "19:30",
+        duracion: 20,
       },
     ],
     // Especialidades presenciales en Delicias (Dr. Parra, 17-dic-2026). Se anuncian sin nombres;

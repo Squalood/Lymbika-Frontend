@@ -7,10 +7,10 @@
  *    manda lo escrito directo a WhatsApp.
  * 2. Estudios de imagen: pestañas por tipo y filtro por nombre sobre la tabla que ya pintó el
  *    servidor (sin JavaScript se ven todas las tablas completas).
- * 3. Presupuesto (19-dic-2026): un solo carrito para toda la página. Se suman estudios (+ en su
- *    lista), medicamentos con precio (+ en el buscador), consulta, enfermería y cirugía (sección
- *    «Arma tu presupuesto»). La barra fija muestra el total y abre la guía con la lista. Se guarda
- *    en sessionStorage para no perderlo al recargar.
+ * 3. Cotización (19-dic-2026): un solo carrito para toda la página. Se suman estudios (+ en su
+ *    lista) y medicamentos con precio (+ en el buscador). La barra «Tu cotización» muestra el
+ *    total, se abre al tocarla para quitar cosas, salta al agregar algo y «Mandar» abre la guía con
+ *    la lista. Se guarda en sessionStorage para no perderlo al recargar.
  */
 (function () {
   "use strict";
@@ -74,7 +74,7 @@
   }
   function mensaje() {
     var t = totales();
-    return "Mi presupuesto: " + elegidos.map(function (x) { return x.nombre + " (" + precioTexto(x) + ")"; }).join(", ") +
+    return "Mi cotización: " + elegidos.map(function (x) { return x.nombre + " (" + precioTexto(x) + ")"; }).join(", ") +
       ". Total estimado " + (t.desde ? "desde " : "") + pesos(t.total) + " MXN.";
   }
   function prepararEnvio(a) {
@@ -84,86 +84,49 @@
     a.href = whatsapp(m);
   }
 
-  // Barra fija
+  // Barra «Tu cotización»: se abre al tocarla (lista con ×), salta al agregar algo.
   var barra = document.querySelector(".pp-barra");
   if (barra) {
-    barra.querySelector(".pp-barra-limpiar").addEventListener("click", vaciar);
-    alCambiar.push(function () {
-      barra.hidden = !elegidos.length;
-      document.body.classList.toggle("con-presupuesto", elegidos.length > 0);
-      if (!elegidos.length) return;
-      var t = totales();
-      barra.querySelector(".pp-barra-n").textContent = elegidos.length === 1 ? "1 en tu presupuesto" : elegidos.length + " en tu presupuesto";
-      barra.querySelector(".pp-barra-lista").textContent = elegidos.map(function (x) { return x.nombre; }).join(" · ");
-      barra.querySelector(".pp-barra-total").textContent = (t.desde ? "desde " : "") + pesos(t.total);
-      prepararEnvio(barra.querySelector(".pp-barra-enviar"));
-    });
-  }
-
-  // Sección «Arma tu presupuesto»
-  var ppSeccion = document.getElementById("presupuesto");
-  if (ppSeccion) {
-    ppSeccion.hidden = false;
-    var ppBotones = ppSeccion.querySelectorAll(".pp-mas[data-pp]");
-    var ppLista = ppSeccion.querySelector(".pp-lista");
-    var ppVacio = ppSeccion.querySelector(".pp-vacio");
-    var ppEnviar = ppSeccion.querySelector(".pp-enviar");
-    var ppVaciar = ppSeccion.querySelector(".pp-vaciar");
-    var ppSelect = ppSeccion.querySelector(".pp-cirugia");
-    var ppMasCirugia = ppSeccion.querySelector(".pp-mas-cirugia");
-    ppBotones.forEach(function (b) {
-      b.addEventListener("click", function () {
-        try { alternarArticulo(JSON.parse(b.getAttribute("data-pp"))); } catch (e) { /* atributo dañado */ }
-      });
-    });
-    if (ppSelect && ppMasCirugia) {
-      ppSelect.addEventListener("change", function () { ppMasCirugia.disabled = !ppSelect.value; });
-      ppMasCirugia.addEventListener("click", function () {
-        if (!ppSelect.value) return;
-        try {
-          var a = JSON.parse(ppSelect.value);
-          if (!tiene(a.clave)) alternarArticulo(a);
-        } catch (e) { /* opción dañada */ }
-        ppSelect.value = "";
-        ppMasCirugia.disabled = true;
-      });
+    var abrir = barra.querySelector(".pp-barra-abrir");
+    var panel = barra.querySelector(".pp-barra-panel");
+    var items = barra.querySelector(".pp-barra-items");
+    var antes = elegidos.length;
+    function mostrarPanel(si) {
+      panel.hidden = !si;
+      abrir.setAttribute("aria-expanded", si ? "true" : "false");
+      barra.classList.toggle("pp-abierta", si);
     }
-    ppLista.addEventListener("click", function (e) {
+    abrir.addEventListener("click", function () { mostrarPanel(panel.hidden); });
+    barra.querySelector(".pp-barra-vaciar").addEventListener("click", function () { vaciar(); mostrarPanel(false); });
+    items.addEventListener("click", function (e) {
       var q = e.target.closest && e.target.closest("[data-quitar]");
       if (q) quitar(q.getAttribute("data-quitar"));
     });
-    ppVaciar.addEventListener("click", vaciar);
     alCambiar.push(function () {
-      ppBotones.forEach(function (b) {
-        var sel = false;
-        try { sel = tiene(JSON.parse(b.getAttribute("data-pp")).clave); } catch (e) { sel = false; }
-        b.setAttribute("aria-pressed", sel ? "true" : "false");
-        b.textContent = sel ? "✓" : "+";
-        b.closest(".pp-op").classList.toggle("pp-sel", sel);
-      });
+      barra.hidden = !elegidos.length;
+      document.body.classList.toggle("con-presupuesto", elegidos.length > 0);
+      if (!elegidos.length) { mostrarPanel(false); antes = 0; return; }
+      if (elegidos.length > antes) {
+        barra.classList.remove("pp-salta");
+        void barra.offsetWidth; // reinicia la animación
+        barra.classList.add("pp-salta");
+      }
+      antes = elegidos.length;
       var t = totales();
-      ppLista.innerHTML = elegidos.map(function (x) {
+      barra.querySelector(".pp-barra-cuenta").textContent = String(elegidos.length);
+      barra.querySelector(".pp-barra-lista").textContent = elegidos.map(function (x) { return x.nombre; }).join(" · ");
+      barra.querySelector(".pp-barra-total").textContent = (t.desde ? "desde " : "") + pesos(t.total);
+      items.innerHTML = elegidos.map(function (x) {
         return '<li><span class="pp-item-nombre">' + escapar(x.nombre) + "</span>" +
           (x.ref && x.ref > x.precio ? '<s class="pp-item-ref">' + pesos(x.ref) + "</s>" : "") +
           '<span class="pp-item-precio">' + escapar(precioTexto(x)) + "</span>" +
           '<button type="button" class="pp-quitar" data-quitar="' + escapar(x.clave) + '" aria-label="Quitar ' + escapar(x.nombre) + '">×</button></li>';
       }).join("");
-      ppVacio.hidden = elegidos.length > 0;
-      ppVaciar.hidden = !elegidos.length;
-      ppSeccion.querySelector(".pp-total-n").textContent = (t.desde ? "desde " : "") + pesos(t.total);
-      var ahorro = ppSeccion.querySelector(".pp-ahorro");
+      var ahorro = barra.querySelector(".pp-barra-ahorro");
       ahorro.hidden = !t.ahorro;
       ahorro.textContent = t.ahorro ? "Te ahorras " + pesos(Math.round(t.ahorro)) + " frente al precio en lymbika.com." : "";
-      ppEnviar.setAttribute("aria-disabled", elegidos.length ? "false" : "true");
-      if (elegidos.length) prepararEnvio(ppEnviar);
+      prepararEnvio(barra.querySelector(".pp-barra-enviar"));
     });
-    // Sin nada agregado el botón no abre la guía vacía: lleva a elegir.
-    ppEnviar.addEventListener("click", function (e) {
-      if (elegidos.length) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      ppSeccion.querySelector(".pp-ops").scrollIntoView({ behavior: "smooth", block: "center" });
-    }, true);
   }
 
   // ── Medicamentos ────────────────────────────────────────────────────────────
