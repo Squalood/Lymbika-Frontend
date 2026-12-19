@@ -200,6 +200,17 @@ export function guia(f: Farmacia, membresia: string, doctores: DoctorResuelto[] 
       ],
     };
   });
+  if (f.presupuesto || f.estudiosImagen) {
+    // El mensaje (la lista con precios) lo pone farmacia-buscador.js en data-guia-mensaje.
+    g.presupuesto = {
+      titulo: "Tu presupuesto",
+      mensaje: "Quiero información de mi presupuesto.",
+      preguntas: [
+        { texto: "¿Para quién es?", opciones: [op("Para mí", "Es para mí."), op("Para un familiar", "Es para un familiar."), op("Para un niño o niña", "Es para un niño o niña.")] },
+        { texto: "¿Qué quieres hacer?", opciones: [op("Agendar lo antes posible", "Quiero agendar lo antes posible."), op("Solo confirmar precios", "Por ahora solo quiero confirmar precios.")] },
+      ],
+    };
+  }
   if (!f.mostrarMembresia) delete g.membresia;
   return g;
 }
@@ -320,6 +331,58 @@ function tarjetaCirugia(f: Farmacia, c: FeaturedSurgeryType) {
   const precio = precioFarmacia(c.minPrice, propio.factor);
   const mensaje = `Quiero informes de ${s.name}; la vi desde ${pesos(precio)} MXN.`;
   return `<a class="cirugia" href="${html(whatsapp(f, mensaje))}"${conGuia("cirugia")} data-guia-mensaje="${html(mensaje)}" target="_blank" rel="noopener noreferrer"><span class="cirugia-foto">${foto}</span><strong>${html(s.name)}</strong><span>desde <b>${pesos(precio)} MXN</b></span></a>`;
+}
+
+// ── Arma tu presupuesto ─────────────────────────────────────────────────────────
+/** Artículo del presupuesto en un atributo: farmacia-buscador.js lo lee al tocar el botón. */
+const articulo = (a: { clave: string; nombre: string; precio: number; ref?: number; desde?: boolean }) => ` data-pp="${html(JSON.stringify(a))}"`;
+
+/**
+ * Simulador «¿Cuánto vas a gastar?» (19-dic-2026, pedido del Dr. Parra). El paciente suma lo que
+ * necesita y lo manda por WhatsApp con la lista y el total. Los estudios y medicamentos se agregan
+ * con el + de sus secciones; aquí, consulta, enfermería y cirugía. "Te ahorras" solo donde hay una
+ * referencia real: cirugía contra lymbika.com y medicamento contra su precio en la tienda en
+ * línea. Necesita JavaScript: sin él la sección no se muestra (`hidden`).
+ */
+function seccionPresupuesto(f: Farmacia, cirugias: FeaturedSurgeryType[]) {
+  if (!f.presupuesto) return "";
+  const minimoEstudio = f.estudiosImagen?.grupos.length ? precioEstudio(Math.min(...f.estudiosImagen.grupos.flatMap((g) => g.estudios.map((e) => e.precio)))) : null;
+  const opciones = cirugias.map((c) => {
+    const precio = f.preciosCirugia ? precioFarmacia(c.minPrice, f.preciosCirugia.factor) : c.minPrice;
+    const a = { clave: `cir:${c.service.slug}`, nombre: c.service.name, precio, ...(precio < c.minPrice ? { ref: c.minPrice } : {}), desde: true };
+    return `<option value="${html(JSON.stringify(a))}">${html(c.service.name)} · desde ${pesos(precio)}</option>`;
+  });
+  const tarjeta = (ico: string, titulo: string, detalle: string, accion: string) => `<li class="pp-op">${icono(ico)}<span class="pp-op-texto"><strong>${titulo}</strong><small>${detalle}</small></span>${accion}</li>`;
+  const mas = (a: Parameters<typeof articulo>[0], etiqueta: string) => `<button type="button" class="pp-mas"${articulo(a)} aria-pressed="false" aria-label="Agregar ${html(etiqueta)}">+</button>`;
+  return `<section class="seccion presupuesto" id="presupuesto" aria-labelledby="pp-titulo" hidden><div class="wrap">
+<div class="encabezado"><div><p class="kicker">Simulador</p><h2 id="pp-titulo">¿Cuánto vas a gastar? <em>Arma tu presupuesto.</em></h2></div><p class="leyenda">Suma lo que necesitas y mándalo por WhatsApp.</p></div>
+<div class="pp-grid">
+<ul class="pp-ops">
+${f.precioConsulta ? tarjeta("consulta", "Consulta médica", pesos(f.precioConsulta), mas({ clave: "consulta", nombre: "Consulta médica", precio: f.precioConsulta }, "consulta médica")) : ""}
+${minimoEstudio !== null ? tarjeta("estudios", "Estudios de imagen", `Desde ${pesos(minimoEstudio)}`, `<a class="pp-ir" href="#estudios-imagen">Elegir</a>`) : ""}
+${f.buscador ? tarjeta("receta", "Medicamentos", "Búscalo y toca +", `<a class="pp-ir" href="#buscador">Buscar</a>`) : ""}
+${f.enfermeriaDomicilio ? tarjeta("enfermeria", "Enfermería a domicilio", pesos(f.enfermeriaDomicilio), mas({ clave: "enfermeria", nombre: "Enfermería a domicilio", precio: f.enfermeriaDomicilio }, "enfermería a domicilio")) : ""}
+${opciones.length ? `<li class="pp-op pp-op-cirugia">${icono("cirugia")}<label class="pp-op-texto"><strong>Cirugía</strong><select class="pp-cirugia"><option value="">Elige tu cirugía…</option>${opciones.join("")}</select></label><button type="button" class="pp-mas pp-mas-cirugia" aria-label="Agregar cirugía" disabled>+</button></li>` : ""}
+</ul>
+<div class="pp-cuenta" aria-live="polite">
+<p class="pp-cuenta-titulo">Tu presupuesto</p>
+<ul class="pp-lista"></ul>
+<p class="pp-vacio">Aún no agregas nada. Toca <b>+</b> en lo que necesitas.</p>
+<div class="pp-total"><span>Total estimado</span><strong class="pp-total-n">$0</strong></div>
+<p class="pp-ahorro" hidden></p>
+<a class="boton boton-acento pp-enviar" href="${html(whatsapp(f, "Quiero información de mi presupuesto."))}"${conGuia("presupuesto")} target="_blank" rel="noopener noreferrer" aria-disabled="true">${icono("asesor")}Mandar mi presupuesto</a>
+<button type="button" class="pp-vaciar" hidden>Vaciar</button>
+</div>
+</div>
+<p class="nota">Es un estimado en pesos mexicanos (MXN). Las cirugías son precio «desde»: el final lo confirma tu asistente de salud después de la valoración médica. Los medicamentos con receta no se suman aquí; se surten presentándola.</p>
+</div></section>`;
+}
+
+/** Barra fija con el presupuesto, visible en toda la página cuando hay algo agregado. */
+function barraPresupuesto(f: Farmacia) {
+  if (!f.presupuesto && !f.estudiosImagen) return "";
+  const destino = f.presupuesto ? "#presupuesto" : "#estudios-imagen";
+  return `<div class="pp-barra" hidden aria-live="polite"><a class="pp-barra-texto" href="${destino}"><strong class="pp-barra-n"></strong><span class="pp-barra-lista"></span></a><span class="pp-barra-total"></span><button type="button" class="pp-barra-limpiar" aria-label="Vaciar presupuesto">×</button><a class="boton boton-acento pp-barra-enviar" href="${html(whatsapp(f, "Quiero información de mi presupuesto."))}"${conGuia("presupuesto")} target="_blank" rel="noopener noreferrer">Mandar</a></div>`;
 }
 
 // ── Agenda con doctores ─────────────────────────────────────────────────────────
@@ -447,12 +510,11 @@ function seccionEstudiosImagen(f: Farmacia) {
   const destacados = ei.destacados.flatMap((n) => todos.filter((t) => t.e.nombre === n).slice(0, 1));
   return `<section class="seccion seccion-suave estudios-imagen" id="estudios-imagen" aria-labelledby="ei-titulo"><div class="wrap">
 <div class="encabezado"><div><p class="kicker">Estudios de imagen${ei.lugar ? ` en ${html(ei.lugar)}` : ""}</p><h2 id="ei-titulo">Ultrasonido, rayos X y tomografía, <em>con su precio</em>.</h2></div><p class="leyenda">Desde ${pesos(minimo)} MXN</p></div>
-<p class="ei-ayuda">Toca <b>+</b> en los estudios que te pidieron y agéndalos juntos.</p>
+<p class="ei-ayuda">Toca <b>+</b> en los estudios que te pidieron: se suman a tu presupuesto y los agendas juntos.</p>
 <label class="ei-filtro">${icono("buscar")}<span class="sr">Busca tu estudio</span><input type="search" placeholder="¿Qué estudio te pidieron? Ej. rodilla, tórax, abdomen…" autocomplete="off" maxlength="40"></label>
 ${destacados.length ? `<div class="ei-destacados"><p class="chips-titulo">Los más pedidos</p><ul class="ei-lista">${destacados.map((t) => fila(t.e, t.g.titulo)).join("")}</ul></div>` : ""}
 <p class="chips-titulo ei-todos-titulo">Todos los estudios</p>
 <div class="ei-grupos">${ei.grupos.map((g) => `<details class="ei-grupo"><summary><strong>${html(g.titulo)}</strong><small>${g.estudios.length} estudios · desde ${pesos(precioEstudio(Math.min(...g.estudios.map((e) => e.precio))))}</small></summary><ul class="ei-lista">${g.estudios.map((e) => fila(e, g.titulo)).join("")}</ul></details>`).join("")}</div>
-<div class="ei-carrito" hidden aria-live="polite"><div class="ei-carrito-texto"><strong class="ei-carrito-n"></strong><span class="ei-carrito-lista"></span></div><span class="ei-carrito-total"></span><button type="button" class="ei-carrito-limpiar" aria-label="Quitar todos">×</button><a class="boton boton-acento ei-carrito-agendar" href="${html(whatsapp(f, "Quiero agendar estudios de imagen."))}"${conGuia("estudios")} target="_blank" rel="noopener noreferrer">${icono("calendario")}Agendar</a></div>
 <p class="ei-vacio" hidden>No encontramos ese estudio en la lista. <a href="${html(whatsapp(f, "Quiero preguntar por un estudio de imagen."))}" target="_blank" rel="noopener noreferrer">Pregúntanos por WhatsApp →</a></p>
 <p class="nota">Precios en pesos mexicanos (MXN), sujetos a cambio. Trae la orden de tu médico; si no la tienes, consulta primero en el consultorio. Te confirmamos fecha, hora y preparación por WhatsApp.</p>
 </div></section>`;
@@ -614,6 +676,8 @@ ${otrasCiudades(f)}
 
 ${f.mostrarMembresia ? seccionMembresia(f, membresia, altaMembresia) : ""}
 
+${seccionPresupuesto(f, destacadas)}
+
 <section class="seccion seccion-suave" aria-labelledby="ubicacion"><div class="wrap ubicacion">
 <div><h2 id="ubicacion">Visítanos</h2>
 <ul class="datos"><li>${icono("ubicacion")}<span>${html(f.direccion)}</span></li><li>${icono("reloj")}<span>${html(f.horario)}</span></li><li>${icono("telefono")}<span><a href="tel:+${f.whatsapp}">${f.telefonoVisible}</a> · WhatsApp y llamadas</span></li></ul>
@@ -637,7 +701,8 @@ ${
 <dialog class="guia" id="guia" aria-labelledby="guia-titulo"></dialog>
 <script>window.FARMACIA_GUIA=${jsonEnScript({ nombre: f.nombre, whatsapp: f.whatsapp, telefono: f.telefonoVisible, correo: f.correo, pasos: guia(f, membresia, doctores, f.especialistas) })}</script>
 <script src="/unidades/farmacia-guia.js" defer></script>
-${f.buscador || f.estudiosImagen ? `<script src="/unidades/farmacia-buscador.js" defer></script>` : ""}
+${barraPresupuesto(f)}
+${f.buscador || f.estudiosImagen || f.presupuesto ? `<script src="/unidades/farmacia-buscador.js" defer></script>` : ""}
 ${doctores.length && process.env.NEXT_PUBLIC_BACKEND_URL ? `<script src="/unidades/farmacia-practica.js" data-backend="${html(process.env.NEXT_PUBLIC_BACKEND_URL)}" defer></script>` : ""}
 <nav class="cta-movil" aria-label="Contacto rápido">${doctores.length ? `<a class="cta-agenda" href="#agenda">${icono("calendario")}Agendar</a>` : ""}<a class="cta-wa" href="${html(asesor)}" target="_blank" rel="noopener noreferrer">${icono("asesor")}Asistente de salud</a><a class="cta-tel" href="tel:+${f.whatsapp}" aria-label="Llamar">${icono("telefono")}</a></nav>
 </body>

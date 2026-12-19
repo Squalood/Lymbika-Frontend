@@ -575,15 +575,58 @@ em{font-style:normal;color:var(--acento)}
 .ei-mas:active{transform:scale(.9)}
 .ei-sel{background:color-mix(in srgb,var(--menta) 9%,#fff)}
 .ei-sel .ei-mas{background:var(--menta);border-color:var(--menta);color:#fff}
-.ei-carrito{position:sticky;z-index:5;bottom:78px;display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 10px 10px 16px;border-radius:20px;background:var(--marca);color:#fff;box-shadow:0 16px 36px #13203a55;animation:ei-entra .2s ease-out}
-.ei-carrito[hidden]{display:none}
-.ei-carrito-texto{flex:1;min-width:0;display:flex;flex-direction:column}
-.ei-carrito-n{font-size:.95rem}
-.ei-carrito-lista{font-size:.74rem;color:#c9d3ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ei-carrito-total{font-weight:800;font-size:1.15rem;white-space:nowrap}
-.ei-carrito-limpiar{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid #ffffff44;background:transparent;color:#fff;font-size:1.1rem;cursor:pointer}
-.ei-carrito-agendar{min-height:44px;padding:0 16px}
 @keyframes ei-entra{from{transform:translateY(12px);opacity:0}}
-@media(min-width:760px){.ei-carrito{bottom:18px}}
-@media(max-width:420px){.ei-carrito{flex-wrap:wrap}.ei-carrito-texto{flex-basis:calc(100% - 120px)}.ei-carrito-agendar{flex:1}}
-@media(prefers-reduced-motion:reduce){.ei-carrito{animation:none}}
+
+
+/* Arma tu presupuesto (19-dic-2026, Dr. Parra): simulador y barra fija para toda la página */
+.presupuesto[hidden]{display:none}
+.pp-grid{display:grid;gap:14px;margin-top:8px}
+.pp-ops{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pp-op{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:16px;background:#fff;border:1px solid var(--linea);transition:border-color .15s,background .15s}
+.pp-op>.ico{flex:none;width:40px;height:40px;padding:9px;border-radius:12px;color:var(--acento);background:color-mix(in srgb,var(--acento) 12%,#fff)}
+.pp-op-texto{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pp-op-texto strong{font-size:.98rem;color:var(--marca);line-height:1.2}
+.pp-op-texto small{font-size:.84rem;color:var(--suave)}
+.pp-sel{border-color:var(--menta);background:color-mix(in srgb,var(--menta) 8%,#fff)}
+.pp-mas,.bm-mas{flex:none;width:40px;height:40px;border-radius:50%;border:2px solid var(--acento);background:#fff;color:var(--acento);font-family:inherit;font-weight:800;font-size:1.3rem;line-height:1;padding:0;cursor:pointer;display:grid;place-items:center;transition:background .15s,color .15s,transform .1s}
+.pp-mas:active,.bm-mas:active{transform:scale(.9)}
+.pp-mas[aria-pressed="true"],.bm-mas[aria-pressed="true"]{background:var(--menta);border-color:var(--menta);color:#fff}
+.pp-mas:disabled{opacity:.35;cursor:default}
+.pp-ir{flex:none;font-weight:800;font-size:.85rem;color:var(--acento);text-decoration:none;padding:8px 4px;white-space:nowrap}
+.pp-ir:after{content:" ↑"}
+.pp-cirugia{margin-top:4px;width:100%;min-height:40px;border:1px solid var(--linea);border-radius:10px;padding:0 10px;font:inherit;font-size:.88rem;color:var(--marca);background:#fff}
+.pp-cuenta{border-radius:22px;padding:18px 16px 16px;background:var(--marca);color:#fff;box-shadow:0 18px 40px #13203a2e}
+.pp-cuenta-titulo{margin:0 0 8px;font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#c9d3ea}
+.pp-lista{list-style:none;margin:0;padding:0}
+.pp-lista li{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #ffffff1f;font-size:.92rem}
+.pp-item-nombre{flex:1;min-width:0;overflow-wrap:anywhere}
+.pp-item-ref{color:#c9d3ea;font-size:.8rem}
+.pp-item-precio{font-weight:800;white-space:nowrap}
+.pp-quitar{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid #ffffff40;background:transparent;color:#fff;cursor:pointer;font-size:1rem;line-height:1}
+.pp-vacio{margin:4px 0 10px;color:#c9d3ea;font-size:.9rem}
+.pp-vacio b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acento);color:#fff;font-size:.8rem}
+.pp-vacio[hidden],.pp-ahorro[hidden],.pp-vaciar[hidden]{display:none}
+.pp-total{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:12px}
+.pp-total span{color:#c9d3ea;font-size:.9rem}
+.pp-total-n{font-size:1.7rem;font-weight:800;letter-spacing:-.02em}
+.pp-ahorro{margin:4px 0 0;padding:6px 10px;border-radius:10px;background:#a3d93b2e;color:#e7f7c8;font-size:.86rem;font-weight:700}
+.pp-enviar{width:100%;margin-top:14px;justify-content:center}
+.pp-enviar[aria-disabled="true"]{opacity:.55}
+.pp-vaciar{display:block;margin:10px auto 0;border:0;background:none;color:#c9d3ea;font:inherit;font-size:.84rem;text-decoration:underline;cursor:pointer}
+@media(min-width:760px){.pp-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}.pp-cuenta{position:sticky;top:90px}}
+/* Medicamentos: el + va junto a "Pedir" */
+.bm-fila{display:flex;align-items:center;gap:8px}
+.bm-fila .bm-item{flex:1;min-width:0}
+/* Barra fija: arriba de la barra de contacto en celular */
+.pp-barra{position:fixed;z-index:7;left:12px;right:12px;bottom:84px;max-width:720px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border-radius:20px;background:var(--marca);color:#fff;box-shadow:0 16px 36px #13203a55;animation:ei-entra .2s ease-out}
+.pp-barra[hidden]{display:none}
+.pp-barra-texto{flex:1;min-width:0;display:flex;flex-direction:column;color:#fff;text-decoration:none}
+.pp-barra-n{font-size:.92rem}
+.pp-barra-lista{font-size:.74rem;color:#c9d3ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp-barra-total{font-weight:800;font-size:1.1rem;white-space:nowrap}
+.pp-barra-limpiar{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid #ffffff44;background:transparent;color:#fff;font-size:1.1rem;cursor:pointer}
+.pp-barra-enviar{min-height:44px;padding:0 16px}
+body.con-presupuesto{padding-bottom:160px}
+@media(min-width:760px){.pp-barra{bottom:18px}body.con-presupuesto{padding-bottom:90px}}
+@media(max-width:420px){.pp-barra{flex-wrap:wrap}.pp-barra-texto{flex-basis:calc(100% - 120px)}.pp-barra-enviar{flex:1}}
+@media(prefers-reduced-motion:reduce){.pp-barra{animation:none}}
