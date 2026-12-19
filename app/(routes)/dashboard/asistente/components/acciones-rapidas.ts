@@ -16,6 +16,9 @@ import {
   Receipt,
   Stethoscope,
   TrendingUp,
+  Sun,
+  UserPlus,
+  MapPin,
   type LucideIcon,
 } from "lucide-react";
 
@@ -97,6 +100,35 @@ function semanaActual(hoy: string) {
   const domingo = new Date(lunes);
   domingo.setUTCDate(lunes.getUTCDate() + 6);
   return { desde: lunes.toISOString().slice(0, 10), hasta: domingo.toISOString().slice(0, 10) };
+}
+
+/**
+ * Las seis opciones grandes del inicio («¿Cómo te asisto hoy?»). Dirección y
+ * supervisión ven las de llevar el ritmo del equipo; el resto, las de su día.
+ */
+export function opcionesInicio(hoy: string, lider: boolean): Accion[] {
+  const s = semanaActual(hoy);
+  const dia: Accion = { etiqueta: "Mi día", descripcion: "Qué vence y qué sigue", categoria: "dia", icono: Sun, mensaje: "¿Cuáles son mis pendientes de hoy?" };
+  const paciente: Accion = { etiqueta: "Registrar paciente", descripcion: "Me dictas y lo armo", categoria: "casos", icono: UserPlus, plantilla: "Nuevo paciente: " };
+  const cirugias: Accion = { etiqueta: "Cirugías", descripcion: "La semana y lo que falta", categoria: "cirugias", icono: Stethoscope, mensaje: `Cuenta las cirugías del ${s.desde} al ${s.hasta} por especialista y por hospital, y dime qué falta antes de cada una.` };
+  if (lider) {
+    return [
+      dia,
+      { etiqueta: "Mensajes del equipo", descripcion: "La lista de cada quien", categoria: "whatsapp", icono: MessageCircle, mensaje: "Mensajes del equipo de hoy" },
+      { etiqueta: "¿Cómo vamos?", descripcion: "Ventas, pacientes y equipo", categoria: "dia", icono: TrendingUp, mensaje: "¿Cómo vamos?" },
+      { etiqueta: "Mis puntos", descripcion: "Cada consultorio y farmacia", categoria: "dia", icono: MapPin, mensaje: "¿Cómo van los puntos?" },
+      paciente,
+      cirugias,
+    ];
+  }
+  return [
+    dia,
+    { etiqueta: "¿Qué hago ahora?", descripcion: "Lo siguiente y cómo hacerlo", categoria: "guia", icono: Compass, mensaje: "¿Qué debo hacer ahora? Dime lo siguiente de mi lista y cómo hacerlo." },
+    paciente,
+    { etiqueta: "Nota de un caso", descripcion: "Escríbela y la acomodo", categoria: "casos", icono: PenLine, plantilla: "Nota de (paciente) …: " },
+    cirugias,
+    { etiqueta: "¿Dónde encuentro…?", descripcion: "Sistema, carpeta o enlace", categoria: "guia", icono: FolderSearch, plantilla: "¿Dónde encuentro " },
+  ];
 }
 
 export function accionesRapidas(hoy: string, administracion: boolean): Accion[] {
