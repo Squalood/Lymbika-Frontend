@@ -263,8 +263,8 @@ export const FARMACIAS: Record<string, Farmacia> = {
       },
       {
         nombre: "Clínica Delicias",
-        // De directorios (Sección Amarilla, Doctoralia; 18-dic-2026): confirmar con la clínica.
-        direccion: "Av. 4a Oriente 300, sector Oriente",
+        // Confirmada el 19-dic-2026 en Sección Amarilla (Clínica Delicias S.A.) y Doctoralia.
+        direccion: "Av. 4a Oriente 300, sector Oriente, C.\u00a0P.\u00a033000",
         foto: { base: "/unidades/rc-farma/clinica-delicias", alt: "Fachada de Clínica Delicias" },
       },
     ],

@@ -153,7 +153,7 @@
       ppSeccion.querySelector(".pp-total-n").textContent = (t.desde ? "desde " : "") + pesos(t.total);
       var ahorro = ppSeccion.querySelector(".pp-ahorro");
       ahorro.hidden = !t.ahorro;
-      ahorro.textContent = t.ahorro ? "Te ahorras " + pesos(t.ahorro) + " frente al precio en lymbika.com." : "";
+      ahorro.textContent = t.ahorro ? "Te ahorras " + pesos(Math.round(t.ahorro)) + " frente al precio en lymbika.com." : "";
       ppEnviar.setAttribute("aria-disabled", elegidos.length ? "false" : "true");
       if (elegidos.length) prepararEnvio(ppEnviar);
     });
