@@ -115,12 +115,14 @@
       cuerpo =
         '<p class="guia-pregunta" id="guia-pregunta">' + escapar(q.texto) + "</p>" +
         (ops.length ? "" : '<p class="guia-vacio">No quedan horarios para ese día. Elige otro día o escríbenos.</p>') +
-        '<div class="guia-opciones' + (ops.length > 8 ? " guia-chips guia-horas" : ops.length > 4 ? " guia-chips" : "") + '" role="group" aria-labelledby="guia-pregunta">' +
+        // Con `detalle` (menú de inicio) las opciones van como tarjetas de dos líneas, no como chips.
+        '<div class="guia-opciones' + (ops.some(function (o) { return o.detalle; }) ? " guia-menu" : ops.length > 8 ? " guia-chips guia-horas" : ops.length > 4 ? " guia-chips" : "") + '" role="group" aria-labelledby="guia-pregunta">' +
         ops
           .map(function (o, i) {
             var r = estado.respuestas[estado.paso];
             var elegida = r === o || (r && r.frase === o.frase);
-            return '<button type="button" class="guia-opcion' + (elegida ? " elegida" : "") + '" data-opcion="' + i + '">' + escapar(o.etiqueta) + "</button>";
+            return '<button type="button" class="guia-opcion' + (elegida ? " elegida" : "") + '" data-opcion="' + i + '">' +
+              (o.detalle ? "<strong>" + escapar(o.etiqueta) + "</strong><small>" + escapar(o.detalle) + "</small>" : escapar(o.etiqueta)) + "</button>";
           })
           .join("") +
         "</div>";

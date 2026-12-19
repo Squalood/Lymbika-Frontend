@@ -75,7 +75,8 @@ function seleccion(f: Farmacia, productos: ProductoDeFarmacia[]) {
  * `tipo`: en lugar de anotar una frase, sigue con la guía de ese tipo ("¿Qué necesitas?").
  * `direccion`: al elegirla, el último paso pide la dirección (enfermería a domicilio).
  */
-type Opcion = { etiqueta: string; frase: string; tipo?: string; direccion?: boolean };
+/** `detalle`: segunda línea en chico (precio o para qué sirve); con ella la opción va como tarjeta. */
+type Opcion = { etiqueta: string; frase: string; tipo?: string; direccion?: boolean; detalle?: string };
 /**
  * Pregunta de la guía. Las de cita se calculan en el navegador con la fecha del paciente:
  * `dinamica: "dia"` (próximos días de `dias`) y `"hora"` (horarios entre `desde` y `hasta`).
@@ -100,6 +101,30 @@ const CUANDO = (texto: string, frase: string): Pregunta => ({
  * quién, cuándo, si ya tiene orden o receta, especialidad); nada de síntomas: el mensaje viaja
  * en la URL de WhatsApp.
  */
+/**
+ * Menú de «¿En qué te ayudamos?» (19-dic-2026, Dr. Parra): corto, sin nombres de doctor y con lo
+ * que el paciente busca de verdad. Una sola «Cita médica» (con doctor en agenda va directo a día y
+ * hora; si hay más de uno, cada especialidad aparte), Farmacia, medicamentos de alta especialidad,
+ * estudios de imagen y laboratorio por separado. Cada opción lleva en chico su precio o para qué es.
+ */
+function menuInicio(f: Farmacia, doctores: DoctorResuelto[], especialistas: Especialista[]): Opcion[] {
+  const precioCita = (p: number | null) => (p ? `${pesos(p)} · eliges día y hora` : "Eliges día y hora");
+  const citas: Opcion[] = doctores.length
+    ? doctores.map((d, i) => ({ etiqueta: doctores.length === 1 ? "Cita médica" : `Cita de ${d.especialidad.toLowerCase()}`, detalle: precioCita(d.precio ?? f.precioConsulta), frase: "", tipo: `cita-${i}` }))
+    : [{ etiqueta: "Consulta médica", detalle: f.precioConsulta ? `${pesos(f.precioConsulta)} · junto a la farmacia` : "Junto a la farmacia", frase: "", tipo: "consulta" }];
+  const ei = f.estudiosImagen?.grupos.length ? precioEstudio(Math.min(...f.estudiosImagen.grupos.flatMap((g) => g.estudios.map((e) => e.precio)))) : null;
+  return [
+    ...citas,
+    { etiqueta: "Farmacia", detalle: "Surte tu receta o pide precio", frase: "", tipo: "receta" },
+    { etiqueta: "Estudios de imagen", detalle: ei ? `Desde ${pesos(ei)} · ultrasonido, rayos X` : "Ultrasonido, rayos X y más", frase: "", tipo: "estudios" },
+    { etiqueta: "Laboratorio", detalle: "Sangre, orina y más", frase: "", tipo: "laboratorio" },
+    { etiqueta: "Alta especialidad", detalle: "Medicamentos con receta de tu especialista", frase: "", tipo: "alta-especialidad" },
+    { etiqueta: "Especialista", detalle: especialistas.length ? `${especialistas.length} especialidades aquí` : "De la red Lymbika", frase: "", tipo: "especialista" },
+    { etiqueta: "Enfermería", detalle: f.enfermeriaDomicilio ? `A domicilio · ${pesos(f.enfermeriaDomicilio)}` : "En el consultorio", frase: "", tipo: "enfermeria" },
+    { etiqueta: "Cirugía", detalle: "Precio y hospital", frase: "", tipo: "cirugia" },
+  ];
+}
+
 export function guia(f: Farmacia, membresia: string, doctores: DoctorResuelto[] = [], especialistas: Especialista[] = []): Record<string, PasoGuia> {
   const especialidades = [...f.especialidades.quirurgicas, ...f.especialidades.otras];
   const g: Record<string, PasoGuia> = {
@@ -109,15 +134,7 @@ export function guia(f: Farmacia, membresia: string, doctores: DoctorResuelto[] 
       preguntas: [
         {
           texto: "¿Qué necesitas?",
-          opciones: [
-            { etiqueta: f.precioConsulta ? `Consulta médica · ${pesos(f.precioConsulta)}` : "Consulta médica", frase: "", tipo: "consulta" },
-            ...doctores.map((d, i) => ({ etiqueta: `Cita con ${d.nombre}`, frase: "", tipo: `cita-${i}` })),
-            { etiqueta: "Medicamentos o receta", frase: "", tipo: "receta" },
-            { etiqueta: "Estudios y laboratorios", frase: "", tipo: "estudios" },
-            { etiqueta: "Un especialista", frase: "", tipo: "especialista" },
-            { etiqueta: "Enfermería", frase: "", tipo: "enfermeria" },
-            { etiqueta: "Informes de una cirugía", frase: "", tipo: "cirugia" },
-          ],
+          opciones: menuInicio(f, doctores, especialistas),
         },
       ],
     },
@@ -130,7 +147,7 @@ export function guia(f: Farmacia, membresia: string, doctores: DoctorResuelto[] 
       ],
     },
     receta: {
-      titulo: "Tus medicamentos",
+      titulo: "Farmacia",
       mensaje: "Quiero preguntar por mis medicamentos.",
       preguntas: [
         { texto: "¿Tienes receta?", opciones: [op("Sí, les mando la foto", "Tengo receta; les mando la foto."), op("Sí, la llevo en papel", "Tengo receta en papel; la llevo a la farmacia."), op("No, pregunto por uno", "No tengo receta; quiero preguntar por un medicamento.")] },
@@ -138,11 +155,27 @@ export function guia(f: Farmacia, membresia: string, doctores: DoctorResuelto[] 
       ],
     },
     estudios: {
-      titulo: "Estudios y laboratorios",
-      mensaje: "Quiero hacerme estudios o laboratorios.",
+      titulo: "Estudios de imagen",
+      mensaje: "Quiero hacerme un estudio de imagen.",
       preguntas: [
         { texto: "¿Ya tienes la orden de tu médico?", opciones: [op("Sí, ya la tengo", "Ya tengo la orden de mi médico."), op("Todavía no", "Todavía no tengo orden; quizá necesito consulta primero.")] },
         { texto: "¿Qué buscas?", opciones: [op("Agendar lo antes posible", "Quiero agendar lo antes posible."), op("Solo precios", "Por ahora solo quiero precios.")] },
+      ],
+    },
+    laboratorio: {
+      titulo: "Laboratorio",
+      mensaje: "Quiero hacerme análisis de laboratorio.",
+      preguntas: [
+        { texto: "¿Ya tienes la orden de tu médico?", opciones: [op("Sí, les mando la foto", "Tengo la orden; les mando la foto."), op("Sí, la llevo en papel", "Tengo la orden en papel."), op("Todavía no", "Todavía no tengo orden; quizá necesito consulta primero.")] },
+        { texto: "¿Qué buscas?", opciones: [op("Agendar la toma de muestra", "Quiero agendar la toma de muestra."), op("Solo precios", "Por ahora solo quiero precios.")] },
+      ],
+    },
+    "alta-especialidad": {
+      titulo: "Medicamentos de alta especialidad",
+      mensaje: "Busco un medicamento de alta especialidad.",
+      preguntas: [
+        { texto: "¿Tienes la receta de tu especialista?", opciones: [op("Sí, les mando la foto", "Tengo la receta de mi especialista; les mando la foto."), op("Sí, en papel", "Tengo la receta en papel."), op("Todavía no", "Todavía no tengo la receta.")] },
+        { texto: "¿Qué necesitas?", opciones: [op("Precio y disponibilidad", "Quiero precio y disponibilidad."), op("Surtirlo cada mes", "Lo necesito surtir cada mes."), op("Es urgente", "Lo necesito con urgencia.")] },
       ],
     },
     especialista: {

@@ -630,3 +630,12 @@ body.con-presupuesto{padding-bottom:160px}
 @media(min-width:760px){.pp-barra{bottom:18px}body.con-presupuesto{padding-bottom:90px}}
 @media(max-width:420px){.pp-barra{flex-wrap:wrap}.pp-barra-texto{flex-basis:calc(100% - 120px)}.pp-barra-enviar{flex:1}}
 @media(prefers-reduced-motion:reduce){.pp-barra{animation:none}}
+
+/* Menú de inicio de la guía (19-dic-2026): tarjetas con precio o para qué sirve */
+.guia-menu{grid-template-columns:repeat(2,minmax(0,1fr))}
+.guia-menu .guia-opcion{display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:68px;padding:10px 12px;line-height:1.2}
+.guia-menu .guia-opcion strong{font-size:.95rem;overflow-wrap:anywhere}
+.guia-menu .guia-opcion small{font-weight:500;font-size:.76rem;color:var(--suave);line-height:1.3}
+.guia-menu .guia-opcion:last-child:nth-child(even){grid-column:1/-1;min-height:60px}
+.guia-menu .guia-opcion:first-child{grid-column:1/-1;background:color-mix(in srgb,var(--acento) 8%,#fff);border-color:color-mix(in srgb,var(--acento) 45%,var(--linea))}
+@media(max-width:340px){.guia-menu{grid-template-columns:minmax(0,1fr)}}

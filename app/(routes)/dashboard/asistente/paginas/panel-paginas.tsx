@@ -10,15 +10,17 @@ const esContacto = (e: string) => /^(envia-|correo-)/.test(e) || ["llamar", "wha
 
 const GUIAS: Record<string, string> = {
   cita: "cita con el doctor",
-  estudios: "estudios",
+  estudios: "estudios de imagen",
   consulta: "consulta",
   enfermeria: "enfermería",
   cirugia: "cirugía",
   especialista: "buscar especialista",
-  receta: "su receta",
+  receta: "farmacia",
   inicio: "«¿En qué te ayudamos?»",
   membresia: "membresía",
   presupuesto: "su presupuesto",
+  laboratorio: "laboratorio",
+  "alta-especialidad": "medicamento de alta especialidad",
 };
 
 const titulo = (s: string) => s.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
