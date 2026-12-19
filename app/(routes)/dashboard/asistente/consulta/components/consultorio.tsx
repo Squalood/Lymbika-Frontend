@@ -90,6 +90,10 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
     else if (datos.farmacias.length === 1) setFarmaciaEstado(datos.farmacias[0].documentId);
   }, [datos.farmacias, datos.farmaciaPorOmision]);
 
+  // Color del punto donde atiende (el de la marca de su farmacia); sin color, el verdeazul de Lymbika.
+  const colorFarmacia = datos.farmacias.find((f) => f.documentId === farmacia)?.color ?? null;
+  const colorTema = colorFarmacia && /^#[0-9a-f]{6}$/i.test(colorFarmacia) ? colorFarmacia : "#0E9AA7";
+
   const setFarmacia = (f: string) => {
     setFarmaciaEstado(f || null);
     if (f) window.localStorage.setItem(FARMACIA_LOCAL, f);
@@ -211,7 +215,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
   const etiquetaGuardado = { guardado: "Guardado", pendiente: "Sin guardar…", guardando: "Guardando…", error: "Sin guardar" }[estado];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" style={{ "--tema": colorTema } as React.CSSProperties}>
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-background px-4 py-3 shadow-sm">
       <div className="flex items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element -- SVG local; el loader de next/image es para la media de S3 */}
@@ -226,7 +230,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
     </div>
     <div className="grid gap-4 lg:grid-cols-[17rem_1fr]">
       <aside className="space-y-3">
-        <Button className="h-11 w-full rounded-full bg-navy font-semibold text-white hover:bg-navy/90" onClick={nueva} disabled={creando}>
+        <Button className="h-11 w-full rounded-full bg-[var(--tema,#0E9AA7)] font-semibold text-white hover:brightness-95" onClick={nueva} disabled={creando}>
           {creando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />} Nueva consulta
         </Button>
         <div className="relative">
@@ -256,7 +260,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
       </aside>
 
       {!consulta ? (
-        <div className="relative overflow-hidden rounded-3xl bg-navy p-6 text-white sm:p-10">
+        <div className="relative overflow-hidden rounded-3xl bg-[color-mix(in_srgb,var(--tema,#0E9AA7)_12%,white)] p-6 text-navy ring-1 ring-[color-mix(in_srgb,var(--tema,#0E9AA7)_30%,white)] sm:p-10">
           {/* El isotipo grande, con los colores del logo, es la imagen de la portada. */}
           <span
             aria-hidden
@@ -264,9 +268,9 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
             style={{ WebkitMaskImage: "url(/logos/isotipo-lymbika.svg)", maskImage: "url(/logos/isotipo-lymbika.svg)", WebkitMaskSize: "contain", maskSize: "contain" }}
           />
           <div className="relative max-w-xl">
-            <p className="text-sm font-semibold text-[#D7F53B]">Consultorio Lymbika</p>
+            <p className="text-sm font-bold text-[color:var(--tema,#0E9AA7)]">Consultorio Lymbika</p>
             <h1 className="mt-2 text-4xl font-extrabold leading-[1.05] sm:text-5xl">Dímelo como te salga. Yo lo ordeno.</h1>
-            <p className="mt-4 text-white/75">Escribe o dicta todo revuelto: paciente, síntomas, signos, diagnóstico, medicamentos, la incapacidad y cuándo lo revisas. Queda en la nota, la receta con lo que hay en farmacia, los documentos y el seguimiento.</p>
+            <p className="mt-4 text-slate-600">Escribe o dicta todo revuelto: paciente, síntomas, signos, diagnóstico, medicamentos, la incapacidad y cuándo lo revisas. Queda en la nota, la receta con lo que hay en farmacia, los documentos y el seguimiento.</p>
             <ul className="mt-6 space-y-3">
               {[
                 { t: "Nota ordenada", d: "motivo, exploración, diagnóstico y plan en su lugar", i: ClipboardList },
@@ -275,12 +279,12 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
                 { t: "Seguimiento por WhatsApp", d: "te lo deja listo; tú lo mandas", i: MessageCircle },
               ].map((x) => (
                 <li key={x.t} className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-[#D7F53B]"><x.i className="h-4 w-4" /></span>
-                  <span><b>{x.t}</b> <span className="text-white/60">· {x.d}</span></span>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[color:var(--tema,#0E9AA7)] shadow-sm"><x.i className="h-4 w-4" /></span>
+                  <span><b>{x.t}</b> <span className="text-slate-500">· {x.d}</span></span>
                 </li>
               ))}
             </ul>
-            <Button onClick={nueva} disabled={creando} size="lg" className="mt-8 h-14 rounded-full bg-[#D7F53B] px-7 text-base font-bold text-navy hover:bg-[#D7F53B]/90">
+            <Button onClick={nueva} disabled={creando} size="lg" className="mt-8 h-14 rounded-full bg-[var(--tema,#0E9AA7)] px-7 text-base font-bold text-white hover:brightness-95">
               {creando ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Plus className="mr-2 h-5 w-5" />} Empezar una consulta
             </Button>
           </div>
@@ -340,7 +344,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
                   className={`relative flex flex-col items-center gap-1 rounded-xl px-1 sm:rounded-full py-2 text-xs transition sm:flex-row sm:justify-center sm:gap-2 sm:text-sm ${activo ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                 >
                   {activo && <motion.span layoutId="paso-activo" className="absolute inset-0 rounded-xl bg-background shadow-sm sm:rounded-full" transition={{ type: "spring", bounce: 0.2, duration: 0.4 }} />}
-                  <span className={`relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${listo ? "bg-[#D7F53B] text-navy" : activo ? "bg-[#2F6BFF] text-white" : "bg-white text-navy/70"}`}>
+                  <span className={`relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${listo ? "bg-[#D7F53B] text-navy" : activo ? "bg-[var(--tema,#0E9AA7)] text-white" : "bg-white text-navy/70"}`}>
                     {listo ? <Check className="h-3.5 w-3.5" /> : p.paso ?? <p.icono className="h-3.5 w-3.5" />}
                   </span>
                   <span className="relative sm:hidden">{p.corto}</span>
@@ -380,7 +384,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
 
           {pestana === "receta" && (
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
-              <Receta consulta={consulta} farmacia={farmacia} onCambiar={cambiar} />
+              <Receta consulta={consulta} farmacia={farmacia} frecuentes={datos.frecuentes} onCambiar={cambiar} />
               <div className="hidden xl:block">
                 <div className="sticky top-4">
                   <VistaHoja consulta={consulta} contenido={{ tipo: "receta" }} />
