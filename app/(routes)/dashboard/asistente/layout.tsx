@@ -59,6 +59,12 @@ export default async function AsistenteLayout({ children }: { children: React.Re
               Prácticas
             </Link>
             <Link
+              href="/dashboard/asistente/paginas"
+              className="hidden whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline sm:inline"
+            >
+              Páginas
+            </Link>
+            <Link
               href="/dashboard/operations"
               className="whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline"
             >

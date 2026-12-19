@@ -703,6 +703,7 @@ ${
 <script src="/unidades/farmacia-guia.js" defer></script>
 ${barraPresupuesto(f)}
 ${f.buscador || f.estudiosImagen || f.presupuesto ? `<script src="/unidades/farmacia-buscador.js" defer></script>` : ""}
+${process.env.NEXT_PUBLIC_BACKEND_URL ? `<script src="/unidades/farmacia-conteo.js" data-backend="${html(process.env.NEXT_PUBLIC_BACKEND_URL)}"${process.env.LYMBIKA_CONTEO_FORZAR === "1" ? " data-forzar" : ""} defer></script>` : ""}
 ${doctores.length && process.env.NEXT_PUBLIC_BACKEND_URL ? `<script src="/unidades/farmacia-practica.js" data-backend="${html(process.env.NEXT_PUBLIC_BACKEND_URL)}" defer></script>` : ""}
 <nav class="cta-movil" aria-label="Contacto rápido">${doctores.length ? `<a class="cta-agenda" href="#agenda">${icono("calendario")}Agendar</a>` : ""}<a class="cta-wa" href="${html(asesor)}" target="_blank" rel="noopener noreferrer">${icono("asesor")}Asistente de salud</a><a class="cta-tel" href="tel:+${f.whatsapp}" aria-label="Llamar">${icono("telefono")}</a></nav>
 </body>
