@@ -326,6 +326,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
             onIr={setPestana}
             onImprimir={(d) => imprimir({ tipo: "documento", ...d })}
             antes={guardarYa}
+            onArchivos={(archivos) => setConsulta((c) => (c ? { ...c, archivos } : c))}
             onActualizada={(c) => {
               setConsulta(c);
               setLista((l) => l.map((x) => (x.documentId === c.documentId ? { ...x, pedidoEstado: c.pedidoEstado } : x)));

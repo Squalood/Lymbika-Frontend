@@ -3,17 +3,25 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, ArrowUp, CalendarClock, CornerDownRight, Loader2, MessageCircle, Mic, Printer, Square, Stethoscope, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowUp, CalendarClock, Camera, ClipboardPaste, CornerDownRight, FileText, Loader2, MessageCircle, Mic, Paperclip, Printer, Square, Stethoscope, Undo2, X } from "lucide-react";
 import { preguntarAgente, programarSeguimiento, referirPaciente } from "../acciones";
 import { sumarDiasIso } from "../calculos";
 import { fechaLarga } from "../plantillas";
 import { aplicarPlan, type Hecho } from "../plan";
-import type { Consulta, PlanAgente } from "../tipos";
+import { comprimirFoto } from "../comprimir";
+import type { ArchivoConsulta, Consulta, PlanAgente } from "../tipos";
 import { constructorVoz, type Reconocedor } from "../voz";
 
 type Mensaje =
-  | { de: "doctor"; texto: string }
-  | { de: "agente"; plan: PlanAgente; hechos: Hecho[]; antes: Partial<Consulta>; deshecho?: boolean; segHecho?: boolean; refHecha?: boolean };
+  | { de: "doctor"; texto: string; archivos?: string[] }
+  | { de: "agente"; plan: PlanAgente; hechos: Hecho[]; antes: Partial<Consulta>; deshecho?: boolean; segHecho?: boolean; refHecha?: boolean; guardados?: number; errorGuardar?: string | null; pegadas?: number[] };
+
+const MIMES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+const MAX_ADJUNTOS = 3;
+const MAX_MB = 5;
+
+/** URL absoluta del archivo (S3/CloudFront ya la da completa; en local llega relativa). */
+const urlArchivo = (u: string) => (u.startsWith("/") ? `${process.env.NEXT_PUBLIC_BACKEND_URL ?? ""}${u}` : u);
 
 const SUGERENCIAS = [
   "Receta: paracetamol 500 c/8h por 3 días",
@@ -47,6 +55,7 @@ export default function Agente({
   onImprimir,
   antes,
   onActualizada,
+  onArchivos,
 }: {
   consulta: Consulta;
   hoy: string;
@@ -56,6 +65,7 @@ export default function Agente({
   onImprimir: (d: { titulo: string; texto: string }) => void;
   antes: () => Promise<boolean>;
   onActualizada: (c: Consulta) => void;
+  onArchivos: (archivos: ArchivoConsulta[]) => void;
 }) {
   const [hilo, setHilo] = useState<Mensaje[]>([]);
   const [texto, setTexto] = useState("");
@@ -64,6 +74,9 @@ export default function Agente({
   const [hayVoz, setHayVoz] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [pista, setPista] = useState<string | null>(null);
+  const [adjuntos, setAdjuntos] = useState<File[]>([]);
+  const camara = useRef<HTMLInputElement | null>(null);
+  const galeria = useRef<HTMLInputElement | null>(null);
   const voz = useRef<Reconocedor | null>(null);
   const caja = useRef<HTMLTextAreaElement | null>(null);
   // La consulta más reciente, para aplicar el plan sobre lo último que hay en pantalla.
@@ -95,25 +108,75 @@ export default function Agente({
     setEscuchando(true);
   }
 
+  function adjuntar(lista: FileList | null) {
+    if (!lista?.length) return;
+    const nuevos = Array.from(lista).filter((f) => MIMES.includes(f.type) || f.type.startsWith("image/"));
+    if (nuevos.length < lista.length) toast.error("Solo fotos o PDF.");
+    if (adjuntos.length + nuevos.length > MAX_ADJUNTOS) toast.error(`Máximo ${MAX_ADJUNTOS} archivos a la vez.`);
+    setAdjuntos((a) => [...a, ...nuevos].slice(0, MAX_ADJUNTOS));
+    caja.current?.focus();
+  }
+
+  /** Con archivos va por la ruta del servidor (multipart): se guardan en la consulta y el agente los transcribe. */
+  async function conArchivos(m: string, archivos: File[]) {
+    const listos = await Promise.all(archivos.map(comprimirFoto));
+    if (listos.some((f) => f.size > MAX_MB * 1024 * 1024)) return { ok: false as const, error: `Cada archivo debe pesar menos de ${MAX_MB} MB.` };
+    const fd = new FormData();
+    fd.append("consulta", consulta.documentId);
+    fd.append("mensaje", m);
+    if (farmacia) fd.append("farmacia", farmacia);
+    listos.forEach((f) => fd.append("archivos", f, f.name));
+    try {
+      const res = await fetch("/api/agente/consulta-archivos", { method: "POST", body: fd });
+      const j = await res.json().catch(() => null);
+      if (!res.ok || !j?.data) return { ok: false as const, error: j?.error ?? "No se pudo leer el archivo. Intenta de nuevo." };
+      return { ok: true as const, data: j.data as PlanAgente, archivos: (j.archivos ?? null) as ArchivoConsulta[] | null, guardados: Number(j.guardados) || 0, errorGuardar: (j.errorGuardar ?? null) as string | null };
+    } catch {
+      return { ok: false as const, error: "Sin conexión. Intenta de nuevo." };
+    }
+  }
+
   async function enviar(mensaje = texto) {
-    const m = mensaje.trim();
+    const archivos = adjuntos;
+    const m = mensaje.trim() || (archivos.length ? "Lee lo que adjunto y guárdalo en la consulta." : "");
     if (!m || pensando) return;
     voz.current?.stop();
     setTexto("");
     setPista(null);
-    setHilo((h) => [...h, { de: "doctor", texto: m }]);
+    setAdjuntos([]);
+    setHilo((h) => [...h, { de: "doctor", texto: m, archivos: archivos.map((f) => f.name) }]);
     setPensando(true);
-    const r = await preguntarAgente(consulta.documentId, m, farmacia);
-    setPensando(false);
-    if (!r.ok) {
-      toast.error(r.error);
-      setTexto(m);
+    if (archivos.length && !(await antes())) {
+      setPensando(false);
+      setAdjuntos(archivos);
       setHilo((h) => h.slice(0, -1));
       return;
     }
+    const r = archivos.length ? await conArchivos(m, archivos) : await preguntarAgente(consulta.documentId, m, farmacia);
+    setPensando(false);
+    if (!r.ok) {
+      toast.error(r.error);
+      setTexto(mensaje.trim());
+      setAdjuntos(archivos);
+      setHilo((h) => h.slice(0, -1));
+      return;
+    }
+    const extra = "guardados" in r ? r : null;
+    if (extra?.archivos) onArchivos(extra.archivos);
+    if (extra?.guardados) toast.success(extra.guardados === 1 ? "Archivo guardado en la consulta." : `${extra.guardados} archivos guardados en la consulta.`);
+    if (extra?.errorGuardar) toast.error(extra.errorGuardar);
     const { cambios, antes: previo, hechos } = aplicarPlan(actual.current, r.data, hoy);
     if (Object.keys(cambios).length) onCambiar(cambios);
-    setHilo((h) => [...h, { de: "agente", plan: r.data, hechos, antes: previo }]);
+    setHilo((h) => [...h, { de: "agente", plan: r.data, hechos, antes: previo, guardados: extra?.guardados, errorGuardar: extra?.errorGuardar }]);
+  }
+
+  /** Pasa una transcripción a antecedentes, tal cual (el doctor decide; nada se interpreta). */
+  function pegarLectura(i: number, k: number, l: { tipo: string; contenido: string }) {
+    const previo = actual.current.antecedentes ?? "";
+    const bloque = `${l.tipo.charAt(0).toUpperCase()}${l.tipo.slice(1)} (archivo adjunto, ${fechaLarga(hoy)}):\n${l.contenido}`;
+    onCambiar({ antecedentes: previo ? `${previo}\n\n${bloque}` : bloque });
+    setHilo((h) => h.map((x, j) => (j === i && x.de === "agente" ? { ...x, pegadas: [...(x.pegadas ?? []), k] } : x)));
+    toast.success("Pasado a antecedentes.");
   }
 
   function deshacer(i: number) {
@@ -186,6 +249,20 @@ export default function Agente({
             placeholder={escuchando ? "…" : pista ?? "juan pérez 45 años, garganta desde el lunes, 38.5, dx faringitis, paracetamol 500 c/8 3 días, incapacidad 3 días, lo reviso en una semana"}
             className="block w-full resize-none bg-transparent px-3 py-2 text-lg leading-snug text-navy caret-[color:var(--tema,#0E9AA7)] outline-none placeholder:text-slate-400"
           />
+          {adjuntos.length > 0 && (
+            <ul className="flex flex-wrap gap-2 px-2 pb-2">
+              {adjuntos.map((f, k) => (
+                <li key={`${f.name}-${k}`} className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-navy ring-1 ring-[#C9D8F7]">
+                  <FileText className="h-4 w-4 text-[color:var(--tema,#0E9AA7)]" />
+                  {f.name.length > 28 ? `${f.name.slice(0, 25)}…` : f.name}
+                  <button type="button" onClick={() => setAdjuntos((a) => a.filter((_, j) => j !== k))} aria-label={`Quitar ${f.name}`} className="text-slate-400 hover:text-navy">
+                    <X className="h-4 w-4" />
+                  </button>
+                </li>
+              ))}
+              <li className="self-center text-xs text-slate-500">Se guarda en la consulta y lo transcribo. Escribe qué hago con él o solo manda.</li>
+            </ul>
+          )}
           <div className="flex items-center gap-2 px-1 pb-1">
             {hayVoz && (
               <button
@@ -199,12 +276,33 @@ export default function Agente({
                 {escuchando && <Onda />}
               </button>
             )}
+            <input ref={camara} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { adjuntar(e.target.files); e.target.value = ""; }} />
+            <input ref={galeria} type="file" accept="image/*,application/pdf" multiple className="sr-only" onChange={(e) => { adjuntar(e.target.files); e.target.value = ""; }} />
+            <button
+              type="button"
+              onClick={() => galeria.current?.click()}
+              disabled={pensando || adjuntos.length >= MAX_ADJUNTOS}
+              aria-label="Adjuntar foto o PDF (receta, estudio, nota)"
+              title="Adjuntar foto o PDF"
+              className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-white px-4 text-sm font-bold text-navy ring-1 ring-[#C9D8F7] transition hover:bg-[#EEF3FF] disabled:opacity-40"
+            >
+              <Paperclip className="h-5 w-5" /> <span className="hidden sm:inline">Adjuntar</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => camara.current?.click()}
+              disabled={pensando || adjuntos.length >= MAX_ADJUNTOS}
+              aria-label="Tomar foto"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-navy ring-1 ring-[#C9D8F7] transition hover:bg-[#EEF3FF] disabled:opacity-40 sm:hidden"
+            >
+              <Camera className="h-5 w-5" />
+            </button>
             <span className="flex-1" />
             <span className="hidden text-xs text-slate-400 sm:inline">Enter para mandar</span>
             <button
               type="button"
               onClick={() => enviar()}
-              disabled={!texto.trim() || pensando}
+              disabled={(!texto.trim() && !adjuntos.length) || pensando}
               aria-label="Ordenar"
               className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-[var(--tema,#0E9AA7)] px-5 text-sm font-bold text-white transition hover:brightness-95 disabled:opacity-35"
             >
@@ -229,7 +327,10 @@ export default function Agente({
                 m.de === "doctor" ? (
                   <motion.p key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-2 text-sm text-slate-500">
                     <span className="shrink-0 font-semibold text-slate-700">Tú</span>
-                    <span className="line-clamp-2">{m.texto}</span>
+                    <span className="line-clamp-2">
+                      {m.archivos?.length ? <span className="mr-1 inline-flex items-center gap-1 font-semibold text-slate-700"><Paperclip className="h-3.5 w-3.5" />{m.archivos.length}</span> : null}
+                      {m.texto}
+                    </span>
                   </motion.p>
                 ) : (
                   <motion.div key={i} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className={m.deshecho ? "opacity-50" : ""}>
@@ -278,6 +379,35 @@ export default function Agente({
                         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> <span><b>Revisa:</b> {a}</span>
                       </p>
                     ))}
+
+                    {(m.guardados ?? 0) > 0 && (
+                      <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-[color:var(--tema,#0E9AA7)]">
+                        <Paperclip className="h-4 w-4" /> {m.guardados === 1 ? "Archivo guardado en la consulta." : `${m.guardados} archivos guardados en la consulta.`}
+                      </p>
+                    )}
+                    {m.errorGuardar && <p className="mt-2 text-sm font-semibold text-[#FF6A3D]">{m.errorGuardar}</p>}
+
+                    {!m.deshecho && (m.plan.lecturas ?? []).length > 0 && (
+                      <div className="mt-3 space-y-2">
+                        {(m.plan.lecturas ?? []).map((l, k) => (
+                          <div key={k} className="rounded-2xl bg-[#F4F8FF] p-3 ring-1 ring-[#DCE6FA]">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Transcrito · {l.tipo}</p>
+                              <button
+                                type="button"
+                                disabled={m.pegadas?.includes(k)}
+                                onClick={() => pegarLectura(i, k, l)}
+                                className="flex h-9 items-center gap-1.5 rounded-full bg-white px-3 text-xs font-bold text-navy ring-1 ring-[#C9D8F7] transition hover:bg-[#EEF3FF] disabled:opacity-50"
+                              >
+                                <ClipboardPaste className="h-3.5 w-3.5" /> {m.pegadas?.includes(k) ? "En antecedentes" : "Pasar a antecedentes"}
+                              </button>
+                            </div>
+                            <p className="mt-1.5 whitespace-pre-line text-sm leading-snug text-navy">{l.contenido}</p>
+                          </div>
+                        ))}
+                        <p className="text-xs text-slate-500">Copia tal cual del archivo, sin interpretar. Compáralo con el original.</p>
+                      </div>
+                    )}
 
                     {!m.deshecho && (m.plan.documentos.length > 0 || m.plan.seguimiento || m.plan.referencia) && (
                       <div className="mt-3 flex flex-wrap gap-2">
@@ -339,6 +469,18 @@ export default function Agente({
                 ),
               )}
             </AnimatePresence>
+          </div>
+        )}
+
+        {(consulta.archivos ?? []).length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wide text-slate-500">Archivos de la consulta</span>
+            {(consulta.archivos ?? []).map((a) => (
+              <a key={a.id} href={urlArchivo(a.url)} target="_blank" rel="noopener noreferrer" className="flex h-9 items-center gap-1.5 rounded-full bg-white px-3 text-xs font-semibold text-navy ring-1 ring-[#C9D8F7] transition hover:bg-[#EEF3FF]">
+                <FileText className="h-3.5 w-3.5 text-[color:var(--tema,#0E9AA7)]" />
+                {a.name.length > 24 ? `${a.name.slice(0, 21)}…` : a.name}
+              </a>
+            ))}
           </div>
         )}
 

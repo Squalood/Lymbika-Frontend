@@ -91,6 +91,8 @@ export type Accion = {
   atender?: true;
   /** Abre "Foto al paciente". */
   foto?: true;
+  /** Pinta al instante la tarjeta de cifras de «¿Cómo vamos?» (sin IA) mientras el asistente contesta. */
+  panorama?: true;
 };
 
 function semanaActual(hoy: string) {
@@ -115,7 +117,7 @@ export function opcionesInicio(hoy: string, lider: boolean): Accion[] {
     return [
       dia,
       { etiqueta: "Mensajes del equipo", descripcion: "La lista de cada quien", categoria: "whatsapp", icono: MessageCircle, mensaje: "Mensajes del equipo de hoy" },
-      { etiqueta: "¿Cómo vamos?", descripcion: "Ventas, pacientes y equipo", categoria: "dia", icono: TrendingUp, mensaje: "¿Cómo vamos?" },
+      { etiqueta: "¿Cómo vamos?", descripcion: "Ventas, pacientes y equipo", categoria: "dia", icono: TrendingUp, panorama: true, mensaje: "¿Cómo vamos?" },
       { etiqueta: "Mis puntos", descripcion: "Cada consultorio y farmacia", categoria: "dia", icono: MapPin, mensaje: "¿Cómo van los puntos?" },
       paciente,
       cirugias,

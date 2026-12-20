@@ -22,6 +22,7 @@ import type { AccionCaptura, Bandeja as DatosBandeja, CodigoErrorAgente, Entrant
 import BurbujaMensaje, { type Autor } from "./burbuja-mensaje";
 import { sufijoUsuario } from "@/lib/datos-locales";
 import SubirFoto from "./subir-foto";
+import TarjetaPanorama, { type PanoramaRapido } from "./panorama-rapido";
 import ImportarChat from "./importar-chat";
 import AtenderMensaje from "./atender-mensaje";
 import TarjetaWhatsapp from "./tarjeta-whatsapp";
@@ -63,7 +64,7 @@ const ACCION_DE_CAPTURA: Record<AccionCaptura, Pick<Accion, "importar" | "atende
 };
 const SONDEO_MS = 1200;
 
-type Mensaje = { id: number; autor: Autor; texto: string; propuestas?: string[]; tarjetas?: TarjetaAgente[]; graficas?: GraficaAgente[]; fuentes?: string[] };
+type Mensaje = { id: number; autor: Autor; texto: string; propuestas?: string[]; tarjetas?: TarjetaAgente[]; graficas?: GraficaAgente[]; fuentes?: string[]; panorama?: PanoramaRapido };
 
 type Seguimiento = {
   propuesta: PropuestaParaUI;
@@ -542,7 +543,22 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     contextoPendiente.current = [];
   }
 
-  function accion(a: Pick<Accion, "importar" | "atender" | "plantilla" | "mensaje" | "foto">) {
+  /** «¿Cómo vamos?»: las cifras salen al instante (sin IA) mientras el asistente prepara su consejo. */
+  async function mostrarPanorama() {
+    try {
+      const r = await fetch("/api/agente/panorama", { cache: "no-store" });
+      if (r.status !== 200) return;
+      const j = await r.json().catch(() => null);
+      const p = j?.data as PanoramaRapido | null;
+      if (!p?.ventas || !p?.pacientes) return;
+      recientes.current.add(siguienteId.current);
+      setMensajes((m) => [...m, { id: siguienteId.current++, autor: "sistema", texto: "", panorama: p }]);
+    } catch {
+      // Sin la tarjeta, el asistente igual responde con las cifras.
+    }
+  }
+
+  function accion(a: Pick<Accion, "importar" | "atender" | "plantilla" | "mensaje" | "foto" | "panorama">) {
     if (a.foto) {
       setImportando(false);
       setAtendiendo(false);
@@ -572,6 +588,11 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
         else c.setSelectionRange(a.plantilla!.length, a.plantilla!.length);
       });
       return;
+    }
+    if (a.panorama && !pensando) {
+      // La tarjeta ya muestra las cifras: el asistente solo aconseja (más corto = más rápido).
+      contextoPendiente.current.push("(Nota de la interfaz: el usuario ya ve en pantalla la tarjeta con las cifras del panorama: ventas por farmacia, pacientes y equipo. No repitas números; en 3 líneas di lo que más importa hoy y qué harías, con nombre y acción.)");
+      void mostrarPanorama();
     }
     if (a.mensaje) enviar(a.mensaje);
   }
@@ -819,7 +840,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
             )}
             {mensajes.map((m) => (
               <div key={m.id} className="space-y-3">
-                <BurbujaMensaje autor={m.autor} texto={m.texto} graficas={m.graficas} animar={recientes.current.has(m.id)} onOpcion={m.id === ultimoAsistente && !pensando ? enviar : undefined} />
+                {m.panorama ? <TarjetaPanorama p={m.panorama} /> : <BurbujaMensaje autor={m.autor} texto={m.texto} graficas={m.graficas} animar={recientes.current.has(m.id)} onOpcion={m.id === ultimoAsistente && !pensando ? enviar : undefined} />}
                 {m.autor === "asistente" && <FuentesRespuesta pasos={m.fuentes} />}
                 {m.propuestas?.map((id) => {
                   const s = propuestas[id];
