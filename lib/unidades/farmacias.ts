@@ -59,6 +59,11 @@ export type Farmacia = {
   nombre: string;
   lema: string;
   ciudad: string;
+  /**
+   * Zona horaria de la farmacia: las citas apartadas en línea se guardan en su hora, no en la del
+   * teléfono del paciente. Debe estar en `ZONAS` del backend (`src/api/case/utils/cita-web.ts`).
+   */
+  zona: "America/Chihuahua" | "America/Ciudad_Juarez";
   /** Ciudad y estado para títulos y datos estructurados. */
   ciudadCompleta: string;
   logo: string;
@@ -192,6 +197,7 @@ export const FARMACIAS: Record<string, Farmacia> = {
     nombre: "R+C Farma",
     lema: "La farmacia que sí ayuda",
     ciudad: "Delicias",
+    zona: "America/Chihuahua",
     ciudadCompleta: "Cd. Delicias, Chihuahua",
     logo: "/unidades/rc-farma/logo.svg",
     favicon: "/unidades/rc-farma/favicon.svg",

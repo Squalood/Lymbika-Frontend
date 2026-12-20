@@ -13,6 +13,12 @@
  * `duracion`), sin los que ya pasaron si el día es hoy. Una opción con `direccion: true`
  * (enfermería a domicilio) pide la dirección en el último paso. Con `datos.correo`, el último
  * paso ofrece también mandar la solicitud por correo (mailto), con un teléfono para confirmar.
+ *
+ * Cita apartada en línea (19-dic-2026): si el paso trae `reserva` (doctor de la agenda) y la
+ * página trae `datos.api`, la guía pide las horas ya apartadas (`GET /api/cases/cita/ocupados`) y
+ * no las ofrece, y el último paso pide nombre, teléfono y consentimiento y aparta la hora con
+ * `POST /api/cases/cita` (en la zona de la farmacia, `datos.zona`). El WhatsApp queda como
+ * alternativa. Si el backend no responde, se ofrecen todas las horas y el WhatsApp de siempre.
  */
 (function () {
   "use strict";
@@ -32,6 +38,12 @@
     var h = Math.floor(min / 60), m = min % 60;
     return (h > 12 ? h - 12 : h) + ":" + (m < 10 ? "0" : "") + m + (h >= 12 ? " p. m." : " a. m.");
   }
+  function dos(n) {
+    return (n < 10 ? "0" : "") + n;
+  }
+  function fechaISO(d) {
+    return d.getFullYear() + "-" + dos(d.getMonth() + 1) + "-" + dos(d.getDate());
+  }
   function ahoraMin() {
     var d = new Date();
     return d.getHours() * 60 + d.getMinutes();
@@ -50,7 +62,7 @@
         if (i === 0 && ahoraMin() + 60 > ultima) continue;
         var etiqueta = i === 0 ? "Hoy" : i === 1 ? "Mañana" : DIAS[f.getDay()].slice(0, 3) + " " + f.getDate() + " " + MESES[f.getMonth()].slice(0, 3);
         var largo = DIAS[f.getDay()] + " " + f.getDate() + " de " + MESES[f.getMonth()];
-        lista.push({ etiqueta: etiqueta, frase: "Día: " + largo + (i < 2 ? " (" + etiqueta.toLowerCase() + ")" : "") + ".", hoy: i === 0 });
+        lista.push({ etiqueta: etiqueta, frase: "Día: " + largo + (i < 2 ? " (" + etiqueta.toLowerCase() + ")" : "") + ".", hoy: i === 0, fecha: fechaISO(f), largo: largo });
       }
       return lista;
     }
@@ -58,7 +70,14 @@
       var dia = estado.respuestas.filter(function (r) { return r && "hoy" in r; })[0];
       var desde = minutos(q.desde), fin = minutos(q.hasta) - q.duracion, res = [];
       if (dia && dia.hoy) desde = Math.max(desde, Math.ceil((ahoraMin() + 60) / q.duracion) * q.duracion);
-      for (var m = desde; m <= fin; m += q.duracion) res.push({ etiqueta: hora(m), frase: "Hora: " + hora(m) });
+      // Horas ya apartadas de ese doctor (y las que se enciman con ellas) no se ofrecen.
+      var tomadas = (estado.ocupados || [])
+        .filter(function (o) { return dia && o.slice(0, 10) === dia.fecha; })
+        .map(function (o) { return minutos(o.slice(11)); });
+      for (var m = desde; m <= fin; m += q.duracion) {
+        var libre = tomadas.every(function (t) { return Math.abs(t - m) >= q.duracion; });
+        if (libre) res.push({ etiqueta: hora(m), frase: "Hora: " + hora(m), hhmm: dos(Math.floor(m / 60)) + ":" + dos(m % 60) });
+      }
       return res;
     }
     return q.opciones;
@@ -67,6 +86,89 @@
   /** La opción de domicilio pide dirección en el último paso. */
   function pideDireccion() {
     return estado.respuestas.some(function (r) { return r && r.direccion; });
+  }
+
+  /** ¿Este paso aparta la cita en línea? Necesita doctor, backend, día y hora elegidos. */
+  function reserva() {
+    var p = datos.pasos[estado.tipo];
+    if (!p.reserva || !datos.api || !datos.zona) return null;
+    var dia = estado.respuestas.filter(function (r) { return r && r.fecha; })[0];
+    var hr = estado.respuestas.filter(function (r) { return r && r.hhmm; })[0];
+    return dia && hr ? { p: p, dia: dia, hora: hr } : null;
+  }
+
+  function base() {
+    return String(datos.api).replace(/\/$/, "") + "/api/cases/cita";
+  }
+
+  /** Pide las horas apartadas del doctor; al llegar, vuelve a pintar si sigue en esa guía. */
+  function cargarOcupados() {
+    var p = datos.pasos[estado.tipo], tipo = estado.tipo;
+    if (!p.reserva || !datos.api || !datos.zona || !window.fetch) return;
+    var url = base() + "/ocupados?doctor=" + encodeURIComponent(p.reserva.doctor) + "&zona=" + encodeURIComponent(datos.zona) + "&desde=" + fechaISO(new Date()) + "&dias=22";
+    fetch(url, { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !Array.isArray(j.ocupados) || !estado || estado.tipo !== tipo) return;
+        estado.ocupados = j.ocupados;
+        var q = p.preguntas[estado.paso];
+        if (dialogo.open && q && q.dinamica === "hora") pintar();
+      })
+      .catch(function () { /* sin backend: se ofrecen todas y queda el WhatsApp */ });
+  }
+
+  function apartar() {
+    var r = reserva();
+    var error = dialogo.querySelector(".guia-error");
+    var boton = dialogo.querySelector(".guia-apartar");
+    function falla(texto) {
+      error.textContent = texto;
+      error.hidden = false;
+      boton.disabled = false;
+      boton.textContent = "Apartar mi cita";
+    }
+    var nombre = estado.nombre.trim().replace(/\s+/g, " ");
+    var tel = estado.telefono.replace(/[^\d+ ]/g, "").trim();
+    var acepta = dialogo.querySelector("input[name=consentimiento]");
+    if (nombre.length < 2) return falla("Escribe tu nombre.");
+    if (tel.replace(/\D/g, "").length < 10) return falla("Escribe tu WhatsApp o teléfono a 10 dígitos.");
+    if (!acepta || !acepta.checked) return falla("Marca la casilla para que podamos contactarte.");
+    boton.disabled = true;
+    boton.textContent = "Apartando…";
+    error.hidden = true;
+    var quien = estado.respuestas.filter(function (x) { return x && /^Para /.test(x.etiqueta); })[0];
+    fetch(base(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        doctor: r.p.reserva.doctor, fecha: r.dia.fecha, hora: r.hora.hhmm, zona: datos.zona, duracion: r.p.reserva.duracion,
+        nombre: nombre, telefono: tel, consentimiento: true, paraQuien: quien ? quien.etiqueta : null, pagina: location.pathname,
+        website: (dialogo.querySelector("input[name=website]") || {}).value || "",
+      }),
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (j) { return { status: res.status, j: j }; });
+      })
+      .then(function (x) {
+        if (x.status === 201) {
+          estado.hecho = { folio: x.j.caseNumber, cuando: x.j.cuando, doctor: x.j.doctor, tel: tel };
+          document.dispatchEvent(new CustomEvent("lymbika:cita-apartada", { detail: estado.tipo }));
+          return pintar();
+        }
+        if (x.status === 409) {
+          // Se la ganaron: de vuelta a las horas, sin esa.
+          estado.ocupados = (estado.ocupados || []).concat(r.dia.fecha + "T" + r.hora.hhmm);
+          estado.paso = datos.pasos[estado.tipo].preguntas.findIndex(function (q) { return q.dinamica === "hora"; });
+          estado.respuestas[estado.paso] = null;
+          estado.aviso = "Esa hora se acaba de ocupar. Elige otra.";
+          cargarOcupados();
+          return pintar();
+        }
+        falla((x.j && x.j.error && x.j.error.message) || "No pudimos apartar tu cita. Mándala por WhatsApp y te la confirmamos.");
+      })
+      .catch(function () {
+        falla("No pudimos conectarnos. Mándala por WhatsApp y te la confirmamos.");
+      });
   }
 
   function escapar(t) {
@@ -103,7 +205,26 @@
     return "https://wa.me/" + datos.whatsapp + "?text=" + encodeURIComponent(mensaje());
   }
 
+  function pintarListo() {
+    var h = estado.hecho;
+    var aviso = "Hola, " + datos.nombre + ". Aparté mi cita en la página (folio " + h.folio + "): " + h.cuando + " con " + h.doctor + ".";
+    dialogo.innerHTML =
+      '<div class="guia-caja guia-listo">' +
+      '<div class="guia-cabeza"><p class="guia-avance">Cita apartada</p><button type="button" class="guia-cerrar" aria-label="Cerrar">×</button></div>' +
+      '<div class="guia-listo-icono" aria-hidden="true">✓</div>' +
+      '<h2 id="guia-titulo">¡Tu cita quedó apartada!</h2>' +
+      '<p class="guia-resumen"><strong>' + escapar(h.cuando).replace(/ (a|p)\. m\./, "&nbsp;$1.&nbsp;m.") + "</strong><span>" + escapar(h.doctor) + " · " + escapar(datos.nombre) + "</span></p>" +
+      "<p>Te escribimos por WhatsApp al <b>" + escapar(h.tel) + "</b> para confirmarla. Si no puedes venir, avísanos para dar el lugar a alguien más.</p>" +
+      '<p class="guia-folio">Folio ' + escapar(h.folio) + "</p>" +
+      '<button type="button" class="boton guia-listo-ok">Listo</button>' +
+      '<a class="guia-enviar-link" target="_blank" rel="noopener noreferrer" href="https://wa.me/' + escapar(datos.whatsapp) + "?text=" + encodeURIComponent(aviso) + '">Escribirles por WhatsApp</a>' +
+      "</div>";
+    var ok = dialogo.querySelector(".guia-listo-ok");
+    if (ok) ok.focus();
+  }
+
   function pintar() {
+    if (estado.hecho) return pintarListo();
     var p = datos.pasos[estado.tipo];
     var total = p.preguntas.length + 1;
     var actual = estado.paso + 1;
@@ -113,6 +234,7 @@
       var ops = opciones(q);
       estado.opciones = ops;
       cuerpo =
+        (estado.aviso ? '<p class="guia-aviso" role="alert">' + escapar(estado.aviso) + "</p>" : "") +
         '<p class="guia-pregunta" id="guia-pregunta">' + escapar(q.texto) + "</p>" +
         (ops.length ? "" : '<p class="guia-vacio">No quedan horarios para ese día. Elige otro día o escríbenos.</p>') +
         // Con `detalle` (menú de inicio) las opciones van como tarjetas de dos líneas, no como chips.
@@ -126,6 +248,18 @@
           })
           .join("") +
         "</div>";
+    } else if (reserva()) {
+      var rv = reserva();
+      cuerpo =
+        '<p class="guia-resumen"><strong>' + escapar(rv.dia.largo.charAt(0).toUpperCase() + rv.dia.largo.slice(1)) + " · <span class=\"guia-hora\">" + escapar(rv.hora.etiqueta) + "</span></strong><span>" + escapar(rv.p.reserva.nombre) + "</span></p>" +
+        '<label class="guia-nombre">Tu nombre<input type="text" name="nombre" maxlength="80" autocomplete="name" required value="' + escapar(estado.nombre) + '"></label>' +
+        '<label class="guia-nombre">Tu WhatsApp o teléfono<input type="tel" name="telefono" maxlength="20" inputmode="tel" autocomplete="tel" required placeholder="10 dígitos" value="' + escapar(estado.telefono) + '"></label>' +
+        '<input class="guia-trampa" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+        '<label class="guia-acepto"><input type="checkbox" name="consentimiento"><span>Acepto que me contacten para confirmar mi cita (<a href="/privacidad" target="_blank" rel="noopener">aviso de privacidad</a>).</span></label>' +
+        '<p class="guia-error" role="alert" hidden></p>' +
+        '<button type="button" class="boton guia-apartar">Apartar mi cita</button>' +
+        '<a class="guia-enviar guia-enviar-link" target="_blank" rel="noopener noreferrer" href="#">Prefiero mandarla por WhatsApp</a>' +
+        '<a class="guia-llamar" href="tel:+' + escapar(datos.whatsapp) + '">Prefiero llamar al ' + escapar(datos.telefono) + "</a>";
     } else {
       cuerpo =
         '<label class="guia-nombre">¿Cómo te llamas? <small>(opcional)</small><input type="text" name="nombre" maxlength="40" autocomplete="given-name" value="' + escapar(estado.nombre) + '"></label>' +
@@ -150,7 +284,7 @@
       '<p class="guia-911">¿Es una emergencia? <a href="tel:911">Llama al 911</a></p>' +
       "</div>";
     if (estado.paso >= p.preguntas.length) actualizarMensaje();
-    var foco = dialogo.querySelector(".guia-opcion.elegida, .guia-opcion, .guia-enviar");
+    var foco = dialogo.querySelector(".guia-opcion.elegida, .guia-opcion, input[name=nombre], .guia-enviar");
     if (foco) foco.focus();
   }
 
@@ -168,7 +302,9 @@
     estado = {
       tipo: tipo, mensaje: mensaje || "", paso: 0, respuestas: [], opciones: [],
       nombre: estado ? estado.nombre : "", telefono: estado ? estado.telefono : "", direccion: estado ? estado.direccion : "",
+      ocupados: null, aviso: "", hecho: null,
     };
+    cargarOcupados();
     pintar();
     if (!dialogo.open) dialogo.showModal();
   }
@@ -183,7 +319,8 @@
   });
 
   dialogo.addEventListener("click", function (e) {
-    if (e.target === dialogo || e.target.closest(".guia-cerrar")) return dialogo.close();
+    if (e.target === dialogo || e.target.closest(".guia-cerrar, .guia-listo-ok")) return dialogo.close();
+    if (e.target.closest(".guia-apartar")) return apartar();
     if (e.target.closest(".guia-atras")) {
       estado.paso -= 1;
       return pintar();
@@ -194,6 +331,7 @@
       // "¿Qué necesitas?": la opción lleva a la guía de ese servicio.
       if (opcion.tipo && datos.pasos[opcion.tipo]) return abrir(opcion.tipo);
       estado.respuestas[estado.paso] = opcion;
+      estado.aviso = "";
       estado.paso += 1;
       pintar();
       return;

@@ -6,7 +6,7 @@ import { resumenConteos } from "./acciones";
 import type { ResumenConteos, ResumenPagina } from "./tipos";
 
 /** Contactos reales: mandó WhatsApp o correo desde la guía, llamó o abrió el asistente. */
-const esContacto = (e: string) => /^(envia-|correo-)/.test(e) || ["llamar", "whatsapp", "asistente"].includes(e);
+const esContacto = (e: string) => /^(envia-|correo-|aparta-)/.test(e) || ["llamar", "whatsapp", "asistente"].includes(e);
 
 const GUIAS: Record<string, string> = {
   cita: "cita con el doctor",
@@ -41,11 +41,11 @@ function etiqueta(e: string): string {
     "presupuesto-medicamento": "Presupuesto: agregó un medicamento",
   };
   if (fijos[e]) return fijos[e];
-  const m = /^(abre|envia|correo)-(.+)$/.exec(e);
+  const m = /^(abre|envia|correo|aparta)-(.+)$/.exec(e);
   if (!m) return titulo(e);
   const [, accion, g] = m;
   const que = g.startsWith("esp-") ? `especialista de ${titulo(g.slice(4)).toLowerCase()}` : GUIAS[g] ?? titulo(g).toLowerCase();
-  return accion === "abre" ? `Abrió ${que}` : accion === "envia" ? `Mandó WhatsApp: ${que}` : `Mandó correo: ${que}`;
+  return accion === "abre" ? `Abrió ${que}` : accion === "envia" ? `Mandó WhatsApp: ${que}` : accion === "aparta" ? `Apartó en línea: ${que}` : `Mandó correo: ${que}`;
 }
 
 const numero = (n: number) => n.toLocaleString("es-MX");

@@ -88,7 +88,11 @@ type Pregunta =
 
 /** Doctor de la agenda con su ficha de Strapi ya resuelta. */
 type DoctorResuelto = DoctorAgenda & { nombre: string; foto: string | null; cedula: string | null };
-export type PasoGuia = { titulo: string; mensaje: string; preguntas: Pregunta[] };
+/**
+ * `reserva`: la guía de cita con un doctor de la agenda aparta la hora en línea (`POST
+ * /api/cases/cita`) en vez de solo armar el WhatsApp; las horas ya apartadas no se ofrecen.
+ */
+export type PasoGuia = { titulo: string; mensaje: string; preguntas: Pregunta[]; reserva?: { doctor: string; nombre: string; duracion: number } };
 
 const op = (etiqueta: string, frase: string): Opcion => ({ etiqueta, frase });
 const CUANDO = (texto: string, frase: string): Pregunta => ({
@@ -216,6 +220,7 @@ export function guia(f: Farmacia, membresia: string, doctores: DoctorResuelto[] 
     g[`cita-${i}`] = {
       titulo: `Cita con ${d.nombre}`,
       mensaje: `Quiero agendar una cita con ${d.nombre} (${d.especialidad}).`,
+      reserva: { doctor: d.slug, nombre: d.nombre, duracion: d.duracion },
       preguntas: [
         { texto: "¿Para quién es la cita?", opciones: [op("Para mí", "Es para mí."), op("Para un familiar", "Es para un familiar."), op("Para un niño o niña", "Es para un niño o niña.")] },
         { texto: "¿Qué día te acomoda?", dinamica: "dia", dias: d.dias, hasta: d.hasta, duracion: d.duracion },
@@ -693,7 +698,7 @@ ${
 <p class="legal">${AVISO_COFEPRIS} · <a href="/privacidad">Aviso de privacidad</a> · Powered by <a href="/">Lymbika</a></p>
 </div></footer>
 <dialog class="guia" id="guia" aria-labelledby="guia-titulo"></dialog>
-<script>window.FARMACIA_GUIA=${jsonEnScript({ nombre: f.nombre, whatsapp: f.whatsapp, telefono: f.telefonoVisible, correo: f.correo, pasos: guia(f, membresia, doctores, f.especialistas) })}</script>
+<script>window.FARMACIA_GUIA=${jsonEnScript({ nombre: f.nombre, whatsapp: f.whatsapp, telefono: f.telefonoVisible, correo: f.correo, api: process.env.NEXT_PUBLIC_BACKEND_URL ?? null, zona: f.zona, pasos: guia(f, membresia, doctores, f.especialistas) })}</script>
 <script src="/unidades/farmacia-guia.js" defer></script>
 ${barraPresupuesto(f)}
 ${f.buscador || f.estudiosImagen || f.presupuesto ? `<script src="/unidades/farmacia-buscador.js" defer></script>` : ""}

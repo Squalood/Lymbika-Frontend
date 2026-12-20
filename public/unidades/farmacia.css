@@ -667,3 +667,27 @@ body.con-presupuesto{padding-bottom:160px}
 .hb-titulo{line-height:1.02}
 .hb-titulo em{padding-top:.08em}
 @media(min-width:760px){.hero-fluido .hb-nombre{padding:3px 10px;border-radius:999px;background:#ffffffe6;opacity:1;text-shadow:none;margin-right:12px}}
+
+/* Cita apartada en línea (19-dic-2026) */
+.guia-resumen{display:flex;flex-direction:column;gap:2px;margin:4px 0 14px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--acento) 9%,#fff);border:1.5px solid color-mix(in srgb,var(--acento) 35%,var(--linea))}
+.guia-resumen strong{color:var(--marca);font-size:1.02rem}
+.guia-resumen>span{color:var(--suave);font-size:.86rem}
+.guia-acepto{display:flex;gap:10px;align-items:flex-start;margin:6px 0 12px;font-size:.84rem;color:var(--suave);line-height:1.4}
+.guia-acepto input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:var(--acento)}
+.guia-acepto a{color:var(--marca)}
+.guia-error{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:#fdecea;color:#9b1c1c;font-size:.86rem;font-weight:600}
+.guia-error[hidden]{display:none}
+.guia-aviso{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:#fff4e5;color:#8a4b00;font-size:.88rem;font-weight:700}
+.guia-apartar{width:100%;justify-content:center;min-height:52px}
+.guia-apartar:disabled{opacity:.7;cursor:progress}
+.guia-enviar-link{display:block;margin:12px 0 0;text-align:center;color:var(--marca);font-weight:700;font-size:.9rem}
+.guia-trampa{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.guia-listo{text-align:center}
+.guia-listo-icono{display:grid;place-items:center;width:64px;height:64px;margin:4px auto 10px;border-radius:50%;background:var(--acento);color:#fff;font-size:2rem;font-weight:800;animation:pp-salta .5s cubic-bezier(.3,1.6,.5,1)}
+.guia-listo .guia-resumen{text-align:left}
+.guia-listo p{color:var(--texto,#2b3550)}
+.guia-folio{font-size:.8rem;color:var(--suave)!important}
+.guia-listo-ok{width:100%;justify-content:center;margin-top:4px}
+@media(prefers-reduced-motion:reduce){.guia-listo-icono{animation:none}}
+.guia-hora{white-space:nowrap}
+.guia-acepto span{flex:1}
