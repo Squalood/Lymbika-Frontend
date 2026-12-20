@@ -9,6 +9,7 @@
  *   abre-<guía>                tocó un botón que abre la guía (abre-cita, abre-estudios, abre-esp-pediatria…)
  *   envia-<guía>               dentro de la guía, tocó "Enviar por WhatsApp" (la conversión)
  *   correo-<guía>              la mandó por correo
+ *   aparta-<guía>              apartó la cita en línea (evento lymbika:cita-apartada de la guía)
  *   llamar · asistente · whatsapp · como-llegar · estudio (agregó uno al carrito) · buscador (primer uso)
  *   presupuesto-<consulta|enfermeria|cirugia|medicamento>  tocó + en el simulador o en el buscador
  * La página es `location.pathname` sin la diagonal: cada unidad y sus subsitios se cuentan aparte.
@@ -63,6 +64,10 @@
     }
     return limpio(tipo);
   }
+
+  document.addEventListener("lymbika:cita-apartada", function () {
+    contar("aparta-" + (guia || "cita"));
+  });
 
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("a, button");
