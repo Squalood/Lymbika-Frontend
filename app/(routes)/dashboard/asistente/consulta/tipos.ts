@@ -37,6 +37,8 @@ export type Consulta = {
   indicaciones: string | null;
   receta: LineaReceta[] | null;
   documentos: Documento[] | null;
+  /** Fotos o PDF que el doctor adjuntó al agente (se guardan en la consulta). */
+  archivos?: ArchivoConsulta[] | null;
   membrete: Membrete | null;
   seguimientos: Seguimiento[] | null;
   pedidoEstado: "sin_pedido" | "pendiente" | "surtido" | "cancelado";
@@ -90,6 +92,9 @@ export type DocumentoPedido = {
 };
 
 /** Lo que propone el agente para la consulta abierta (Strapi no guarda nada). */
+/** Archivo guardado en la consulta (media de Strapi). */
+export type ArchivoConsulta = { id: number; name: string; url: string; mime: string; size: number; createdAt?: string };
+
 export type PlanAgente = {
   respuesta: string;
   paciente: { nombre?: string; edad?: string; sexo?: "F" | "M" };
@@ -103,6 +108,8 @@ export type PlanAgente = {
   avisos: string[];
   preguntas: string[];
   productos: ({ documentId: string; nombre: string; presentacion: string | null; precio: number | null; existencia: number } | null)[];
+  /** Transcripción de cada archivo adjunto, tal cual (sin interpretar). */
+  lecturas?: { tipo: string; contenido: string }[];
 };
 
 /** Una práctica del doctor (Strapi `api::practica.practica`, resumida por el servidor). */
