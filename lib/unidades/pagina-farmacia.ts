@@ -259,6 +259,7 @@ const conGuia = (tipo: string) => ` data-guia="${tipo}"`;
 // ── Íconos (trazo de 24 px, sin librerías) ─────────────────────────────────────
 const ICONOS: Record<string, string> = {
   receta: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h5"/>',
+  camara: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   consulta: '<path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v3a4 4 0 0 0 8 0v-2"/><circle cx="18" cy="12" r="2"/>',
   enfermeria: '<path d="m18 3 3 3M15 6l3 3M8 13l-4 4v3h3l4-4"/><path d="m9 12 7-7 3 3-7 7z"/>',
   enfermera: '<path d="M6 9.5V6.6C6 5.2 8.7 3 12 3s6 2.2 6 3.6v2.9c-1.8-.9-3.9-1.3-6-1.3s-4.2.4-6 1.3z"/><path d="M12 4.6v2.6M10.7 5.9h2.6"/><path d="M7.6 11a4.4 4.4 0 0 0 8.8 0"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/><path d="M9.5 17.5 12 20l2.5-2.5"/>',
@@ -486,7 +487,7 @@ function seccionBuscador(f: Farmacia, receta: string) {
 <div class="buscador-copy"><p class="kicker">Farmacia</p><h2 id="buscador-titulo">Tu tratamiento mensual: <em>cotiza y ahorra.</em></h2><p>Escribe los medicamentos que tomas cada mes y ve cuánto pagas aquí. Patente y genérico; toca <b>+</b> para sumarlos.</p></div>
 <form id="buscador-form" class="buscador-form" role="search" action="https://wa.me/${f.whatsapp}" method="get" target="_blank"><label class="sr" for="buscador-q">Nombre del medicamento</label>${icono("buscar")}<input id="buscador-q" name="text" type="search" placeholder="Ej. paracetamol, losartán, Tempra…" autocomplete="off" enterkeyhint="search" maxlength="40"><button class="boton" type="submit">Buscar</button></form>
 <p class="buscador-sugerencias"><span>Lo más buscado:</span>${SUGERENCIAS.map((x) => `<button type="button" data-buscar="${html(x)}">${html(x)}</button>`).join("")}</p>
-<p class="buscador-receta">${icono("receta")}<span>¿Traes receta? Mándanos la foto y te decimos precio y existencia.</span><a href="${html(receta)}"${conGuia("receta")} target="_blank" rel="noopener noreferrer">Mandar foto →</a></p>
+<div class="buscador-receta">${icono("receta")}<span><b>¿Traes receta o la caja?</b> Tómale foto y te cotizamos los medicamentos al momento.</span><label class="br-foto" hidden><input type="file" accept="image/*" class="sr" id="receta-foto">${icono("camara")}Subir foto</label><a href="${html(receta)}"${conGuia("receta")} target="_blank" rel="noopener noreferrer">Mandar por WhatsApp →</a><small class="br-privado" hidden>Tu foto no se guarda: solo leemos los nombres de los medicamentos.</small></div>
 <div id="buscador-resultados" class="buscador-resultados" aria-live="polite" hidden></div>
 </div></div></section>`;
 }

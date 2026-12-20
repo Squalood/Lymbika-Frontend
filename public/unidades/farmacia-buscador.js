@@ -136,6 +136,23 @@
   if (form && input && caja && datos.whatsapp) {
     var reloj = null, ultima = "", control = null;
 
+    function filaMed(r) {
+      var texto = r.precio !== null ? "Quiero " + r.nombre + " (lo vi a " + pesos(r.precio) + ")." : "Quiero saber precio y disponibilidad de " + r.nombre + ".";
+      var art = r.precio !== null ? { clave: "med:" + r.nombre, nombre: r.nombre, precio: r.precio } : null;
+      if (art && r.normal && r.normal > r.precio) art.ref = r.normal;
+      return (
+        '<li class="bm-fila"><a class="bm-item" href="' + escapar(whatsapp(texto)) + '" target="_blank" rel="noopener noreferrer">' +
+        (r.foto ? '<img src="' + escapar(r.foto) + '" alt="" loading="lazy" width="56" height="56">' : '<span class="bm-sinfoto" aria-hidden="true"></span>') +
+        '<span class="bm-nombre">' + escapar(r.nombre) + "</span>" +
+        (r.precio !== null
+          ? '<span class="bm-precio">' + pesos(r.precio) + " <small>MXN</small></span>"
+          : '<span class="bm-receta">Pregunta el precio</span>') +
+        '<span class="bm-pedir">Pedir</span></a>' +
+        (art ? '<button type="button" class="bm-mas" data-pp="' + escapar(JSON.stringify(art)) + '" aria-pressed="' + (tiene(art.clave) ? "true" : "false") + '" aria-label="Agregar ' + escapar(r.nombre) + ' al presupuesto">' + (tiene(art.clave) ? "✓" : "+") + "</button>" : "") +
+        "</li>"
+      );
+    }
+
     function pintar(q, resultados) {
       if (!resultados.length) {
         caja.innerHTML =
@@ -145,24 +162,7 @@
       }
       caja.innerHTML =
         '<ul class="bm-lista">' +
-        resultados
-          .map(function (r) {
-            var texto = r.precio !== null ? "Quiero " + r.nombre + " (lo vi a " + pesos(r.precio) + ")." : "Quiero saber precio y disponibilidad de " + r.nombre + ".";
-            var art = r.precio !== null ? { clave: "med:" + r.nombre, nombre: r.nombre, precio: r.precio } : null;
-            if (art && r.normal && r.normal > r.precio) art.ref = r.normal;
-            return (
-              '<li class="bm-fila"><a class="bm-item" href="' + escapar(whatsapp(texto)) + '" target="_blank" rel="noopener noreferrer">' +
-              (r.foto ? '<img src="' + escapar(r.foto) + '" alt="" loading="lazy" width="56" height="56">' : '<span class="bm-sinfoto" aria-hidden="true"></span>') +
-              '<span class="bm-nombre">' + escapar(r.nombre) + "</span>" +
-              (r.precio !== null
-                ? '<span class="bm-precio">' + pesos(r.precio) + " <small>MXN</small></span>"
-                : '<span class="bm-receta">Pregunta el precio</span>') +
-              '<span class="bm-pedir">Pedir</span></a>' +
-              (art ? '<button type="button" class="bm-mas" data-pp="' + escapar(JSON.stringify(art)) + '" aria-pressed="' + (tiene(art.clave) ? "true" : "false") + '" aria-label="Agregar ' + escapar(r.nombre) + ' al presupuesto">' + (tiene(art.clave) ? "✓" : "+") + "</button>" : "") +
-              "</li>"
-            );
-          })
-          .join("") +
+        resultados.map(filaMed).join("") +
         "</ul>" +
         '<p class="bm-nota">Precios en MXN, sujetos a cambio y a disponibilidad. Consulte a su médico. Los medicamentos con receta se surten presentándola.</p>';
     }
@@ -187,6 +187,167 @@
           if (e && e.name === "AbortError") return;
           caja.innerHTML = '<p class="bm-vacio">No pudimos buscar ahora. <a href="' + escapar(whatsapp("Quiero saber si tienen " + q + ".")) + '" target="_blank" rel="noopener noreferrer">Pregúntanos por WhatsApp →</a></p>';
         });
+    }
+
+
+    // ── Foto de receta o caja (20-dic-2026, Dr. Parra: «que suban su foto, el sistema la escanee y
+    // cotice»). La foto se achica en el teléfono (JPEG ~1400 px), el backend solo devuelve los
+    // nombres que lee (POST /api/recomendador/receta-foto, no la guarda) y aquí cada nombre se
+    // busca en el catálogo como si lo hubieran escrito: mismos precios, mismo + a la cotización.
+    var etiquetaFoto = document.querySelector(".br-foto");
+    var archivo = document.getElementById("receta-foto");
+    if (etiquetaFoto && archivo && datos.api && window.fetch && window.FileReader) {
+      etiquetaFoto.hidden = false;
+      var privado = document.querySelector(".br-privado");
+      if (privado) privado.hidden = false;
+
+      var achicar = function (file) {
+        return new Promise(function (ok, mal) {
+          var img = new Image();
+          var url = URL.createObjectURL(file);
+          img.onload = function () {
+            var lado = 1400, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, lado / Math.max(w, h));
+            var c = document.createElement("canvas");
+            c.width = Math.round(w * k);
+            c.height = Math.round(h * k);
+            c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+            URL.revokeObjectURL(url);
+            var q = 0.82, dato = c.toDataURL("image/jpeg", q);
+            while (dato.length > 880000 && q > 0.4) { q -= 0.12; dato = c.toDataURL("image/jpeg", q); }
+            ok(dato);
+          };
+          img.onerror = function () { URL.revokeObjectURL(url); mal(new Error("imagen")); };
+          img.src = url;
+        });
+      };
+      // Qué buscar en el catálogo por cada nombre leído: la primera palabra («Tempra», «Losartán») y,
+      // si hay, las dos primeras («Ácido fólico»), sin dosis; con y sin acentos, porque el catálogo
+      // trae ambos («Losartán», «Losartan») y Strapi los distingue. Luego `mejores` elige.
+      var busquedas = function (nombre) {
+        var palabras = nombre.replace(/\(.*?\)/g, " ").split(/\s+/).filter(function (p) { return /^[a-záéíóúüñ-]{3,}$/i.test(p); });
+        if (!palabras.length) return [nombre.slice(0, 40)];
+        var qs = [palabras[0]];
+        if (palabras[1] && nombre.indexOf(palabras[0] + " " + palabras[1]) >= 0) qs.push(palabras[0] + " " + palabras[1]);
+        qs.forEach(function (q) { if (sinAcentos(q) !== q.toLowerCase()) qs.push(sinAcentos(q)); });
+        return qs.filter(function (q, i) { return q.length >= 3 && qs.indexOf(q) === i; }).map(function (q) { return q.slice(0, 40); });
+      };
+      // Los 2 que más se parecen a lo leído: empieza con el nombre, misma dosis, no es combinación
+      // (si la receta no la pide) y tiene precio. Los que solo lo llevan en la sal quedan al final.
+      var mejores = function (med, termino, lista) {
+        var t = sinAcentos(termino), leido = sinAcentos(med.nombre);
+        var palabras = leido.split(/[^a-z0-9]+/).filter(function (w) { return w.length >= 3 || /^\d+$/.test(w); });
+        var dosis = (leido.match(/\d+([.,]\d+)?(?=\s*(mg|mcg|g|ml|ui|%))/g) || []);
+        // «caja c/30» no es combinación; «Losartán/hidroclorotiazida» sí.
+        var combinado = function (x) { return x.replace(/\bc\s*\/\s*\d+/g, "").indexOf("/") >= 0; };
+        var puntos = function (r) {
+          var n = sinAcentos(r.nombre), p = 0;
+          if (n.indexOf(t) === 0) p += 4;
+          else if (n.indexOf(t) >= 0) p += 2;
+          dosis.forEach(function (d) { if (new RegExp("(^|[^\\d.])" + d.replace(".", "\\.") + "\\s*(mg|mcg|g|ml|ui|%)").test(n)) p += 3; });
+          if (combinado(n) && !combinado(leido)) p -= 3;
+          palabras.forEach(function (w) { if (n.indexOf(w) >= 0) p += 1; });
+          if (r.precio !== null) p += 1;
+          return p;
+        };
+        return lista
+          .map(function (r, i) { return { r: r, p: puntos(r), i: i }; })
+          .sort(function (a, b) { return b.p - a.p || a.i - b.i; })
+          .slice(0, 2)
+          .map(function (x) { return x.r; });
+      };
+      var avisoFoto = function (texto) {
+        caja.hidden = false;
+        caja.innerHTML = '<p class="bm-vacio">' + texto + ' <a href="' + escapar(whatsapp("Les mando la foto de mi receta para que me coticen.")) + '" target="_blank" rel="noopener noreferrer">Mándala por WhatsApp →</a></p>';
+      };
+
+      archivo.addEventListener("change", function () {
+        var file = archivo.files && archivo.files[0];
+        archivo.value = "";
+        if (!file) return;
+        if (control) control.abort();
+        ultima = "";
+        input.value = "";
+        caja.hidden = false;
+        caja.innerHTML = '<p class="bm-cargando bm-leyendo">Leyendo tu foto… <small>tarda unos segundos</small></p>';
+        caja.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        document.dispatchEvent(new CustomEvent("lymbika:receta-foto"));
+        achicar(file)
+          .then(function (imagen) {
+            return fetch(datos.api + "/api/recomendador/receta-foto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagen: imagen }) });
+          })
+          .then(function (r) {
+            if (r.status === 429) throw new Error("limite");
+            if (!r.ok) throw new Error("falla");
+            return r.json();
+          })
+          .then(function (lectura) {
+            var meds = (lectura && lectura.medicamentos) || [];
+            if (!lectura.legible || !meds.length) {
+              avisoFoto("No alcanzamos a leer medicamentos en la foto. Prueba con más luz y la receta derecha, o");
+              return;
+            }
+            return Promise.all(meds.map(function (m) {
+              // El catálogo trae nombres con y sin acento («Losartán», «Losartan») y Strapi distingue
+              // acentos: se busca de las dos formas y se juntan.
+              var variantes = busquedas(m.nombre);
+              return Promise.all(variantes.map(function (q) {
+                return fetch("/api/unidades/medicamentos?q=" + encodeURIComponent(q))
+                  .then(function (r) { return r.json(); })
+                  .then(function (j) { return j.resultados || []; })
+                  .catch(function () { return []; });
+              })).then(function (listas) {
+                var vistos = {}, todos = [];
+                listas.forEach(function (l) { l.forEach(function (r) { if (!vistos[r.nombre]) { vistos[r.nombre] = 1; todos.push(r); } }); });
+                return { med: m, resultados: mejores(m, variantes[0], todos) };
+              });
+            })).then(pintarFoto);
+          })
+          .catch(function (e) {
+            avisoFoto(e && e.message === "limite" ? "Ya leímos varias fotos tuyas; espera un rato o" : "No pudimos leer la foto ahora.");
+          });
+      });
+
+      var pintarFoto = function (grupos) {
+        var conPrecio = [];
+        var html = grupos.map(function (g) {
+          var primero = g.resultados.filter(function (r) { return r.precio !== null; })[0];
+          if (primero) conPrecio.push(primero);
+          var titulo = '<p class="bf-leido"><b>' + escapar(g.med.nombre) + "</b>" + (g.med.presentacion ? " · " + escapar(g.med.presentacion) : "") + "</p>";
+          if (!g.resultados.length) {
+            return '<li class="bf-grupo">' + titulo + '<p class="bm-vacio">No lo vemos en línea. <a href="' + escapar(whatsapp("¿Tienen " + g.med.nombre + "?")) + '" target="_blank" rel="noopener noreferrer">Pregúntanos →</a></p></li>';
+          }
+          return '<li class="bf-grupo">' + titulo + '<ul class="bm-lista">' + g.resultados.map(filaMed).join("") + "</ul></li>";
+        }).join("");
+        var arts = conPrecio.map(function (r) {
+          var a = { clave: "med:" + r.nombre, nombre: r.nombre, precio: r.precio };
+          if (r.normal && r.normal > r.precio) a.ref = r.normal;
+          return a;
+        });
+        // Los de receta no muestran precio en la página (misma regla que el buscador): esos se
+        // cotizan por WhatsApp con la lista leída, en un toque.
+        var sinPrecio = grupos.filter(function (g) { return !g.resultados.some(function (r) { return r.precio !== null; }); });
+        var lista = sinPrecio.map(function (g) { return "- " + g.med.nombre + (g.med.presentacion ? " (" + g.med.presentacion + ")" : ""); }).join("\n");
+        caja.innerHTML =
+          '<div class="bf-cabeza"><p>Leímos <b>' + grupos.length + (grupos.length === 1 ? " medicamento" : " medicamentos") + "</b> en tu foto. Revisa que coincidan con tu receta.</p>" +
+          (arts.length ? '<button type="button" class="boton bf-todos" data-pp-todos="' + escapar(JSON.stringify(arts)) + '">Sumar ' + (arts.length === 1 ? "el que tiene" : "los " + arts.length + " que tienen") + " precio</button>" : "") +
+          (sinPrecio.length ? '<a class="boton bf-cotizar" href="' + escapar(whatsapp("Me cotizan mi receta, por favor:\n" + lista)) + '" target="_blank" rel="noopener noreferrer">Cotizar ' + (sinPrecio.length === 1 ? "el de receta" : "los " + sinPrecio.length + " de receta") + " por WhatsApp</a>" : "") +
+          "</div>" +
+          '<ul class="bf-lista">' + html + "</ul>" +
+          '<p class="bm-nota">Precios en MXN, sujetos a cambio y a disponibilidad. Los medicamentos con receta se surten presentándola. Si algo no coincide, mándanos la foto por WhatsApp.</p>';
+      };
+
+      caja.addEventListener("click", function (e) {
+        var b = e.target.closest && e.target.closest(".bf-todos");
+        if (!b) return;
+        var arts = [];
+        try { arts = JSON.parse(b.getAttribute("data-pp-todos")); } catch (err) { arts = []; }
+        var nuevos = arts.filter(function (a) { return !tiene(a.clave); });
+        if (!nuevos.length) return;
+        elegidos = elegidos.concat(nuevos);
+        guardar();
+        b.textContent = "✓ En tu cotización";
+        b.disabled = true;
+      });
     }
 
     caja.addEventListener("click", function (e) {

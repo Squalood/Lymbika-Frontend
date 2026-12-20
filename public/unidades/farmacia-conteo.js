@@ -68,6 +68,10 @@
   document.addEventListener("lymbika:cita-apartada", function () {
     contar("aparta-" + (guia || "cita"));
   });
+  // Subió la foto de su receta para cotizar (farmacia-buscador.js).
+  document.addEventListener("lymbika:receta-foto", function () {
+    contar("foto-receta");
+  });
 
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("a, button");

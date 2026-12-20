@@ -45,12 +45,22 @@ export async function GET(request: Request) {
   const q = (new URL(request.url).searchParams.get("q") ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
   if (q.length < 3) return NextResponse.json({ resultados: [] });
   const t = encodeURIComponent(q);
-  const productos = await strapiLista<ProductoDeFarmacia>(
-    `products?filters[active][$eq]=true&filters[$or][0][productName][$containsi]=${t}&filters[$or][1][sal][$containsi]=${t}` +
-      `&${camposDeProducto(["tipo"])}&populate[composicion][populate][principioActivo][fields][0]=esAntibiotico` +
-      `&sort[0]=productName:asc&pagination[pageSize]=${MAXIMO * 2}`,
-    "buscador-farmacia"
-  );
+  const campos = `&${camposDeProducto(["tipo"])}&populate[composicion][populate][principioActivo][fields][0]=esAntibiotico&sort[0]=productName:asc`;
+  // Dos consultas: los que EMPIEZAN con lo buscado y los que lo traen en el nombre o la sal. Con
+  // una sola, el orden alfabético llenaba la lista con marcas que lo llevan en la sal
+  // («paracetamol» daba Acciogen, Adinol…) y el genérico quedaba fuera (20-dic-2026).
+  const [empiezan, contienen] = await Promise.all([
+    strapiLista<ProductoDeFarmacia>(
+      `products?filters[active][$eq]=true&filters[productName][$startsWithi]=${t}${campos}&pagination[pageSize]=${MAXIMO}`,
+      "buscador-farmacia"
+    ),
+    strapiLista<ProductoDeFarmacia>(
+      `products?filters[active][$eq]=true&filters[$or][0][productName][$containsi]=${t}&filters[$or][1][sal][$containsi]=${t}${campos}&pagination[pageSize]=${MAXIMO * 2}`,
+      "buscador-farmacia"
+    ),
+  ]);
+  const vistos = new Set<string>();
+  const productos = [...empiezan, ...contienen].filter((p) => !vistos.has(p.slug) && vistos.add(p.slug));
   const resultados: ResultadoMedicamento[] = productos.map((p) => {
     const precio = conPrecio(p) ? precioNodo(p) : 0;
     const foto = p.images?.[0]?.url;
