@@ -157,19 +157,21 @@ export default function Agente({
   const turnos = hilo.map((m, i) => ({ m, i })).reverse();
 
   return (
-    <section className="relative overflow-hidden rounded-3xl bg-navy text-white shadow-xl shadow-navy/30">
+    <section className="relative overflow-hidden rounded-3xl bg-white text-navy shadow-lg shadow-navy/10 ring-1 ring-[#E3EAF7]">
+      {/* Franja del color del punto donde atiende el doctor (naranja, azul cielo… o verdeazul de Lymbika). */}
+      <div aria-hidden className="h-1.5 w-full bg-[var(--tema,#0E9AA7)]" />
       {/* Halo del anillo del logo, fijo: nada animado con blur (se traba en celulares). */}
-      <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full border-[28px] border-[#2F6BFF]/25" />
+      <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full border-[28px] border-[color:var(--tema,#0E9AA7)] opacity-10" />
       <div className="relative p-4 sm:p-6">
         <div className="flex items-center gap-3">
           <MarcaLymbika girando={pensando} />
           <div className="min-w-0">
-            <p className="text-lg font-bold leading-tight">¿Qué necesitas?</p>
-            <p className="text-sm text-white/60">{pensando ? "Acomodando lo que me dijiste…" : escuchando ? "Te escucho. Habla con naturalidad." : "Escríbeme o díctame revuelto. Yo lo pongo en su lugar."}</p>
+            <p className="text-xl font-extrabold leading-tight">¿Cómo te asisto, doctor?</p>
+            <p className="text-sm text-slate-500">{pensando ? "Acomodando lo que me dijiste…" : escuchando ? "Te escucho. Habla con naturalidad." : "Escríbeme o díctame revuelto. Yo lo pongo en su lugar."}</p>
           </div>
         </div>
 
-        <div className={`mt-4 rounded-2xl bg-white/[0.07] p-2 ring-1 transition ${escuchando ? "ring-[#D7F53B]" : "ring-white/15 focus-within:ring-[#2F6BFF]"}`}>
+        <div className={`mt-4 rounded-2xl bg-[#F4F8FF] p-2 ring-2 transition ${escuchando ? "ring-[#D7F53B]" : "ring-[#DCE6FA] focus-within:ring-[color:var(--tema,#0E9AA7)]"}`}>
           <textarea
             ref={caja}
             value={texto}
@@ -182,7 +184,7 @@ export default function Agente({
             }}
             rows={Math.min(6, Math.max(2, texto.split("\n").length + Math.floor(texto.length / 70)))}
             placeholder={escuchando ? "…" : pista ?? "juan pérez 45 años, garganta desde el lunes, 38.5, dx faringitis, paracetamol 500 c/8 3 días, incapacidad 3 días, lo reviso en una semana"}
-            className="block w-full resize-none bg-transparent px-3 py-2 text-lg leading-snug text-white caret-[#D7F53B] outline-none placeholder:text-white/35"
+            className="block w-full resize-none bg-transparent px-3 py-2 text-lg leading-snug text-navy caret-[color:var(--tema,#0E9AA7)] outline-none placeholder:text-slate-400"
           />
           <div className="flex items-center gap-2 px-1 pb-1">
             {hayVoz && (
@@ -198,13 +200,13 @@ export default function Agente({
               </button>
             )}
             <span className="flex-1" />
-            <span className="hidden text-xs text-white/40 sm:inline">Enter para mandar</span>
+            <span className="hidden text-xs text-slate-400 sm:inline">Enter para mandar</span>
             <button
               type="button"
               onClick={() => enviar()}
               disabled={!texto.trim() || pensando}
               aria-label="Ordenar"
-              className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-[#2F6BFF] px-5 text-sm font-bold text-white transition hover:bg-[#245AE0] disabled:opacity-35"
+              className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-[var(--tema,#0E9AA7)] px-5 text-sm font-bold text-white transition hover:brightness-95 disabled:opacity-35"
             >
               {pensando ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" />} Ordenar
             </button>
@@ -213,7 +215,7 @@ export default function Agente({
 
         <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
           {SUGERENCIAS.map((s) => (
-            <button key={s} type="button" onClick={() => enviar(s)} disabled={pensando} className="h-9 shrink-0 rounded-full px-3.5 text-sm text-white/80 ring-1 ring-white/20 transition hover:bg-white hover:text-navy disabled:opacity-40">
+            <button key={s} type="button" onClick={() => enviar(s)} disabled={pensando} className="h-9 shrink-0 rounded-full px-3.5 bg-white text-sm font-semibold text-navy ring-1 ring-[#C9D8F7] transition hover:bg-[#EEF3FF] disabled:opacity-40">
               {s}
             </button>
           ))}
@@ -225,8 +227,8 @@ export default function Agente({
             <AnimatePresence initial={false}>
               {turnos.map(({ m, i }) =>
                 m.de === "doctor" ? (
-                  <motion.p key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-2 text-sm text-white/50">
-                    <span className="shrink-0 font-semibold text-white/70">Tú</span>
+                  <motion.p key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-2 text-sm text-slate-500">
+                    <span className="shrink-0 font-semibold text-slate-700">Tú</span>
                     <span className="line-clamp-2">{m.texto}</span>
                   </motion.p>
                 ) : (
@@ -234,7 +236,7 @@ export default function Agente({
                     <p className="text-[17px] font-semibold leading-snug">{m.deshecho ? "Lo regresé como estaba." : m.plan.respuesta}</p>
 
                     {!m.deshecho && (m.hechos.length > 0 || m.plan.recetaAgregar.length > 0) && (
-                      <div className="mt-3 overflow-hidden rounded-2xl bg-white text-navy">
+                      <div className="mt-3 overflow-hidden rounded-2xl bg-white text-navy ring-1 ring-[#E3EAF7]">
                         {m.hechos.map((h, k) => (
                           <button
                             key={k}
@@ -290,7 +292,7 @@ export default function Agente({
                             type="button"
                             disabled={m.segHecho || ocupado === `seg${i}`}
                             onClick={() => seguimiento(i, m.plan.seguimiento!)}
-                            className="flex h-11 items-center gap-2 rounded-full bg-[#2F6BFF] px-4 text-sm font-bold text-white transition hover:bg-[#245AE0] disabled:opacity-60"
+                            className="flex h-11 items-center gap-2 rounded-full bg-[var(--tema,#0E9AA7)] px-4 text-sm font-bold text-white transition hover:brightness-95 disabled:opacity-60"
                           >
                             {ocupado === `seg${i}` ? <Loader2 className="h-4 w-4 animate-spin" /> : m.segHecho ? <MessageCircle className="h-4 w-4" /> : <CalendarClock className="h-4 w-4" />}
                             {m.segHecho ? "Seguimiento programado" : `Seguimiento el ${fechaLarga(sumarDiasIso(hoy, m.plan.seguimiento.dias))}`}
@@ -301,7 +303,7 @@ export default function Agente({
                             type="button"
                             disabled={m.refHecha || ocupado === `ref${i}`}
                             onClick={() => referir(i, m.plan.referencia!)}
-                            className="flex h-11 items-center gap-2 rounded-full px-4 text-sm font-bold text-white ring-1 ring-white/30 transition hover:bg-white hover:text-navy disabled:opacity-60"
+                            className="flex h-11 items-center gap-2 rounded-full px-4 text-sm font-bold text-navy ring-1 ring-[#C9D8F7] transition hover:bg-[#EEF3FF] hover:text-navy disabled:opacity-60"
                           >
                             {ocupado === `ref${i}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Stethoscope className="h-4 w-4" />}
                             {m.refHecha ? "Referencia hecha" : `Referir a ${m.plan.referencia.especialidad}`}
@@ -320,7 +322,7 @@ export default function Agente({
                               setPista(q);
                               caja.current?.focus();
                             }}
-                            className="rounded-full bg-white/10 px-3 py-1.5 text-left text-sm text-white transition hover:bg-white/20"
+                            className="rounded-full bg-[#EEF3FF] px-3 py-1.5 text-left text-sm text-navy transition hover:bg-[#E0E9FF]"
                           >
                             <span className="font-bold text-[#D7F53B]">¿</span> {q.replace(/^¿/, "")}
                           </button>
@@ -329,7 +331,7 @@ export default function Agente({
                     )}
 
                     {!m.deshecho && m.hechos.length > 0 && i === ultimo && (
-                      <button type="button" onClick={() => deshacer(i)} className="mt-3 inline-flex items-center gap-1.5 text-sm text-white/55 hover:text-white">
+                      <button type="button" onClick={() => deshacer(i)} className="mt-3 inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-navy">
                         <Undo2 className="h-4 w-4" /> Deshacer
                       </button>
                     )}
@@ -340,7 +342,7 @@ export default function Agente({
           </div>
         )}
 
-        <p className="mt-4 text-xs text-white/45">Solo ordena lo que tú dices: no agrega diagnósticos, medicamentos ni dosis. Revisa antes de imprimir.</p>
+        <p className="mt-4 text-xs text-slate-500">Solo ordena lo que tú dices: no agrega diagnósticos, medicamentos ni dosis. Revisa antes de imprimir.</p>
       </div>
     </section>
   );
@@ -374,9 +376,9 @@ function Onda() {
 /** Mientras piensa: renglones de la hoja que se van llenando. */
 function Escaneando() {
   return (
-    <div className="space-y-2 rounded-2xl bg-white/[0.06] p-4" role="status" aria-label="Ordenando">
+    <div className="space-y-2 rounded-2xl bg-[#F4F8FF] p-4" role="status" aria-label="Ordenando">
       {[85, 60, 72].map((w, k) => (
-        <span key={k} className="block h-3 animate-pulse rounded-full bg-white/15 motion-reduce:animate-none" style={{ width: `${w}%`, animationDelay: `${k * 200}ms` }} />
+        <span key={k} className="block h-3 animate-pulse rounded-full bg-[#DCE6FA] motion-reduce:animate-none" style={{ width: `${w}%`, animationDelay: `${k * 200}ms` }} />
       ))}
     </div>
   );

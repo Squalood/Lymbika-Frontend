@@ -50,7 +50,10 @@ export type ResumenConsulta = Pick<Consulta, "documentId" | "folio" | "fecha" | 
 
 export type DatosConsultorio = {
   membrete: Membrete;
-  farmacias: { documentId: string; nombre: string }[];
+  /** color = el de la marca de la farmacia (el mismo del POS); tiñe la pantalla del doctor. */
+  farmacias: { documentId: string; nombre: string; color?: string | null }[];
+  /** Lo que más receta este doctor, con la pauta de la última vez (receta en un toque). */
+  frecuentes?: Array<LineaReceta & { veces: number }>;
   /** La farmacia de su última receta enviada (o la única activa): el doctor no tiene que elegirla. */
   farmaciaPorOmision?: string | null;
   cobros: { documentId: string; nombre: string; precio: number | null }[];
