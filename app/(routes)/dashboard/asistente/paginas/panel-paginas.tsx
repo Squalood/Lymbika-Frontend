@@ -35,6 +35,7 @@ function etiqueta(e: string): string {
     "como-llegar": "Tocó «Cómo llegar»",
     estudio: "Agregó un estudio al carrito",
     buscador: "Usó el buscador de medicamentos",
+    "foto-receta": "Subió foto de su receta para cotizar",
     "presupuesto-consulta": "Presupuesto: agregó consulta",
     "presupuesto-enfermeria": "Presupuesto: agregó enfermería",
     "presupuesto-cirugia": "Presupuesto: agregó una cirugía",
