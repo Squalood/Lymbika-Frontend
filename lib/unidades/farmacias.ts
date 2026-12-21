@@ -447,7 +447,15 @@ export const FARMACIAS: Record<string, Farmacia> = {
         // La misma fachada del subsitio de Star Médica (public/unidades/fachada.jpg), recortada a 3:2.
         foto: { base: "/unidades/farmacia-lymbika/hospital-star-medica", alt: "Fachada del Hospital Star Médica en Ciudad Juárez" },
       },
-      { nombre: "UME Ciudad Juárez" },
+      // Fotos de UME, EMA y Cirugía Especializada: las de su ficha en Strapi (21-dic-2026, Dr.
+      // Parra), recortadas a 3:2 (a la de Cirugía Especializada se le quitó el texto de anuncio).
+      { nombre: "UME Ciudad Juárez", foto: { base: "/unidades/farmacia-lymbika/hospital-ume", alt: "Fachada de UME, Unidad Médica Especializada, en Ciudad Juárez" } },
+      { nombre: "Hospital EMA", foto: { base: "/unidades/farmacia-lymbika/hospital-ema", alt: "Entrada del Hospital EMA en Ciudad Juárez" } },
+      {
+        nombre: "Cirugía Especializada",
+        direccion: "Quirófano ambulatorio junto al puente",
+        foto: { base: "/unidades/farmacia-lymbika/hospital-cirugia-especializada", alt: "Fachada de Cirugía Especializada en Ciudad Juárez" },
+      },
     ],
     estudiosEn: null,
     especialidades: {
