@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Loader2, Paperclip, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,8 +20,6 @@ import { ListaOpciones } from "./lista-opciones";
 import { Pastillas } from "./pastillas";
 
 const MAX_RELATO = 1200;
-const MAX_ARCHIVOS = 5;
-const MAX_BYTES_POR_ARCHIVO = 10 * 1024 * 1024;
 const PASOS = ["Buscar", "Elegir", "Tus datos"];
 
 type Ciudad = "juarez" | "delicias";
@@ -66,15 +64,14 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm }: Props) {
   const [cuando, setCuando] = useState<Cuando | null>(null);
   const [opcion, setOpcion] = useState<OpcionCaso | null>(null);
   const [indicacion, setIndicacion] = useState<Indicacion | null>(null);
-  const [archivos, setArchivos] = useState<File[]>([]);
-  const [errorArchivos, setErrorArchivos] = useState<string | null>(null);
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
   const [acepta, setAcepta] = useState(false);
   const [website, setWebsite] = useState("");
+  const [intentado, setIntentado] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
-  const [resultado, setResultado] = useState<{ caseNumber: string; token: string; uploadFailed: boolean } | null>(null);
+  const [resultado, setResultado] = useState<{ caseNumber: string; token: string } | null>(null);
 
   const inicio = useRef<HTMLDivElement>(null);
   const primerRender = useRef(true);
@@ -103,30 +100,13 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm }: Props) {
   const textoCuando = CUANDO.find((c) => c.value === cuando)?.label ?? "";
   const nombreProcedimiento = procedimiento?.nombre ?? "Orientación médica";
   const buscarListo = cuando !== null && (procedimiento !== null || relato.trim().length >= 3);
-  const datosListos =
-    indicacion !== null && nombre.trim().length >= 2 && telefono.replace(/\D/g, "").length >= 10 && acepta;
-
-  function agregarArchivos(lista: FileList | null) {
-    const nuevos = Array.from(lista ?? []);
-    if (nuevos.some((f) => !(f.type.startsWith("image/") || f.type === "application/pdf"))) {
-      return setErrorArchivos("Solo se aceptan imágenes o PDF.");
-    }
-    if (nuevos.some((f) => f.size > MAX_BYTES_POR_ARCHIVO)) return setErrorArchivos("Cada archivo debe pesar máximo 10 MB.");
-    if (archivos.length + nuevos.length > MAX_ARCHIVOS) return setErrorArchivos(`Puedes subir máximo ${MAX_ARCHIVOS} archivos.`);
-    setErrorArchivos(null);
-    setArchivos([...archivos, ...nuevos]);
-  }
-
-  async function subirArchivos(token: string) {
-    const datos = new FormData();
-    archivos.forEach((a) => datos.append("files", a));
-    try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/cases/by-token/${token}/documents`, { method: "POST", body: datos });
-      return res.ok;
-    } catch {
-      return false;
-    }
-  }
+  const falta = {
+    nombre: nombre.trim().length < 2 && "Escribe el nombre del paciente.",
+    telefono: telefono.replace(/\D/g, "").length < 10 && "Escribe los 10 dígitos.",
+    indicacion: !indicacion && "Elige una opción.",
+    acepta: !acepta && "Necesitamos tu permiso para contactarte.",
+  };
+  const datosListos = !Object.values(falta).some(Boolean);
 
   function paginaDeOrigen() {
     try {
@@ -154,7 +134,8 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm }: Props) {
         .filter(Boolean)
         .join("\n"),
       ...REVISION[indicacion],
-      documentsStatus: archivos.length ? "upload_now" : "none",
+      // Los estudios se piden después, en el pase y en «Mi caso».
+      documentsStatus: "send_later",
       intent: procedimiento ? INTENCION[cuando] : "unsure",
       fullName: nombre,
       phone: telefono,
@@ -170,8 +151,9 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm }: Props) {
       setEnviando(false);
       return;
     }
-    const subio = archivos.length ? await subirArchivos(respuesta.token) : true;
-    setResultado({ caseNumber: respuesta.caseNumber, token: respuesta.token, uploadFailed: !subio });
+    // Si recarga o vuelve después, cae en su caso y no en un formulario vacío que lo duplique.
+    window.history.replaceState(window.history.state, "", `/case/${respuesta.token}`);
+    setResultado({ caseNumber: respuesta.caseNumber, token: respuesta.token });
     setEnviando(false);
   }
 
@@ -290,6 +272,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm }: Props) {
             className="space-y-6 rounded-3xl bg-white p-5 shadow-xl sm:p-7"
             onSubmit={(e) => {
               e.preventDefault();
+              setIntentado(true);
               if (datosListos) enviar();
             }}
           >
@@ -302,43 +285,18 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm }: Props) {
             <div className="space-y-4">
               <div>
                 <Label htmlFor="caso-nombre">Nombre del paciente</Label>
-                <Input id="caso-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" maxLength={120} className="mt-1.5 h-12 rounded-xl text-base" />
+                <Input id="caso-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" maxLength={120} aria-invalid={intentado && !!falta.nombre} className="mt-1.5 h-12 rounded-xl text-base" />
+                {intentado && <Falta texto={falta.nombre} />}
               </div>
               <div>
                 <Label htmlFor="caso-telefono">WhatsApp (10 dígitos)</Label>
-                <Input id="caso-telefono" type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} autoComplete="tel" maxLength={30} className="mt-1.5 h-12 rounded-xl text-base" />
+                <Input id="caso-telefono" type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} autoComplete="tel" maxLength={30} aria-invalid={intentado && !!falta.telefono} className="mt-1.5 h-12 rounded-xl text-base" />
+                {intentado && <Falta texto={falta.telefono} />}
               </div>
             </div>
-            <Pastillas titulo="¿Un médico ya te indicó cirugía?" opciones={INDICACION} value={indicacion} onChange={setIndicacion} />
             <div>
-              <p className="text-sm font-semibold text-navy">
-                Estudios o receta <span className="font-normal text-muted-foreground">(opcional)</span>
-              </p>
-              <label htmlFor="caso-archivos" className="mt-2 flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl border border-dashed px-4 text-sm font-semibold text-primary focus-within:ring-2 focus-within:ring-primary">
-                <Paperclip className="h-4 w-4" aria-hidden /> Agregar foto o PDF
-                <input
-                  id="caso-archivos"
-                  type="file"
-                  multiple
-                  accept="image/*,application/pdf"
-                  className="sr-only"
-                  onChange={(e) => {
-                    agregarArchivos(e.target.files);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
-              <ul>
-                {archivos.map((a, i) => (
-                  <li key={`${a.name}-${i}`} className="flex items-center justify-between gap-2 pl-4 text-sm">
-                    <span className="truncate">{a.name}</span>
-                    <button type="button" aria-label={`Quitar ${a.name}`} onClick={() => setArchivos(archivos.filter((_, j) => j !== i))} className="flex h-11 w-11 shrink-0 items-center justify-center">
-                      <X className="h-4 w-4" aria-hidden />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {errorArchivos && <p role="alert" className="mt-2 text-sm text-red-700">{errorArchivos}</p>}
+              <Pastillas titulo="¿Un médico ya te indicó cirugía?" opciones={INDICACION} value={indicacion} onChange={setIndicacion} />
+              {intentado && <Falta texto={falta.indicacion} />}
             </div>
             {/* Trampa para bots: invisible para personas. */}
             <input type="text" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
@@ -349,16 +307,21 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm }: Props) {
                 <Link href="/privacidad" target="_blank" className="text-primary underline underline-offset-2">aviso de privacidad</Link>.
               </Label>
             </div>
+            {intentado && <Falta texto={falta.acepta} />}
             {errorEnvio && <p role="alert" className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{errorEnvio}</p>}
-            <Principal tipo="submit" disabled={!datosListos || enviando}>
+            <Principal tipo="submit" disabled={enviando}>
               {enviando ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden /> Enviando…</> : "Obtener mi pase"}
             </Principal>
-            <p className="text-center text-xs text-muted-foreground">Sin costo. Lymbika coordina tu atención; no sustituye una valoración médica.</p>
+            <p className="text-center text-xs text-muted-foreground">Sin costo ni compromiso. Lymbika coordina tu atención; no sustituye una valoración médica.</p>
           </form>
         )}
       </div>
     </div>
   );
+}
+
+function Falta({ texto }: { texto: string | false }) {
+  return texto ? <p role="alert" className="mt-1.5 text-sm text-red-700">{texto}</p> : null;
 }
 
 function Principal({ tipo = "button", disabled, onClick, children }: { tipo?: "button" | "submit"; disabled: boolean; onClick?: () => void; children: React.ReactNode }) {
