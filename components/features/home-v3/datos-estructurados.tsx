@@ -12,7 +12,7 @@ export default function DatosEstructurados({ config, descripcion }: { config: Si
     description: descripcion,
     telephone: `+${config.whatsappNumber}`,
     address: { "@type": "PostalAddress", streetAddress: config.address, addressLocality: "Ciudad Juárez", addressRegion: "Chihuahua", addressCountry: "MX" },
-    areaServed: ["Ciudad Juárez", "Delicias", "Chihuahua"],
+    areaServed: ["Ciudad Juárez", "Delicias"],
     sameAs: [config.instagramUrl, config.facebookUrl, config.tiktokUrl].filter(Boolean),
   };
   return (

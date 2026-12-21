@@ -1,9 +1,12 @@
 import Image from "next/image";
-import { BadgeCheck, Building, Users } from "lucide-react";
+import { BadgeCheck, Building, MapPin, Phone, Users } from "lucide-react";
+import WhatsAppTrigger from "@/components/whatsapp-trigger";
 import CotizadorRapido, { type CirugiaRapida } from "./cotizador-rapido";
 import { PACIENTES_ATENDIDOS, PORTADA } from "./contenido";
 
 type PortadaProps = {
+  /** WhatsApp ya con formato, para la franja de contacto en celular. */
+  telefono: string;
   cirugias: CirugiaRapida[];
   buscador?: { placeholder?: string; boton?: string; sugerencias?: string[] | null };
   hospitales: number;
@@ -41,7 +44,7 @@ const FONDO_CLARO = {
  * original) con el isotipo detrás de la cabeza y pegado a las olas lima y blanca, que esconden el
  * corte. Único <h1> de la página.
  */
-export default function Portada({ cirugias, buscador, hospitales, centros, satisfaccion }: PortadaProps) {
+export default function Portada({ cirugias, buscador, hospitales, centros, satisfaccion, telefono }: PortadaProps) {
   const sellos = [
     { icono: Users, valor: `+${PACIENTES_ATENDIDOS}`, texto: "pacientes atendidos", giro: "-rotate-2" },
     hospitales > 0 ? { icono: Building, valor: String(hospitales), texto: "hospitales en la red", giro: "rotate-1" } : null,
@@ -64,6 +67,16 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
         <svg className="absolute -bottom-px left-0 h-6 w-full" viewBox="0 0 1440 40" preserveAspectRatio="none" aria-hidden>
           <path d="M0 40 C360 0 1080 0 1440 40Z" fill="#fff" />
         </svg>
+        {/* En celular `TopContact` va oculto y su espacio sobre el navbar quedaba vacío: aquí van las
+            ciudades y el WhatsApp. */}
+        <div className="absolute inset-x-4 top-0 flex h-9 items-center justify-between border-b border-white/25 text-xs font-medium text-white sm:hidden">
+          <span className="flex items-center gap-1.5">
+            <MapPin className="h-3.5 w-3.5 text-[#c8f031]" aria-hidden /> Ciudad Juárez y Delicias
+          </span>
+          <WhatsAppTrigger className="flex h-9 items-center gap-1.5">
+            <Phone className="h-3.5 w-3.5 text-[#c8f031]" aria-hidden /> {telefono}
+          </WhatsAppTrigger>
+        </div>
       </div>
 
       <div className="relative mx-auto grid max-w-6xl gap-4 px-5 pt-2 sm:pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-2">
@@ -136,7 +149,7 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
           </svg>
           <figcaption className="absolute bottom-3 right-4 z-20 sm:right-0 rounded-xl bg-white px-3 py-1.5 text-[11px] font-semibold text-navy sm:bottom-12 sm:text-xs sm:shadow-[0_10px_26px_rgba(14,24,64,0.15)]">
             Dr. Gabriel Omar Parra Pizarro · Fundador
-            <span className="hidden font-normal text-navy/60 sm:inline"> · {centros} espacios en Chihuahua</span>
+            <span className="hidden font-normal text-navy/60 sm:inline"> · {centros} espacios en el estado de Chihuahua</span>
           </figcaption>
         </figure>
       </div>

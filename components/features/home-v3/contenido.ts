@@ -10,7 +10,8 @@
 export const PACIENTES_ATENDIDOS = "5,000";
 
 export const PORTADA = {
-  kicker: "Cirugías y especialistas en Chihuahua",
+  // Solo donde ya hay operación completa (Dr. Parra, 21-dic-2026): Juárez y Delicias, no todo Chihuahua.
+  kicker: "Especialistas en Juárez y Delicias",
   titulo: "Tu cirugía, coordinada de principio a fin.",
   descripcion:
     "Tecnología médica y un coordinador humano que conectan especialistas, hospitales, estudios y financiamiento. Tú decides; nosotros movemos cada pieza.",
