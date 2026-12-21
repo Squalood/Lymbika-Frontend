@@ -145,6 +145,23 @@ export type Farmacia = {
    * cirugía?» justo después de la agenda con tres pasos, y muestra el precio de cirugía también en
    * dólares (tipo de cambio de site-config). `ingles`: línea para pacientes de El Paso.
    */
+  /**
+   * Lymbika Centro de Atención (21-dic-2026, Dr. Parra): agencia integral de salud y puerta de
+   * entrada a la red. Cambia el inicio («Tu salud, en un solo lugar» con cuatro acciones), pone
+   * los especialistas de la red (`getEspecialistasRed`, Strapi) con buscador por especialidad o
+   * necesidad, estudios y diagnóstico, cirugía con financiamiento, farmacia con menos peso y salud
+   * empresarial. `origen` va en el saludo de cada mensaje para saber de dónde vino la solicitud
+   * aunque el servicio se haga en otra sede. Distingue lo que hay aquí («Aquí») de lo que se
+   * coordina con la red («Red Lymbika»).
+   */
+  centro?: {
+    origen: string;
+    titulo: string;
+    subtitulo: string;
+    /** Tipos de estudio que se cotizan (se hacen con proveedores de la red; no se publica precio). */
+    estudios: string[];
+    empresas: boolean;
+  };
   enfoqueCirugia?: {
     titulo: string;
     resaltado: string;
@@ -400,15 +417,31 @@ export const FARMACIAS: Record<string, Farmacia> = {
   "farmacia-lymbika-juarez": {
     clave: "farmacia-lymbika-juarez",
     ruta: "/farmacia-lymbika-juarez",
-    nombre: "Farmacia Lymbika",
-    lema: "Tu farmacia y consultorio en Juárez",
+    // Lymbika Centro de Atención (Dr. Parra, 21-dic-2026): ya no se anuncia como farmacia.
+    nombre: "Lymbika Centro de Atención",
+    lema: "Tu salud, en un solo lugar",
+    centro: {
+      origen: "Lymbika Centro de Atención Ciudad Juárez",
+      titulo: "Tu salud, en un solo lugar.",
+      subtitulo: "Consulta médica, especialistas, estudios, medicamentos y cirugías en Ciudad Juárez.",
+      estudios: [
+        "Análisis clínicos",
+        "Perfiles de laboratorio",
+        "Ultrasonido",
+        "Radiografía",
+        "Tomografía",
+        "Resonancia magnética",
+        "Estudios preoperatorios",
+      ],
+      empresas: true,
+    },
     ciudad: "Ciudad Juárez",
     zona: "America/Ciudad_Juarez",
     ciudadCompleta: "Ciudad Juárez, Chihuahua",
     logo: "/logos/logo-lymbika.svg",
     // Dr. Parra (21-dic-2026): «centro de atención y farmacia».
     logoTexto: "Lymbika",
-    logoSubtexto: "Centro de atención y farmacia",
+    logoSubtexto: "Centro de Atención · Ciudad Juárez",
     powered: false,
     favicon: "/favicon.svg",
     // Lima del isotipo para el toque comercial de R+C (21-dic-2026), con letra navy.

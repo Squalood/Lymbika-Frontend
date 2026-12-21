@@ -153,6 +153,12 @@ export type DoctorUnidad = {
   especialidad: string | null;
   /** `object-position` de la foto en la tarjeta (4:5) cuando el retrato no está centrado arriba. */
   encuadre?: string;
+  /** Lo que la ficha de Strapi publica (lo usa Lymbika Centro de Atención, 21-dic-2026). */
+  precio?: number | null;
+  ubicacion?: string | null;
+  dias?: string | null;
+  /** «11:00 a 18:00»; null si falta o está mal capturado (cierre antes de la apertura). */
+  horario?: string | null;
 };
 
 type DoctorStrapi = {
@@ -163,7 +169,19 @@ type DoctorStrapi = {
   image?: { url: string }[] | null;
   mainImage?: { url: string } | null;
   services?: { serviceName: string }[] | null;
+  location?: string | null;
+  dayAvailable?: string | null;
+  startAvailability?: string | null;
+  closedAvailability?: string | null;
 };
+
+/** «11:00:00» y «18:00:00» → «11:00 a 18:00»; null si falta alguno o el cierre no va después. */
+function horarioDoctor(desde?: string | null, hasta?: string | null) {
+  if (!desde || !hasta) return null;
+  const a = desde.slice(0, 5);
+  const b = hasta.slice(0, 5);
+  return a < b ? `${a} a ${b}` : null;
+}
 
 type TarifaStrapi = {
   id: number;
@@ -547,10 +565,14 @@ const FOTO_EN_UNIDADES: Record<string, { encuadre: string }> = {
   "dra-ana-karen-ramirez-iracheta": { encuadre: "78% 30%" },
 };
 
+/** La lista curada de especialistas de la red en Juárez (la de Star Médica y UME). */
+export const getEspecialistasRed = () => doctoresDeSede();
+
 async function doctoresDeSede(): Promise<DoctorUnidad[]> {
   const filtro = DOCTORES_UNIDADES.map((s, i) => `filters[slug][$in][${i}]=${encodeURIComponent(s)}`).join("&");
   const lista = await strapiLista<DoctorStrapi>(
-    `doctors?${filtro}&fields[0]=doctorName&fields[1]=slug&populate[image][fields][0]=url` +
+    `doctors?${filtro}&fields[0]=doctorName&fields[1]=slug&fields[2]=priceCon&fields[3]=location&fields[4]=dayAvailable` +
+      `&fields[5]=startAvailability&fields[6]=closedAvailability&populate[image][fields][0]=url` +
       `&populate[mainImage][fields][0]=url&populate[services][fields][0]=serviceName&pagination[pageSize]=${DOCTORES_UNIDADES.length}`,
     "doctores-unidades"
   );
@@ -566,6 +588,10 @@ async function doctoresDeSede(): Promise<DoctorUnidad[]> {
         foto: foto ? urlImagen(imgUrl(foto), { width: 384 }) : null,
         especialidad: ESPECIALIDAD_EN_UNIDADES[d.slug] ?? (d.services?.[0]?.serviceName?.trim() || null),
         ...(especial && d.mainImage?.url ? { encuadre: especial.encuadre } : {}),
+        precio: d.priceCon && d.priceCon > 0 ? d.priceCon : null,
+        ubicacion: d.location?.trim() || null,
+        dias: d.dayAvailable?.trim().replace(/[.\s]+$/, "") || null,
+        horario: horarioDoctor(d.startAvailability, d.closedAvailability),
       };
     })
     .filter((d) => d.foto)
