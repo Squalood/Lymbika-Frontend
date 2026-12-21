@@ -23,6 +23,7 @@ import BurbujaMensaje, { type Autor } from "./burbuja-mensaje";
 import { sufijoUsuario } from "@/lib/datos-locales";
 import SubirFoto from "./subir-foto";
 import TarjetaPanorama, { type PanoramaRapido } from "./panorama-rapido";
+import ResumenLateral from "./resumen-lateral";
 import ImportarChat from "./importar-chat";
 import AtenderMensaje from "./atender-mensaje";
 import TarjetaWhatsapp from "./tarjeta-whatsapp";
@@ -719,18 +720,21 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
               ? "!fixed !inset-0 !z-50 !flex !h-dvh !w-auto flex-row !rounded-none !shadow-none !ring-0 motion-safe:animate-in motion-safe:fade-in-0"
               : enIA
               ? // Cara principal: la conversación ocupa la pantalla y la caja de escribir queda fija abajo, como una app de chat.
-                "!flex min-h-[calc(100dvh-11rem)] !overflow-visible bg-transparent"
+                "!flex min-h-[calc(100dvh-11rem)] !overflow-visible bg-transparent lg:flex-row lg:items-start lg:gap-5"
               : "lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-12rem)] lg:min-h-[32rem] lg:rounded-3xl lg:shadow-sm lg:ring-1 lg:ring-slate-200/80",
             enTrabajo && "!hidden",
             enIA ? null : chatAbierto ? "flex max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:h-dvh max-lg:motion-safe:animate-in max-lg:motion-safe:slide-in-from-bottom-10 max-lg:motion-safe:fade-in-0 max-lg:motion-safe:duration-300" : "hidden"
           )}
         >
-          {(completo || (enIA && verHistorial)) && (
+          {(completo || enIA) && (
             <>
               <ConversacionesIA
                 className={cn(
-                  completo ? "max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-20 max-lg:shadow-2xl" : "fixed inset-y-0 left-0 z-[60] shadow-2xl motion-safe:animate-in motion-safe:slide-in-from-left-10",
-                  completo && !verHistorial && "max-lg:hidden"
+                  completo
+                    ? "max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-20 max-lg:shadow-2xl"
+                    : // Computadora: siempre a la izquierda, fija al desplazarse. Teléfono: se abre con el reloj.
+                      "max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-[60] max-lg:shadow-2xl max-lg:motion-safe:animate-in max-lg:motion-safe:slide-in-from-left-10 lg:sticky lg:top-[4.5rem] lg:h-[calc(100dvh-6.5rem)] lg:w-60 lg:overflow-hidden lg:rounded-3xl lg:shadow-sm",
+                  !verHistorial && "max-lg:hidden"
                 )}
                 actualTitulo={mensajes.length ? tituloDe(mensajes) : null}
                 archivo={archivo}
@@ -744,14 +748,14 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
                   if (miTrabajo) cambiarVista("trabajo");
                 }}
               />
-              {verHistorial && <div className={cn("fixed inset-0 bg-slate-900/30", completo ? "z-[15] lg:hidden" : "z-[55]")} onClick={() => setVerHistorial(false)} aria-hidden />}
+              {verHistorial && <div className={cn("fixed inset-0 bg-slate-900/30 lg:hidden", completo ? "z-[15]" : "z-[55]")} onClick={() => setVerHistorial(false)} aria-hidden />}
             </>
           )}
           <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", completo && "bg-white", enIA && !completo && "mx-auto w-full max-w-3xl")}>
           <div className={cn("flex items-center justify-between gap-2 px-3 py-2.5 sm:px-4", enIA && !completo ? "pt-1" : "border-b border-slate-200 bg-white pt-[max(0.625rem,env(safe-area-inset-top))]")}>
             <div className="flex items-center gap-2">
               {(completo || enIA) && (
-                <Button type="button" variant="ghost" size="icon" onClick={() => setVerHistorial(true)} className={cn("h-11 w-11 rounded-full", completo && "lg:hidden")} aria-label="Conversaciones de hoy">
+                <Button type="button" variant="ghost" size="icon" onClick={() => setVerHistorial(true)} className="h-11 w-11 rounded-full lg:hidden" aria-label="Conversaciones de hoy">
                   <History className="h-5 w-5" aria-hidden />
                 </Button>
               )}
@@ -1022,6 +1026,17 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
             {(completo || enIA) && <p className="hidden text-center text-xs text-slate-400 lg:block">Lymbika IA puede equivocarse: revisa antes de aprobar. No diagnostica ni indica tratamientos.</p>}
           </div>
           </div>
+          {enIA && !completo && miTrabajo && (
+            <ResumenLateral
+              className="hidden xl:sticky xl:top-[4.5rem] xl:flex"
+              pendientes={miTrabajo.perfil === "medico" ? miTrabajo.pendientes : miTrabajo.pendientes.filter((p) => p.estado !== "en_espera")}
+              porHacer={porHacer ?? (miTrabajo.perfil === "medico" ? miTrabajo.pendientes.length : miTrabajo.pendientes.filter((p) => p.estado !== "en_espera").length)}
+              deshabilitado={pensando}
+              onAyuda={(p) => pedirAyuda(p.caso ? { documentId: p.caso.documentId, paciente: p.paciente ?? "" } : null, p)}
+              onVerTrabajo={() => cambiarVista("trabajo")}
+              onPanorama={() => accion({ panorama: true, mensaje: "¿Cómo vamos?" })}
+            />
+          )}
         </section>
       </div>
       {/* Teléfono: barra fija abajo (con su propio espacio, no tapa texto) que abre el chat. */}
