@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, CalendarCheck, CalendarDays, ClipboardList, Compass, GraduationCap, History, PhoneForwarded, Stethoscope, Timer, Users, type LucideIcon } from "lucide-react";
+import { Archive, CalendarCheck, CalendarDays, ClipboardList, Compass, GraduationCap, History, PhoneForwarded, Stethoscope, Timer, UserCheck, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ConfiguracionOperacion, CorreoRutinas, DatosAprendizajes, DatosContexto, DatosSemana, RutinasCargadas } from "@/types/configuracion";
 import SeccionAgendas from "./seccion-agendas";
+import SeccionDoctores from "./seccion-doctores";
 import SeccionEquipo from "./seccion-equipo";
 import SeccionFunciones from "./seccion-funciones";
 import SeccionRutinas from "./seccion-rutinas";
@@ -16,7 +17,7 @@ import SeccionSemana from "./seccion-semana";
 import SeccionArchivar from "./seccion-archivar";
 import { fechaHoraJuarez } from "./campos";
 
-type Pestana = "contexto" | "semana" | "equipo" | "funciones" | "agendas" | "citas" | "triage" | "rutinas" | "aprendizajes" | "archivar" | "bitacora";
+type Pestana = "contexto" | "semana" | "equipo" | "doctores" | "funciones" | "agendas" | "citas" | "triage" | "rutinas" | "aprendizajes" | "archivar" | "bitacora";
 
 const PESTANAS: Array<{ id: Pestana; etiqueta: string; icono: LucideIcon }> = [
   // Qué construye la empresa y por qué: lo leen el asistente y el planeador.
@@ -24,6 +25,8 @@ const PESTANAS: Array<{ id: Pestana; etiqueta: string; icono: LucideIcon }> = [
   // Reparto del lunes y propuestas del viernes (planeador).
   { id: "semana", etiqueta: "Semana", icono: CalendarCheck },
   { id: "equipo", etiqueta: "Equipo", icono: Users },
+  // Liga la cuenta del doctor a su ficha: sin eso el sistema no lo reconoce como doctor.
+  { id: "doctores", etiqueta: "Doctores", icono: UserCheck },
   // Documento de rutinas individuales; "Rutinas" (abajo) es el correo de las rutinas automáticas.
   { id: "funciones", etiqueta: "Funciones y horarios", icono: ClipboardList },
   { id: "agendas", etiqueta: "Agenda de médicos", icono: CalendarDays },
@@ -101,6 +104,9 @@ export default function Configuracion({
 
       <section role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`tab-${pestana}`} className="rounded-2xl border bg-background p-3 sm:p-5">
         {pestana === "equipo" && <SeccionEquipo equipo={datos.equipo} roles={datos.roles} />}
+        {pestana === "doctores" && (
+          <SeccionDoctores cuentas={datos.cuentasDoctor ?? []} doctores={datos.doctores} roles={datos.roles} rolDoctor={datos.rolDoctor ?? null} />
+        )}
         {pestana === "funciones" && <SeccionFunciones cargado={documentoCargado(datos)} tiposRegistro={datos.tiposRegistro ?? []} equipo={datos.equipo} />}
         {pestana === "agendas" && <SeccionAgendas agendas={datos.agendas} doctores={datos.doctores} />}
         {pestana === "citas" && <SeccionCitas citas={datos.citas ?? null} equipo={datos.equipo} />}

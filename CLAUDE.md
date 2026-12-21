@@ -106,7 +106,7 @@ El doctor manda diseños en HTML hechos con IA; antes de integrar uno, mapear ca
   - foto y nombre del doctor, la hora grande y un círculo que late «Activar»;
   - tres formas de abrir: ya estoy en el consultorio, videollamada, o voy en camino y llego en 10–60 min;
   - cronómetro, «Tus pacientes ven», «Ya llegué», «Terminar práctica» y «Mi registro».
-- Solo sale si el usuario está ligado a un `doctor`: `GET /practicas/mia` responde 403 si no.
+- Solo sale si el usuario está ligado a un `doctor`: `GET /practicas/mia` responde 403 si no. Se liga en `/dashboard/configuracion` › Doctores (`seccion-doctores.tsx`).
 - Las acciones están en `consulta/acciones.ts` y los tipos en `consulta/tipos.ts` (`Practica`).
 - Backend: colección `practica` (ver el CLAUDE.md del backend).
 - Panel del equipo en `/dashboard/asistente/practicas`: estado por doctor y una tabla de 7 días con abrió, dijo que llegaba, llegó, cerró y minutos. Strapi decide quién entra; los doctores no.

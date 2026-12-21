@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { mutateData } from "@/app/data/services/mutate-data";
 import {
   erroresPorCampo,
+  schemaActivarDoctor,
   schemaAgenda,
   schemaAltaPersona,
   schemaDocumentId,
@@ -15,6 +16,7 @@ import {
   schemaCambioAprendizaje,
   type GuardarRutinasEntrada,
   type FormAgenda,
+  type FormDoctor,
   type FormPersona,
   type FormTriage,
 } from "@/app/(routes)/dashboard/configuracion/esquemas";
@@ -86,6 +88,14 @@ export async function cambiarActivo(documentId: string, activo: boolean): Promis
   if (!schemaDocumentId.safeParse(documentId).success) return { ok: false, error: "Persona inválida." };
   if (typeof activo !== "boolean") return { ok: false, error: "Valor inválido." };
   const r = await llamar("PUT", `/equipo/${documentId}`, { activo }, activo ? "No se pudo activar." : "No se pudo desactivar.");
+  return r.ok ? { ok: true } : r;
+}
+
+/** Activa a un doctor: Strapi liga su cuenta a su ficha y le da el rol en una sola escritura. */
+export async function activarDoctor(form: FormDoctor): Promise<Resultado> {
+  const v = schemaActivarDoctor.safeParse(form);
+  if (!v.success) return invalido(v.error);
+  const r = await llamar("POST", "/doctores", v.data, "No se pudo activar al doctor.");
   return r.ok ? { ok: true } : r;
 }
 

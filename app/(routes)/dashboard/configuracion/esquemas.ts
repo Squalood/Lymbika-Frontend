@@ -145,6 +145,15 @@ const sinBloqueVacio = <T extends { bloqueInicio: string; bloqueFin: string }>(v
   bloqueFin: v.bloqueFin || null,
 });
 
+/** Activar doctor: cuenta ya registrada + ficha publicada + rol (los dos últimos los decide y valida Strapi). */
+export type FormDoctor = { email: string; doctor: string; rol: string };
+
+export const schemaActivarDoctor = z.object({
+  email: correo,
+  doctor: z.string().regex(/^[a-z0-9]{20,32}$/, "Elige su ficha."),
+  rol: z.string().regex(/^\d+$/, "Elige el rol.").transform(Number),
+});
+
 export const schemaEdicionPersona = z
   .object({ ...camposPersona, email: correo })
   .superRefine((v, ctx) => revisarBloque(v.bloqueInicio, v.bloqueFin, ctx, "bloqueInicio", "bloqueFin"))

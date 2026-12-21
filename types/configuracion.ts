@@ -28,6 +28,15 @@ export type PersonaEquipo = {
   rol: { id: number; nombre: string } | null;
 };
 
+/** Cuenta ligada a una ficha de doctor: así reconoce Strapi a un doctor (no por su correo). */
+export type CuentaDoctor = {
+  documentId: string;
+  email: string | null;
+  activo: boolean;
+  rol: string | null;
+  doctor: { documentId: string; nombre: string };
+};
+
 export type TipoAgenda = "google" | "doctoralia" | "whatsapp";
 
 export type AgendaMedico = {
@@ -127,6 +136,10 @@ export type CorreoHoy = {
 };
 
 export type ConfiguracionOperacion = {
+  /** Cuentas de doctor ya activas (no viene si Strapi es anterior a dic-2026). */
+  cuentasDoctor?: CuentaDoctor[];
+  /** Rol que usan los doctores ya activos; se propone al activar uno nuevo. */
+  rolDoctor?: number | null;
   equipo: PersonaEquipo[];
   roles: Array<{ id: number; nombre: string }>;
   areas: string[];
