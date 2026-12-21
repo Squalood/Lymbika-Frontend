@@ -46,3 +46,14 @@ export const ORGANIZACIONES = {
     "Farmacia, estudios y cirugía en un solo lugar",
   ],
 };
+
+/**
+ * Organizaciones que trabajan con Lymbika, con permiso para mostrar su logo (Dr. Parra,
+ * 21-dic-2026: «tenemos ya los permisos»). Archivos en `public/logos/aliados/` (PNG ≤ 480 px)
+ * o el logo que ya existe de la unidad. Para sumar una: su archivo y una línea aquí.
+ */
+export const ALIADOS: { nombre: string; logo: string; ancho: number; alto: number }[] = [
+  { nombre: "Star Médica", logo: "/logos/aliados/star-medica.png", ancho: 480, alto: 128 },
+  { nombre: "R+C Farma", logo: "/unidades/rc-farma/logo.svg", ancho: 1546, alto: 418 },
+  { nombre: "CANACO Servytur Juárez", logo: "/logos/aliados/canaco-juarez.png", ancho: 240, alto: 240 },
+];

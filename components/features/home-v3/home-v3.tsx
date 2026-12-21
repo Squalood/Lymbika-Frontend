@@ -6,6 +6,7 @@ import { getHospitalesRed } from "@/lib/strapi/home-v3";
 import { FARMACIAS } from "@/lib/unidades/farmacias";
 import type { HomePageType, HomeSection } from "@/types/single-types/home";
 import Portada from "./portada";
+import Aliados from "./aliados";
 import Necesidades from "./necesidades";
 import Cirugias from "./cirugias";
 import ComoFunciona from "./como-funciona";
@@ -73,6 +74,7 @@ export default async function HomeV3({ homePage }: { homePage: HomePageType | nu
         centros={centros.length}
         satisfaccion={satisfaccion ? `+${satisfaccion}` : null}
       />
+      <Aliados />
       <Necesidades whatsapp={config.whatsappNumber} />
       <Cirugias cirugias={cirugias} />
       <ComoFunciona />
