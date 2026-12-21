@@ -10,6 +10,7 @@
  *   envia-<guía>               dentro de la guía, tocó "Enviar por WhatsApp" (la conversión)
  *   correo-<guía>              la mandó por correo
  *   aparta-<guía>              apartó la cita en línea (evento lymbika:cita-apartada de la guía)
+ *   confirma-<guía>            tocó «Confirmar por WhatsApp» después de apartar (evento lymbika:cita-confirma)
  *   llamar · asistente · whatsapp · como-llegar · estudio (agregó uno al carrito) · buscador (primer uso)
  *   presupuesto-<consulta|enfermeria|cirugia|medicamento>  tocó + en el simulador o en el buscador
  * La página es `location.pathname` sin la diagonal: cada unidad y sus subsitios se cuentan aparte.
@@ -67,6 +68,9 @@
 
   document.addEventListener("lymbika:cita-apartada", function () {
     contar("aparta-" + (guia || "cita"));
+  });
+  document.addEventListener("lymbika:cita-confirma", function () {
+    contar("confirma-" + (guia || "cita"));
   });
   // Subió la foto de su receta para cotizar (farmacia-buscador.js).
   document.addEventListener("lymbika:receta-foto", function () {

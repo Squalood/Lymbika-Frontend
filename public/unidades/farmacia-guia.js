@@ -19,6 +19,10 @@
  * no las ofrece, y el último paso pide nombre, teléfono y consentimiento y aparta la hora con
  * `POST /api/cases/cita` (en la zona de la farmacia, `datos.zona`). El WhatsApp queda como
  * alternativa. Si el backend no responde, se ofrecen todas las horas y el WhatsApp de siempre.
+ *
+ * Confirmación (20-dic-2026): el correo es opcional (comprobante) y la pantalla final pide
+ * confirmar con «Confirmo mi cita <folio>» por WhatsApp; el conteo lo registra como
+ * `confirma-<guía>`.
  */
 (function () {
   "use strict";
@@ -132,6 +136,8 @@
     var acepta = dialogo.querySelector("input[name=consentimiento]");
     if (nombre.length < 2) return falla("Escribe tu nombre.");
     if (tel.replace(/\D/g, "").length < 10) return falla("Escribe tu WhatsApp o teléfono a 10 dígitos.");
+    var correo = (estado.correo || "").trim().toLowerCase();
+    if (correo && !/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/.test(correo)) return falla("Revisa tu correo o déjalo vacío.");
     if (!acepta || !acepta.checked) return falla("Marca la casilla para que podamos contactarte.");
     boton.disabled = true;
     boton.textContent = "Apartando…";
@@ -142,7 +148,7 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         doctor: r.p.reserva.doctor, fecha: r.dia.fecha, hora: r.hora.hhmm, zona: datos.zona, duracion: r.p.reserva.duracion,
-        nombre: nombre, telefono: tel, consentimiento: true, paraQuien: quien ? quien.etiqueta : null, pagina: location.pathname,
+        nombre: nombre, telefono: tel, correo: correo || undefined, consentimiento: true, paraQuien: quien ? quien.etiqueta : null, pagina: location.pathname,
         website: (dialogo.querySelector("input[name=website]") || {}).value || "",
       }),
     })
@@ -151,7 +157,7 @@
       })
       .then(function (x) {
         if (x.status === 201) {
-          estado.hecho = { folio: x.j.caseNumber, cuando: x.j.cuando, doctor: x.j.doctor, tel: tel };
+          estado.hecho = { folio: x.j.caseNumber, cuando: x.j.cuando, doctor: x.j.doctor, tel: tel, correo: correo };
           document.dispatchEvent(new CustomEvent("lymbika:cita-apartada", { detail: estado.tipo }));
           return pintar();
         }
@@ -205,21 +211,29 @@
     return "https://wa.me/" + datos.whatsapp + "?text=" + encodeURIComponent(mensaje());
   }
 
+  /**
+   * Pantalla final (20-dic-2026, Dr. Parra): la cita queda apartada pero sin confirmar. El
+   * botón principal abre WhatsApp con «Confirmo mi cita <folio>»: así el paciente escribe
+   * primero (gratis, sin plantillas de Meta) y el número queda comprobado. El equipo, al
+   * recibirlo, se lo dice al asistente y la cita queda confirmada.
+   */
   function pintarListo() {
     var h = estado.hecho;
-    var aviso = "Hola, " + datos.nombre + ". Aparté mi cita en la página (folio " + h.folio + "): " + h.cuando + " con " + h.doctor + ".";
+    var confirma = "Confirmo mi cita " + h.folio + ": " + h.cuando + " con " + h.doctor + ".";
     dialogo.innerHTML =
       '<div class="guia-caja guia-listo">' +
       '<div class="guia-cabeza"><p class="guia-avance">Cita apartada</p><button type="button" class="guia-cerrar" aria-label="Cerrar">×</button></div>' +
       '<div class="guia-listo-icono" aria-hidden="true">✓</div>' +
       '<h2 id="guia-titulo">¡Tu cita quedó apartada!</h2>' +
       '<p class="guia-resumen"><strong>' + escapar(h.cuando).replace(/ (a|p)\. m\./, "&nbsp;$1.&nbsp;m.") + "</strong><span>" + escapar(h.doctor) + " · " + escapar(datos.nombre) + "</span></p>" +
-      "<p>Te escribimos por WhatsApp al <b>" + escapar(h.tel) + "</b> para confirmarla. Si no puedes venir, avísanos para dar el lugar a alguien más.</p>" +
+      '<p class="guia-falta"><b>Falta un paso:</b> confírmala por WhatsApp. Toca el botón y manda el mensaje que ya va escrito.</p>' +
+      '<a class="boton guia-confirmar" target="_blank" rel="noopener noreferrer" href="https://wa.me/' + escapar(datos.whatsapp) + "?text=" + encodeURIComponent(confirma) + '">Confirmar por WhatsApp</a>' +
+      "<p>Si no puedes venir, avísanos por el mismo chat para dar el lugar a alguien más.</p>" +
+      (h.correo ? '<p class="guia-folio">Te mandamos el comprobante a ' + escapar(h.correo) + "</p>" : "") +
       '<p class="guia-folio">Folio ' + escapar(h.folio) + "</p>" +
-      '<button type="button" class="boton guia-listo-ok">Listo</button>' +
-      '<a class="guia-enviar-link" target="_blank" rel="noopener noreferrer" href="https://wa.me/' + escapar(datos.whatsapp) + "?text=" + encodeURIComponent(aviso) + '">Escribirles por WhatsApp</a>' +
+      '<button type="button" class="guia-enviar-link guia-listo-ok">Cerrar</button>' +
       "</div>";
-    var ok = dialogo.querySelector(".guia-listo-ok");
+    var ok = dialogo.querySelector(".guia-confirmar");
     if (ok) ok.focus();
   }
 
@@ -254,6 +268,7 @@
         '<p class="guia-resumen"><strong>' + escapar(rv.dia.largo.charAt(0).toUpperCase() + rv.dia.largo.slice(1)) + " · <span class=\"guia-hora\">" + escapar(rv.hora.etiqueta) + "</span></strong><span>" + escapar(rv.p.reserva.nombre) + "</span></p>" +
         '<label class="guia-nombre">Tu nombre<input type="text" name="nombre" maxlength="80" autocomplete="name" required value="' + escapar(estado.nombre) + '"></label>' +
         '<label class="guia-nombre">Tu WhatsApp o teléfono<input type="tel" name="telefono" maxlength="20" inputmode="tel" autocomplete="tel" required placeholder="10 dígitos" value="' + escapar(estado.telefono) + '"></label>' +
+        '<label class="guia-nombre">Tu correo <small>(opcional, para mandarte el comprobante)</small><input type="email" name="correo" maxlength="120" inputmode="email" autocomplete="email" value="' + escapar(estado.correo || "") + '"></label>' +
         '<input class="guia-trampa" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
         '<label class="guia-acepto"><input type="checkbox" name="consentimiento"><span>Acepto que me contacten para confirmar mi cita (<a href="/privacidad" target="_blank" rel="noopener">aviso de privacidad</a>).</span></label>' +
         '<p class="guia-error" role="alert" hidden></p>' +
@@ -301,7 +316,7 @@
   function abrir(tipo, mensaje) {
     estado = {
       tipo: tipo, mensaje: mensaje || "", paso: 0, respuestas: [], opciones: [],
-      nombre: estado ? estado.nombre : "", telefono: estado ? estado.telefono : "", direccion: estado ? estado.direccion : "",
+      nombre: estado ? estado.nombre : "", telefono: estado ? estado.telefono : "", correo: estado ? estado.correo : "", direccion: estado ? estado.direccion : "",
       ocupados: null, aviso: "", hecho: null,
     };
     cargarOcupados();
@@ -321,6 +336,7 @@
   dialogo.addEventListener("click", function (e) {
     if (e.target === dialogo || e.target.closest(".guia-cerrar, .guia-listo-ok")) return dialogo.close();
     if (e.target.closest(".guia-apartar")) return apartar();
+    if (e.target.closest(".guia-confirmar")) document.dispatchEvent(new CustomEvent("lymbika:cita-confirma", { detail: estado.tipo }));
     if (e.target.closest(".guia-atras")) {
       estado.paso -= 1;
       return pintar();
@@ -340,7 +356,7 @@
   });
 
   dialogo.addEventListener("input", function (e) {
-    if (e.target.name === "nombre" || e.target.name === "telefono" || e.target.name === "direccion") {
+    if (e.target.name === "nombre" || e.target.name === "telefono" || e.target.name === "correo" || e.target.name === "direccion") {
       estado[e.target.name] = e.target.value;
       actualizarMensaje();
     }
