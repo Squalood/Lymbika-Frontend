@@ -84,7 +84,7 @@ type Opcion = { etiqueta: string; frase: string; tipo?: string; direccion?: bool
 type Pregunta =
   | { texto: string; opciones: Opcion[] }
   | { texto: string; dinamica: "dia"; dias: number[]; hasta: string; duracion: number }
-  | { texto: string; dinamica: "hora"; desde: string; hasta: string; duracion: number };
+  | { texto: string; dinamica: "hora"; desde: string; hasta: string; duracion: number; pausa?: { desde: string; hasta: string } };
 
 /** Doctor de la agenda con su ficha de Strapi ya resuelta. */
 type DoctorResuelto = DoctorAgenda & { nombre: string; foto: string | null; cedula: string | null };
@@ -114,7 +114,7 @@ const CUANDO = (texto: string, frase: string): Pregunta => ({
 function menuInicio(f: Farmacia, doctores: DoctorResuelto[], especialistas: Especialista[]): Opcion[] {
   const precioCita = (p: number | null) => (p ? `${pesos(p)} · eliges día y hora` : "Eliges día y hora");
   const citas: Opcion[] = doctores.length
-    ? doctores.map((d, i) => ({ etiqueta: doctores.length === 1 ? "Cita médica" : `Cita de ${d.especialidad.toLowerCase()}`, detalle: precioCita(d.precio ?? f.precioConsulta), frase: "", tipo: `cita-${i}` }))
+    ? doctores.map((d, i) => ({ etiqueta: doctores.length === 1 ? "Cita médica" : doctores.filter((x) => x.especialidad === d.especialidad).length > 1 ? `Cita con ${d.nombre}` : `Cita de ${d.especialidad.toLowerCase()}`, detalle: precioCita(d.precio ?? f.precioConsulta), frase: "", tipo: `cita-${i}` }))
     : [{ etiqueta: "Consulta médica", detalle: f.precioConsulta ? `${pesos(f.precioConsulta)} · junto a la farmacia` : "Junto a la farmacia", frase: "", tipo: "consulta" }];
   const ei = f.estudiosImagen?.grupos.length ? precioEstudio(Math.min(...f.estudiosImagen.grupos.flatMap((g) => g.estudios.map((e) => e.precio)))) : null;
   return [
@@ -224,7 +224,7 @@ export function guia(f: Farmacia, membresia: string, doctores: DoctorResuelto[] 
       preguntas: [
         { texto: "¿Para quién es la cita?", opciones: [op("Para mí", "Es para mí."), op("Para un familiar", "Es para un familiar."), op("Para un niño o niña", "Es para un niño o niña.")] },
         { texto: "¿Qué día te acomoda?", dinamica: "dia", dias: d.dias, hasta: d.hasta, duracion: d.duracion },
-        { texto: "¿A qué hora?", dinamica: "hora", desde: d.desde, hasta: d.hasta, duracion: d.duracion },
+        { texto: "¿A qué hora?", dinamica: "hora", desde: d.desde, hasta: d.hasta, duracion: d.duracion, ...(d.pausa ? { pausa: d.pausa } : {}) },
       ],
     };
   });
@@ -327,7 +327,7 @@ const lista = (xs: string[], conjuncion = "y") =>
 /** El gancho del inicio: consulta barata, estudios, precios y especialistas, a un toque de WhatsApp. */
 function ganchos(f: Farmacia, desde: number | null) {
   const items: Array<[id: string, titulo: string, detalle: string, mensaje: string]> = [];
-  if (f.precioConsulta) items.push(["consulta", `Consulta ${pesos(f.precioConsulta)}`, "Médico general junto a la farmacia", "Quiero una consulta médica general."]);
+  if (f.precioConsulta) items.push(["consulta", `Consulta ${f.consultaDesde ? "desde " : ""}${pesos(f.precioConsulta)}`, "Médico general junto a la farmacia", "Quiero una consulta médica general."]);
   const todas = [...f.especialidades.quirurgicas, ...f.especialidades.otras];
   items.push(["estudios", "Estudios", f.estudiosEn ? `Laboratorio e imagen en ${f.estudiosEn}` : "Laboratorio e imagen", "Quiero hacerme estudios o laboratorios."]);
   items.push(["receta", "Ahorra", desde ? `En tus medicamentos, desde ${pesos(desde)}` : "Pregunta el precio de tu receta", "Quiero saber el precio de mis medicamentos."]);
@@ -450,7 +450,7 @@ function tarjetaDoctor(f: Farmacia, d: DoctorResuelto, i: number) {
 <p class="doctor-esp">${html(d.especialidad)}</p>
 <h3>${html(d.nombre)}</h3>
 ${d.enfoque ? `<p class="doctor-enfoque">${html(d.enfoque)}</p>` : ""}
-<ul class="doctor-datos"><li>${icono("reloj")}<span><b>${html(rangoDias(d.dias))}</b> · ${horaLegible(d.desde)} a ${horaLegible(d.hasta)}</span></li><li>${icono("ubicacion")}<span>En ${html(f.nombre)}, ${html(f.ciudad)}</span></li>${d.cedula ? `<li class="doctor-cedula">Cédula profesional ${html(d.cedula)}</li>` : ""}</ul>
+<ul class="doctor-datos"><li>${icono("reloj")}<span><b>${html(rangoDias(d.dias))}</b> · ${d.pausa ? `${horaLegible(d.desde)} a ${horaLegible(d.pausa.desde)} y ${horaLegible(d.pausa.hasta)} a ${horaLegible(d.hasta)}` : `${horaLegible(d.desde)} a ${horaLegible(d.hasta)}`}</span></li><li>${icono("ubicacion")}<span>En ${html(f.nombre)}, ${html(f.ciudad)}</span></li>${d.cedula ? `<li class="doctor-cedula">Cédula profesional ${html(d.cedula)}</li>` : ""}</ul>
 <div class="doctor-pie">${d.precio ? `<p class="doctor-precio"><small>Consulta</small>${pesos(d.precio)} <small>MXN</small></p>` : ""}<a class="boton" href="${html(whatsapp(f, mensaje))}"${conGuia(`cita-${i}`)} target="_blank" rel="noopener noreferrer">${icono("calendario")}Agendar cita</a></div>
 </div>
 </article>`;
@@ -573,7 +573,7 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
   const indexar = f.indexar && esProduccion(request);
   const url = SITE_URL + f.ruta;
   const titulo = f.precioConsulta
-    ? `${f.nombre}: consulta médica a ${pesos(f.precioConsulta)}, farmacia y estudios en ${f.ciudad}`
+    ? `${f.nombre}: consulta médica ${f.consultaDesde ? "desde" : "a"} ${pesos(f.precioConsulta)}, farmacia y estudios en ${f.ciudad}`
     : `${f.nombre}, farmacia y consultorio en ${f.ciudad} | ${f.lema}`;
   const descripcion = `${f.nombre} en ${f.ciudadCompleta}: farmacia y consultorio. Consulta médica, estudios y laboratorios, medicamentos a buen precio, enfermería y especialistas de la red Lymbika. ${f.horario}.`;
   const asesor = whatsapp(f, "Hola, quiero platicar con un asistente.");
@@ -614,7 +614,7 @@ ${f.agradecimiento ? "" : barraSuperior(f)}<header class="barra"><div class="wra
 ${f.agradecimiento ? barraSuperior(f) : ""}<section class="hero${f.retrato?.recorte ? " hero-fluido" : ""}"><div class="wrap hero-grid">
 <div class="hero-copy">
 <p class="kicker">Farmacia y consultorio en ${html(f.ciudad)}</p>
-${f.precioConsulta ? `<h1>Consulta médica a solo <em>${pesos(f.precioConsulta)}&nbsp;MXN</em>.</h1>` : `<h1>${html(f.lema)}.</h1>`}
+${f.precioConsulta ? `<h1>Consulta médica ${f.consultaDesde ? "desde" : "a solo"} <em>${pesos(f.precioConsulta)}&nbsp;MXN</em>.</h1>` : `<h1>${html(f.lema)}.</h1>`}
 <div class="ganchos">${ganchos(f, desde)}</div>
 <ul class="hero-datos"><li>${icono("reloj")}${html(f.horario)}</li><li>${icono("ubicacion")}${html(f.direccion)}</li></ul>
 <div class="hero-acciones"><a class="boton" href="${html(pedirConsulta)}"${conGuia(doctores.length ? "cita-0" : "consulta")} target="_blank" rel="noopener noreferrer">${icono("calendario")}Agendar mi consulta</a><a class="boton-sec" href="${comoLlegar(f)}" target="_blank" rel="noopener noreferrer">${icono("ubicacion")}Cómo llegar</a></div>

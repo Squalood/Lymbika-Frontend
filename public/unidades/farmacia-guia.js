@@ -80,6 +80,8 @@
         .map(function (o) { return minutos(o.slice(11)); });
       for (var m = desde; m <= fin; m += q.duracion) {
         var libre = tomadas.every(function (t) { return Math.abs(t - m) >= q.duracion; });
+        // Hueco del doctor (p. ej. mañana y tarde): ninguna cita que se encime con él.
+        if (q.pausa && m < minutos(q.pausa.hasta) && m + q.duracion > minutos(q.pausa.desde)) libre = false;
         if (libre) res.push({ etiqueta: hora(m), frase: "Hora: " + hora(m), hhmm: dos(Math.floor(m / 60)) + ":" + dos(m % 60) });
       }
       return res;
