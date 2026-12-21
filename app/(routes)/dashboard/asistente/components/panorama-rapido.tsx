@@ -19,7 +19,7 @@ export type PanoramaRapido = {
 };
 
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
-const suma = (s: Suma) => (s.monto != null ? `${pesos(s.monto)} · ${s.ventas} ${s.ventas === 1 ? "venta" : "ventas"}` : `${s.ventas} ${s.ventas === 1 ? "venta" : "ventas"}`);
+export const suma = (s: Suma) => (s.monto != null ? `${pesos(s.monto)} · ${s.ventas} ${s.ventas === 1 ? "venta" : "ventas"}` : `${s.ventas} ${s.ventas === 1 ? "venta" : "ventas"}`);
 
 function Dato({ titulo, valor, nota, alerta }: { titulo: string; valor: string; nota?: string; alerta?: boolean }) {
   return (
