@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import { verificarAcceso } from "@/app/data/services/case-admin-service";
+import { getAuthToken } from "@/app/data/services/get-token";
 import SugerirMejora from "./components/sugerir-mejora";
 import TamanoTexto from "./components/tamano-texto";
 import IsotipoLymbika from "./components/isotipo-lymbika";
@@ -17,13 +18,36 @@ const cuerpo = Figtree({ subsets: ["latin"], display: "swap", variable: "--font-
 const titulo = Bricolage_Grotesque({ subsets: ["latin"], display: "swap", variable: "--font-titulo" });
 const TITULOS = "[&_h1]:font-[family-name:var(--font-titulo)] [&_h2]:font-[family-name:var(--font-titulo)] [&_h3]:font-[family-name:var(--font-titulo)] [&_h1]:tracking-tight [&_h2]:tracking-tight [&_h3]:tracking-tight";
 
+const LIDERES = ["direccion", "direccion_medica", "control"];
+
+/**
+ * ¿El panel de Prácticas es para este usuario? El doctor de la red (usuario ligado
+ * a un `doctor` sin nivel de dirección o control) no: su registro está en su
+ * consultorio y Strapi le niega `/practicas/equipo`. Si no se puede saber, se
+ * muestra el enlace, como antes.
+ */
+async function veePracticas(): Promise<boolean> {
+  const token = await getAuthToken();
+  if (!token) return true;
+  try {
+    const url = new URL("/api/users/me", process.env.NEXT_PUBLIC_BACKEND_URL);
+    url.searchParams.set("populate[doctor][fields][0]", "documentId");
+    const r = await fetch(url.href, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+    if (!r.ok) return true;
+    const u = (await r.json()) as { doctor?: { documentId?: string } | null; nivelEquipo?: string | null };
+    return !u?.doctor?.documentId || LIDERES.includes(u.nivelEquipo ?? "");
+  } catch {
+    return true;
+  }
+}
+
 /**
  * El asistente lee y propone cambios a casos, así que entra quien entra a
  * Operación: Strapi decide por los permisos sobre `case`. Al especialista el
  * backend ya le filtra los casos a los suyos (también dentro del asistente).
  */
 export default async function AsistenteLayout({ children }: { children: React.ReactNode }) {
-  const acceso = await verificarAcceso();
+  const [acceso, conPracticas] = await Promise.all([verificarAcceso(), veePracticas()]);
 
   if (acceso === "sin-sesion") redirect("/signin?callbackUrl=/dashboard/asistente");
 
@@ -63,12 +87,14 @@ export default async function AsistenteLayout({ children }: { children: React.Re
             >
               Consultorio
             </Link>
-            <Link
-              href="/dashboard/asistente/practicas"
-              className="hidden whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline sm:inline"
-            >
-              Prácticas
-            </Link>
+            {conPracticas && (
+              <Link
+                href="/dashboard/asistente/practicas"
+                className="hidden whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline sm:inline"
+              >
+                Prácticas
+              </Link>
+            )}
             <Link
               href="/dashboard/asistente/paginas"
               className="hidden whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline sm:inline"
