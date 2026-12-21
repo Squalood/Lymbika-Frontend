@@ -268,8 +268,8 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
             style={{ WebkitMaskImage: "url(/logos/isotipo-lymbika.svg)", maskImage: "url(/logos/isotipo-lymbika.svg)", WebkitMaskSize: "contain", maskSize: "contain" }}
           />
           <div className="relative max-w-xl">
-            <p className="text-sm font-bold text-[color:var(--tema,#0E9AA7)]">Consultorio Lymbika</p>
-            <h1 className="mt-2 text-4xl font-extrabold leading-[1.05] sm:text-5xl">Dímelo como te salga. Yo lo ordeno.</h1>
+            <p className="text-sm font-bold text-[color:var(--tema,#0E9AA7)]">Consultorio Lymbika · con IA</p>
+            <h1 className="mt-2 text-4xl font-extrabold leading-[1.05] sm:text-5xl">Tú atiendes. La IA escribe.</h1>
             <p className="mt-4 text-slate-600">Escribe o dicta todo revuelto: paciente, síntomas, signos, diagnóstico, medicamentos, la incapacidad y cuándo lo revisas. Queda en la nota, la receta con lo que hay en farmacia, los documentos y el seguimiento.</p>
             <ul className="mt-6 space-y-3">
               {[
