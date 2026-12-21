@@ -13,6 +13,7 @@ import {
   Video,
 } from "lucide-react";
 import { ETAPAS, FONDO_RED } from "./contenido";
+import Ola from "./ola";
 
 /**
  * Clínica virtual Lymbika: lo que el paciente hace desde el teléfono (servicios que ya existen:
@@ -44,7 +45,9 @@ const SERVICIOS = [
 
 export default function ComoFunciona() {
   return (
-    <section className="relative overflow-hidden py-14 text-white sm:py-20" style={FONDO_RED} aria-labelledby="clinica-titulo">
+    <section className="relative py-20 text-white sm:py-28" style={FONDO_RED} aria-labelledby="clinica-titulo">
+      <Ola lado="arriba" relleno="#f8fafc" />
+      <Ola lado="abajo" relleno="#f8fafc" />
       <div className="relative mx-auto max-w-6xl px-5">
         <p className="text-sm font-semibold uppercase tracking-wider text-[#c8f031]">Clínica virtual Lymbika</p>
         <h2 id="clinica-titulo" className="mt-2 max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl">
@@ -119,13 +122,13 @@ export default function ComoFunciona() {
           </div>
         </div>
 
-        <ul className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 lg:grid-cols-3">
           {SERVICIOS.map(({ icono: Icono, titulo, detalle }) => (
-            <li key={titulo} className="rounded-3xl border border-white/10 bg-white/[0.05] p-5">
+            <li key={titulo} className="rounded-3xl border border-white/10 bg-white/[0.05] p-4 sm:p-5">
               <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#c8f031] text-navy">
                 <Icono className="h-5 w-5" aria-hidden />
               </span>
-              <h3 className="mt-4 font-semibold">{titulo}</h3>
+              <h3 className="mt-3 font-semibold leading-snug sm:mt-4">{titulo}</h3>
               <p className="mt-1 text-sm text-blue-100/80">{detalle}</p>
             </li>
           ))}

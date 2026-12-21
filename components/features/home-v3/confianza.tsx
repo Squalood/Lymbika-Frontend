@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Quote } from "lucide-react";
 import VideoCarousel, { type Video } from "@/components/video-carousel";
+import { CARRUSEL_CELULAR } from "./contenido";
 import type { HomeMedia, HomeTestimonial } from "@/types/single-types/home";
 
 type ConfianzaProps = {
@@ -26,19 +27,19 @@ export default function Confianza({ galeria, videos, testimonio }: ConfianzaProp
         {galeria?.titulo || "Pacientes que hemos acompañado"}
       </h2>
 
-      <div className="mt-8 grid gap-4 lg:grid-cols-[1.4fr_0.6fr]">
+      <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_0.6fr]">
         {fotos.length > 0 && (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <ul className={`${CARRUSEL_CELULAR} sm:grid-cols-4 sm:gap-3`}>
             {fotos.map((f, i) => (
               <li
                 key={f.id}
-                className={`relative overflow-hidden rounded-2xl bg-slate-100 ${i === 0 ? "col-span-2 row-span-2 aspect-square" : "aspect-square"}`}
+                className={`relative aspect-[4/5] w-[68%] shrink-0 snap-start overflow-hidden rounded-3xl bg-slate-100 sm:aspect-square sm:w-auto sm:rounded-2xl ${i === 0 ? "sm:col-span-2 sm:row-span-2" : ""}`}
               >
                 <Image
                   src={f.url}
                   alt="Paciente acompañado por Lymbika"
                   fill
-                  sizes={i === 0 ? "(min-width: 1024px) 360px, 100vw" : "(min-width: 1024px) 180px, 50vw"}
+                  sizes={i === 0 ? "(min-width: 1024px) 360px, 70vw" : "(min-width: 1024px) 180px, 70vw"}
                   className="object-cover"
                 />
               </li>

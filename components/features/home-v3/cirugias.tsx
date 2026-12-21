@@ -4,6 +4,7 @@ import { ArrowRight, CreditCard } from "lucide-react";
 import { formatPrice } from "@/lib/format-price";
 import { MAX_MESES, mensualidadMinima } from "@/lib/financiamiento";
 import type { FeaturedSurgeryType } from "@/lib/featured-surgeries";
+import { CARRUSEL_CELULAR } from "./contenido";
 
 const MAXIMO = 6;
 
@@ -35,12 +36,12 @@ export default function Cirugias({ cirugias }: { cirugias: FeaturedSurgeryType[]
         </div>
 
         {lista.length > 0 ? (
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className={`mt-8 ${CARRUSEL_CELULAR} sm:grid-cols-2 lg:grid-cols-3`}>
             {lista.map(({ service, minPrice }) => {
               const plan = mensualidadMinima(minPrice);
               const href = `/specialty/${encodeURIComponent(service.specialty!.slug)}/${encodeURIComponent(service.slug)}`;
               return (
-                <li key={service.slug} className="group flex h-full flex-col overflow-hidden rounded-3xl border bg-white transition hover:-translate-y-0.5 hover:shadow-xl">
+                <li key={service.slug} className="group flex w-[80%] shrink-0 snap-start flex-col overflow-hidden sm:h-full sm:w-auto rounded-3xl border bg-white transition hover:-translate-y-0.5 hover:shadow-xl">
                   <Link href={href} className="flex flex-1 flex-col">
                     <div className="relative aspect-[16/9] bg-navy/5">
                       {service.image?.url ? (
@@ -48,7 +49,7 @@ export default function Cirugias({ cirugias }: { cirugias: FeaturedSurgeryType[]
                           src={service.image.url}
                           alt={service.name}
                           fill
-                          sizes="(min-width: 1024px) 380px, (min-width: 640px) 50vw, 100vw"
+                          sizes="(min-width: 1024px) 380px, (min-width: 640px) 50vw, 80vw"
                           className="object-cover transition duration-500 group-hover:scale-105"
                         />
                       ) : (

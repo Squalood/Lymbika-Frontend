@@ -139,3 +139,10 @@ export const FONDO_RED = {
     "linear-gradient(165deg, #0d3d9e 0%, #1553c0 50%, #0f7590 100%)",
   ].join(","),
 };
+
+/**
+ * Lista deslizable de orilla a orilla en celular; desde `sm` es cuadrícula (las columnas las pone
+ * cada sección). Con todo apilado, la home medía 17,000 px en un teléfono (unas 26 pantallas).
+ */
+export const CARRUSEL_CELULAR =
+  "-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-4 [scrollbar-width:none] sm:mx-0 sm:grid sm:snap-none sm:overflow-visible sm:px-0 sm:pb-0";

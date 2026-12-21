@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { ArrowRight, Clock, MapPin } from "lucide-react";
 import type { Farmacia } from "@/lib/unidades/farmacias";
-import type { Sede } from "./contenido";
+import { CARRUSEL_CELULAR, type Sede } from "./contenido";
 
 type Tarjeta = {
   clave: string;
@@ -80,13 +80,13 @@ export default function Centros({
       <p className="mt-3 max-w-2xl text-muted-foreground">
         Entra por el que te quede cerca: desde cualquiera te coordinamos con toda la red.
       </p>
-      <ul className="mt-8 grid gap-5 md:grid-cols-2">
+      <ul className={`mt-8 ${CARRUSEL_CELULAR} sm:gap-5 md:grid-cols-2`}>
         {tarjetas.map((c) => (
-          <li key={c.clave}>
+          <li key={c.clave} className="w-[84%] shrink-0 snap-start sm:w-auto">
             <a
               href={c.href}
               {...(c.externo ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              className="group grid h-full overflow-hidden rounded-3xl border bg-white transition hover:shadow-xl sm:grid-cols-[0.9fr_1.1fr]"
+              className="group flex h-full flex-col overflow-hidden rounded-3xl border bg-white transition hover:shadow-xl sm:grid sm:grid-cols-[0.9fr_1.1fr]"
             >
               <div className="relative flex aspect-[16/10] items-center justify-center sm:aspect-auto" style={{ backgroundColor: c.color }}>
                 {c.foto ? (
@@ -95,7 +95,7 @@ export default function Centros({
                   <Image src={c.logo} alt={c.nombre} width={140} height={140} unoptimized className="h-28 w-28 rounded-full bg-white object-contain p-1" />
                 ) : null}
               </div>
-              <div className="flex flex-col p-5">
+              <div className="flex flex-1 flex-col p-5">
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: c.acento }}>
                   {c.ciudad}
                 </p>
