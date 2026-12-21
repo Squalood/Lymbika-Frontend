@@ -93,9 +93,10 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
             Juárez); luego el título y el cotizador. En escritorio, a la derecha. */}
         <figure className="relative -mx-5 order-first h-[22rem] self-end overflow-hidden sm:mx-auto sm:h-[30rem] sm:w-full sm:max-w-md sm:overflow-visible lg:order-none lg:h-[36rem] lg:max-w-none">
           {/* Isotipo grande esquinado detrás de la cabeza, en degradado de los azules de la marca
-              (primario → cielo → turquesa), como en Juárez pero con más color. */}
+              (primario → cielo → turquesa), como en Juárez pero con más color. En celular va chico y
+              completo junto a la cabeza: grande, el doctor lo tapaba y solo se veía un arco. */}
           <span
-            className="absolute right-[-24%] top-[2%] aspect-square sm:top-[-8%] w-[104%] opacity-40 lg:right-[-26%] lg:top-[-14%] lg:w-[118%]"
+            className="absolute left-[8%] top-[2%] aspect-square w-[33%] max-w-[8.25rem] opacity-60 sm:left-auto sm:max-w-none sm:right-[-24%] sm:top-[-8%] sm:w-[104%] sm:opacity-40 lg:right-[-26%] lg:top-[-14%] lg:w-[118%]"
             style={{
               ...MASCARA_ISOTIPO,
               backgroundImage: "linear-gradient(150deg, #1a3dbf 0%, #2f6fe4 48%, #0f9d8a 100%)",
