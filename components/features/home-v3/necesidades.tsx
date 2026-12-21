@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building, CreditCard, Headset, HeartPulse, MapPin, Microscope, Stethoscope } from "lucide-react";
+import { Building, CreditCard, Headset, HeartPulse, MapPin, Microscope, ShieldCheck, Stethoscope } from "lucide-react";
 import { whatsappLink } from "@/lib/site-config";
 
 /**
@@ -12,6 +12,7 @@ export default function Necesidades({ whatsapp }: { whatsapp: string }) {
     { icono: HeartPulse, titulo: "Cirugías con precio", href: "#cirugias" },
     { icono: Stethoscope, titulo: "Especialistas", href: "/doctor-catalog" },
     { icono: Building, titulo: "Hospitales", href: "#hospitales" },
+    { icono: ShieldCheck, titulo: "Seguros", href: "#seguros" },
     { icono: Microscope, titulo: "Estudios", href: whatsappLink(whatsapp, "Hola, quiero cotizar unos estudios."), externo: true },
     { icono: CreditCard, titulo: "Pagos a meses", href: "#financiamiento" },
     { icono: MapPin, titulo: "Centros de atención", href: "#centros" },

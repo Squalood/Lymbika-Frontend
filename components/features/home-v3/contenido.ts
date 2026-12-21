@@ -49,6 +49,44 @@ export const ORGANIZACIONES = {
 };
 
 /**
+ * Seguros y concierge. No nombrar aseguradoras ni decir «convenio» o «pago directo» garantizado
+ * hasta que el Dr. Parra confirme con cuáles hay: la aprobación siempre es de la aseguradora.
+ */
+export const SEGUROS_CONCIERGE: {
+  titulo: string;
+  servicios: { clave: "seguro" | "concierge"; titulo: string; detalle: string; incluye: string[]; accion: string; mensaje: string; nota?: string }[];
+} = {
+  titulo: "¿Tienes seguro? Nosotros te ayudamos con el trámite.",
+  servicios: [
+    {
+      clave: "seguro",
+      titulo: "Seguro de gastos médicos",
+      detalle: "Usa tu póliza sin pelearte con el papeleo.",
+      incluye: [
+        "Revisamos contigo qué pide tu aseguradora",
+        "Juntamos informe médico, estudios y formatos",
+        "Coordinamos especialista y hospital para tu caso",
+      ],
+      accion: "Quiero usar mi seguro",
+      mensaje: "Hola, tengo seguro de gastos médicos y quiero ayuda para usarlo en una cirugía.",
+      nota: "La cobertura y la aprobación las decide tu aseguradora.",
+    },
+    {
+      clave: "concierge",
+      titulo: "Concierge médico",
+      detalle: "Una persona que se encarga de todo por ti.",
+      incluye: [
+        "Citas, estudios y hospital en un solo chat",
+        "Apoyo si vienes de otra ciudad o de Estados Unidos",
+        "Seguimiento contigo y con tu familia",
+      ],
+      accion: "Hablar con mi concierge",
+      mensaje: "Hola, me interesa el concierge médico de Lymbika.",
+    },
+  ],
+};
+
+/**
  * Logos de la franja «Dónde estamos»: las sedes y organizaciones donde trabaja, con
  * permiso para mostrarlos (Dr. Parra, 21-dic-2026: «tenemos ya los permisos»). Sin `logo` se
  * pinta el nombre con la misma altura. EMA y UME salen de las fotos de su fachada (ficha de

@@ -41,7 +41,7 @@ const FONDO_CLARO = {
  * Inicio de la home v3, con el diseño del Centro de Atención Juárez: el navbar de la home (letra
  * blanca, encima) va sobre una franja con el azul de lymbika.com; abajo, fondo claro, el título en
  * navy y el Dr. Parra recortado (mismo recorte de R+C/Juárez, rehecho con Vision desde la imagen
- * original) con el isotipo lima en la esquina y pegado a las olas lima y blanca, que esconden el
+ * original) con el isotipo en la esquina y pegado a las olas lima y blanca, que esconden el
  * corte. Único <h1> de la página.
  */
 export default function Portada({ cirugias, buscador, hospitales, centros, satisfaccion, telefono }: PortadaProps) {
@@ -86,10 +86,10 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
         </div>
       </div>
 
-      {/* Isotipo lima en la esquina superior derecha, detrás del doctor: sale de abajo de la franja y
+      {/* Isotipo en la esquina superior derecha, detrás del doctor: sale de abajo de la franja y
           se ve lo que alcance antes de la orilla (Dr. Parra, 21-dic-2026). */}
       <span
-        className="absolute right-[-7.5rem] top-[4.25rem] aspect-square w-[20rem] bg-[#c8f031] sm:right-[-9rem] sm:top-[4rem] sm:w-[30rem] lg:right-[-10rem] lg:w-[37rem]"
+        className="absolute right-[-7.5rem] top-[4.25rem] aspect-square w-[20rem] bg-[#5cc9e8] sm:right-[-9rem] sm:top-[4rem] sm:w-[30rem] lg:right-[-10rem] lg:w-[37rem]"
         style={MASCARA_ISOTIPO}
         aria-hidden
       />

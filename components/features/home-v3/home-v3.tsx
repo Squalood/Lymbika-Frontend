@@ -5,6 +5,7 @@ import { getCirugiasDestacadas } from "@/lib/strapi/cirugias-destacadas";
 import { getHospitalesRed } from "@/lib/strapi/home-v3";
 import { FARMACIAS } from "@/lib/unidades/farmacias";
 import type { HomePageType, HomeSection } from "@/types/single-types/home";
+import SegurosConcierge from "./seguros-concierge";
 import Portada from "./portada";
 import Aliados from "./aliados";
 import Necesidades from "./necesidades";
@@ -96,6 +97,7 @@ export default async function HomeV3({ homePage }: { homePage: HomePageType | nu
       <Necesidades whatsapp={config.whatsappNumber} />
       <Aliados />
       <Cirugias cirugias={cirugias} />
+      <SegurosConcierge whatsapp={config.whatsappNumber} />
       <ComoFunciona />
       <Hospitales juarez={hospitales} otras={otrasCiudades} />
       <Centros
