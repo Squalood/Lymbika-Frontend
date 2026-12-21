@@ -49,9 +49,9 @@ const rutaDesde = (origen: string, f: Farmacia) =>
 function puentes(f: Farmacia) {
   if (!f.puentes?.length) return "";
   const filas = f.puentes
-    .map((p) => `<li><span><strong>${html(p.nombre)}</strong>${p.minutos ? `<small>≈ ${p.minutos} min en auto</small>` : ""}</span><a class="enlace" href="${html(rutaDesde(p.origen, f))}" target="_blank" rel="noopener noreferrer">Ruta desde el puente →</a></li>`)
+    .map((p) => `<li><span><strong>${html(p.nombre)}</strong>${p.minutos ? `<small>${p.km ? `${p.km} km · ` : ""}≈ ${p.minutos} min en auto</small>` : ""}</span><a class="enlace" href="${html(rutaDesde(p.origen, f))}" target="_blank" rel="noopener noreferrer">Ruta desde el puente →</a></li>`)
     .join("");
-  return `<div class="puentes"><p class="puentes-titulo">¿Vienes de El Paso? Desde los puentes</p><ul>${filas}</ul></div>`;
+  return `<div class="puentes"><p class="puentes-titulo">¿Vienes de El Paso? Desde los puentes</p><ul>${filas}</ul>${f.puentes.some((p) => p.minutos) ? `<p class="puentes-nota">Tiempo aproximado ya en Juárez, sin contar la fila del puente.</p>` : ""}</div>`;
 }
 
 /** Se puede anunciar con precio: venta libre (dicho explícitamente) y sin antibiótico. */

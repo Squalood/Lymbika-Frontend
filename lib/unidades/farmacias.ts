@@ -208,10 +208,10 @@ export type Farmacia = {
   indexar: boolean;
   /**
    * Puentes internacionales con ruta en Google Maps hasta la farmacia (pacientes que cruzan desde
-   * El Paso). `origen` = búsqueda de Maps del puente; `minutos` en auto solo si alguien lo confirmó
-   * (no se calcula: la geocodificación abierta no ubica bien la dirección).
+   * El Paso). `origen` = búsqueda de Maps del puente; `km` y `minutos` en auto, sin contar la fila
+   * del puente.
    */
-  puentes?: { nombre: string; origen: string; minutos?: number }[];
+  puentes?: { nombre: string; origen: string; km?: number; minutos?: number }[];
 };
 
 export const FARMACIAS: Record<string, Farmacia> = {
@@ -503,11 +503,14 @@ export const FARMACIAS: Record<string, Farmacia> = {
     estudiosImagen: null,
     buscador: true,
     presupuesto: true,
-    // Pedido del Dr. Parra (21-dic-2026): distancia a los puentes. Minutos por confirmar.
+    // Pedido del Dr. Parra (21-dic-2026): distancia a los puentes, sobre todo Libre y Zaragoza.
+    // Ruta en auto calculada con OSRM (OpenStreetMap) desde el lado de Juárez de cada puente hasta
+    // Paseo de la Victoria y Tapioca (donde Maps pone el 9350): Libre 16.7 km/16 min, Zaragoza
+    // 8.8 km/8 min, Paso del Norte 13.7 km/15 min, sin tráfico; los minutos se redondean hacia arriba.
     puentes: [
-      { nombre: "Puente Libre (Córdova–Américas)", origen: "Puente Internacional Córdova de las Américas, Ciudad Juárez" },
-      { nombre: "Puente Zaragoza–Ysleta", origen: "Puente Internacional Zaragoza, Ciudad Juárez" },
-      { nombre: "Puente Paso del Norte (Santa Fe)", origen: "Puente Internacional Paso del Norte, Ciudad Juárez" },
+      { nombre: "Puente Libre (Córdova–Américas)", origen: "Puente Internacional Córdova de las Américas, Ciudad Juárez", km: 17, minutos: 20 },
+      { nombre: "Puente Zaragoza–Ysleta", origen: "Puente Internacional Zaragoza, Ciudad Juárez", km: 9, minutos: 10 },
+      { nombre: "Puente Paso del Norte (Santa Fe)", origen: "Puente Internacional Paso del Norte, Ciudad Juárez", km: 14, minutos: 20 },
     ],
     // Indexada desde el 21-dic-2026 (visto bueno en el chat): en el sitemap y /schedules redirige aquí.
     indexar: true,
