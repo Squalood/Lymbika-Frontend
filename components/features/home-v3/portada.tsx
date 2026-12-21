@@ -41,7 +41,7 @@ const FONDO_CLARO = {
  * Inicio de la home v3, con el diseño del Centro de Atención Juárez: el navbar de la home (letra
  * blanca, encima) va sobre una franja con el azul de lymbika.com; abajo, fondo claro, el título en
  * navy y el Dr. Parra recortado (mismo recorte de R+C/Juárez, rehecho con Vision desde la imagen
- * original) con el isotipo detrás de la cabeza y pegado a las olas lima y blanca, que esconden el
+ * original) con el isotipo lima en la esquina y pegado a las olas lima y blanca, que esconden el
  * corte. Único <h1> de la página.
  */
 export default function Portada({ cirugias, buscador, hospitales, centros, satisfaccion, telefono }: PortadaProps) {
@@ -62,11 +62,18 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
       `}</style>
 
       {/* Franja del navbar con el azul de lymbika.com. */}
-      <div className="relative h-[6.5rem] bg-primary sm:h-[7.25rem]">
-        <div className="absolute inset-0 bg-gradient-to-r from-primary via-primary to-[#2f6fe4]" aria-hidden />
-        <svg className="absolute -bottom-px left-0 h-6 w-full" viewBox="0 0 1440 40" preserveAspectRatio="none" aria-hidden>
-          <path d="M0 40 C360 0 1080 0 1440 40Z" fill="#fff" />
+      <div className="relative z-[1] h-[6.5rem] sm:h-[7.25rem]">
+        {/* La curva recorta el azul (no lo tapa de blanco) para que el isotipo asome justo debajo. */}
+        <svg className="absolute h-0 w-0" aria-hidden>
+          <clipPath id="franja-portada" clipPathUnits="objectBoundingBox">
+            <path d="M0 0H1V1C.75 .77 .25 .77 0 1Z" />
+          </clipPath>
         </svg>
+        <div
+          className="absolute inset-0 bg-gradient-to-r from-primary via-primary to-[#2f6fe4]"
+          style={{ clipPath: "url(#franja-portada)" }}
+          aria-hidden
+        />
         {/* En celular `TopContact` va oculto y su espacio sobre el navbar quedaba vacío: aquí van las
             ciudades y el WhatsApp. */}
         <div className="absolute inset-x-4 top-0 flex h-9 items-center justify-between border-b border-white/25 text-xs font-medium text-white sm:hidden">
@@ -78,6 +85,14 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
           </WhatsAppTrigger>
         </div>
       </div>
+
+      {/* Isotipo lima en la esquina superior derecha, detrás del doctor: sale de abajo de la franja y
+          se ve lo que alcance antes de la orilla (Dr. Parra, 21-dic-2026). */}
+      <span
+        className="absolute right-[-7.5rem] top-[4.25rem] aspect-square w-[20rem] bg-[#c8f031] sm:right-[-9rem] sm:top-[4rem] sm:w-[30rem] lg:right-[-10rem] lg:w-[37rem]"
+        style={MASCARA_ISOTIPO}
+        aria-hidden
+      />
 
       <div className="relative mx-auto grid max-w-6xl gap-4 px-5 pt-2 sm:pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-2">
         <div className="relative z-10 pb-14 sm:pb-4 lg:pb-24">
@@ -105,18 +120,6 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
         {/* En celular el doctor va primero, de orilla a orilla y con sus olas (como el banner de
             Juárez); luego el título y el cotizador. En escritorio, a la derecha. */}
         <figure className="relative -mx-5 order-first h-[22rem] self-end overflow-hidden sm:mx-auto sm:h-[30rem] sm:w-full sm:max-w-md sm:overflow-visible lg:order-none lg:h-[36rem] lg:max-w-none">
-          {/* Isotipo grande esquinado detrás de la cabeza, en degradado de los azules de la marca
-              (primario → cielo → turquesa), como en Juárez pero con más color. En celular va
-              tenue y hacia la izquierda, como sombra: a la derecha el doctor tapaba el centro y solo
-              se veía un arco. */}
-          <span
-            className="absolute left-[-5%] top-[1%] aspect-square w-[80%] max-w-[21rem] opacity-[0.18] sm:left-auto sm:max-w-none sm:right-[-24%] sm:top-[-8%] sm:w-[104%] sm:opacity-40 lg:right-[-26%] lg:top-[-14%] lg:w-[118%]"
-            style={{
-              ...MASCARA_ISOTIPO,
-              backgroundImage: "linear-gradient(150deg, #1a3dbf 0%, #2f6fe4 48%, #0f9d8a 100%)",
-            }}
-            aria-hidden
-          />
           <Image
             src="/images/home-v3/dr-parra-recorte.webp"
             alt="Dr. Gabriel Omar Parra Pizarro, fundador de Lymbika"
