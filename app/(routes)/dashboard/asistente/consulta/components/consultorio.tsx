@@ -412,7 +412,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
 
           {pestana === "receta" && (
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
-              <Receta consulta={consulta} farmacia={farmacia} frecuentes={datos.frecuentes} onCambiar={cambiar} />
+              <Receta consulta={consulta} farmacia={farmacia} frecuentes={datos.frecuentes} porDiagnostico={datos.porDiagnostico} onCambiar={cambiar} />
               <div className="hidden xl:block">
                 <div className="sticky top-4">
                   <VistaHoja consulta={consulta} contenido={{ tipo: "receta" }} />

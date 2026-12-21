@@ -126,3 +126,81 @@ export function alternar(campo: CampoNota, texto: string | null | undefined, fra
   // Tras coma va en minúscula; tras punto, como viene.
   return sep === ", " ? `${base.replace(/\.$/, "")}, ${minuscula(frase)}` : `${base.replace(/\.$/, "")}. ${frase}`;
 }
+
+/**
+ * Medicamentos de primera línea por diagnóstico, solo como nombre de búsqueda:
+ * al tocarlo se busca en la farmacia y el doctor elige presentación, dosis y
+ * pauta. Se ofrecen cuando el doctor aún no tiene recetas propias para ese
+ * diagnóstico (Dr. Parra, 21-dic-2026: «sí quiero que sugiera»).
+ */
+const HABITUALES: Array<[RegExp, string[]]> = [
+  [/faring|amigdal/, ["Paracetamol", "Ibuprofeno", "Amoxicilina", "Penicilina benzatínica", "Azitromicina"]],
+  [/rinofaring|vias respiratorias|resfriado|catarro/, ["Paracetamol", "Ibuprofeno", "Loratadina", "Solución salina nasal"]],
+  [/sinusitis/, ["Amoxicilina", "Paracetamol", "Fluticasona nasal", "Solución salina nasal"]],
+  [/otitis/, ["Amoxicilina", "Paracetamol", "Ibuprofeno"]],
+  [/bronquitis/, ["Paracetamol", "Ambroxol", "Salbutamol"]],
+  [/influenza/, ["Oseltamivir", "Paracetamol"]],
+  [/gastroenteritis|deshidrata/, ["Sales de rehidratación oral", "Butilhioscina", "Paracetamol", "Ondansetrón"]],
+  [/gastritis|reflujo/, ["Omeprazol", "Pantoprazol", "Hidróxido de aluminio y magnesio"]],
+  [/colitis/, ["Butilhioscina", "Trimebutina", "Pinaverio"]],
+  [/estrenim/, ["Psyllium", "Polietilenglicol", "Lactulosa"]],
+  [/vias urinarias|cistitis|\bivu\b/, ["Nitrofurantoína", "Fosfomicina", "Fenazopiridina"]],
+  [/pielonefritis/, ["Ciprofloxacino", "Ceftriaxona", "Paracetamol"]],
+  [/hipertension|\bhas\b|\bhta\b/, ["Losartán", "Enalapril", "Amlodipino", "Hidroclorotiazida"]],
+  [/diabetes|\bdm ?2?\b/, ["Metformina", "Glibenclamida", "Dapagliflozina", "Insulina glargina"]],
+  [/dislipidemia|colesterol|triglic/, ["Atorvastatina", "Rosuvastatina", "Bezafibrato"]],
+  [/hipotiroid/, ["Levotiroxina"]],
+  [/lumbalgia|cervicalgia|gonalgia|tendinitis|contusion|esguince/, ["Naproxeno", "Ibuprofeno", "Diclofenaco", "Metocarbamol", "Paracetamol"]],
+  [/cefalea/, ["Paracetamol", "Ibuprofeno", "Naproxeno"]],
+  [/migrana/, ["Naproxeno", "Sumatriptán", "Metoclopramida"]],
+  [/vertigo/, ["Betahistina", "Dimenhidrinato"]],
+  [/urticaria/, ["Loratadina", "Cetirizina", "Hidroxicina"]],
+  [/dermatitis/, ["Hidrocortisona crema", "Loratadina"]],
+  [/acne/, ["Peróxido de benzoilo", "Adapaleno"]],
+  [/herida/, ["Mupirocina", "Paracetamol"]],
+];
+
+export function habitualesPara(diagnostico: string | null | undefined): string[] {
+  const dx = sinAcentos(diagnostico);
+  if (!dx.trim()) return [];
+  return unicos(HABITUALES.filter(([r]) => r.test(dx)).flatMap(([, xs]) => xs)).slice(0, 8);
+}
+
+/** Los diagnósticos escritos en la consulta, por separado («IVU, fiebre» → dos). */
+const partes = (t: string | null | undefined) =>
+  sinAcentos(t)
+    .split(/[,;.\n]+| y /)
+    .map((x) => x.replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim())
+    .filter((x) => x.length >= 3);
+
+/**
+ * Lo que el doctor ya recetó para este diagnóstico (porDiagnostico del backend):
+ * coincide si alguna parte del diagnóstico de hoy es igual a alguna parte del de
+ * entonces, o la contiene («faringoamigdalitis» ↔ «faringoamigdalitis aguda»).
+ */
+export function propiasPara<T extends { clave: string }>(diagnostico: string | null | undefined, porDiagnostico: T[]): T[] {
+  const hoy = partes(diagnostico);
+  if (!hoy.length) return [];
+  // Misma primera palabra larga también cuenta: «hipertensión arterial descontrolada» ↔ «… en control».
+  const primera = (x: string) => x.split(" ")[0];
+  const igual = (h: string, p: string) => h === p || (h.length >= 6 && p.includes(h)) || (p.length >= 6 && h.includes(p)) || (primera(h).length >= 6 && primera(h) === primera(p));
+  return porDiagnostico.filter((g) => partes(g.clave).some((p) => hoy.some((h) => igual(h, p))));
+}
+
+/** Aviso si el medicamento choca con lo escrito en alergias (por familia). */
+const FAMILIAS: Array<[RegExp, RegExp]> = [
+  [/penicil|amoxi|ampicil|betalact|dicloxa/, /penicil|amoxi|ampicil|dicloxa|benzatin/],
+  [/sulfa/, /sulfa|trimetoprim/],
+  [/aine|ibupro|naprox|diclofe|ketorol|aspirin|acido acetil|metamizol/, /ibupro|naprox|diclofe|ketorol|aspirin|acido acetil|metamizol/],
+  [/cefalospor|cef/, /cef/],
+  [/quinolon|cipro|levoflox/, /floxacin/],
+  [/macrolid|azitro|claritro|eritro/, /micina$|azitro|claritro|eritro/],
+];
+
+export function chocaConAlergia(alergias: string | null | undefined, medicamento: string): boolean {
+  const a = sinAcentos(alergias);
+  if (!a.trim() || /^(niega|ninguna|negad|sin alerg)/.test(a.trim())) return false;
+  const m = sinAcentos(medicamento);
+  if (a.split(/[,;.\s]+/).some((x) => x.length >= 5 && m.includes(x))) return true;
+  return FAMILIAS.some(([alergia, med]) => alergia.test(a) && med.test(m));
+}
