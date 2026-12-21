@@ -350,3 +350,24 @@ export async function correrTablero(): Promise<Resultado<{ texto: string; pregun
     return { ok: false, error: "No se pudo correr el tablero. Intenta de nuevo." };
   }
 }
+
+// ── Correo de las 8:00 ───────────────────────────────────────────────────────
+
+/**
+ * Manda ahora el correo de la mañana de hoy solo a quien no le llegó (sin
+ * servidor de correo, sin correo en su cuenta, falló o no corrió). A quien ya
+ * le llegó no se le repite. Lo disparan control, datos o dirección.
+ */
+export async function mandarCorreoDeHoy(): Promise<Resultado<{ enviados: number; sinEnviar: number }>> {
+  try {
+    const r = await mutateData("POST", "/api/operacion/rutinas/manana", { reintentar: true });
+    if (r?.error) return { ok: false, error: r.error.status === 403 ? "Solo dirección o supervisión pueden mandarlo." : "No se pudo mandar el correo." };
+    const lista: Array<{ entregada: boolean; correo?: string }> = r?.data?.resultados ?? [];
+    const enviados = lista.filter((x) => x.correo === "enviado").length;
+    revalidatePath("/dashboard/configuracion");
+    return { ok: true, enviados, sinEnviar: lista.filter((x) => x.entregada && x.correo !== "enviado").length };
+  } catch (e) {
+    console.error("[configuracion] correo de hoy falló", e);
+    return { ok: false, error: "No se pudo mandar el correo. Intenta de nuevo." };
+  }
+}
