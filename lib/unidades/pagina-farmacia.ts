@@ -823,7 +823,7 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
     ? `${f.nombre}: consulta médica ${f.consultaDesde ? "desde" : "a"} ${pesos(f.precioConsulta)}, farmacia y estudios en ${f.ciudad}`
     : `${f.nombre}, farmacia y consultorio en ${f.ciudad} | ${f.lema}`;
   const descripcion = f.centro
-    ? `${f.nombre} en ${f.ciudadCompleta}: ${f.centro.subtitulo.replace(/ en Ciudad Juárez\.$/, "")}. ${f.direccion}. ${f.horario}.`
+    ? `${f.nombre} en ${f.ciudadCompleta}: ${f.centro.subtitulo ? f.centro.subtitulo.replace(/ en Ciudad Juárez\.$/, "") : `${f.precioConsulta ? `consulta $${f.precioConsulta}` : "consulta"}, especialistas, estudios, farmacia y cirugía`}. ${f.direccion}. ${f.horario}.`
     : `${f.nombre} en ${f.ciudadCompleta}: farmacia y consultorio. Consulta médica, estudios y laboratorios, medicamentos a buen precio, enfermería y especialistas de la red Lymbika. ${f.horario}.`;
   const asesor = whatsapp(f, "Hola, quiero platicar con un asistente.");
   const pedirConsulta = whatsapp(f, "Quiero pedir una consulta médica.");
@@ -891,7 +891,7 @@ ${f.agradecimiento ? barraSuperior(f) : ""}<section class="hero${f.retrato?.reco
 <p class="kicker">${f.centro ? `${html(f.nombre)} · ${html(f.ciudad)}` : `Farmacia y consultorio en ${html(f.ciudad)}`}</p>
 ${
   f.centro
-    ? `<h1>${html(f.centro.titulo)}</h1><p class="hero-sub">${html(f.centro.subtitulo)}</p>`
+    ? `<h1>${html(f.centro.titulo)}</h1>${f.centro.subtitulo ? `<p class="hero-sub">${html(f.centro.subtitulo)}</p>` : ""}`
     : f.enfoqueCirugia
     ? `<h1>${html(f.enfoqueCirugia.titulo)} <em>${html(f.enfoqueCirugia.resaltado)}</em></h1>${f.precioConsulta ? `<p class="hero-sub"><b>Consulta ${pesos(f.precioConsulta)}&nbsp;MXN</b> · ${html(f.enfoqueCirugia.valoracion)}</p>` : ""}`
     : f.precioConsulta
