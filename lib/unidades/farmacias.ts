@@ -131,6 +131,8 @@ export type Farmacia = {
      * a blanco, letras grandes y las olas de la marca abajo.
      */
     recorte?: { src: string; ancho: number; alto: number };
+    /** Isotipo de Lymbika grande y tenue detrás del recorte (Juárez, 21-dic-2026, Dr. Parra: «para que no se vea tan sola la parte de atrás»). */
+    isotipo?: string;
   } | null;
   /** Frase de la farmacia para la sección de productos (la de su anuncio). */
   fraseAhorro: string;
@@ -493,6 +495,7 @@ export const FARMACIAS: Record<string, Farmacia> = {
       alt: "Dr. Gabriel Omar Parra Pizarro, de la red médica Lymbika",
       ayuda: "¿En qué te ayudamos hoy?",
       recorte: { src: "/unidades/rc-farma/dr-parra-recorte.webp", ancho: 750, alto: 968 },
+      isotipo: "/unidades/farmacia-lymbika/isotipo.svg",
     },
     fraseAhorro: "Aquí cuidar tu salud cuesta menos.",
     // $199, lo que siempre se ha cobrado en Juárez (Dr. Parra, 21-dic-2026; antes «desde $99»).
