@@ -10,7 +10,7 @@
 export const PACIENTES_ATENDIDOS = "5,000";
 
 export const PORTADA = {
-  kicker: "Especialistas, hospitales y financiamiento en un solo equipo",
+  kicker: "Cirugías y especialistas en Chihuahua",
   titulo: "Tu cirugía, coordinada de principio a fin.",
   descripcion:
     "Tecnología médica y un coordinador humano que conectan especialistas, hospitales, estudios y financiamiento. Tú decides; nosotros movemos cada pieza.",

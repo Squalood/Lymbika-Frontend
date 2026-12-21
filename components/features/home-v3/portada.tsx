@@ -68,6 +68,8 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
 
       <div className="relative mx-auto grid max-w-6xl gap-4 px-5 pt-2 sm:pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-2">
         <div className="relative z-10 pb-14 sm:pb-4 lg:pb-24">
+          {/* En celular funde el blanco de las olas del doctor con el fondo azulado, sin corte. */}
+          <div className="absolute -inset-x-5 -top-4 -z-10 h-56 bg-gradient-to-b from-white to-transparent sm:hidden" aria-hidden />
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-primary">
             <span className="h-[3px] w-6 rounded-full bg-[#c8f031]" aria-hidden />
             {PORTADA.kicker}
@@ -93,7 +95,7 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
           {/* Isotipo grande esquinado detrás de la cabeza, en degradado de los azules de la marca
               (primario → cielo → turquesa), como en Juárez pero con más color. */}
           <span
-            className="absolute right-[-24%] top-[-8%] aspect-square w-[104%] opacity-40 lg:right-[-26%] lg:top-[-14%] lg:w-[118%]"
+            className="absolute right-[-24%] top-[2%] aspect-square sm:top-[-8%] w-[104%] opacity-40 lg:right-[-26%] lg:top-[-14%] lg:w-[118%]"
             style={{
               ...MASCARA_ISOTIPO,
               backgroundImage: "linear-gradient(150deg, #1a3dbf 0%, #2f6fe4 48%, #0f9d8a 100%)",
