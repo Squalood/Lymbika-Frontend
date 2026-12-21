@@ -88,10 +88,14 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
         </div>
 
         <figure className="relative mx-auto h-[24rem] w-full max-w-md self-end sm:h-[30rem] lg:h-[36rem] lg:max-w-none">
-          {/* Isotipo esquinado detrás de la cabeza, en azul claro como en Juárez. */}
+          {/* Isotipo grande esquinado detrás de la cabeza, en degradado de los azules de la marca
+              (primario → cielo → turquesa), como en Juárez pero con más color. */}
           <span
-            className="absolute right-[-10%] top-[2%] aspect-square w-[78%] bg-primary/[0.14] lg:right-[-10%] lg:top-[-4%] lg:w-[86%]"
-            style={MASCARA_ISOTIPO}
+            className="absolute right-[-24%] top-[-8%] aspect-square w-[104%] opacity-40 lg:right-[-26%] lg:top-[-14%] lg:w-[118%]"
+            style={{
+              ...MASCARA_ISOTIPO,
+              backgroundImage: "linear-gradient(150deg, #1a3dbf 0%, #2f6fe4 48%, #0f9d8a 100%)",
+            }}
             aria-hidden
           />
           <Image
