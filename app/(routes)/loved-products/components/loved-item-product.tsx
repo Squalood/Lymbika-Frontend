@@ -1,5 +1,6 @@
 "use client";
 
+import { precioTienda } from "@/lib/precio-tienda";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -97,13 +98,8 @@ const LovedItemsProduct = ({ product }: LovedItemsProductProps) => {
                 
                 <div className="flex items-baseline gap-2">
                   <p className="text-2xl font-bold text-primary">
-                    {formatPrice(product.price)}
+                    {formatPrice(precioTienda(product))}
                   </p>
-                  {product.price && product.price > product.price && (
-                    <p className="text-sm text-muted-foreground line-through">
-                      {formatPrice(product.price)}
-                    </p>
-                  )}
                 </div>
 
                 <Badge variant="secondary" className="w-fit">

@@ -6,19 +6,14 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/format-price";
 import { CartItem } from "@/hooks/use-cart";
-import { AuthUserProps } from "./types";
-import { getItemPrice } from "./pricing";
-import { useSiteConfig } from "@/components/site-config-provider";
+import { precioTienda } from "@/lib/precio-tienda";
 
 interface CartOrderSummaryProps {
   items: CartItem[];
-  user: AuthUserProps | null;
   isDelivery: boolean;
   setIsDelivery: (value: boolean) => void;
   deliveryCost: number;
   subtotal: number;
-  totalPrice: number;
-  ahorro: number;
   finalTotal: number;
   onCheckout: () => void;
   procesando?: boolean;
@@ -29,18 +24,14 @@ const getItemName = (item: CartItem): string => item.productName;
 
 export function CartOrderSummary({
   items,
-  user,
   isDelivery,
   setIsDelivery,
   deliveryCost,
   subtotal,
-  ahorro,
   finalTotal,
   onCheckout,
   procesando,
 }: CartOrderSummaryProps) {
-  const { membershipName } = useSiteConfig();
-
   return (
     <Card className="w-full">
       <CardHeader className="p-4 sm:p-6">
@@ -51,7 +42,7 @@ export function CartOrderSummary({
         {/* Items */}
         <div className="space-y-2 text-xs sm:text-sm w-full overflow-hidden">
           {items.map((item) => {
-            const price = getItemPrice(item, user);
+            const price = precioTienda(item);
             const totalPerItem = price * item.quantity;
             const itemName = getItemName(item);
 
@@ -111,13 +102,6 @@ export function CartOrderSummary({
             <span className="text-muted-foreground">Subtotal</span>
             <span className="font-medium">{formatPrice(subtotal)}</span>
           </div>
-
-          {user?.membershipActive && ahorro > 0 && (
-            <div className="flex justify-between text-xs sm:text-sm text-green-600">
-              <span>Ahorro {membershipName}</span>
-              <span className="font-semibold">-{formatPrice(ahorro)}</span>
-            </div>
-          )}
 
           {isDelivery && (
             <div className="flex justify-between text-xs sm:text-sm">

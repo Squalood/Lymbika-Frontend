@@ -6,15 +6,12 @@ import { ProductType } from "@/types/product";
 import { useCart } from "@/hooks/use-cart";
 import { useMontado } from "@/hooks/use-montado";
 import { formatPrice } from "@/lib/format-price";
+import { precioTienda } from "@/lib/precio-tienda";
 import { UseLovedProducts } from "@/hooks/use-loved-products";
 import { useSiteConfig } from "@/components/site-config-provider";
 import { whatsappLink } from "@/lib/site-config";
 
-/**
- * Tarjeta de producto (tienda, categorías y búsqueda). El precio grande es el que paga cualquiera
- * (`price`, lo que cobra el carrito); el de miembro va aparte y con su nombre. Antes salía el de
- * miembro en verde con el otro tachado, sin decirlo, y en el carrito subía (21-dic-2026).
- */
+/** Tarjeta de producto (tienda, categorías y búsqueda). El precio es el que se cobra a cualquiera. */
 const ProductCard = ({ product }: { product: ProductType }) => {
   const { addItem, isInCart } = useCart();
   const { addLoveItem, isLoved } = UseLovedProducts();
@@ -22,9 +19,8 @@ const ProductCard = ({ product }: { product: ProductType }) => {
   const montado = useMontado();
   const enCarrito = montado && isInCart(product.id);
   const favorito = montado && isLoved(product);
-  const conMembresia = product.priceMember > 0 && product.priceMember < product.price;
-  const ahorro = conMembresia ? Math.round((1 - product.priceMember / product.price) * 100) : 0;
-  const sinPrecio = !(product.price > 0);
+  const precio = precioTienda(product);
+  const sinPrecio = precio === 0;
   const boton = "flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold transition";
 
   return (
@@ -44,11 +40,6 @@ const ProductCard = ({ product }: { product: ProductType }) => {
             Con receta
           </span>
         )}
-        {!product.conReceta && ahorro >= 10 && (
-          <span className="absolute left-0 top-0 rounded-full bg-[#c8f031] px-2 py-0.5 text-xs font-bold text-navy">
-            Miembros −{ahorro}%
-          </span>
-        )}
         <button
           type="button"
           onClick={() => addLoveItem(product)}
@@ -66,10 +57,7 @@ const ProductCard = ({ product }: { product: ProductType }) => {
       </h3>
 
       <div className="mt-auto pt-2">
-        <p className="text-xl font-bold text-navy">{sinPrecio ? "Pregunta el precio" : formatPrice(product.price)}</p>
-        {conMembresia && (
-          <p className="text-xs font-medium text-primary">{formatPrice(product.priceMember)} con membresía</p>
-        )}
+        <p className="text-xl font-bold text-navy">{sinPrecio ? "Pregunta el precio" : formatPrice(precio)}</p>
         <div className="mt-3">
           {product.conReceta || sinPrecio ? (
             <a

@@ -1,5 +1,6 @@
 "use client";
 
+import { precioTienda } from "@/lib/precio-tienda";
 import { UseLovedProducts } from "@/hooks/use-loved-products";
 import LovedItemsProduct from "./components/loved-item-product";
 import { Heart, ShoppingBag } from "lucide-react";
@@ -96,7 +97,7 @@ export default function Page() {
                 <div>
                   <p className="text-sm text-muted-foreground">Valor estimado</p>
                   <p className="text-2xl font-bold">
-                    ${lovedItems.reduce((acc, item) => acc + item.price, 0).toFixed(2)}
+                    ${lovedItems.reduce((acc, item) => acc + precioTienda(item), 0).toFixed(2)}
                   </p>
                 </div>
               </div>

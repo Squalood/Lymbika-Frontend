@@ -9,7 +9,6 @@ export interface CartClientPageProps {
 }
 
 export interface CartSummaryProps {
-  user: AuthUserProps | null;
   isDelivery: boolean;
   setIsDelivery: (value: boolean) => void;
   onCheckout: () => void;

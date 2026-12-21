@@ -3,15 +3,13 @@ import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
 import CartItem from "./cart-item";
 import { CartItem as CartItemType } from "@/hooks/use-cart";
-import { AuthUserProps } from "./types";
 
 interface CartProductsListProps {
   items: CartItemType[];
-  user: AuthUserProps | null;
   onRemoveAll: () => void;
 }
 
-export function CartProductsList({ items, user, onRemoveAll }: CartProductsListProps) {
+export function CartProductsList({ items, onRemoveAll }: CartProductsListProps) {
   return (
     <div className="lg:col-span-2 space-y-3 sm:space-y-4 w-full min-w-0">
       <div className="flex items-center justify-between mb-4">
@@ -36,7 +34,7 @@ export function CartProductsList({ items, user, onRemoveAll }: CartProductsListP
             transition={{ duration: 0.3, delay: index * 0.05 }}
             className="w-full"
           >
-            <CartItem product={item} user={user} />
+            <CartItem product={item} />
           </motion.div>
         ))}
       </div>

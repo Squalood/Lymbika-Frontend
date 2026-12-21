@@ -8,18 +8,17 @@ import { UseLovedProducts } from "@/hooks/use-loved-products";
 import { formatPrice } from "@/lib/format-price";
 import { ProductType } from "@/types/product";
 import { Heart, ShieldAlert } from "lucide-react";
-import { useSiteConfig } from "@/components/site-config-provider";
+import { precioTienda } from "@/lib/precio-tienda";
 
 export type InfoProductProps = {
     product: ProductType
 }
 
 const InfoProduct = ({ product }: InfoProductProps) => {
-    const { membershipName } = useSiteConfig();
     const { addItem } = useCart();
     const { addLoveItem } = UseLovedProducts();
 
-    const hasMemberPrice = Math.max(product.priceMember, 0) > 0;
+    const precio = precioTienda(product);
     const hasTipo = !!product.tipo && product.tipo.trim() !== "";
 
     return (
@@ -57,24 +56,13 @@ const InfoProduct = ({ product }: InfoProductProps) => {
 
             <Separator className="my-4" />
 
-            <div className={`flex my-4 ${!hasMemberPrice ? "justify-start" : "justify-evenly"}`}>
-                <div className={`${!hasMemberPrice ? "flex flex-row gap-3 items-center" : ""}`}>
-                    <p className="text-xs">Precio Regular</p>
-                    <p className="text-2xl">{formatPrice(product.price)}</p>
-                </div>
-                {hasMemberPrice && (
-                    <div>
-                        <p className="text-xs">Precio {membershipName}</p>
-                        <p className="text-2xl text-green-400">{formatPrice(product.priceMember)}</p>
-                    </div>
-                )}
-            </div>
+            <p className="my-4 text-3xl font-bold">{precio > 0 ? formatPrice(precio) : "Pregunta el precio"}</p>
 
             <div className="flex items-center gap-5">
                 <Button
                     className="w-full"
                     onClick={() => addItem(product)}
-                    disabled={product.conReceta}
+                    disabled={product.conReceta || precio === 0}
                 >
                     {product.conReceta ? "Requiere receta médica" : "Comprar"}
                 </Button>

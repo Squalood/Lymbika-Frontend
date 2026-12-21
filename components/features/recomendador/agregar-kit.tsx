@@ -4,6 +4,7 @@ import { CheckIcon, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/hooks/use-cart";
 import { formatPrice } from "@/lib/format-price";
+import { precioTienda } from "@/lib/precio-tienda";
 import { kitCompleto, repiteSustancia, type ProductoRecomendado } from "@/lib/recomendador";
 import type { ProductType } from "@/types/product";
 
@@ -15,8 +16,7 @@ export function AgregarKit({ productos }: { productos: ProductoRecomendado[] }) 
   const faltan = productos.filter((p) => !isInCart(p.id));
   // Lo que ya llevaba en el carrito también cuenta: Tempra + un kit con paracetamol.
   const choca = items.find((i) => !productos.some((p) => p.id === i.id) && repiteSustancia([...productos, i]));
-  const total = productos.reduce((n, p) => n + p.price, 0);
-  const miembro = productos.reduce((n, p) => n + (p.priceMember > 0 ? Math.min(p.priceMember, p.price) : p.price), 0);
+  const total = productos.reduce((n, p) => n + precioTienda(p), 0);
 
   return (
     <div className="rounded-2xl bg-navy p-4 text-white">
@@ -24,7 +24,6 @@ export function AgregarKit({ productos }: { productos: ProductoRecomendado[] }) 
         <span className="font-semibold">Tu kit · {productos.length} productos</span>
         <span className="text-lg font-bold">{formatPrice(total)}</span>
       </p>
-      {miembro < total && <p className="text-right text-xs text-[#c8f031]">{formatPrice(miembro)} con membresía</p>}
       {choca && (
         <p className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-xs text-amber-900">
           Tu carrito ya tiene {choca.productName.trim()}, con una sustancia parecida a la de este kit. No los tomes juntos sin preguntar a tu médico o farmacéutico.

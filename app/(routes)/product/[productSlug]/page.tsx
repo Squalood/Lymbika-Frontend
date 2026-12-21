@@ -1,3 +1,4 @@
+import { precioTienda } from "@/lib/precio-tienda";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import CarouselProduct from "./components/carousel-product";
@@ -44,7 +45,7 @@ export default async function Page({ params }: Props) {
     offers: {
       "@type": "Offer",
       priceCurrency: "MXN",
-      ...(product.price > 0 && { price: product.price }),
+      ...(precioTienda(product) > 0 && { price: precioTienda(product) }),
       availability: "https://schema.org/InStock",
       url: `${SITE_URL}/product/${product.slug}`,
     },

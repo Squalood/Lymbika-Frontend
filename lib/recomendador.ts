@@ -1,4 +1,5 @@
 import type { ProductType } from "@/types/product";
+import { precioTienda } from "./precio-tienda";
 
 /**
  * Cliente del recomendador de productos (`POST /api/recomendador/chat` de Strapi).
@@ -112,4 +113,4 @@ export function repiteSustancia(productos: { sal?: string | null }[]): boolean {
 
 /** ¿Se puede ofrecer «agregar todo»? Dos o más productos con precio, sin receta y sin repetir sustancia. */
 export const kitCompleto = (productos: ProductoRecomendado[]) =>
-  productos.length >= 2 && productos.every((p) => !p.conReceta && p.price > 0) && !repiteSustancia(productos);
+  productos.length >= 2 && productos.every((p) => !p.conReceta && precioTienda(p) > 0) && !repiteSustancia(productos);

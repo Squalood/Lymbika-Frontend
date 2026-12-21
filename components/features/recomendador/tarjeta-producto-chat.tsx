@@ -6,6 +6,7 @@ import { CheckIcon, PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/hooks/use-cart";
 import { formatPrice } from "@/lib/format-price";
+import { precioTienda } from "@/lib/precio-tienda";
 import type { ProductType } from "@/types/product";
 import type { ProductoRecomendado } from "@/lib/recomendador";
 
@@ -18,7 +19,7 @@ export function TarjetaProductoChat({ producto }: { producto: ProductoRecomendad
   const { addItem, isInCart } = useCart();
   const enCarrito = isInCart(producto.id);
   const imagen = producto.images?.[0]?.url ?? "/placeholder-image.webp";
-  const tieneMiembro = producto.priceMember > 0 && producto.priceMember < producto.price;
+  const precio = precioTienda(producto);
 
   return (
     <div className="flex gap-3 rounded-lg border bg-background p-2">
@@ -41,19 +42,12 @@ export function TarjetaProductoChat({ producto }: { producto: ProductoRecomendad
           </span>
         )}
         <div className="mt-1 flex items-center justify-between gap-2">
-          {tieneMiembro ? (
-            <p className="text-sm">
-              <span className="font-semibold">{formatPrice(producto.price)}</span>
-              <span className="block text-xs text-primary">{formatPrice(producto.priceMember)} con membresía</span>
-            </p>
-          ) : (
-            <p className="text-sm font-semibold">{producto.price > 0 ? formatPrice(producto.price) : "Pregunta el precio"}</p>
-          )}
+          <p className="text-sm font-semibold">{precio > 0 ? formatPrice(precio) : "Pregunta el precio"}</p>
           <Button
             size="sm"
             variant={enCarrito ? "secondary" : "default"}
             className="h-7 gap-1 px-2 text-xs"
-            disabled={enCarrito || !(producto.price > 0)}
+            disabled={enCarrito || precio === 0}
             // El carrito guarda el objeto tal cual; para el checkout basta el id (el precio
             // lo resuelve el backend).
             onClick={() => addItem(producto as unknown as ProductType)}

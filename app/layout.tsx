@@ -100,7 +100,7 @@ export default async function RootLayout({children,}: Readonly<{children: React.
           <Toaster richColors/>
           <Footer />
 
-          <BarraCarrito user={userData.ok ? userData.data : null} />
+          <BarraCarrito />
           <WhatsAppButton />
           {/* Asistente de farmacia (Lymbika-Backend/docs/recomendador.md). Se enciende con
               NEXT_PUBLIC_RECOMENDADOR, que se revisa dentro del componente (en el navegador). */}

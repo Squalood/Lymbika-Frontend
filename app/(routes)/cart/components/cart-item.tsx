@@ -7,7 +7,7 @@ import { Minus, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { useSiteConfig } from "@/components/site-config-provider";
+import { precioTienda } from "@/lib/precio-tienda";
 import {
   Tooltip,
   TooltipContent,
@@ -15,19 +15,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-interface AuthUserProps {
-  username: string;
-  email: string;
-  membershipActive: boolean;
-}
-
 interface CartItemProps {
   product: CartProduct;
-  user?: AuthUserProps | null;
 }
 
-export default function CartItem({ product, user }: CartItemProps) {
-  const { membershipName } = useSiteConfig();
+export default function CartItem({ product }: CartItemProps) {
   const { removeItem, increaseQuantity, decreaseQuantity } = useCart();
 
   const imageUrl =
@@ -35,8 +27,7 @@ export default function CartItem({ product, user }: CartItemProps) {
       ? product.images[0].url
       : "/placeholder-image.webp";
 
-  const hasDiscount = user?.membershipActive && product.priceMember > 0;
-  const pricePerUnit = hasDiscount ? product.priceMember : product.price;
+  const pricePerUnit = precioTienda(product);
   const totalPrice = pricePerUnit * product.quantity;
 
   return (
@@ -96,16 +87,6 @@ export default function CartItem({ product, user }: CartItemProps) {
 
             {/* Precios */}
             <div className="flex flex-wrap items-center gap-2 mb-3">
-              {hasDiscount && (
-                <>
-                  <p className="text-xs sm:text-sm line-through text-muted-foreground">
-                    {formatPrice(product.price)}
-                  </p>
-                  <Badge variant="destructive" className="text-xs">
-                    Descuento {membershipName}
-                  </Badge>
-                </>
-              )}
               <p className="text-base sm:text-lg font-bold text-green-600">
                 {formatPrice(pricePerUnit)}
               </p>

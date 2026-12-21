@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, BadgePercent, MessageCircle } from "lucide-react";
+import { ArrowRight, Stethoscope, MessageCircle } from "lucide-react";
 import { getSiteConfig } from "@/lib/strapi/pages";
 import { getProductosPorSlug } from "@/lib/strapi/products";
 import { strapiLista } from "@/lib/strapi/client";
 import { anunciable } from "@/lib/unidades/pagina-farmacia";
+import { precioTienda } from "@/lib/precio-tienda";
 import { whatsappLink } from "@/lib/site-config";
 import type { CategoryType } from "@/types/category";
 import PortadaTienda from "./components/portada-tienda";
@@ -26,15 +27,11 @@ export default async function Page() {
     getProductosPorSlug([...new Set(FILAS.flatMap((f) => f.slugs))]),
   ]);
   const porSlug = new Map(
-    productos.filter((p) => anunciable(p) && p.price > 0 && p.images?.[0]?.url).map((p) => [p.slug, p])
+    productos.filter((p) => anunciable(p) && precioTienda(p) > 0 && p.images?.[0]?.url).map((p) => [p.slug, p])
   );
 
   // Medicamentos primero: Strapi las devuelve por fecha y abría con minisúper.
   const ordenadas = [...categorias].sort((a, b) => Number(b.slug === "medicamentos") - Number(a.slug === "medicamentos"));
-  const mayorAhorro = Math.max(
-    0,
-    ...[...porSlug.values()].map((p) => (p.priceMember > 0 ? Math.round((1 - p.priceMember / p.price) * 100) : 0))
-  );
 
   return (
     <main className="pb-12 sm:pb-20">
@@ -71,9 +68,9 @@ export default async function Page() {
 
       <section className="mx-auto mt-12 grid max-w-6xl gap-4 px-5 sm:mt-16 md:grid-cols-2">
         <div className="flex flex-col items-start rounded-3xl bg-navy p-6 text-white sm:p-8">
-          <BadgePercent className="h-8 w-8 text-[#c8f031]" aria-hidden />
-          <h2 className="mt-3 text-2xl font-bold">¿Compras medicina cada mes?</h2>
-          <p className="mt-2 text-blue-100">Con membresía pagas el precio menor que ves en cada producto{mayorAhorro > 0 && <>: hasta <strong className="text-[#c8f031]">{mayorAhorro}% menos</strong></>}.</p>
+          <Stethoscope className="h-8 w-8 text-[#c8f031]" aria-hidden />
+          <h2 className="mt-3 text-2xl font-bold">Tu médico, todo el año</h2>
+          <p className="mt-2 text-blue-100">Con membresía tienes consulta general incluida cada mes y un asistente de salud 24/7.</p>
           <Link href="/membership" className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#c8f031] px-6 font-semibold text-navy hover:brightness-95">
             Ver membresías <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>

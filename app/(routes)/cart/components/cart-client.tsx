@@ -14,7 +14,8 @@ import { CartProductsList } from "./cart-products-list";
 import { CartSummary } from "./cart-summary";
 import { CartMobileBar } from "./cart-mobile-bar";
 import { AuthUserProps } from "./types";
-import { DELIVERY_COST, getItemPrice } from "./pricing";
+import { DELIVERY_COST } from "./pricing";
+import { precioTienda } from "@/lib/precio-tienda";
 
 
 interface CartClientPageProps {
@@ -30,7 +31,7 @@ export default function CartClientPage({ user }: CartClientPageProps) {
 
   const deliveryCost = isDelivery ? DELIVERY_COST : 0;
   const totalPrice = items.reduce((total, item) => {
-    const price = getItemPrice(item, user);
+    const price = precioTienda(item);
     return total + (price * item.quantity);
   }, 0);
   const finalTotal = totalPrice + deliveryCost;
@@ -90,11 +91,9 @@ export default function CartClientPage({ user }: CartClientPageProps) {
           <div className="grid lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8 w-full">
             <CartProductsList 
               items={items} 
-              user={user} 
               onRemoveAll={removeAll} 
             />
             <CartSummary
-              user={user}
               isDelivery={isDelivery}
               setIsDelivery={setIsDelivery}
               onCheckout={handleBuyClick}
