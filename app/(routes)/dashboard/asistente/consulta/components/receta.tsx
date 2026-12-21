@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, Minus, Plus, Search, Star, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, Minus, Plus, Search, Sparkles, Star, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatPrice } from "@/lib/format-price";
 import { buscarProductos } from "../acciones";
-import type { Consulta, LineaReceta, ProductoReceta } from "../tipos";
+import { chocaConAlergia, habitualesPara, propiasPara } from "../opciones";
+import type { Consulta, LineaReceta, ProductoReceta, RecetasDeDiagnostico } from "../tipos";
 
 // Lo que más se teclea, a un toque. El doctor puede escribir otra cosa en «Más».
 const FRECUENCIAS = ["cada 6 horas", "cada 8 horas", "cada 12 horas", "cada 24 horas"];
@@ -23,6 +25,9 @@ const corta = (t: string) => t.replace("cada ", "c/").replace(" horas", " h");
  * medicamento y hacer una receta»):
  * - «Tus frecuentes»: lo que este doctor más receta, con la pauta de la última
  *   vez, en un toque (sale de sus propias recetas; no sugiere nada nuevo).
+ * - «Para <diagnóstico>»: lo que él ya recetó para ese diagnóstico, con su pauta, y
+ *   si no, opciones habituales de primera línea que solo abren la búsqueda (la
+ *   presentación y la dosis las pone él). Aviso si choca con la alergia anotada.
  * - Buscador grande con teclado: flechas para moverse, Enter agrega el marcado;
  *   si no está en el catálogo, Enter lo agrega escrito a mano.
  * - Cada medicamento en un renglón: frecuencia, duración y cajas a un toque;
@@ -33,11 +38,13 @@ export default function Receta({
   consulta,
   farmacia,
   frecuentes = [],
+  porDiagnostico = [],
   onCambiar,
 }: {
   consulta: Consulta;
   farmacia: string | null;
   frecuentes?: Array<LineaReceta & { veces: number }>;
+  porDiagnostico?: RecetasDeDiagnostico[];
   onCambiar: (cambios: Partial<Consulta>) => void;
 }) {
   const lineas = consulta.receta ?? [];
@@ -96,6 +103,7 @@ export default function Receta({
 
   function agregarFrecuente(f: LineaReceta & { veces: number }) {
     if (yaEsta(f.nombre)) return;
+    if (chocaConAlergia(consulta.alergias, f.nombre)) toast.warning(`Ojo: el paciente tiene alergia anotada (${consulta.alergias}). Revisa ${f.nombre}.`);
     poner([...lineas, { ...VACIA, producto: f.producto, nombre: f.nombre, presentacion: f.presentacion, dosis: f.dosis, via: f.via, frecuencia: f.frecuencia, duracion: f.duracion, cantidad: f.cantidad || 1, indicaciones: f.indicaciones }]);
   }
 
@@ -116,7 +124,18 @@ export default function Receta({
   }
 
   const total = lineas.reduce((s, l) => s + (l.producto && precios[l.producto]?.precio ? Number(precios[l.producto].precio) * l.cantidad : 0), 0);
-  const sinAgregar = frecuentes.filter((f) => !yaEsta(f.nombre));
+  // Sugerencias por diagnóstico (Dr. Parra: «sí quiero que sugiera»): primero lo que él ya
+  // recetó para ese diagnóstico, con su pauta; si no hay, los habituales, que solo buscan.
+  const dx = consulta.diagnostico?.trim() ?? "";
+  const propias = [...new Map(propiasPara(dx, porDiagnostico).flatMap((g) => g.lineas).map((l) => [l.nombre.trim().toLowerCase(), l])).values()].filter((l) => !yaEsta(l.nombre)).slice(0, 8);
+  const habituales = habitualesPara(dx).filter((n) => !lineas.some((l) => l.nombre.toLowerCase().includes(n.toLowerCase())) && !propias.some((l) => l.nombre.toLowerCase().includes(n.toLowerCase())));
+  const sinAgregar = frecuentes.filter((f) => !yaEsta(f.nombre) && !propias.some((p) => p.nombre === f.nombre));
+  const alergia = (nombre: string) => chocaConAlergia(consulta.alergias, nombre);
+  const buscarHabitual = (n: string) => {
+    if (alergia(n)) toast.warning(`Ojo: el paciente tiene alergia anotada (${consulta.alergias}).`);
+    setQ(n);
+    caja.current?.focus();
+  };
 
   return (
     <div className="space-y-4">
@@ -168,6 +187,42 @@ export default function Receta({
         )}
         <p className="mt-1.5 text-xs text-muted-foreground">Enter agrega el primero · ↑ ↓ para elegir otro</p>
       </div>
+
+      {(propias.length > 0 || habituales.length > 0) && (
+        <div className="space-y-2 rounded-2xl bg-[color-mix(in_srgb,var(--tema,#0E9AA7)_8%,white)] p-3">
+          <p className="flex items-center gap-1.5 text-sm font-bold text-navy">
+            <Sparkles className="h-4 w-4 text-[color:var(--tema,#0E9AA7)]" aria-hidden /> Para {dx.length > 40 ? `${dx.slice(0, 40)}…` : dx}
+          </p>
+          {propias.length > 0 && (
+            <div>
+              <p className="mb-1.5 text-xs text-slate-500">Lo que sueles recetar · un toque y queda con tu pauta</p>
+              <div className="flex flex-wrap gap-2">
+                {propias.map((f) => (
+                  <button key={f.nombre} type="button" onClick={() => agregarFrecuente(f)} className={`rounded-full bg-white px-3.5 py-2 text-left text-sm shadow-sm ring-1 transition active:scale-[0.97] ${alergia(f.nombre) ? "ring-red-400" : "ring-[#DCE6FA] hover:ring-[color:var(--tema,#0E9AA7)]"}`}>
+                    {alergia(f.nombre) && <AlertTriangle className="mr-1 inline h-3.5 w-3.5 text-red-600" aria-label="Choca con la alergia anotada" />}
+                    <b className="text-navy">{f.nombre}</b>
+                    {(f.frecuencia || f.duracion) && <span className="text-slate-500"> · {[f.frecuencia && corta(f.frecuencia), f.duracion].filter(Boolean).join(" · ")}</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {habituales.length > 0 && (
+            <div>
+              <p className="mb-1.5 text-xs text-slate-500">{propias.length ? "Otras opciones habituales" : "Opciones habituales"} · tócala, elige la presentación y pon tu dosis</p>
+              <div className="flex flex-wrap gap-2">
+                {habituales.map((n) => (
+                  <button key={n} type="button" onClick={() => buscarHabitual(n)} className={`rounded-full border border-dashed bg-white/70 px-3 py-1.5 text-sm text-navy transition hover:border-[color:var(--tema,#0E9AA7)] ${alergia(n) ? "border-red-400 text-red-700" : "border-slate-300"}`}>
+                    {alergia(n) && <AlertTriangle className="mr-1 inline h-3.5 w-3.5" aria-label="Choca con la alergia anotada" />}
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      {!dx && lineas.length === 0 && <p className="text-xs text-muted-foreground">Pon el diagnóstico en Consulta y aquí te sugiero qué recetar.</p>}
 
       {sinAgregar.length > 0 && (
         <div>

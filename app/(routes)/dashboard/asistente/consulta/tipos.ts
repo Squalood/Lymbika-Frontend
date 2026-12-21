@@ -58,8 +58,12 @@ export type DatosConsultorio = {
   frecuentes?: Array<LineaReceta & { veces: number }>;
   /** La farmacia de su última receta enviada (o la única activa): el doctor no tiene que elegirla. */
   farmaciaPorOmision?: string | null;
+  /** Lo que este doctor ha recetado para cada diagnóstico (sale de sus recetas): sugerencias en la receta. */
+  porDiagnostico?: RecetasDeDiagnostico[];
   cobros: { documentId: string; nombre: string; precio: number | null }[];
 };
+
+export type RecetasDeDiagnostico = { diagnostico: string; clave: string; veces: number; lineas: Array<LineaReceta & { veces: number }> };
 
 export type ProductoReceta = {
   documentId: string;

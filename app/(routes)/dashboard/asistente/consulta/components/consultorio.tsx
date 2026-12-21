@@ -11,11 +11,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { crearConsulta, guardarConsulta, listarConsultas, verConsulta } from "../acciones";
 import { imc, nivelSigno } from "../calculos";
+import { alternar, contiene, opcionesCampo, SIGUIENTE_SIGNO, VALORES_SIGNO } from "../opciones";
 import { fechaLarga } from "../plantillas";
 import type { Consulta, DatosConsultorio, Membrete, ResumenConsulta, Signos } from "../tipos";
 import Agente from "./agente";
 import Calculadoras from "./calculadoras";
 import Documentos from "./documentos";
+import OpcionesRapidas from "./opciones-rapidas";
 import Hoja, { VistaHoja, type ContenidoHoja } from "./hoja";
 import Receta from "./receta";
 import Seguimiento from "./seguimiento";
@@ -77,6 +79,8 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
   const [creando, setCreando] = useState(false);
   // Los datos de la hoja que se usan para cada consulta nueva (el último que guardó el doctor).
   const [membreteBase, setMembreteBase] = useState<Membrete>(datos.membrete);
+  // Signo cuyas opciones se ofrecen (al elegir una pasa solo al siguiente): «que me dé las opciones».
+  const [signoActivo, setSignoActivo] = useState<keyof Signos | null>("ta");
 
   const pendiente = useRef<Record<string, unknown>>({});
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -164,6 +168,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
     setConsulta(r.data);
     setEstado("guardado");
     setPestana("nota");
+    setSignoActivo("ta");
     window.history.replaceState(null, "", `/dashboard/asistente/consulta?id=${r.data.documentId}`);
   }
 
@@ -177,6 +182,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
     setConsulta(r.data);
     setEstado("guardado");
     setPestana("nota");
+    setSignoActivo("ta");
     setLista((l) => [{ documentId: r.data.documentId, folio: r.data.folio, fecha: r.data.fecha, estado: r.data.estado, pacienteNombre: null, pacienteEdad: null, diagnostico: null, pedidoEstado: r.data.pedidoEstado }, ...l]);
     window.history.replaceState(null, "", `/dashboard/asistente/consulta?id=${r.data.documentId}`);
   }
@@ -366,18 +372,39 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
                   return (
                     <div key={s.k} className="space-y-1">
                       <Label className="text-xs text-muted-foreground">{s.t}</Label>
-                      <Input value={consulta.signos?.[s.k] ?? ""} onChange={(e) => cambiarSigno(s.k, e.target.value)} placeholder={s.p} className={`h-10 px-2 text-center font-semibold transition-colors ${color}`} inputMode={s.k === "ta" ? "text" : "decimal"} />
+                      <Input value={consulta.signos?.[s.k] ?? ""} onChange={(e) => cambiarSigno(s.k, e.target.value)} onFocus={() => setSignoActivo(s.k)} placeholder={s.p} className={`h-10 px-2 text-center font-semibold transition-colors ${color} ${signoActivo === s.k ? "ring-2 ring-[var(--tema,#0E9AA7)]" : ""}`} inputMode={s.k === "ta" ? "text" : "decimal"} />
                       {n.etiqueta && <p className={`text-[11px] font-medium ${n.nivel === "alerta" ? "text-red-700" : "text-amber-700"}`}>{n.etiqueta}</p>}
                     </div>
                   );
                 })}
               </div>
+              {signoActivo && VALORES_SIGNO[signoActivo] && (
+                <div className="-mt-1 space-y-1 rounded-2xl bg-[color-mix(in_srgb,var(--tema,#0E9AA7)_8%,white)] p-2">
+                  <p className="px-1 text-xs font-semibold text-navy/70">{SIGNOS.find((x) => x.k === signoActivo)?.t}: toca el valor</p>
+                  <OpcionesRapidas
+                    titulo={`Valores de ${signoActivo}`}
+                    opciones={VALORES_SIGNO[signoActivo] ?? []}
+                    marcada={(o) => consulta.signos?.[signoActivo] === o}
+                    onElegir={(o) => {
+                      const k = signoActivo;
+                      cambiarSigno(k, consulta.signos?.[k] === o ? "" : o);
+                      if (consulta.signos?.[k] !== o) setSignoActivo(SIGUIENTE_SIGNO[k] ?? null);
+                    }}
+                  />
+                </div>
+              )}
               {consulta.signos?.imc && <p className="-mt-1 inline-flex rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">IMC {consulta.signos.imc}</p>}
 
               {CAMPOS_NOTA.map((c) => (
                 <div key={c.campo} className="space-y-1">
                   <Label className="text-sm font-medium">{c.titulo}</Label>
                   <Textarea value={consulta[c.campo] ?? ""} onChange={(e) => cambiar({ [c.campo]: e.target.value })} rows={c.filas} placeholder={c.ayuda} />
+                  <OpcionesRapidas
+                    titulo={c.titulo}
+                    opciones={opcionesCampo(c.campo, consulta)}
+                    marcada={(o) => contiene(consulta[c.campo], o)}
+                    onElegir={(o) => cambiar({ [c.campo]: alternar(c.campo, consulta[c.campo], o) })}
+                  />
                 </div>
               ))}
             </div>
@@ -385,7 +412,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
 
           {pestana === "receta" && (
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
-              <Receta consulta={consulta} farmacia={farmacia} frecuentes={datos.frecuentes} onCambiar={cambiar} />
+              <Receta consulta={consulta} farmacia={farmacia} frecuentes={datos.frecuentes} porDiagnostico={datos.porDiagnostico} onCambiar={cambiar} />
               <div className="hidden xl:block">
                 <div className="sticky top-4">
                   <VistaHoja consulta={consulta} contenido={{ tipo: "receta" }} />
