@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, Building2 } from "lucide-react";
 import type { HospitalRed } from "@/lib/strapi/home-v3";
 import type { Hospital } from "@/lib/unidades/farmacias";
+import { CARRUSEL_CELULAR } from "./contenido";
 
 const NIVEL: Record<NonNullable<HospitalRed["precio"]>, string> = {
   economico: "Accesible",
@@ -38,7 +39,7 @@ export default function Hospitales({ juarez, otras }: HospitalesProps) {
         {juarez.length > 0 && (
           <>
             <h3 className="mt-8 text-sm font-semibold uppercase tracking-wider text-navy/70">Ciudad Juárez</h3>
-            <ul className="mt-3 flex snap-x gap-4 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4">
+            <ul className={`mt-3 ${CARRUSEL_CELULAR} sm:grid-cols-2 lg:grid-cols-4`}>
               {juarez.map((h) => (
                 <li key={h.id} className="w-[78%] shrink-0 snap-start sm:w-auto">
                   <TarjetaHospital
@@ -56,7 +57,7 @@ export default function Hospitales({ juarez, otras }: HospitalesProps) {
         {otrasConHospitales.map((o) => (
           <div key={o.ciudad}>
             <h3 className="mt-8 text-sm font-semibold uppercase tracking-wider text-navy/70">{o.ciudad}</h3>
-            <ul className="mt-3 flex snap-x gap-4 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4">
+            <ul className={`mt-3 ${CARRUSEL_CELULAR} sm:grid-cols-2 lg:grid-cols-4`}>
               {o.hospitales.map((h) => (
                 <li key={h.nombre} className="w-[78%] shrink-0 snap-start sm:w-auto">
                   <TarjetaHospital

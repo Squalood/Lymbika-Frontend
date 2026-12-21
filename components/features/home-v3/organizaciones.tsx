@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
-import { ORGANIZACIONES } from "./contenido";
+import { CARRUSEL_CELULAR, ORGANIZACIONES } from "./contenido";
 import FormularioOrganizacion from "./formulario-organizacion";
+import Ola from "./ola";
 
 type OrganizacionesProps = {
   /** Del bloque «home.are-doctors-section» de Strapi, que ya se usa para organizaciones. */
@@ -19,10 +20,12 @@ export default function Organizaciones({ badge, titulo, descripcion, beneficios 
   return (
     <section
       id="organizaciones"
-      className="scroll-mt-24 bg-navy py-14 text-white sm:py-20"
+      className="relative scroll-mt-24 bg-navy py-20 text-white sm:py-28"
       aria-labelledby="organizaciones-titulo"
     >
-      <div className="mx-auto max-w-6xl px-5">
+      <Ola lado="arriba" relleno="#fff" />
+      <Ola lado="abajo" relleno="#fff" />
+      <div className="relative mx-auto max-w-6xl px-5">
         <p className="text-sm font-semibold uppercase tracking-wider text-[#c8f031]">
           {textoPlano(badge) ?? ORGANIZACIONES.badge}
         </p>
@@ -31,9 +34,9 @@ export default function Organizaciones({ badge, titulo, descripcion, beneficios 
         </h2>
         <p className="mt-4 max-w-2xl text-blue-100">{textoPlano(descripcion) ?? ORGANIZACIONES.descripcion}</p>
 
-        <ul className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className={`mt-10 ${CARRUSEL_CELULAR} sm:grid-cols-2 sm:gap-3 lg:grid-cols-3`}>
           {ORGANIZACIONES.segmentos.map((s) => (
-            <li key={s.clave} className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
+            <li key={s.clave} className="w-[74%] shrink-0 snap-start rounded-3xl border border-white/10 bg-white/[0.04] p-5 sm:w-auto">
               <h3 className="font-semibold text-white">{s.titulo}</h3>
               <p className="mt-1 text-sm text-blue-100/80">{s.detalle}</p>
             </li>
