@@ -55,8 +55,8 @@ export default async function AsistentePage({
       miTrabajo={trabajo}
       casoInicial={caso}
       coordinarInicial={Boolean(caso && q.coordinar === "1")}
-      iaInicial={q.ia === "1" || q.empezar === "1"}
-      empezarInicial={q.empezar === "1"}
+      iaInicial={q.ia === "1" || q.empezar === "1" || q.empezar === "semana"}
+      empezarInicial={q.empezar === "semana" ? "semana" : q.empezar === "1" ? "dia" : null}
       trabajoInicial={trabajoInicial}
     />
   );

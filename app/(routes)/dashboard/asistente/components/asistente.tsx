@@ -165,11 +165,11 @@ type Props = {
   iaInicial?: boolean;
   /** La última pestaña elegida era Mi trabajo (cookie de pantalla). */
   trabajoInicial?: boolean;
-  /** `?empezar=1` (botón «Empezar» del correo de las 8:00): el asistente arranca el día solo. */
-  empezarInicial?: boolean;
+  /** `?empezar=1` («Empezar» del correo de las 8:00) o `?empezar=semana` («Planear mi semana» del domingo): el asistente arranca solo. */
+  empezarInicial?: "dia" | "semana" | null;
 };
 
-export default function Asistente({ hoyInicial, bandejaInicial, hoy, administracion, usuarioId, miTrabajo, casoInicial, coordinarInicial, iaInicial = false, trabajoInicial = false, empezarInicial = false }: Props) {
+export default function Asistente({ hoyInicial, bandejaInicial, hoy, administracion, usuarioId, miTrabajo, casoInicial, coordinarInicial, iaInicial = false, trabajoInicial = false, empezarInicial = null }: Props) {
   // Lymbika IA es la cara principal (como una app de chat); Mi trabajo, a una pestaña.
   // Un enlace a un caso (?caso=) entra directo a Mi trabajo. La bandeja del equipo queda a un toque para quien coordina.
   const [vista, setVista] = useState<"ia" | "trabajo" | "bandeja">(!miTrabajo ? "bandeja" : (casoInicial || trabajoInicial) && !iaInicial ? "trabajo" : "ia");
@@ -277,7 +277,8 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     url.searchParams.delete("empezar");
     window.history.replaceState(null, "", url.pathname + url.search);
     const lider = ["direccion", "direccion_medica", "control"].includes(hoyInicial?.persona?.nivel ?? "");
-    enviar(lider ? "Buenos días, ¿qué hago hoy?" : "Buenos días. ¿Qué me toca hoy? Dime lo primero y cómo hacerlo.");
+    if (empezarInicial === "semana") enviar("¿Qué hago esta semana? Dame las 3 prioridades con quién y para cuándo, y déjame listo lo que haya que mandar.");
+    else enviar(lider ? "Buenos días, ¿qué hago hoy?" : "Buenos días. ¿Qué me toca hoy? Dime lo primero y cómo hacerlo.");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- corre una vez, cuando ya se restauró la conversación
   }, [empezarInicial, restaurado]);
 
