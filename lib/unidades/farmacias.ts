@@ -478,7 +478,7 @@ export const FARMACIAS: Record<string, Farmacia> = {
     estudiosImagen: null,
     buscador: true,
     presupuesto: true,
-    // Apagado hasta que el Dr. Parra apruebe la página (y hasta redirigir /schedules aquí).
-    indexar: false,
+    // Indexada desde el 21-dic-2026 (visto bueno en el chat): en el sitemap y /schedules redirige aquí.
+    indexar: true,
   },
 };
