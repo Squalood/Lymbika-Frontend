@@ -18,7 +18,7 @@ export function TarjetaProductoChat({ producto }: { producto: ProductoRecomendad
   const { addItem, isInCart } = useCart();
   const enCarrito = isInCart(producto.id);
   const imagen = producto.images?.[0]?.url ?? "/placeholder-image.webp";
-  const tieneMiembro = producto.priceMember > 0;
+  const tieneMiembro = producto.priceMember > 0 && producto.priceMember < producto.price;
 
   return (
     <div className="flex gap-3 rounded-lg border bg-background p-2">
@@ -43,17 +43,17 @@ export function TarjetaProductoChat({ producto }: { producto: ProductoRecomendad
         <div className="mt-1 flex items-center justify-between gap-2">
           {tieneMiembro ? (
             <p className="text-sm">
-              <span className="mr-1 text-xs text-muted-foreground line-through">{formatPrice(producto.price)}</span>
-              <span className="font-semibold text-green-600">{formatPrice(producto.priceMember)}</span>
+              <span className="font-semibold">{formatPrice(producto.price)}</span>
+              <span className="block text-xs text-primary">{formatPrice(producto.priceMember)} con membresía</span>
             </p>
           ) : (
-            <p className="text-sm font-semibold">{formatPrice(producto.price)}</p>
+            <p className="text-sm font-semibold">{producto.price > 0 ? formatPrice(producto.price) : "Pregunta el precio"}</p>
           )}
           <Button
             size="sm"
             variant={enCarrito ? "secondary" : "default"}
             className="h-7 gap-1 px-2 text-xs"
-            disabled={enCarrito}
+            disabled={enCarrito || !(producto.price > 0)}
             // El carrito guarda el objeto tal cual; para el checkout basta el id (el precio
             // lo resuelve el backend).
             onClick={() => addItem(producto as unknown as ProductType)}

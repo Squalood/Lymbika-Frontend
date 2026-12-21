@@ -3,6 +3,7 @@ import { Urbanist } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/navbar";
 import { SessionErrorBanner } from "@/components/auth/session-error-banner";
+import BarraCarrito from "@/components/barra-carrito";
 import WhatsAppButton from "@/components/whatsapp-button";
 import Recomendador from "@/components/features/recomendador/recomendador";
 import Footer from "@/components/footer";
@@ -99,6 +100,7 @@ export default async function RootLayout({children,}: Readonly<{children: React.
           <Toaster richColors/>
           <Footer />
 
+          <BarraCarrito user={userData.ok ? userData.data : null} />
           <WhatsAppButton />
           {/* Asistente de farmacia (Lymbika-Backend/docs/recomendador.md). Se enciende con
               NEXT_PUBLIC_RECOMENDADOR, que se revisa dentro del componente (en el navegador). */}

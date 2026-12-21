@@ -1,121 +1,97 @@
 "use client";
 import Image from "next/image";
-import { Button } from "@/components/ui/button";
-import { CheckIcon, Heart, HeartIcon, PlusIcon, ShieldAlert } from "lucide-react";
+import Link from "next/link";
+import { CheckIcon, Heart, PlusIcon } from "lucide-react";
 import { ProductType } from "@/types/product";
 import { useCart } from "@/hooks/use-cart";
-import { Card } from "./ui/card";
+import { useMontado } from "@/hooks/use-montado";
 import { formatPrice } from "@/lib/format-price";
 import { UseLovedProducts } from "@/hooks/use-loved-products";
-import { useRouter } from "next/navigation";
+import { useSiteConfig } from "@/components/site-config-provider";
+import { whatsappLink } from "@/lib/site-config";
 
-type ProductCardProps = {
-  product: ProductType;
-};
-
-const ProductCard = ({ product }: ProductCardProps) => {
+/**
+ * Tarjeta de producto (tienda, categorías y búsqueda). El precio grande es el que paga cualquiera
+ * (`price`, lo que cobra el carrito); el de miembro va aparte y con su nombre. Antes salía el de
+ * miembro en verde con el otro tachado, sin decirlo, y en el carrito subía (21-dic-2026).
+ */
+const ProductCard = ({ product }: { product: ProductType }) => {
   const { addItem, isInCart } = useCart();
-  const inCart = isInCart(product.id);
   const { addLoveItem, isLoved } = UseLovedProducts();
-  const router = useRouter();
-
-  const imageUrl =
-    product.images && product.images.length > 0
-      ? product.images[0].url
-      : "/placeholder-image.webp";
-
-  const handleCardClick = () => {
-    router.push(`/product/${product.slug}`);
-  };
-
-  const hasMemberPrice = product.priceMember > 0;
+  const { whatsappNumber } = useSiteConfig();
+  const montado = useMontado();
+  const enCarrito = montado && isInCart(product.id);
+  const favorito = montado && isLoved(product);
+  const conMembresia = product.priceMember > 0 && product.priceMember < product.price;
+  const ahorro = conMembresia ? Math.round((1 - product.priceMember / product.price) * 100) : 0;
+  const sinPrecio = !(product.price > 0);
+  const boton = "flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold transition";
 
   return (
-    <Card
-      className="w-auto sm:w-48 lg:w-64 max-h-96 group relative space-y-4 overflow-hidden p-2 sm:p-4 cursor-pointer hover:shadow-md transition"
-      onClick={handleCardClick}
-    >
-      <figure className="group-hover:opacity-90 relative">
-        <Image
-          className="w-full rounded-lg aspect-square"
-          src={imageUrl}
-          width={300}
-          height={500}
-          alt={product.productName}
-        />
+    <article className="flex h-full w-full flex-col overflow-hidden rounded-3xl border bg-white p-3 transition hover:shadow-lg">
+      <div className="relative">
+        <Link href={`/product/${product.slug}`} className="block" tabIndex={-1} aria-hidden>
+          <Image
+            className="aspect-square w-full rounded-2xl object-contain"
+            src={product.images?.[0]?.url ?? "/placeholder-image.webp"}
+            width={300}
+            height={300}
+            alt=""
+          />
+        </Link>
         {product.conReceta && (
-          <div className="absolute top-2 left-2 flex items-center gap-1 px-2 py-1 text-xs text-orange-600 bg-orange-50 border border-orange-200 rounded-md">
-            <ShieldAlert size={12} className="shrink-0" />
-            <span>Con receta</span>
-          </div>
+          <span className="absolute left-0 top-0 rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800">
+            Con receta
+          </span>
         )}
-      </figure>
-
-      <div className="flex flex-col lg:flex-row justify-between">
-        <div>
-            <h3 className="text-sm font-medium truncate overflow-hidden whitespace-nowrap max-w-[16ch]" title={product.productName}>
-                {product.productName}
-            </h3>
-            <p className="text-sm text-muted-foreground">
-                {product.category?.categoryName ?? "Sin categoría"}
-            </p>
-        </div>
-        {hasMemberPrice ? (
-        <div>
-          <p className="text-xs line-through text-muted-foreground">{formatPrice(product.price)}</p>
-          <p className="text-lg font-semibold text-green-400">{formatPrice(product.priceMember)}</p>
-        </div>
-        ) : (
-          <p className="text-lg font-semibold">{formatPrice(product.price)}</p>
+        {!product.conReceta && ahorro >= 10 && (
+          <span className="absolute left-0 top-0 rounded-full bg-[#c8f031] px-2 py-0.5 text-xs font-bold text-navy">
+            Miembros −{ahorro}%
+          </span>
         )}
+        <button
+          type="button"
+          onClick={() => addLoveItem(product)}
+          aria-label={favorito ? "Está en favoritos" : "Guardar en favoritos"}
+          className="absolute right-0 top-0 hidden h-9 w-9 items-center justify-center rounded-full border bg-white text-navy sm:flex"
+        >
+          <Heart className={`h-4 w-4 ${favorito ? "fill-primary text-primary" : ""}`} aria-hidden />
+        </button>
       </div>
 
-      <div className="flex gap-1 sm:gap-4">
-        <Button
-          variant="outline"
-          size="icon"
-          className={`hidden sm:flex flex-shrink-0 z-10 transition-colors ${
-            isLoved(product) ? "bg-blue-100 text-blue-500 border-blue-200" : ""
-          }`}
-          onClick={(e) => {
-            e.stopPropagation();
-            addLoveItem(product);
-          }}
-        >
-          {isLoved(product) ? (
-            <Heart className="size-4 fill-blue-500" /> // Ícono relleno
+      <h3 className="mt-3 text-sm font-semibold leading-snug text-navy">
+        <Link href={`/product/${product.slug}`} className="line-clamp-2 hover:underline" title={product.productName}>
+          {product.productName}
+        </Link>
+      </h3>
+
+      <div className="mt-auto pt-2">
+        <p className="text-xl font-bold text-navy">{sinPrecio ? "Pregunta el precio" : formatPrice(product.price)}</p>
+        {conMembresia && (
+          <p className="text-xs font-medium text-primary">{formatPrice(product.priceMember)} con membresía</p>
+        )}
+        <div className="mt-3">
+          {product.conReceta || sinPrecio ? (
+            <a
+              href={whatsappLink(whatsappNumber, `Hola, ${product.conReceta ? "tengo receta y " : ""}quiero pedir ${product.productName.trim()}.`)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${boton} border border-primary text-primary hover:bg-primary/5`}
+            >
+              {product.conReceta ? "Pedir con receta" : "Pedir por WhatsApp"}
+            </a>
+          ) : enCarrito ? (
+            <Link href="/cart" className={`${boton} bg-emerald-100 text-emerald-800`}>
+              <CheckIcon className="h-4 w-4" aria-hidden /> Ver carrito
+            </Link>
           ) : (
-            <HeartIcon className="size-4" />
+            <button type="button" onClick={() => addItem(product)} className={`${boton} bg-primary text-white hover:brightness-110`}>
+              <PlusIcon className="h-4 w-4" aria-hidden /> Agregar
+            </button>
           )}
-        </Button>
-        <Button
-          variant= "outline"
-          className={`w-full z-10 px-3 sm:px-4 ${inCart ? "bg-green-100 text-green-500 border-green-200" : ""}`}
-          disabled={inCart || product.conReceta}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (!inCart) addItem(product) ;
-          }}
-        >
-          {product.conReceta ? (
-            <>
-              <ShieldAlert className="size-4 me-1" />
-              Con receta
-            </>
-          ) : inCart ? (
-            <>
-              <CheckIcon className="size-4 me-1 text-green-500" />
-              Añadir
-            </>
-          ) : (
-            <>
-              <PlusIcon className="size-4 me-1" />
-              Añadir
-            </>
-          )}
-        </Button>
+        </div>
       </div>
-    </Card>
+    </article>
   );
 };
 

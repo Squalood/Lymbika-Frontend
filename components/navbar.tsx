@@ -5,6 +5,7 @@ import MenuList from "./menu-list";
 import ItemsMenuMobile from "./items-menu-mobile";
 import ToggleTheme from "./toggle-theme";
 import { useCart } from "@/hooks/use-cart";
+import { useMontado } from "@/hooks/use-montado";
 import { UseLovedProducts } from "@/hooks/use-loved-products";
 import { LoggedInUser } from "./custom/user-login";
 import { Button } from "./ui/button";
@@ -30,6 +31,7 @@ interface AuthUserProps {
     const router = useRouter();
     const pathname = usePathname();
     const cart = useCart();
+    const montado = useMontado();
     const { lovedItems } = UseLovedProducts();
     
     const [showSearch, setShowSearch] = useState(false);
@@ -125,6 +127,13 @@ interface AuthUserProps {
                     <Button variant="ghost" size="icon" className={`${textColor} hover:${!textColor}`} onClick={() => setShowSearch((prev) => !prev)} aria-label="Mostrar búsqueda">
                         <Search/>
                     </Button>
+                    {/* En celular el carrito solo vivía dentro del menú: con productos, sale aquí. */}
+                    {montado && cart.items.length > 0 && (
+                        <Button variant="ghost" size="icon" className={`relative ${textColor}`} onClick={() => router.push("/cart")} aria-label={`Ver carrito, ${cart.items.length} productos`}>
+                            <ShoppingCart />
+                            <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#c8f031] px-1 text-[10px] font-bold text-navy">{cart.items.length}</span>
+                        </Button>
+                    )}
                     <ItemsMenuMobile user={user} navContent={navContent} />
                 </div>
             </div>

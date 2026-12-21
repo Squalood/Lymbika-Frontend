@@ -9,12 +9,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
 import {
+  ASISTENTE_ACTIVO,
   enviarAlRecomendador,
+  EVENTO_ABRIR,
   FalloRecomendador,
   MENSAJE_DE_ERROR,
+  pidioKit,
   type MensajeChat,
 } from "@/lib/recomendador";
 import { TextoChat } from "./texto-chat";
+import { AgregarKit } from "./agregar-kit";
 import { TarjetaProductoChat } from "./tarjeta-producto-chat";
 
 /**
@@ -32,23 +36,17 @@ import { TarjetaProductoChat } from "./tarjeta-producto-chat";
  *   (vaul) que sube desde abajo, se cierra deslizando y se acomoda al teclado.
  */
 
-// Acepta "true" con mayúsculas o espacios, como se escribe a veces en la consola de Amplify.
-// Se lee como `process.env.X` simple, sin `?.`: es la forma que Next sustituye por el valor
-// al compilar.
-const VALOR_ACTIVO: string = process.env.NEXT_PUBLIC_RECOMENDADOR ?? "";
-const ACTIVO = VALOR_ACTIVO.trim().toLowerCase() === "true";
-
 const CLAVE = "lymbika:recomendador";
 const MAX_TEXTO = 1000;
 
 const RUTAS_OCULTAS = ["/cart", "/success", "/successError", "/dashboard", "/case/", "/schedules", "/login", "/signup"];
 
-const SUGERENCIAS = ["Tengo gripa", "Me duele la cabeza", "Tengo acidez", "¿La loratadina da sueño?"];
+const SUGERENCIAS = ["Ármame un kit para la gripa", "Ármame un botiquín", "Me duele la cabeza", "Tengo acidez", "¿La loratadina da sueño?"];
 
 const AVISO = "Orientación general, no sustituye una consulta médica. En una urgencia llama al 911.";
 
 const BIENVENIDA =
-  "¡Hola! Soy el asistente de la farmacia. Cuéntame qué molestia tienes o qué producto buscas y te ayudo a encontrar opciones de venta libre.";
+  "¡Hola! Soy el asistente de la farmacia. Cuéntame qué molestia tienes o qué producto buscas y te ayudo a encontrar opciones de venta libre. También te armo un kit completo.";
 
 function leerGuardado(): MensajeChat[] {
   try {
@@ -113,7 +111,21 @@ export default function Recomendador() {
     return () => document.body.classList.remove("booking-open");
   }, [abierto]);
 
-  if (!ACTIVO || !montado || RUTAS_OCULTAS.some((r) => pathname?.startsWith(r))) return null;
+  // Otras partes del sitio (los kits de la tienda) abren el chat con un mensaje ya escrito.
+  const enviarRef = useRef<(contenido: string) => void>(() => {});
+  useEffect(() => {
+    enviarRef.current = enviar;
+  });
+  useEffect(() => {
+    const abrir = (e: Event) => {
+      setAbierto(true);
+      enviarRef.current((e as CustomEvent<string>).detail);
+    };
+    window.addEventListener(EVENTO_ABRIR, abrir);
+    return () => window.removeEventListener(EVENTO_ABRIR, abrir);
+  }, []);
+
+  if (!ASISTENTE_ACTIVO || !montado || RUTAS_OCULTAS.some((r) => pathname?.startsWith(r))) return null;
 
   async function enviar(contenido: string) {
     const limpio = contenido.trim().slice(0, MAX_TEXTO);
@@ -200,6 +212,7 @@ export default function Recomendador() {
                 <TextoChat texto={m.texto} />
               </div>
               {m.productos?.map((p) => <TarjetaProductoChat key={p.id} producto={p} />)}
+              {m.productos && pidioKit(mensajes.slice(0, i)) && <AgregarKit productos={m.productos} />}
             </div>
           )
         )}
@@ -230,7 +243,7 @@ export default function Recomendador() {
               enviar(texto);
             }
           }}
-          placeholder="Escribe tu molestia o el producto que buscas…"
+          placeholder="Escribe aquí…"
           rows={1}
           // 16 px en el celular: con menos, Safari de iPhone hace zoom a la página al escribir.
           className="max-h-32 min-h-10 resize-none text-base md:text-sm"
