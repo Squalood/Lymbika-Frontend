@@ -1,22 +1,28 @@
-import Link from "next/link";
 import { useSiteConfig } from "@/components/site-config-provider";
+import { CompartirPase } from "@/components/features/caso/compartir-pase";
+import { SubirEstudios } from "@/components/features/caso/subir-estudios";
 import { FONDO_RED } from "@/components/features/home-v3/contenido";
 import { formatPrice } from "@/lib/format-price";
 import { whatsappLink } from "@/lib/site-config";
 
 export type ResumenCaso = { procedimiento: string; lugar: string; precio: number | null; cuando: string; paciente: string; ciudad: string };
 
-type Props = { caseNumber: string; token: string; uploadFailed: boolean; resumen: ResumenCaso };
+type Props = { caseNumber: string; token: string; resumen: ResumenCaso };
+
+const QUE_SIGUE = [
+  ["Te escribimos", "Un coordinador confirma tus datos por WhatsApp."],
+  ["Te valora un especialista", "Ahí se confirma si la necesitas y el precio final."],
+  ["Eliges fecha", "Apartamos hospital y equipo médico contigo."],
+];
 
 /** El pase, como el de abordar: folio, a dónde, cuándo y quién. No confirma la cirugía, y lo dice. */
-export function CaseConfirmation({ caseNumber, token, uploadFailed, resumen }: Props) {
+export function CaseConfirmation({ caseNumber, token, resumen }: Props) {
   const { whatsappNumber } = useSiteConfig();
   return (
-    <div className="mx-auto max-w-md">
+    <div className="mx-auto max-w-md space-y-4">
       <h1 className="text-center text-2xl font-bold text-navy">Listo, ya tienes tu pase</h1>
-      <p className="mt-1 text-center text-muted-foreground">Un coordinador te escribe por WhatsApp para confirmar hospital, fecha y precio.</p>
 
-      <article className="mt-6 overflow-hidden rounded-3xl bg-white shadow-xl">
+      <article className="overflow-hidden rounded-3xl bg-white shadow-xl">
         <div className="p-5 text-white" style={FONDO_RED}>
           <p className="text-sm text-blue-100">Folio</p>
           <p className="text-2xl font-bold tracking-wide">{caseNumber}</p>
@@ -40,26 +46,36 @@ export function CaseConfirmation({ caseNumber, token, uploadFailed, resumen }: P
         </div>
       </article>
 
-      {uploadFailed && (
-        <p className="mt-4 rounded-2xl bg-amber-100 p-4 text-sm text-amber-900">
-          Tu caso quedó registrado, pero tus archivos no subieron. Mándalos por WhatsApp con tu folio.
-        </p>
-      )}
+      <a
+        href={whatsappLink(whatsappNumber, `Hola, mi folio es ${caseNumber}. Quiero coordinar: ${resumen.procedimiento} (${resumen.lugar}, ${resumen.ciudad}).`)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex min-h-14 items-center justify-center rounded-full bg-[#c8f031] px-6 text-lg font-bold text-navy hover:brightness-95"
+      >
+        Avanzar por WhatsApp
+      </a>
 
-      <div className="mt-6 space-y-3">
-        <a
-          href={whatsappLink(whatsappNumber, `Hola, mi número de caso es ${caseNumber}.`)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex min-h-12 items-center justify-center rounded-full bg-primary px-6 font-semibold text-white hover:brightness-110"
-        >
-          Hablar con mi coordinador
-        </a>
-        <Link href={`/case/${token}`} className="flex min-h-12 items-center justify-center rounded-full border bg-white px-6 font-semibold text-navy hover:border-primary">
-          Ver cómo va mi caso
-        </Link>
-      </div>
-      <p className="mt-3 text-center text-xs text-muted-foreground">Guarda ese enlace: es tu acceso para consultar el avance.</p>
+      <section className="rounded-3xl bg-white p-5 shadow-sm">
+        <h2 className="font-bold text-navy">Qué sigue</h2>
+        <ol className="mt-3 space-y-4">
+          {QUE_SIGUE.map(([titulo, texto], i) => (
+            <li key={titulo} className="flex gap-3">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">{i + 1}</span>
+              <span>
+                <span className="block font-semibold text-navy">{titulo}</span>
+                <span className="block text-sm text-muted-foreground">{texto}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <SubirEstudios token={token} />
+      <CompartirPase token={token} />
+      {/* <a> y no <Link>: la dirección ya es la del caso (ver enviar() en el asistente) y hay que cargarla. */}
+      <a href={`/case/${token}`} className="flex min-h-11 items-center justify-center text-sm font-semibold text-primary">
+        Ver cómo va mi caso
+      </a>
     </div>
   );
 }
