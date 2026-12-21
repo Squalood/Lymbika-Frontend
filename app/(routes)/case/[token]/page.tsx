@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { CheckCircle2, Circle, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PatientCaseType } from "@/types/case";
-import { ESTADO_PACIENTE, siguientePasoPaciente } from "@/lib/case/labels";
+import { ESTADO_PACIENTE, ETAPA_DE_ESTADO, ETAPAS_PACIENTE, siguientePasoPaciente } from "@/lib/case/labels";
 import { formatPrice } from "@/lib/format-price";
 import { formatLongDate } from "@/lib/format-date";
 import { getSiteConfig } from "@/lib/strapi/pages";
@@ -51,6 +51,8 @@ export default async function MiCasoPage({ params }: Props) {
           <h1 className="text-3xl font-bold">Mi Caso Lymbika</h1>
           <p className="text-sm text-muted-foreground">Caso {caso.caseNumber}</p>
         </header>
+
+        <Avance etapa={ETAPA_DE_ESTADO[caso.estado]} />
 
         <div className="rounded-2xl border bg-card p-5 md:p-8 shadow-sm divide-y">
           {caso.medicalService && (
@@ -152,6 +154,23 @@ export default async function MiCasoPage({ params }: Props) {
         </p>
       </div>
     </main>
+  );
+}
+
+function Avance({ etapa }: { etapa: number | null }) {
+  if (etapa === null) return null;
+  return (
+    <div className="rounded-2xl bg-navy p-5 text-white">
+      <div className="flex gap-1.5" aria-hidden>
+        {ETAPAS_PACIENTE.map((e, i) => (
+          <span key={e} className={`h-1.5 flex-1 rounded-full ${i <= etapa ? "bg-[#c8f031]" : "bg-white/20"}`} />
+        ))}
+      </div>
+      <p className="mt-3 text-lg font-bold">{ETAPAS_PACIENTE[etapa]}</p>
+      <p className="text-sm text-blue-200">
+        {etapa + 1 < ETAPAS_PACIENTE.length ? `Etapa ${etapa + 1} de ${ETAPAS_PACIENTE.length}. Sigue: ${ETAPAS_PACIENTE[etapa + 1].toLowerCase()}` : "Última etapa"}
+      </p>
+    </div>
   );
 }
 

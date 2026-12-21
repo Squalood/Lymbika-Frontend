@@ -1,3 +1,4 @@
+import { getProcedimientosCaso } from "@/lib/strapi/opciones-caso";
 import { CaseIntakeWizard } from "./components/case-intake-wizard";
 
 type Props = {
@@ -25,7 +26,13 @@ export default async function CaseStartPage({ searchParams }: Props) {
   const params = await searchParams;
 
   const slug = typeof params.servicio === "string" ? params.servicio : null;
-  const medicalService = slug ? await getMedicalServiceName(slug) : null;
+  const procedimientos = await getProcedimientosCaso();
+  let inicial = procedimientos.find((p) => p.slug === slug) ?? null;
+  if (slug && !inicial) {
+    // Servicio sin tarifas: se conserva en el caso, y el hospital lo propone el coordinador.
+    const servicio = await getMedicalServiceName(slug);
+    if (servicio) inicial = { slug: servicio.slug, nombre: servicio.name, especialidad: null, popular: false, opciones: [] };
+  }
 
   const utm: Record<string, string> = {};
   for (const [clave, valor] of Object.entries(params)) {
@@ -33,10 +40,8 @@ export default async function CaseStartPage({ searchParams }: Props) {
   }
 
   return (
-    <main className="min-h-screen bg-muted/30 px-4 py-10 md:py-16">
-      <div className="mx-auto max-w-2xl">
-        <CaseIntakeWizard medicalService={medicalService} utm={utm} />
-      </div>
+    <main className="min-h-screen bg-slate-100">
+      <CaseIntakeWizard procedimientos={procedimientos} inicial={inicial} utm={utm} />
     </main>
   );
 }

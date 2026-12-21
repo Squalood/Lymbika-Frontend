@@ -27,6 +27,22 @@ export const ESTADO_PACIENTE: Record<CaseEstado, string> = {
   closed_lost: "Tu caso está cerrado. Si necesitas retomarlo, escríbenos por WhatsApp.",
 };
 
+/** Avance que ve el paciente, como el estatus de un vuelo. */
+export const ETAPAS_PACIENTE = ["Recibido", "Valoración", "Decisión", "Programado", "Cirugía", "Recuperación"];
+
+/** Índice en ETAPAS_PACIENTE; null = cerrado sin cirugía, no se pinta avance. */
+export const ETAPA_DE_ESTADO: Record<CaseEstado, number | null> = {
+  new: 0,
+  in_coordination: 0,
+  in_assessment: 1,
+  in_decision: 2,
+  scheduled: 3,
+  in_surgery: 4,
+  in_follow_up: 5,
+  closed_won: 5,
+  closed_lost: null,
+};
+
 export const SIGUIENTE_PASO_PACIENTE: Record<CaseEstado, string> = {
   new: "Estamos revisando tu información. El siguiente paso es confirmar contigo algunos datos para orientarte correctamente.",
   in_coordination: "Tu coordinador te contactará para entender mejor tu caso y proponerte especialistas.",

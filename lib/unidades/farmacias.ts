@@ -535,6 +535,7 @@ export const FARMACIAS: Record<string, Farmacia> = {
       },
       // Fotos de UME, EMA y Cirugía Especializada: las de su ficha en Strapi (21-dic-2026, Dr.
       // Parra), recortadas a 3:2 (a la de Cirugía Especializada se le quitó el texto de anuncio).
+      { nombre: "Hospital Ángeles Ciudad Juárez", foto: { base: "/unidades/farmacia-lymbika/hospital-angeles", alt: "Hospital Ángeles en Ciudad Juárez" } },
       { nombre: "UME Ciudad Juárez", foto: { base: "/unidades/farmacia-lymbika/hospital-ume", alt: "Fachada de UME, Unidad Médica Especializada, en Ciudad Juárez" } },
       { nombre: "Hospital EMA", foto: { base: "/unidades/farmacia-lymbika/hospital-ema", alt: "Entrada del Hospital EMA en Ciudad Juárez" } },
       {
