@@ -1,0 +1,99 @@
+"use client";
+import Image from "next/image";
+import { useState } from "react";
+import { Building2, Check, ChevronDown, Headset } from "lucide-react";
+import { formatPrice } from "@/lib/format-price";
+import { mensualidadMinima } from "@/lib/financiamiento";
+import type { OpcionCaso } from "@/lib/case/opciones";
+import { cn } from "@/lib/utils";
+
+type Props = { opciones: OpcionCaso[]; onElegir: (o: OpcionCaso | null) => void };
+
+/** Los resultados, como los vuelos: hospital, precio y «Elegir». La primera es la de menor precio. */
+export function ListaOpciones({ opciones, onElegir }: Props) {
+  const [abierta, setAbierta] = useState<string | null>(null);
+  return (
+    <ul className="space-y-3">
+      {opciones.map((o, i) => {
+        const mensual = o.precio ? mensualidadMinima(o.precio) : null;
+        const verIncluye = abierta === o.id;
+        return (
+          <li key={o.id} className="rounded-3xl border bg-white p-4 shadow-sm">
+            <div className="flex gap-3">
+              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-primary/10">
+                {o.foto ? (
+                  <Image src={o.foto} alt="" fill sizes="64px" className="object-cover" />
+                ) : (
+                  <Building2 className="absolute inset-0 m-auto h-7 w-7 text-primary" aria-hidden />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                {i === 0 && opciones.filter((x) => x.precio).length > 1 && (
+                  <span className="mb-1 inline-block rounded-full bg-[#c8f031] px-2 py-0.5 text-xs font-bold text-navy">Menor precio</span>
+                )}
+                <p className="font-semibold leading-tight text-navy">{o.lugar}</p>
+                <p className="text-xs text-muted-foreground">Ciudad Juárez</p>
+              </div>
+            </div>
+            <div className="mt-3 flex items-end justify-between gap-3">
+              <div>
+                {o.precio ? (
+                  <p className="text-2xl font-bold tracking-tight text-navy">{formatPrice(o.precio, 0)}</p>
+                ) : (
+                  <p className="font-semibold text-navy">Precio por confirmar</p>
+                )}
+                {mensual && (
+                  <p className="text-xs font-medium text-primary">
+                    o {formatPrice(mensual.monthly, 0)} al mes a {mensual.meses} meses
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => onElegir(o)}
+                aria-label={`Elegir ${o.lugar}`}
+                className="min-h-11 rounded-full bg-primary px-6 text-sm font-semibold text-white hover:brightness-110"
+              >
+                Elegir
+              </button>
+            </div>
+            {o.incluye.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  aria-expanded={verIncluye}
+                  onClick={() => setAbierta(verIncluye ? null : o.id)}
+                  className="mt-1 flex min-h-11 items-center gap-1 text-sm font-semibold text-primary"
+                >
+                  Qué incluye <ChevronDown className={cn("h-4 w-4 transition", verIncluye && "rotate-180")} aria-hidden />
+                </button>
+                {verIncluye && (
+                  <ul className="space-y-1.5 pb-1 text-sm">
+                    {o.incluye.map((c, j) => (
+                      <li key={j} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden /> {c}</li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </li>
+        );
+      })}
+      <li>
+        <button
+          type="button"
+          onClick={() => onElegir(null)}
+          className="flex w-full items-center gap-3 rounded-3xl border border-dashed border-primary/40 p-4 text-left hover:bg-primary/5"
+        >
+          <Headset className="h-6 w-6 shrink-0 text-primary" aria-hidden />
+          <span>
+            <span className="block font-semibold text-navy">{opciones.length ? "Que me recomienden" : "Continuar con un coordinador"}</span>
+            <span className="block text-sm text-muted-foreground">
+              {opciones.length ? "Un coordinador te dice cuál te conviene." : "Te mandamos hospitales y precio por escrito."}
+            </span>
+          </span>
+        </button>
+      </li>
+    </ul>
+  );
+}

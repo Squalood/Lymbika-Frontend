@@ -24,6 +24,10 @@ type HospitalCrudo = {
   imagen?: { url?: string | null } | null;
 };
 
+/** Van al inicio: en celular la fila se desliza y desde la tercera tarjeta ya no se ven (Dr. Parra, 21-dic-2026). */
+const PRIMERO = ["hospital-angeles", "star-medica"];
+const lugar = (slug: string | null) => (PRIMERO.includes(slug ?? "") ? PRIMERO.indexOf(slug!) : PRIMERO.length);
+
 /**
  * Hospitales de la red con campos explícitos (el hook de /hospitals usa `populate=*`, que
  * aquí sobraría). Se pide en el servidor para que Google vea las sedes en el HTML.
@@ -44,5 +48,6 @@ export async function getHospitalesRed(): Promise<HospitalRed[]> {
       descripcion: (h.descripcion ?? "").trim(),
       precio: h.precio ?? null,
       foto: h.imagen?.url ?? null,
-    }));
+    }))
+    .sort((a, b) => lugar(a.slug) - lugar(b.slug));
 }
