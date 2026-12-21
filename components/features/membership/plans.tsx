@@ -9,6 +9,7 @@
   import { MembershipType } from "@/types/membership";
   import { cn } from "@/lib/utils";
   import { formatPrice } from "@/lib/format-price";
+  import { textoPrueba } from "@/lib/membresia";
   import { useSubscribe } from "@/hooks/use-subscribe";
 
   interface PlansMemberPageProps {
@@ -117,8 +118,11 @@
                             <span className="text-5xl font-bold">
                               {formatPrice(isFamilyPlan ? plan.priceF ?? 0 : plan.priceP ?? 0, 0)}
                             </span>
-                            <span className="text-sm text-muted-foreground mb-1.5">{pricePeriod}</span>
+                            <span className="text-sm text-muted-foreground mb-1.5">{plan.periodo === "anio" ? "/ año" : pricePeriod}</span>
                           </div>
+                          {textoPrueba(plan) && (
+                            <p className="-mt-6 text-sm font-semibold text-primary">{textoPrueba(plan)} en tu primera membresía</p>
+                          )}
                           <div className="flex flex-col gap-3">
                             {plan.features.map((feature, fIdx) => (
                               <div key={fIdx} className="flex gap-3">

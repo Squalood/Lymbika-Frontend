@@ -33,7 +33,9 @@ const MENSAJES_CHECKOUT: Record<string, string> = {
  */
 export async function iniciarSuscripcion(
   membershipId: string,
-  tipo: TipoPlan
+  tipo: TipoPlan,
+  /** Contratada desde el carrito: Stripe regresa ahí en vez de al panel. */
+  origen?: "carrito"
 ): Promise<SuscripcionResult> {
   // Es el `documentId` de Strapi v5, no el id numerico: ese cambia cada vez
   // que se republica el plan, y el frontend cachea una hora — con el numerico,
@@ -46,7 +48,7 @@ export async function iniciarSuscripcion(
   // login conservando el plan elegido, en vez de devolver un 401 seco.
   const sesion = await getUserMeLoader();
   if (!sesion.ok || !sesion.data?.id) {
-    const destino = `/membership?plan=${membershipId}&tipo=${tipo}`;
+    const destino = origen === "carrito" ? "/cart" : `/membership?plan=${membershipId}&tipo=${tipo}`;
     return { redirectTo: `/signin?callbackUrl=${encodeURIComponent(destino)}` };
   }
 
@@ -54,6 +56,7 @@ export async function iniciarSuscripcion(
     const res = await mutateData("POST", "/api/subscription/checkout", {
       membershipId,
       tipo,
+      ...(origen && { origen }),
     });
 
     if (res?.error) {

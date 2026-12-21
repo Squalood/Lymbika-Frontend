@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BadgePercent, MessageCircle } from "lucide-react";
-import { getSiteConfig } from "@/lib/strapi/pages";
+import { etiquetaPeriodo, textoPrueba } from "@/lib/membresia";
+import { formatPrice } from "@/lib/format-price";
+import { getPlanFarmacia, getSiteConfig } from "@/lib/strapi/pages";
 import { getProductosPorSlug } from "@/lib/strapi/products";
 import { strapiLista } from "@/lib/strapi/client";
 import { anunciable } from "@/lib/unidades/pagina-farmacia";
@@ -20,8 +22,9 @@ export const metadata: Metadata = {
 
 /** Tienda: buscar o mandar la receta, categorías y productos; la membresía va después de comprar. */
 export default async function Page() {
-  const [config, categorias, productos] = await Promise.all([
+  const [config, planFarmacia, categorias, productos] = await Promise.all([
     getSiteConfig(),
+    getPlanFarmacia(),
     strapiLista<CategoryType>("categories?fields[0]=categoryName&fields[1]=slug", "tienda/categorias"),
     getProductosPorSlug([...new Set(FILAS.flatMap((f) => f.slugs))]),
   ]);
@@ -74,6 +77,12 @@ export default async function Page() {
           <BadgePercent className="h-8 w-8 text-[#c8f031]" aria-hidden />
           <h2 className="mt-3 text-2xl font-bold">¿Compras medicina cada mes?</h2>
           <p className="mt-2 text-blue-100">Con membresía pagas el precio menor que ves en cada producto{mayorAhorro > 0 && <>: hasta <strong className="text-[#c8f031]">{mayorAhorro}% menos</strong></>}.</p>
+          {planFarmacia && (
+            <p className="mt-3 text-lg font-bold">
+              {textoPrueba(planFarmacia) && <span className="block text-[#c8f031]">{textoPrueba(planFarmacia)}</span>}
+              {formatPrice(planFarmacia.priceP, 0)} por persona o {formatPrice(planFarmacia.priceF, 0)} por familia {etiquetaPeriodo(planFarmacia)}
+            </p>
+          )}
           <Link href="/membership" className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#c8f031] px-6 font-semibold text-navy hover:brightness-95">
             Ver membresías <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>

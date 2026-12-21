@@ -7,6 +7,7 @@ import { Minus, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { getItemPrice } from "./pricing";
 import { useSiteConfig } from "@/components/site-config-provider";
 import {
   Tooltip,
@@ -35,8 +36,8 @@ export default function CartItem({ product, user }: CartItemProps) {
       ? product.images[0].url
       : "/placeholder-image.webp";
 
-  const hasDiscount = user?.membershipActive && product.priceMember > 0;
-  const pricePerUnit = hasDiscount ? product.priceMember : product.price;
+  const pricePerUnit = getItemPrice(product, user ?? null);
+  const hasDiscount = pricePerUnit < product.price;
   const totalPrice = pricePerUnit * product.quantity;
 
   return (

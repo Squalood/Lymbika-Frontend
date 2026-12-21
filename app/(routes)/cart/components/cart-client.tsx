@@ -13,16 +13,12 @@ import { CartEmptyState } from "./cart-empty-state";
 import { CartProductsList } from "./cart-products-list";
 import { CartSummary } from "./cart-summary";
 import { CartMobileBar } from "./cart-mobile-bar";
-import { AuthUserProps } from "./types";
+import { CartClientPageProps } from "./types";
+import { EsperaMembresia } from "./espera-membresia";
 import { DELIVERY_COST, getItemPrice } from "./pricing";
 
 
-interface CartClientPageProps {
-  user: AuthUserProps | null;
-}
-
-
-export default function CartClientPage({ user }: CartClientPageProps) {
+export default function CartClientPage({ user, planFarmacia, vuelveDeStripe }: CartClientPageProps) {
   const router = useRouter();
   const { items, removeAll } = useCart();
   const [isDelivery, setIsDelivery] = useState(false);
@@ -84,6 +80,7 @@ export default function CartClientPage({ user }: CartClientPageProps) {
       <CartHeader itemCount={items.length} />
 
       <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-12">
+        {vuelveDeStripe && <EsperaMembresia activa={Boolean(user?.membershipActive)} />}
         {items.length === 0 ? (
           <CartEmptyState />
         ) : (
@@ -94,6 +91,7 @@ export default function CartClientPage({ user }: CartClientPageProps) {
               onRemoveAll={removeAll} 
             />
             <CartSummary
+              planFarmacia={planFarmacia}
               user={user}
               isDelivery={isDelivery}
               setIsDelivery={setIsDelivery}

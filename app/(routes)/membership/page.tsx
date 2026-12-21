@@ -29,7 +29,10 @@ export default async function Page() {
   // Los planes elegidos a mano en el admin mandan, en el orden en que estén ahí.
   // Sin relación configurada se usan todos los publicados, por campo `order`.
   const selected = membershipPage?.memberships ?? [];
-  const plansToRender = selected.length > 0 ? selected : plans;
+  const elegidos = selected.length > 0 ? selected : plans;
+  // La de farmacia sale siempre: es a donde manda la tienda, aunque no la hayan elegido en el admin.
+  const deFarmacia = plans.filter((p) => p.soloFarmacia && !elegidos.some((e) => e.documentId === p.documentId));
+  const plansToRender = [...deFarmacia, ...elegidos];
 
   return (
     <div>

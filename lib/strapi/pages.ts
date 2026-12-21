@@ -67,6 +67,10 @@ export async function getMemberships(): Promise<MembershipType[]> {
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id - b.id);
 }
 
+/** La membresía de farmacia que se ofrece en el carrito; null mientras no exista en Strapi. */
+export const getPlanFarmacia = async (): Promise<MembershipType | null> =>
+  (await getMemberships()).find((m) => m.soloFarmacia === true) ?? null;
+
 const SCHEDULES_QUERY = [
   "populate[logo][fields][0]=url",
   "populate[doctors][fields][0]=doctorName",

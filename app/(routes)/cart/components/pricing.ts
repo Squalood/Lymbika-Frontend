@@ -16,6 +16,10 @@ type PrecioDeItem = {
   priceMember: number;
 };
 
+/** Con membresía se paga `priceMember`; en los pocos productos donde `price` es menor, ese. */
+export const precioMiembro = ({ price, priceMember }: PrecioDeItem) =>
+  priceMember > 0 && !(price > 0 && price < priceMember) ? priceMember : price;
+
 /**
  * Precio que se le muestra al usuario. El precio que realmente se cobra lo
  * decide el servidor leyendo `membershipActive` del usuario autenticado.
@@ -24,6 +28,5 @@ export const getItemPrice = (
   item: PrecioDeItem,
   user: AuthUserProps | null
 ): number => {
-  const useMemberPrice = user?.membershipActive && item.priceMember > 0;
-  return useMemberPrice ? item.priceMember : item.price;
+  return user?.membershipActive ? precioMiembro(item) : item.price;
 };

@@ -1,42 +1,81 @@
-import { IdCard, CheckCircle, ArrowRight } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+"use client";
 import Link from "next/link";
-import { AuthUserProps } from "./types";
+import { ArrowRight, BadgePercent, CheckCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useSiteConfig } from "@/components/site-config-provider";
+import { useSubscribe } from "@/hooks/use-subscribe";
+import { formatPrice } from "@/lib/format-price";
+import { etiquetaPeriodo, textoPrueba } from "@/lib/membresia";
+import type { MembershipType } from "@/types/membership";
+import { AuthUserProps } from "./types";
 
 interface CartMediClubCardProps {
   user: AuthUserProps | null;
+  /** Lo que ahorraría (o ya ahorra) este carrito con precio de miembro. */
+  ahorro: number;
+  planFarmacia: MembershipType | null;
 }
 
-export function CartMediClubCard({ user }: CartMediClubCardProps) {
+/** Membresía dentro del carrito: con el ahorro de esta compra y el alta en un toque. */
+export function CartMediClubCard({ user, ahorro, planFarmacia }: CartMediClubCardProps) {
   const { membershipName } = useSiteConfig();
-  return (
-    <Card className="overflow-hidden w-full">
-      <CardContent className="p-4 sm:p-6 w-full">
-        <div className="bg-gradient-to-br from-primary/10 via-primary/5 to-background p-4 sm:p-6 w-full">
-          <IdCard className="w-10 h-10 sm:w-12 sm:h-12 text-primary mb-3 sm:mb-4" />
-          <h3 className="text-lg sm:text-xl font-bold mb-2">{membershipName}</h3>
-          <p className="text-xs sm:text-sm text-muted-foreground mb-3 sm:mb-4">
-            Productos de farmacia a precio de proveedor
-          </p>
+  const { subscribe, pending } = useSubscribe("carrito");
 
-          {user?.membershipActive ? (
-            <Badge className="w-full justify-center py-2 bg-green-600 hover:bg-green-700 text-xs sm:text-sm">
-              <CheckCircle className="w-3 h-3 sm:w-4 sm:h-4 mr-2" />
-              Precio {membershipName} aplicado
-            </Badge>
-          ) : (
-            <Button asChild className="w-full text-xs sm:text-sm" variant="default" size="sm">
-              <Link href="/membership" className="gap-2">
-                Ver planes disponibles
-                <ArrowRight className="w-3 h-3 sm:w-4 sm:h-4" />
-              </Link>
-            </Button>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+  if (user?.membershipActive) {
+    return (
+      <p className="flex items-center gap-2 rounded-3xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
+        <CheckCircle className="h-5 w-5 shrink-0" aria-hidden />
+        {ahorro > 0 ? `Con tu membresía ahorras ${formatPrice(ahorro)} hoy` : "Tu membresía está activa"}
+      </p>
+    );
+  }
+  if (ahorro <= 0) return null;
+
+  const prueba = textoPrueba(planFarmacia);
+  return (
+    <section className="w-full rounded-3xl bg-navy p-5 text-white">
+      <BadgePercent className="h-8 w-8 text-[#c8f031]" aria-hidden />
+      <h3 className="mt-2 text-xl font-bold">
+        Ahorra <span className="text-[#c8f031]">{formatPrice(ahorro)}</span> en esta compra
+      </h3>
+      {planFarmacia ? (
+        <>
+          <p className="mt-1 text-sm text-blue-100">
+            Con {planFarmacia.name.trim()} pagas el precio de miembro.{prueba && ` ${prueba} si es tu primera membresía.`}
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            {([["Personal", planFarmacia.priceP, false], ["Familiar", planFarmacia.priceF, true]] as const).map(
+              ([nombre, precio, familiar]) => (
+                <button
+                  key={nombre}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => subscribe(planFarmacia.documentId, familiar)}
+                  className={`rounded-2xl px-3 py-3 text-center text-navy transition disabled:opacity-60 ${familiar ? "bg-white hover:bg-blue-50" : "bg-[#c8f031] hover:brightness-95"}`}
+                >
+                  <span className="block text-sm font-semibold">{nombre}</span>
+                  <span className="block text-2xl font-bold leading-tight">{formatPrice(precio, 0)}</span>
+                  <span className="block text-xs">{etiquetaPeriodo(planFarmacia)}</span>
+                </button>
+              )
+            )}
+          </div>
+          <p className="mt-3 text-xs text-blue-100">
+            {pending
+              ? "Un momento…"
+              : `${prueba ? "Al terminar la prueba se cobra solo. " : ""}Se renueva automáticamente y la cancelas cuando quieras desde tu cuenta.`}
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="mt-1 text-sm text-blue-100">Los miembros de {membershipName} pagan menos en farmacia.</p>
+          <Button asChild className="mt-4 w-full rounded-full bg-[#c8f031] text-navy hover:bg-[#c8f031]/90">
+            <Link href="/membership" className="gap-2">
+              Ver planes <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </Button>
+        </>
+      )}
+    </section>
   );
 }

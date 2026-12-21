@@ -8,6 +8,10 @@ export type MembershipType = {
   featured?: boolean;
   priceP: number;
   priceF: number;
+  /** La barata, solo precio de miembro en farmacia: es la que se ofrece en el carrito. */
+  soloFarmacia?: boolean | null;
+  periodo?: "mes" | "anio" | null;
+  diasPrueba?: number | null;
   description: string;
   button?: {
     label: string;

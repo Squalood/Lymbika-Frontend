@@ -13,7 +13,7 @@ import { iniciarSuscripcion } from "@/app/data/actions/subscription-actions";
  * button propio sobre fondo oscuro). Unificarlas obligaría a parametrizar todo
  * el estilo; así cada una conserva el suyo y comparten el comportamiento.
  */
-export function useSubscribe() {
+export function useSubscribe(origen?: "carrito") {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -23,7 +23,8 @@ export function useSubscribe() {
     startTransition(async () => {
       const res = await iniciarSuscripcion(
         membershipId,
-        isFamilyPlan ? "familiar" : "personal"
+        isFamilyPlan ? "familiar" : "personal",
+        origen
       );
 
       if ("redirectTo" in res) {
