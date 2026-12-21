@@ -1,171 +1,97 @@
 import Image from "next/image";
-import Link from "next/link";
-import { ArrowRight, Building2, Check, ShieldCheck } from "lucide-react";
-import HeroSearchBar from "@/components/hero-search-bar";
-import { ETAPAS, PACIENTES_ATENDIDOS, PORTADA } from "./contenido";
+import { BadgeCheck, Building, Users } from "lucide-react";
+import CotizadorRapido, { type CirugiaRapida } from "./cotizador-rapido";
+import { PACIENTES_ATENDIDOS, PORTADA } from "./contenido";
 
 type PortadaProps = {
-  imagen?: string | null;
+  cirugias: CirugiaRapida[];
   buscador?: { placeholder?: string; boton?: string; sugerencias?: string[] | null };
   hospitales: number;
   centros: number;
   satisfaccion?: string | null;
 };
 
+const MASCARA_ISOTIPO = {
+  WebkitMaskImage: "url(/logos/isotipo-lymbika.svg)",
+  maskImage: "url(/logos/isotipo-lymbika.svg)",
+  WebkitMaskRepeat: "no-repeat",
+  maskRepeat: "no-repeat",
+  WebkitMaskSize: "contain",
+  maskSize: "contain",
+} as const;
+
 /**
- * Hero de la home v3. Fondo navy porque el navbar de la home va encima, con letra blanca
- * (`components/navbar.tsx`, `pathname === "/"`). Único <h1> de la página.
+ * Inicio de la home v3. Azul primario del sitio (el mismo `bg-primary` del hero anterior y de
+ * los botones de Adrián), el Dr. Parra recortado con el isotipo de Lymbika esquinado detrás de la
+ * cabeza (como en la página de Juárez) y el cotizador al frente: el paciente ve precio y botón
+ * sin bajar. El navbar de la home va encima con letra blanca. Único <h1> de la página.
  */
-export default function Portada({ imagen, buscador, hospitales, centros, satisfaccion }: PortadaProps) {
-  const cifras = [
-    { valor: `+${PACIENTES_ATENDIDOS}`, texto: "pacientes atendidos" },
-    hospitales > 0 ? { valor: String(hospitales), texto: "hospitales en la red" } : null,
-    centros > 0 ? { valor: String(centros), texto: "espacios Lymbika" } : null,
-    satisfaccion ? { valor: satisfaccion, texto: "de satisfacción" } : null,
-  ].filter((c): c is { valor: string; texto: string } => c !== null);
+export default function Portada({ cirugias, buscador, hospitales, centros, satisfaccion }: PortadaProps) {
+  const sellos = [
+    { icono: Users, valor: `+${PACIENTES_ATENDIDOS}`, texto: "pacientes atendidos" },
+    hospitales > 0 ? { icono: Building, valor: String(hospitales), texto: "hospitales en la red" } : null,
+    satisfaccion ? { icono: BadgeCheck, valor: satisfaccion, texto: "de satisfacción" } : null,
+  ].filter((s): s is { icono: typeof Users; valor: string; texto: string } => s !== null);
 
   return (
-    <section className="relative overflow-hidden bg-navy text-white">
-      {imagen && (
-        <Image
-          src={imagen}
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover opacity-20 object-[80%_50%]"
-        />
-      )}
-      {/* Azul de marca a navy (el hero de siempre era bg-primary) y el isotipo de Lymbika grande,
-          en blanco translúcido, como sello de fondo. */}
-      <div className="absolute inset-0 bg-gradient-to-br from-navy via-navy/85 to-primary/80" aria-hidden />
-      <div
-        className="pointer-events-none absolute -right-24 top-24 h-[34rem] w-[34rem] bg-white/[0.06] sm:-right-10 lg:top-10 lg:h-[44rem] lg:w-[44rem]"
-        style={{
-          WebkitMaskImage: "url(/logos/isotipo-lymbika.svg)",
-          maskImage: "url(/logos/isotipo-lymbika.svg)",
-          WebkitMaskRepeat: "no-repeat",
-          maskRepeat: "no-repeat",
-          WebkitMaskSize: "contain",
-          maskSize: "contain",
-        }}
-        aria-hidden
-      />
-      <div
-        className="absolute -left-32 bottom-0 h-[24rem] w-[24rem] rounded-full bg-[#c8f031]/10 blur-3xl"
-        aria-hidden
-      />
+    <section className="relative overflow-hidden bg-primary text-white">
+      <div className="absolute inset-0 bg-gradient-to-br from-primary via-primary to-[#132a8a]" aria-hidden />
+      <div className="absolute -left-40 top-1/3 h-[30rem] w-[30rem] rounded-full bg-white/10 blur-3xl" aria-hidden />
 
-      <div className="relative mx-auto grid max-w-6xl gap-10 px-5 pb-16 pt-44 sm:pt-48 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:pb-24">
-        <div>
-          <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium uppercase tracking-wider text-[#c8f031]">
+      <div className="relative mx-auto grid max-w-6xl gap-6 px-5 pt-40 sm:pt-44 lg:grid-cols-[1.05fr_0.95fr] lg:gap-4">
+        <div className="pb-2 lg:pb-16">
+          <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-[#c8f031] ring-1 ring-white/20">
             <span className="h-1.5 w-1.5 rounded-full bg-[#c8f031]" aria-hidden />
             {PORTADA.kicker}
           </p>
-          <h1 className="mt-5 text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
-            {PORTADA.titulo}
-          </h1>
-          <p className="mt-5 max-w-xl text-base text-blue-100 sm:text-lg">{PORTADA.descripcion}</p>
-
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <Link
-              href="/case/start"
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#c8f031] px-6 py-3.5 font-semibold text-navy shadow-lg shadow-[#c8f031]/20 transition hover:brightness-95"
-            >
-              {PORTADA.ctaPaciente}
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-            <a
-              href="#organizaciones"
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-white/25 px-6 py-3.5 font-semibold text-white transition hover:bg-white/10"
-            >
-              <Building2 className="h-4 w-4" aria-hidden />
+          <h1 className="mt-5 text-4xl font-bold leading-[1.04] tracking-tight sm:text-5xl lg:text-[3.6rem]">{PORTADA.titulo}</h1>
+          <p className="mt-4 max-w-xl text-base text-blue-50/90 sm:text-lg">{PORTADA.descripcion}</p>
+          <div className="mt-7 max-w-xl">
+            <CotizadorRapido cirugias={cirugias} buscador={buscador} />
+          </div>
+          <p className="mt-4 text-sm text-blue-50/80">
+            ¿Eres empresa o institución?{" "}
+            <a href="#organizaciones" className="font-semibold text-[#c8f031] underline-offset-4 hover:underline">
               {PORTADA.ctaOrganizacion}
             </a>
-          </div>
-
-          <HeroSearchBar
-            className="mt-6 max-w-xl"
-            placeholder={buscador?.placeholder}
-            buttonText={buscador?.boton}
-            suggestions={buscador?.sugerencias ?? undefined}
-          />
+          </p>
         </div>
 
-        <TarjetaCaso />
-      </div>
-
-      {cifras.length > 0 && (
-        <div className="relative border-t border-white/10 bg-white/[0.03]">
-          <dl className="mx-auto grid max-w-6xl grid-cols-2 gap-y-4 px-5 py-6 sm:grid-cols-4">
-            {cifras.map((c) => (
-              <div key={c.texto} className="text-center sm:text-left">
-                <dt className="sr-only">{c.texto}</dt>
-                <dd>
-                  <span className="block text-2xl font-bold text-white sm:text-3xl">{c.valor}</span>
-                  <span className="text-sm text-blue-200">{c.texto}</span>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
-    </section>
-  );
-}
-
-/**
- * Cómo se ve un caso coordinado: las etapas con la primera hecha. Ilustra el producto
- * (seguimiento del caso) sin burbujas de chat ni «IA» decorativa.
- */
-function TarjetaCaso() {
-  return (
-    <div className="hidden rounded-3xl border border-white/10 bg-white/[0.06] p-6 shadow-2xl backdrop-blur lg:block">
-      <div className="flex items-center justify-between">
-        <p className="flex items-center gap-2 text-sm font-semibold text-white">
+        <figure className="relative mx-auto h-[25rem] w-full max-w-md self-end sm:h-[32rem] lg:h-[40rem] lg:max-w-none">
+          {/* Isotipo esquinado detrás de la cabeza. */}
           <span
-            className="h-6 w-6 bg-[#c8f031]"
-            style={{
-              WebkitMaskImage: "url(/logos/isotipo-lymbika.svg)",
-              maskImage: "url(/logos/isotipo-lymbika.svg)",
-              WebkitMaskSize: "contain",
-              maskSize: "contain",
-              WebkitMaskRepeat: "no-repeat",
-              maskRepeat: "no-repeat",
-            }}
+            className="absolute right-[-14%] top-[-6%] aspect-square w-[84%] bg-white/[0.16] lg:right-[-16%] lg:top-[-4%] lg:w-[88%]"
+            style={MASCARA_ISOTIPO}
             aria-hidden
           />
-          Tu caso Lymbika
-        </p>
-        <span className="rounded-full bg-[#c8f031] px-2.5 py-0.5 text-xs font-semibold text-navy">En coordinación</span>
+          <Image
+            src="/unidades/rc-farma/dr-parra-recorte.webp"
+            alt="Dr. Gabriel Omar Parra Pizarro, fundador de Lymbika"
+            width={750}
+            height={968}
+            priority
+            unoptimized
+            className="absolute bottom-0 left-1/2 h-full w-auto max-w-none -translate-x-1/2 object-contain object-bottom drop-shadow-2xl"
+          />
+          <ul className="absolute bottom-20 left-0 space-y-2 sm:bottom-28 lg:-left-6 lg:bottom-40">
+            {sellos.map(({ icono: Icono, valor, texto }) => (
+              <li key={texto} className="flex items-center gap-2.5 rounded-2xl bg-white/95 px-3 py-2 text-navy shadow-xl">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Icono className="h-4 w-4" aria-hidden />
+                </span>
+                <span className="leading-tight">
+                  <span className="block text-base font-bold">{valor}</span>
+                  <span className="text-xs text-navy/70">{texto}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <figcaption className="absolute bottom-4 right-0 rounded-2xl bg-navy/85 px-4 py-2 text-right text-xs text-blue-100 lg:bottom-8">
+            <span className="block text-sm font-semibold text-white">Dr. Gabriel Omar Parra Pizarro</span>
+            Fundador de Lymbika · {centros} espacios en Chihuahua
+          </figcaption>
+        </figure>
       </div>
-      <ol className="mt-5 space-y-4">
-        {ETAPAS.map((etapa, i) => (
-          <li key={etapa.titulo} className="flex gap-3">
-            <span
-              className={
-                i === 0
-                  ? "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#c8f031] text-navy"
-                  : i === 1
-                    ? "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-[#c8f031] text-xs font-bold text-[#c8f031]"
-                    : "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/20 text-xs text-white/60"
-              }
-            >
-              {i === 0 ? <Check className="h-4 w-4" aria-hidden /> : i + 1}
-            </span>
-            <div>
-              <p className={i < 2 ? "text-sm font-semibold text-white" : "text-sm font-semibold text-white/60"}>
-                {etapa.titulo}
-              </p>
-              <p className="text-xs text-blue-200/80">{etapa.detalle}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <div className="mt-6 flex items-center gap-2 rounded-2xl bg-white/5 p-3 text-xs text-blue-100">
-        <ShieldCheck className="h-4 w-4 shrink-0 text-[#c8f031]" aria-hidden />
-        Un coordinador humano revisa cada caso; la IA ordena tus estudios, precios y citas.
-      </div>
-    </div>
+    </section>
   );
 }

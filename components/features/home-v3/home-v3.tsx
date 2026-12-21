@@ -16,6 +16,8 @@ import Organizaciones from "./organizaciones";
 import Confianza from "./confianza";
 import Cierre from "./cierre";
 import DatosEstructurados from "./datos-estructurados";
+import type { CirugiaRapida } from "./cotizador-rapido";
+import { mensualidadMinima } from "@/lib/financiamiento";
 import { SEDES } from "./contenido";
 
 type Seccion<C extends HomeSection["__component"]> = Extract<HomeSection, { __component: C }>;
@@ -60,12 +62,26 @@ export default async function HomeV3({ homePage }: { homePage: HomePageType | nu
     .map((c) => ({ ciudad: c.ciudadCompleta, hospitales: c.hospitales ?? [] }));
   const totalHospitales = hospitales.length + otrasCiudades.reduce((n, o) => n + o.hospitales.length, 0);
 
+  // Para el cotizador del inicio: las destacadas con precio y URL (mismo orden comercial).
+  const cirugiasRapidas: CirugiaRapida[] = cirugias
+    .filter((c) => c.minPrice > 0 && c.service.slug && c.service.specialty?.slug)
+    .map((c) => {
+      const plan = mensualidadMinima(c.minPrice);
+      return {
+        slug: c.service.slug,
+        nombre: c.service.name,
+        href: `/specialty/${encodeURIComponent(c.service.specialty!.slug)}/${encodeURIComponent(c.service.slug)}`,
+        precio: c.minPrice,
+        mensual: plan ? { monto: plan.monthly, meses: plan.meses } : null,
+      };
+    });
+
   return (
     <main>
       <DatosEstructurados config={config} descripcion={homePage?.seoDescription} />
       <TopContact />
       <Portada
-        imagen={hero?.image?.url}
+        cirugias={cirugiasRapidas}
         buscador={{
           placeholder: hero?.searchPlaceholder,
           boton: hero?.searchButtonText,
@@ -75,8 +91,8 @@ export default async function HomeV3({ homePage }: { homePage: HomePageType | nu
         centros={centros.length + SEDES.length}
         satisfaccion={satisfaccion ? `+${satisfaccion}` : null}
       />
-      <Aliados />
       <Necesidades whatsapp={config.whatsappNumber} />
+      <Aliados />
       <Cirugias cirugias={cirugias} />
       <ComoFunciona />
       <Hospitales juarez={hospitales} otras={otrasCiudades} />

@@ -40,11 +40,8 @@ export default function Cirugias({ cirugias }: { cirugias: FeaturedSurgeryType[]
               const plan = mensualidadMinima(minPrice);
               const href = `/specialty/${encodeURIComponent(service.specialty!.slug)}/${encodeURIComponent(service.slug)}`;
               return (
-                <li key={service.slug}>
-                  <Link
-                    href={href}
-                    className="group flex h-full flex-col overflow-hidden rounded-3xl border bg-white transition hover:-translate-y-0.5 hover:shadow-xl"
-                  >
+                <li key={service.slug} className="group flex h-full flex-col overflow-hidden rounded-3xl border bg-white transition hover:-translate-y-0.5 hover:shadow-xl">
+                  <Link href={href} className="flex flex-1 flex-col">
                     <div className="relative aspect-[16/9] bg-navy/5">
                       {service.image?.url ? (
                         <Image
@@ -67,11 +64,23 @@ export default function Cirugias({ cirugias }: { cirugias: FeaturedSurgeryType[]
                       {plan && (
                         <p className="text-sm text-primary">o {formatPrice(plan.monthly, 0)} al mes a {plan.meses} meses</p>
                       )}
-                      <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-semibold text-primary">
-                        Ver paquete <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" aria-hidden />
-                      </span>
                     </div>
                   </Link>
+                  {/* Dos acciones: ver el paquete (landing) o pedir la cotización directo. */}
+                  <div className="grid grid-cols-2 gap-2 px-5 pb-5">
+                    <Link
+                      href={href}
+                      className="flex items-center justify-center rounded-xl border px-3 py-2.5 text-sm font-semibold text-navy hover:border-primary hover:text-primary"
+                    >
+                      Ver paquete
+                    </Link>
+                    <Link
+                      href={`/case/start?servicio=${encodeURIComponent(service.slug)}`}
+                      className="flex items-center justify-center gap-1 rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-white hover:brightness-110"
+                    >
+                      Cotizar <ArrowRight className="h-4 w-4" aria-hidden />
+                    </Link>
+                  </div>
                 </li>
               );
             })}

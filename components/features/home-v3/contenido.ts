@@ -109,6 +109,8 @@ export const SEDES: Sede[] = [
     nombre: "Wiebe Healthcare",
     ciudad: "Janos, Chihuahua",
     detalle: "Campo 6, colonia Las Virginias. Consulta, laboratorio y especialistas que llegan a la comunidad.",
+    // Foto del cartel de la jornada Lymbika × Wiebe en Janos (consultas de pediatría y ginecología).
+    foto: "/images/home-v3/wiebe-comunidad.jpg",
     logo: "/logos/aliados/wiebe.png",
     href: "https://wa.me/526361227050",
     externo: true,
