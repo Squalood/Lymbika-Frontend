@@ -95,6 +95,16 @@ export default function Recomendador() {
     return () => cancelAnimationFrame(id);
   }, [mensajes, pensando, abierto]);
 
+  // En la home, en celular, la burbuja tapaba el título de la portada: sale al empezar a bajar.
+  const [bajo, setBajo] = useState(false);
+  useEffect(() => {
+    const revisar = () => setBajo(window.scrollY > 300);
+    revisar();
+    window.addEventListener("scroll", revisar, { passive: true });
+    return () => window.removeEventListener("scroll", revisar);
+  }, []);
+  const esperaEnCelular = pathname === "/" && !bajo;
+
   // El botón de WhatsApp se esconde mientras el chat está abierto (escucha esta clase del body,
   // la misma que usa el flujo de agendar): en el celular quedaba encima del Drawer.
   useEffect(() => {
@@ -139,7 +149,7 @@ export default function Recomendador() {
       aria-label="Abrir asistente de farmacia"
       // Encima del botón de WhatsApp (bottom 24 px, ~48 px de alto).
       style={{ position: "fixed", bottom: "84px", right: "12px", zIndex: 9999 }}
-      className="flex items-center gap-2 rounded-full bg-primary p-3 text-sm font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 md:px-4"
+      className={`${esperaEnCelular ? "hidden md:flex" : "flex"} items-center gap-2 rounded-full bg-primary p-3 text-sm font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 md:px-4`}
     >
       <MessageCircleHeart className="h-5 w-5 shrink-0" />
       <span className="hidden md:inline">Asistente de farmacia</span>

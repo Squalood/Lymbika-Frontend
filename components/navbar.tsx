@@ -61,8 +61,19 @@ interface AuthUserProps {
             {/* Avisos del equipo (contador y notificaciones): una sola consulta para todo el sitio. */}
             <SondeoAvisos activo={Boolean(user)} usuarioId={user?.id ?? null} />
             <div className={`${positionAbs} flex items-center justify-between p-4 mx-auto sm:max-w-4xl md:max-w-6xl`}>
-                <h1 className={`text-2xl ${textColor} cursor-pointer`} onClick={() => router.push("/")}>
+                <h1 className={`flex items-center gap-2 text-2xl ${textColor} cursor-pointer`} onClick={() => router.push("/")}>
+                    {/* Isotipo como máscara: toma el color del texto (blanco en la home, negro en lo demás). */}
+                    <span
+                        className="h-7 w-7 shrink-0 bg-current"
+                        style={{
+                            WebkitMask: "url(/logos/isotipo-lymbika.svg) center / contain no-repeat",
+                            mask: "url(/logos/isotipo-lymbika.svg) center / contain no-repeat",
+                        }}
+                        aria-hidden
+                    />
+                    <span>
                     {navContent?.h1_brand_name ?? "Lymbika"} <span className="font-bold">{navContent?.h1_brand_suffix ?? "Healthcare"}</span>
+                    </span>
                 </h1>
                 <div className="items-center justify-between hidden lg:flex z-50">
                     <MenuList navContent={navContent} />
