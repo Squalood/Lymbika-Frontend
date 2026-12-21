@@ -82,6 +82,8 @@ export type Farmacia = {
   colores: { marca: string; acento: string; brillo?: string; brilloTexto?: string };
   /** Texto junto al logo cuando el logo es solo un isotipo (Farmacia Lymbika). */
   logoTexto?: string;
+  /** Segunda línea, en chico, bajo `logoTexto` (Farmacia Lymbika: «Centro de atención y farmacia»). */
+  logoSubtexto?: string;
   /** «Powered by Lymbika» en la barra y el pie; false cuando la farmacia ya se llama Lymbika. */
   powered?: boolean;
   /** Solo dígitos, con lada 52. */
@@ -204,6 +206,12 @@ export type Farmacia = {
   presupuesto: boolean;
   /** Indexar en Google. Apagado hasta que el Dr. Parra lo apruebe. */
   indexar: boolean;
+  /**
+   * Puentes internacionales con ruta en Google Maps hasta la farmacia (pacientes que cruzan desde
+   * El Paso). `origen` = búsqueda de Maps del puente; `minutos` en auto solo si alguien lo confirmó
+   * (no se calcula: la geocodificación abierta no ubica bien la dirección).
+   */
+  puentes?: { nombre: string; origen: string; minutos?: number }[];
 };
 
 export const FARMACIAS: Record<string, Farmacia> = {
@@ -380,7 +388,9 @@ export const FARMACIAS: Record<string, Farmacia> = {
     zona: "America/Ciudad_Juarez",
     ciudadCompleta: "Ciudad Juárez, Chihuahua",
     logo: "/logos/logo-lymbika.svg",
-    logoTexto: "Farmacia Lymbika",
+    // Dr. Parra (21-dic-2026): «centro de atención y farmacia».
+    logoTexto: "Lymbika",
+    logoSubtexto: "Centro de atención y farmacia",
     powered: false,
     favicon: "/favicon.svg",
     // Lima del isotipo para el toque comercial de R+C (21-dic-2026), con letra navy.
@@ -396,7 +406,13 @@ export const FARMACIAS: Record<string, Farmacia> = {
     responsableSanitario: "Dr. Gabriel Omar Parra Pizarro",
     cedulaResponsable: "10849164",
     agradecimiento: null,
-    foto: null,
+    // Fachada de la página anterior (/schedules, imagen de contacto en Strapi), 1000×563.
+    foto: {
+      base: "/unidades/farmacia-lymbika/fachada",
+      alt: "Fachada de Farmacia by Lymbika, servicios médicos, en Av. Paseo de la Victoria",
+      ancho: 1000,
+      alto: 563,
+    },
     // El mismo recorte del Dr. Parra que en R+C (red médica Lymbika, no quien da la consulta).
     retrato: {
       base: "/unidades/rc-farma/dr-parra",
@@ -487,6 +503,12 @@ export const FARMACIAS: Record<string, Farmacia> = {
     estudiosImagen: null,
     buscador: true,
     presupuesto: true,
+    // Pedido del Dr. Parra (21-dic-2026): distancia a los puentes. Minutos por confirmar.
+    puentes: [
+      { nombre: "Puente Libre (Córdova–Américas)", origen: "Puente Internacional Córdova de las Américas, Ciudad Juárez" },
+      { nombre: "Puente Zaragoza–Ysleta", origen: "Puente Internacional Zaragoza, Ciudad Juárez" },
+      { nombre: "Puente Paso del Norte (Santa Fe)", origen: "Puente Internacional Paso del Norte, Ciudad Juárez" },
+    ],
     // Indexada desde el 21-dic-2026 (visto bueno en el chat): en el sitemap y /schedules redirige aquí.
     indexar: true,
   },

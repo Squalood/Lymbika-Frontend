@@ -738,3 +738,13 @@ body.con-presupuesto{padding-bottom:160px}
 @media(max-width:520px){.logo-texto{font-size:1rem}}
 .logo+.barra-tel{margin-left:auto}
 .red .kicker{color:var(--brillo,var(--acento))}
+.logo-texto{display:flex;flex-direction:column;line-height:1.05}.logo-texto small{font-size:.68rem;font-weight:650;color:var(--suave);letter-spacing:0;margin-top:2px}
+/* Puentes internacionales (Farmacia Lymbika, 21-dic-2026) */
+.puentes{margin:18px 0 6px;padding:14px 16px;border-radius:16px;background:#fff;border:1px solid var(--linea)}
+.puentes-titulo{margin:0 0 8px;font-weight:800;color:var(--marca);font-size:.95rem}
+.puentes ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.puentes li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;padding:8px 0;border-top:1px solid var(--linea)}
+.puentes li:first-child{border-top:0}
+.puentes li span{display:flex;flex-direction:column}
+.puentes small{color:var(--suave);font-size:.8rem}
+.puentes .enlace{font-size:.88rem;min-height:44px;display:inline-flex;align-items:center}
