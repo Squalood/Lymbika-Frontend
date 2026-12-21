@@ -749,3 +749,15 @@ body.con-presupuesto{padding-bottom:160px}
 .puentes small{color:var(--suave);font-size:.8rem}
 .puentes .enlace{font-size:.88rem;min-height:44px;display:inline-flex;align-items:center}
 .puentes-nota{margin:8px 0 0;font-size:.78rem;color:var(--suave)}
+/* Página orientada a cirugía (enfoqueCirugia, Farmacia Lymbika, 21-dic-2026) */
+.hero-sub{margin:-4px 0 14px;font-size:1.02rem;color:var(--suave);line-height:1.45}
+.hero-sub b{color:var(--marca)}
+.usd{display:block;font-size:.78rem;color:var(--suave);font-weight:600}
+.pasos-cirugia{list-style:none;margin:14px 0 18px;padding:0;display:grid;gap:10px;grid-template-columns:1fr}
+@media(min-width:760px){.pasos-cirugia{grid-template-columns:repeat(3,1fr)}}
+.pasos-cirugia li{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:16px;background:#ffffff1a;border:1px solid #ffffff26}
+.pasos-cirugia li>b{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--brillo,var(--acento));color:var(--brillo-texto,#fff);font-weight:800}
+.pasos-cirugia strong{display:block;color:#fff}
+.pasos-cirugia span{color:#e6ecfa;font-size:.9rem;line-height:1.4}
+.ingles{margin:0 0 18px;padding:10px 14px;border-radius:12px;background:#ffffff14;color:#fff;font-weight:650;font-size:.92rem}
+.puentes-ingles{margin:0 0 8px;font-size:.86rem;font-weight:650;color:var(--acento)}

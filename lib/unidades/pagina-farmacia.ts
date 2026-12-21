@@ -45,13 +45,25 @@ const comoLlegar = (f: Farmacia) => "https://www.google.com/maps/search/?api=1&q
 const rutaDesde = (origen: string, f: Farmacia) =>
   "https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=" + encodeURIComponent(origen) + "&destination=" + encodeURIComponent(f.mapa);
 
+/** Tres pasos de la cirugía (enfoqueCirugia): valoración que se descuenta, precio cerrado, hospital. */
+function pasosCirugia(f: Farmacia) {
+  const ec = f.enfoqueCirugia;
+  if (!ec) return "";
+  const pasos: [string, string][] = [
+    ["Valoración con cirujano", "Se descuenta del precio de tu cirugía."],
+    ["Precio cerrado", "Sabes cuánto pagas antes de operarte."],
+    ["Tu hospital", f.hospitales.length ? `En ${lista(f.hospitales.map((h) => html(h.nombre)))}.` : "En un hospital de la red Lymbika."],
+  ];
+  return `<ol class="pasos-cirugia">${pasos.map(([t, d], i) => `<li><b>${i + 1}</b><span><strong>${html(t)}</strong>${d}</span></li>`).join("")}</ol>${ec.ingles ? `<p class="ingles" lang="en">${html(ec.ingles)}</p>` : ""}`;
+}
+
 /** Puentes internacionales con su ruta en Maps (Farmacia Lymbika, 21-dic-2026). */
 function puentes(f: Farmacia) {
   if (!f.puentes?.length) return "";
   const filas = f.puentes
     .map((p) => `<li><span><strong>${html(p.nombre)}</strong>${p.minutos ? `<small>${p.km ? `${p.km} km · ` : ""}≈ ${p.minutos} min en auto</small>` : ""}</span><a class="enlace" href="${html(rutaDesde(p.origen, f))}" target="_blank" rel="noopener noreferrer">Ruta desde el puente →</a></li>`)
     .join("");
-  return `<div class="puentes"><p class="puentes-titulo">¿Vienes de El Paso? Desde los puentes</p><ul>${filas}</ul>${f.puentes.some((p) => p.minutos) ? `<p class="puentes-nota">Tiempo aproximado ya en Juárez, sin contar la fila del puente.</p>` : ""}</div>`;
+  return `<div class="puentes"><p class="puentes-titulo">¿Vienes de El Paso? Desde los puentes</p>${f.enfoqueCirugia?.ingles ? `<p class="puentes-ingles" lang="en">${html(f.enfoqueCirugia.ingles)}</p>` : ""}<ul>${filas}</ul>${f.puentes.some((p) => p.minutos) ? `<p class="puentes-nota">Tiempo aproximado ya en Juárez, sin contar la fila del puente.</p>` : ""}</div>`;
 }
 
 /** Se puede anunciar con precio: venta libre (dicho explícitamente) y sin antibiótico. */
@@ -338,9 +350,11 @@ const lista = (xs: string[], conjuncion = "y") =>
 /** El gancho del inicio: consulta barata, estudios, precios y especialistas, a un toque de WhatsApp. */
 function ganchos(f: Farmacia, desde: number | null) {
   const items: Array<[id: string, titulo: string, detalle: string, mensaje: string]> = [];
-  if (f.precioConsulta) items.push(["consulta", `Consulta ${f.consultaDesde ? "desde " : ""}${pesos(f.precioConsulta)}`, "Médico general junto a la farmacia", "Quiero una consulta médica general."]);
+  const ec = f.enfoqueCirugia;
+  if (f.precioConsulta) items.push(["consulta", `Consulta ${f.consultaDesde ? "desde " : ""}${pesos(f.precioConsulta)}`, ec?.detalleConsulta ?? "Médico general junto a la farmacia", "Quiero una consulta médica general."]);
   const todas = [...f.especialidades.quirurgicas, ...f.especialidades.otras];
-  items.push(["estudios", "Estudios", f.estudiosEn ? `Laboratorio e imagen en ${f.estudiosEn}` : "Laboratorio e imagen", "Quiero hacerme estudios o laboratorios."]);
+  if (ec) items.push(["cirugia", "Cirugía", "Valoración que se descuenta de tu cirugía", "Me indicaron una cirugía y quiero informes."]);
+  else items.push(["estudios", "Estudios", f.estudiosEn ? `Laboratorio e imagen en ${f.estudiosEn}` : "Laboratorio e imagen", "Quiero hacerme estudios o laboratorios."]);
   items.push(["receta", "Ahorra", desde ? `En tus medicamentos, desde ${pesos(desde)}` : "Pregunta el precio de tu receta", "Quiero saber el precio de mis medicamentos."]);
   items.push(["especialista", "Especialistas", todas.length ? `${todas.slice(0, 2).join(", ")} y más` : "De la red Lymbika", "Busco un especialista."]);
   return items
@@ -370,13 +384,20 @@ export function precioFarmacia(precio: number, factor: number) {
  * Con `preciosCirugia` muestra el precio de la farmacia y abre la guía de WhatsApp con el
  * nombre de la cirugía: la landing mostraría otro precio.
  */
-function tarjetaCirugia(f: Farmacia, c: FeaturedSurgeryType) {
+/** «≈ US$2,670» con el tipo de cambio de site-config, redondeado a decenas; vacío sin tipo de cambio. */
+function enDolares(mxn: number, tipoCambio: number) {
+  if (!(tipoCambio > 0)) return "";
+  const usd = Math.round(mxn / tipoCambio / 10) * 10;
+  return ` <small class="usd">≈ US$${usd.toLocaleString("en-US")}</small>`;
+}
+
+function tarjetaCirugia(f: Farmacia, c: FeaturedSurgeryType, tipoCambio = 0) {
   const s = c.service;
   const foto = s.image?.url ? `<img loading="lazy" src="${html(urlImagen(s.image.url, { width: 640 }))}" alt="">` : "";
   const propio = f.preciosCirugia;
   if (!propio) {
     const href = `/specialty/${encodeURIComponent(s.specialty!.slug)}/${encodeURIComponent(s.slug)}`;
-    return `<a class="cirugia" href="${href}"><span class="cirugia-foto">${foto}</span><strong>${html(s.name)}</strong><span>desde <b>${pesos(c.minPrice)} MXN</b></span></a>`;
+    return `<a class="cirugia" href="${href}"><span class="cirugia-foto">${foto}</span><strong>${html(s.name)}</strong><span>desde <b>${pesos(c.minPrice)} MXN</b>${f.enfoqueCirugia ? enDolares(c.minPrice, tipoCambio) : ""}</span></a>`;
   }
   const precio = precioFarmacia(c.minPrice, propio.factor);
   const mensaje = `Quiero informes de ${s.name}; la vi desde ${pesos(precio)} MXN.`;
@@ -483,7 +504,7 @@ function seccionAgenda(f: Farmacia, doctores: DoctorResuelto[], especialistas: E
       ? `<aside class="doctor doctor-pronto"><span class="dp-ico">${icono("especialista")}</span><h3>¿Buscas otro médico o especialista?</h3><p>Tenemos más médicos y especialistas en la red Lymbika. Dinos qué necesitas y te agendamos.</p><a class="enlace" href="${html(whatsapp(f, "Busco un especialista."))}"${conGuia("especialista")} target="_blank" rel="noopener noreferrer">Buscar especialista →</a></aside>`
       : "";
   return `<section class="seccion agenda" id="agenda" aria-labelledby="agenda-titulo"><div class="wrap">
-<div class="encabezado"><div><p class="kicker">Agenda en línea</p><h2 id="agenda-titulo">Agenda tu cita <em>en un minuto</em>.</h2></div><p class="leyenda">Eliges día y hora; te confirmamos por WhatsApp.</p></div>
+<div class="encabezado"><div><p class="kicker">Agenda en línea</p><h2 id="agenda-titulo">Agenda tu cita <em>en un minuto</em>.</h2></div><p class="leyenda">${html(f.enfoqueCirugia?.notaAgenda ?? "Eliges día y hora; te confirmamos por WhatsApp.")}</p></div>
 <div class="doctores${doctores.length === 1 ? ` doctores-uno${pronto ? "" : " doctores-solo"}` : ""}">${doctores.map((d, i) => tarjetaDoctor(f, d, i)).join("")}${pronto}</div>
 ${franjaEnfermeria(f)}
 </div></section>`;
@@ -583,7 +604,9 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
   const membresia = f.membresia ?? config.membershipName;
   const indexar = f.indexar && esProduccion(request);
   const url = SITE_URL + f.ruta;
-  const titulo = f.precioConsulta
+  const titulo = f.enfoqueCirugia && f.precioConsulta
+    ? `${f.nombre}: consulta médica ${pesos(f.precioConsulta)} y cirugía con precio cerrado en ${f.ciudad}`
+    : f.precioConsulta
     ? `${f.nombre}: consulta médica ${f.consultaDesde ? "desde" : "a"} ${pesos(f.precioConsulta)}, farmacia y estudios en ${f.ciudad}`
     : `${f.nombre}, farmacia y consultorio en ${f.ciudad} | ${f.lema}`;
   const descripcion = `${f.nombre} en ${f.ciudadCompleta}: farmacia y consultorio. Consulta médica, estudios y laboratorios, medicamentos a buen precio, enfermería y especialistas de la red Lymbika. ${f.horario}.`;
@@ -595,6 +618,28 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
   const hospitales = f.hospitales.length
     ? `Las cirugías de ${f.ciudad} se coordinan en ${lista(f.hospitales.map((h) => html(h.nombre)))}.`
     : "Un asistente de nuestro equipo te dice en qué hospital y con qué especialista, y te acompaña en cada paso.";
+
+  // «Lo que hay detrás» (o «¿Te indicaron cirugía?» con enfoqueCirugia, que la sube tras la agenda).
+  const seccionRed = `<section class="seccion red" aria-labelledby="red-lymbika"><div class="wrap">
+<p class="kicker">${f.enfoqueCirugia ? "Cirugía" : "Lo que hay detrás"}</p>
+<h2 id="red-lymbika">${f.enfoqueCirugia ? "¿Te indicaron cirugía?" : "Especialistas, hospitales y cirugías"}</h2>
+<p class="red-intro">${f.enfoqueCirugia ? "Te acompañamos de la consulta a tu cirugía: un asistente de nuestro equipo te guía en cada paso." : especialistas.length ? `Especialistas aquí en ${html(f.ciudad)} y, si hace falta, el hospital o tu cirugía con la red Lymbika.` : "Si hace falta, desde el consultorio te conectamos con el especialista, el hospital o tu cirugía."}</p>
+${f.enfoqueCirugia ? pasosCirugia(f) : ""}
+${chipsEspecialistas(f, especialistas)}
+${hospitalesRed(f)}
+${
+  destacadas.length
+    ? `<p class="chips-titulo">Cirugías con precio</p><div class="cirugias carrusel">${destacadas.map((c) => tarjetaCirugia(f, c, config.exchangeRateUsd)).join("")}</div>
+<p class="nota nota-clara">${f.preciosCirugia ? `${html(f.preciosCirugia.leyenda)}, en pesos mexicanos.` : `Precios publicados en lymbika.com, en pesos mexicanos${f.enfoqueCirugia ? "; en dólares, aproximado al tipo de cambio del día" : ""}.`} ${f.hospitales.length ? "" : `${hospitales} `}El precio final te lo confirma un asistente de nuestro equipo después de la valoración médica.</p>`
+    : `<p class="nota nota-clara">${hospitales}</p>`
+}
+${otrasCiudades(f)}
+${
+  f.enfoqueCirugia
+    ? `<div class="red-acciones"><a class="boton boton-acento" href="${html(whatsapp(f, "Me indicaron una cirugía y quiero informes."))}"${conGuia("cirugia")} target="_blank" rel="noopener noreferrer">Me indicaron una cirugía</a><a class="boton-sec boton-sec-claro" href="${html(whatsapp(f, "Busco un especialista."))}"${conGuia("especialista")} target="_blank" rel="noopener noreferrer">Buscar especialista</a></div>`
+    : `<div class="red-acciones"><a class="boton boton-acento" href="${html(whatsapp(f, "Busco un especialista."))}"${conGuia("especialista")} target="_blank" rel="noopener noreferrer">Buscar especialista</a><a class="boton-sec boton-sec-claro" href="${html(whatsapp(f, "Me indicaron una cirugía y quiero informes."))}"${conGuia("cirugia")} target="_blank" rel="noopener noreferrer">Me indicaron una cirugía</a></div>`
+}
+</div></section>`;
 
   const documento = `<!doctype html>
 <html lang="es-MX">
@@ -625,10 +670,20 @@ ${f.agradecimiento ? "" : barraSuperior(f)}<header class="barra"><div class="wra
 ${f.agradecimiento ? barraSuperior(f) : ""}<section class="hero${f.retrato?.recorte ? " hero-fluido" : ""}"><div class="wrap hero-grid">
 <div class="hero-copy">
 <p class="kicker">Farmacia y consultorio en ${html(f.ciudad)}</p>
-${f.precioConsulta ? `<h1>Consulta médica ${f.consultaDesde ? "desde" : "a solo"} <em>${pesos(f.precioConsulta)}&nbsp;MXN</em>.</h1>` : `<h1>${html(f.lema)}.</h1>`}
+${
+  f.enfoqueCirugia
+    ? `<h1>${html(f.enfoqueCirugia.titulo)} <em>${html(f.enfoqueCirugia.resaltado)}</em></h1>${f.precioConsulta ? `<p class="hero-sub"><b>Consulta ${pesos(f.precioConsulta)}&nbsp;MXN</b> · ${html(f.enfoqueCirugia.valoracion)}</p>` : ""}`
+    : f.precioConsulta
+    ? `<h1>Consulta médica ${f.consultaDesde ? "desde" : "a solo"} <em>${pesos(f.precioConsulta)}&nbsp;MXN</em>.</h1>`
+    : `<h1>${html(f.lema)}.</h1>`
+}
 <div class="ganchos">${ganchos(f, desde)}</div>
 <ul class="hero-datos"><li>${icono("reloj")}${html(f.horario)}</li><li>${icono("ubicacion")}${html(f.direccion)}</li></ul>
-<div class="hero-acciones"><a class="boton" href="${html(pedirConsulta)}"${conGuia(doctores.length ? "cita-0" : "consulta")} target="_blank" rel="noopener noreferrer">${icono("calendario")}Agendar mi consulta</a><a class="boton-sec" href="${comoLlegar(f)}" target="_blank" rel="noopener noreferrer">${icono("ubicacion")}Cómo llegar</a></div>
+<div class="hero-acciones"><a class="boton" href="${html(pedirConsulta)}"${conGuia(doctores.length ? "cita-0" : "consulta")} target="_blank" rel="noopener noreferrer">${icono("calendario")}Agendar mi consulta</a>${
+  f.enfoqueCirugia
+    ? `<a class="boton-sec" href="${html(whatsapp(f, "Me indicaron una cirugía y quiero informes."))}"${conGuia("cirugia")} target="_blank" rel="noopener noreferrer">${icono("cirugia")}Me indicaron una cirugía</a>`
+    : `<a class="boton-sec" href="${comoLlegar(f)}" target="_blank" rel="noopener noreferrer">${icono("ubicacion")}Cómo llegar</a>`
+}</div>
 </div>
 ${
   f.retrato?.recorte
@@ -646,6 +701,8 @@ ${
 </div>${f.retrato?.recorte ? `<svg class="hero-olas" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46 C360 4 900 104 1440 34 V120 H0Z" fill="var(--brillo,var(--acento))"/><path d="M0 70 C380 30 920 118 1440 60 V120 H0Z" fill="#fff"/></svg>` : ""}</section>
 
 ${seccionAgenda(f, doctores, especialistas)}
+
+${f.enfoqueCirugia ? seccionRed : ""}
 
 ${seccionBuscador(f, receta)}
 
@@ -671,21 +728,7 @@ ${doctores.length ? "" : `<section class="seccion" aria-labelledby="consultorio"
 
 ${seccionEstudiosImagen(f)}
 
-<section class="seccion red" aria-labelledby="red-lymbika"><div class="wrap">
-<p class="kicker">Lo que hay detrás</p>
-<h2 id="red-lymbika">Especialistas, hospitales y cirugías</h2>
-<p class="red-intro">${especialistas.length ? `Especialistas aquí en ${html(f.ciudad)} y, si hace falta, el hospital o tu cirugía con la red Lymbika.` : "Si hace falta, desde el consultorio te conectamos con el especialista, el hospital o tu cirugía."}</p>
-${chipsEspecialistas(f, especialistas)}
-${hospitalesRed(f)}
-${
-  destacadas.length
-    ? `<p class="chips-titulo">Cirugías con precio</p><div class="cirugias carrusel">${destacadas.map((c) => tarjetaCirugia(f, c)).join("")}</div>
-<p class="nota nota-clara">${f.preciosCirugia ? `${html(f.preciosCirugia.leyenda)}, en pesos mexicanos.` : "Precios publicados en lymbika.com, en pesos mexicanos."} ${f.hospitales.length ? "" : `${hospitales} `}El precio final te lo confirma un asistente de nuestro equipo después de la valoración médica.</p>`
-    : `<p class="nota nota-clara">${hospitales}</p>`
-}
-${otrasCiudades(f)}
-<div class="red-acciones"><a class="boton boton-acento" href="${html(whatsapp(f, "Busco un especialista."))}"${conGuia("especialista")} target="_blank" rel="noopener noreferrer">Buscar especialista</a><a class="boton-sec boton-sec-claro" href="${html(whatsapp(f, "Me indicaron una cirugía y quiero informes."))}"${conGuia("cirugia")} target="_blank" rel="noopener noreferrer">Me indicaron una cirugía</a></div>
-</div></section>
+${f.enfoqueCirugia ? "" : seccionRed}
 
 ${f.mostrarMembresia ? seccionMembresia(f, membresia, altaMembresia) : ""}
 

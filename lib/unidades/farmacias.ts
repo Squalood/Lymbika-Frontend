@@ -136,8 +136,26 @@ export type Farmacia = {
   fraseAhorro: string;
   /** Precio de la consulta general en MXN; null = no se publica. */
   precioConsulta: number | null;
-  /** El precio es el más bajo de varias consultas: se anuncia «desde $X» (Farmacia Lymbika). */
+  /** El precio es el más bajo de varias consultas: se anuncia «desde $X». */
   consultaDesde?: boolean;
+  /**
+   * Página orientada a cirugía (Farmacia Lymbika, 21-dic-2026, Dr. Parra): la consulta es la
+   * puerta y la cirugía el objetivo. Cambia el titular, los accesos del inicio (Cirugía en lugar
+   * de Estudios), el segundo botón del inicio («Me indicaron una cirugía»), sube «¿Te indicaron
+   * cirugía?» justo después de la agenda con tres pasos, y muestra el precio de cirugía también en
+   * dólares (tipo de cambio de site-config). `ingles`: línea para pacientes de El Paso.
+   */
+  enfoqueCirugia?: {
+    titulo: string;
+    resaltado: string;
+    /** Una línea: qué pasa con la valoración con cirujano. */
+    valoracion: string;
+    /** Detalle bajo «Consulta $X» en los accesos del inicio. */
+    detalleConsulta: string;
+    /** Frase de la agenda en lugar de «Eliges día y hora; te confirmamos por WhatsApp.». */
+    notaAgenda?: string;
+    ingles?: string;
+  };
   /**
    * Productos de venta libre o herbolarios que se anuncian con precio, por slug de Strapi.
    * Lista curada por el responsable sanitario: el campo `conReceta` de Strapi no es confiable
@@ -423,8 +441,18 @@ export const FARMACIAS: Record<string, Farmacia> = {
       recorte: { src: "/unidades/rc-farma/dr-parra-recorte.webp", ancho: 750, alto: 968 },
     },
     fraseAhorro: "Aquí cuidar tu salud cuesta menos.",
-    precioConsulta: 99,
-    consultaDesde: true,
+    // $199, lo que siempre se ha cobrado en Juárez (Dr. Parra, 21-dic-2026; antes «desde $99»).
+    precioConsulta: 199,
+    enfoqueCirugia: {
+      titulo: "Tu consulta hoy.",
+      resaltado: "Tu cirugía, resuelta.",
+      // La valoración con cirujano sirve para cerrar la cirugía y se descuenta de su precio.
+      valoracion: "La valoración con cirujano se descuenta del precio de tu cirugía.",
+      detalleConsulta: "Citas hasta las 8 p. m., también sábado",
+      notaAgenda: "Atendemos después del trabajo: hasta las 8 p. m., también sábado.",
+      // Atienden en inglés el Dr. Parra, la Dra. Calleros y la Dra. Dalilah (Dr. Parra, 21-dic-2026).
+      ingles: "We speak English. Surgery prices in USD, 10 minutes from the Zaragoza bridge.",
+    },
     productos: [
       "tempra-24hrs-caja-c-12-tabletas",
       "aspirina-500-mg-caja-c-40-tabletas-1",
@@ -484,7 +512,7 @@ export const FARMACIAS: Record<string, Farmacia> = {
         slug: "dra-dalilah-lara",
         especialidad: "Medicina general",
         enfoque: null,
-        precio: 99,
+        precio: 199,
         dias: [1, 2, 3, 4, 5, 6],
         desde: "08:00",
         hasta: "20:00",
@@ -495,7 +523,7 @@ export const FARMACIAS: Record<string, Farmacia> = {
         slug: "dr-edgar-daniel-mireles-medina",
         especialidad: "Medicina general",
         enfoque: null,
-        precio: 99,
+        precio: 199,
         dias: [1, 2, 3, 4, 5, 6],
         desde: "17:00",
         hasta: "20:00",
