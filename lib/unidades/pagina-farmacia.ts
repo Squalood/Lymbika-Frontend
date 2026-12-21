@@ -42,6 +42,17 @@ const whatsapp = (f: Farmacia, mensaje: string) =>
   `https://wa.me/${f.whatsapp}?text=` + encodeURIComponent(`Hola, ${f.nombre}. ${mensaje}`);
 
 const comoLlegar = (f: Farmacia) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(f.mapa);
+const rutaDesde = (origen: string, f: Farmacia) =>
+  "https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=" + encodeURIComponent(origen) + "&destination=" + encodeURIComponent(f.mapa);
+
+/** Puentes internacionales con su ruta en Maps (Farmacia Lymbika, 21-dic-2026). */
+function puentes(f: Farmacia) {
+  if (!f.puentes?.length) return "";
+  const filas = f.puentes
+    .map((p) => `<li><span><strong>${html(p.nombre)}</strong>${p.minutos ? `<small>≈ ${p.minutos} min en auto</small>` : ""}</span><a class="enlace" href="${html(rutaDesde(p.origen, f))}" target="_blank" rel="noopener noreferrer">Ruta desde el puente →</a></li>`)
+    .join("");
+  return `<div class="puentes"><p class="puentes-titulo">¿Vienes de El Paso? Desde los puentes</p><ul>${filas}</ul></div>`;
+}
 
 /** Se puede anunciar con precio: venta libre (dicho explícitamente) y sin antibiótico. */
 export function anunciable(p: ProductoDeFarmacia) {
@@ -469,7 +480,7 @@ function seccionAgenda(f: Farmacia, doctores: DoctorResuelto[], especialistas: E
   if (!doctores.length) return "";
   const pronto =
     doctores.length < 3 && !especialistas.length
-      ? `<aside class="doctor doctor-pronto"><span class="dp-ico">${icono("especialista")}</span><h3>Muy pronto, más médicos</h3><p>Estamos sumando especialistas a la agenda de ${html(f.nombre)}. Mientras, te referimos con la red Lymbika.</p><a class="enlace" href="${html(whatsapp(f, "Busco un especialista."))}"${conGuia("especialista")} target="_blank" rel="noopener noreferrer">Buscar especialista →</a></aside>`
+      ? `<aside class="doctor doctor-pronto"><span class="dp-ico">${icono("especialista")}</span><h3>¿Buscas otro médico o especialista?</h3><p>Tenemos más médicos y especialistas en la red Lymbika. Dinos qué necesitas y te agendamos.</p><a class="enlace" href="${html(whatsapp(f, "Busco un especialista."))}"${conGuia("especialista")} target="_blank" rel="noopener noreferrer">Buscar especialista →</a></aside>`
       : "";
   return `<section class="seccion agenda" id="agenda" aria-labelledby="agenda-titulo"><div class="wrap">
 <div class="encabezado"><div><p class="kicker">Agenda en línea</p><h2 id="agenda-titulo">Agenda tu cita <em>en un minuto</em>.</h2></div><p class="leyenda">Eliges día y hora; te confirmamos por WhatsApp.</p></div>
@@ -605,11 +616,11 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
 <link rel="stylesheet" href="/unidades/farmacia.css">
-<style>:root{--marca:${f.colores.marca};--acento:${f.colores.acento}}</style>
+<style>:root{--marca:${f.colores.marca};--acento:${f.colores.acento}${f.colores.brillo ? `;--brillo:${f.colores.brillo};--brillo-texto:${f.colores.brilloTexto ?? "#fff"}` : ""}}</style>
 <script type="application/ld+json">${jsonEnScript(datosEstructurados(f))}</script>
 </head>
 <body>
-${f.agradecimiento ? "" : barraSuperior(f)}<header class="barra"><div class="wrap"><a class="logo" href="#inicio"><img src="${f.logo}" alt="${html(f.nombre)}. ${html(f.lema)}." width="190" height="52"></a><span class="powered">Powered by <b>Lymbika</b></span><a class="barra-tel" href="tel:+${f.whatsapp}">${icono("telefono")}<span>${f.telefonoVisible}</span></a></div></header>
+${f.agradecimiento ? "" : barraSuperior(f)}<header class="barra"><div class="wrap"><a class="logo" href="#inicio"><img src="${f.logo}" alt="${html(f.nombre)}. ${html(f.lema)}." width="190" height="52">${f.logoTexto ? `<span class="logo-texto">${html(f.logoTexto)}${f.logoSubtexto ? `<small>${html(f.logoSubtexto)}</small>` : ""}</span>` : ""}</a>${f.powered === false ? "" : `<span class="powered">Powered by <b>Lymbika</b></span>`}<a class="barra-tel" href="tel:+${f.whatsapp}">${icono("telefono")}<span>${f.telefonoVisible}</span></a></div></header>
 <main id="inicio">
 ${f.agradecimiento ? barraSuperior(f) : ""}<section class="hero${f.retrato?.recorte ? " hero-fluido" : ""}"><div class="wrap hero-grid">
 <div class="hero-copy">
@@ -621,7 +632,7 @@ ${f.precioConsulta ? `<h1>Consulta médica ${f.consultaDesde ? "desde" : "a solo
 </div>
 ${
   f.retrato?.recorte
-    ? `<figure class="hero-foto hero-banner"><p class="hb-titulo" aria-hidden="true"><span>Somos tu</span><em>familia médica</em></p><img src="${f.retrato.recorte.src}" width="${f.retrato.recorte.ancho}" height="${f.retrato.recorte.alto}" alt="${html(f.retrato.alt)}" fetchpriority="high"><svg class="hb-olas" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18 C120 -4 250 40 400 6 V90 H0Z" fill="var(--acento)"/><path d="M0 30 C130 10 260 50 400 20 V90 H0Z" fill="#fff"/><path d="M0 85 C140 77 270 92 400 81 V90 H0Z" fill="var(--marca)"/></svg><figcaption>${
+    ? `<figure class="hero-foto hero-banner"><p class="hb-titulo" aria-hidden="true"><span>Somos tu</span><em>familia médica</em></p><img src="${f.retrato.recorte.src}" width="${f.retrato.recorte.ancho}" height="${f.retrato.recorte.alto}" alt="${html(f.retrato.alt)}" fetchpriority="high"><svg class="hb-olas" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18 C120 -4 250 40 400 6 V90 H0Z" fill="var(--brillo,var(--acento))"/><path d="M0 30 C130 10 260 50 400 20 V90 H0Z" fill="#fff"/><path d="M0 85 C140 77 270 92 400 81 V90 H0Z" fill="var(--marca)"/></svg><figcaption>${
         f.retrato.ayuda
           ? `<a class="hb-ayuda" href="${html(asesor)}"${conGuia("inicio")} target="_blank" rel="noopener noreferrer"><strong>${html(f.retrato.ayuda)}</strong><b class="hb-flecha" aria-hidden="true">→</b></a><span class="hb-nombre">${html(f.retrato.nombre)}${f.cedulaResponsable ? ` · Céd. ${html(f.cedulaResponsable)}` : ""}</span>`
           : `<strong>${html(f.retrato.nombre)}</strong><span>${html(f.retrato.cargo)}</span>`
@@ -632,7 +643,7 @@ ${
     ? `<figure class="hero-foto"><img src="${f.foto.base}-640.webp" srcset="${f.foto.base}-640.webp 640w, ${f.foto.base}-1080.webp 1080w" sizes="(min-width: 760px) 45vw, 100vw" width="${f.foto.ancho}" height="${f.foto.alto}" alt="${html(f.foto.alt)}" fetchpriority="high"><figcaption>${icono("ubicacion")}Así nos encuentras</figcaption></figure>`
     : ""
 }
-</div>${f.retrato?.recorte ? `<svg class="hero-olas" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46 C360 4 900 104 1440 34 V120 H0Z" fill="var(--acento)"/><path d="M0 70 C380 30 920 118 1440 60 V120 H0Z" fill="#fff"/></svg>` : ""}</section>
+</div>${f.retrato?.recorte ? `<svg class="hero-olas" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46 C360 4 900 104 1440 34 V120 H0Z" fill="var(--brillo,var(--acento))"/><path d="M0 70 C380 30 920 118 1440 60 V120 H0Z" fill="#fff"/></svg>` : ""}</section>
 
 ${seccionAgenda(f, doctores, especialistas)}
 
@@ -682,6 +693,7 @@ ${f.mostrarMembresia ? seccionMembresia(f, membresia, altaMembresia) : ""}
 <div><h2 id="ubicacion">Visítanos</h2>
 <ul class="datos"><li>${icono("ubicacion")}<span>${html(f.direccion)}</span></li><li>${icono("reloj")}<span>${html(f.horario)}</span></li><li>${icono("telefono")}<span><a href="tel:+${f.whatsapp}">${f.telefonoVisible}</a> · WhatsApp y llamadas</span></li></ul>
 <div class="hero-acciones"><a class="boton" href="${comoLlegar(f)}" target="_blank" rel="noopener noreferrer">Cómo llegar</a><a class="boton-sec" href="${html(asesor)}" target="_blank" rel="noopener noreferrer">Platica con un asistente</a></div>
+${puentes(f)}
 ${f.retrato && f.foto ? `<figure class="fachada"><img loading="lazy" src="${f.foto.base}-640.webp" srcset="${f.foto.base}-640.webp 640w, ${f.foto.base}-1080.webp 1080w" sizes="(min-width: 760px) 40vw, 100vw" width="${f.foto.ancho}" height="${f.foto.alto}" alt="${html(f.foto.alt)}"><figcaption>${icono("ubicacion")}Así nos encuentras</figcaption></figure>` : ""}</div>
 ${
   // Sin dirección confirmada el mapa caía en otra parte de la ciudad, sin marcador: no se muestra.
@@ -696,7 +708,7 @@ ${
 <p><strong>Responsable sanitario:</strong> ${html(f.responsableSanitario)}${f.cedulaResponsable ? ` · Cédula profesional ${html(f.cedulaResponsable)}` : ""}</p>
 <p>Consulte a su médico. Los medicamentos de venta libre se anuncian con precio en pesos mexicanos (MXN); los que requieren receta se surten presentándola.</p>
 <p class="pie-911">¿Es una emergencia? <a href="tel:911">Llama al 911</a></p>
-<p class="legal">${AVISO_COFEPRIS} · <a href="/privacidad">Aviso de privacidad</a> · Powered by <a href="/">Lymbika</a></p>
+<p class="legal">${AVISO_COFEPRIS} · <a href="/privacidad">Aviso de privacidad</a>${f.powered === false ? "" : ` · Powered by <a href="/">Lymbika</a>`}</p>
 </div></footer>
 <dialog class="guia" id="guia" aria-labelledby="guia-titulo"></dialog>
 <script>window.FARMACIA_GUIA=${jsonEnScript({ nombre: f.nombre, whatsapp: f.whatsapp, telefono: f.telefonoVisible, correo: f.correo, api: process.env.NEXT_PUBLIC_BACKEND_URL ?? null, zona: f.zona, pasos: guia(f, membresia, doctores, f.especialistas) })}</script>

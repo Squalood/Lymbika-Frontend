@@ -726,3 +726,25 @@ body.con-presupuesto{padding-bottom:160px}
 .guia-falta{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#fff4e5;color:#7a4300!important;font-size:.92rem;text-align:left}
 .guia-confirmar{width:100%;justify-content:center;min-height:52px;margin-bottom:12px;background:#1fa855;border-color:#1fa855;color:#fff}
 .guia-listo button.guia-enviar-link{width:100%;background:none;border:0;cursor:pointer;font:inherit;font-weight:700;min-height:44px}
+
+/* Toque comercial con un color propio (`colores.brillo`, 21-dic-2026: lima de Lymbika con letra
+   navy). Sin --brillo todo sigue en --acento, como en R+C. */
+.boton{background:var(--brillo,var(--acento));color:var(--brillo-texto,#fff);box-shadow:0 8px 22px color-mix(in srgb,var(--brillo,var(--acento)) 38%,transparent)}
+.boton:hover{background:color-mix(in srgb,var(--brillo,var(--acento)) 88%,#000)}
+.kicker:before{background:var(--brillo,currentColor)}
+/* Nombre junto al isotipo cuando el logo no lo trae (Farmacia Lymbika) */
+.logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none}
+.logo-texto{font-weight:800;font-size:1.12rem;color:var(--marca);letter-spacing:-.01em;white-space:nowrap}
+@media(max-width:520px){.logo-texto{font-size:1rem}}
+.logo+.barra-tel{margin-left:auto}
+.red .kicker{color:var(--brillo,var(--acento))}
+.logo-texto{display:flex;flex-direction:column;line-height:1.05}.logo-texto small{font-size:.68rem;font-weight:650;color:var(--suave);letter-spacing:0;margin-top:2px}
+/* Puentes internacionales (Farmacia Lymbika, 21-dic-2026) */
+.puentes{margin:18px 0 6px;padding:14px 16px;border-radius:16px;background:#fff;border:1px solid var(--linea)}
+.puentes-titulo{margin:0 0 8px;font-weight:800;color:var(--marca);font-size:.95rem}
+.puentes ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.puentes li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;padding:8px 0;border-top:1px solid var(--linea)}
+.puentes li:first-child{border-top:0}
+.puentes li span{display:flex;flex-direction:column}
+.puentes small{color:var(--suave);font-size:.8rem}
+.puentes .enlace{font-size:.88rem;min-height:44px;display:inline-flex;align-items:center}
