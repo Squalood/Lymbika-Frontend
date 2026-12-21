@@ -73,8 +73,17 @@ export type Farmacia = {
   ciudadCompleta: string;
   logo: string;
   favicon: string;
-  /** Colores sacados del logo. `marca` es el principal; `acento` el que llama a la acción. */
-  colores: { marca: string; acento: string };
+  /**
+   * Colores sacados del logo. `marca` es el principal; `acento` el que llama a la acción.
+   * `brillo` (opcional): color comercial de los botones principales y las olas del inicio, con
+   * `brilloTexto` como color de letra encima (Farmacia Lymbika: lima con navy, 21-dic-2026). Sin
+   * él, botones y olas van en `acento` (R+C: naranja con blanco).
+   */
+  colores: { marca: string; acento: string; brillo?: string; brilloTexto?: string };
+  /** Texto junto al logo cuando el logo es solo un isotipo (Farmacia Lymbika). */
+  logoTexto?: string;
+  /** «Powered by Lymbika» en la barra y el pie; false cuando la farmacia ya se llama Lymbika. */
+  powered?: boolean;
   /** Solo dígitos, con lada 52. */
   whatsapp: string;
   telefonoVisible: string;
@@ -371,8 +380,11 @@ export const FARMACIAS: Record<string, Farmacia> = {
     zona: "America/Ciudad_Juarez",
     ciudadCompleta: "Ciudad Juárez, Chihuahua",
     logo: "/logos/logo-lymbika.svg",
+    logoTexto: "Farmacia Lymbika",
+    powered: false,
     favicon: "/favicon.svg",
-    colores: { marca: "#0e1840", acento: "#1f4fd8" },
+    // Lima del isotipo para el toque comercial de R+C (21-dic-2026), con letra navy.
+    colores: { marca: "#0e1840", acento: "#1f4fd8", brillo: "#c8f031", brilloTexto: "#0e1840" },
     whatsapp: "526561100446",
     telefonoVisible: "656 110 0446",
     // La de la página actual (/schedules) y la ficha de la Dra. Dalilah Lara en Strapi.
@@ -414,7 +426,11 @@ export const FARMACIAS: Record<string, Farmacia> = {
       "curitas-transpiel-caja-c-10-unidades",
     ],
     hospitales: [
-      { nombre: "Hospital Star Médica Ciudad Juárez" },
+      {
+        nombre: "Hospital Star Médica Ciudad Juárez",
+        // La misma fachada del subsitio de Star Médica (public/unidades/fachada.jpg), recortada a 3:2.
+        foto: { base: "/unidades/farmacia-lymbika/hospital-star-medica", alt: "Fachada del Hospital Star Médica en Ciudad Juárez" },
+      },
       { nombre: "UME Ciudad Juárez" },
     ],
     estudiosEn: null,
@@ -430,15 +446,8 @@ export const FARMACIAS: Record<string, Farmacia> = {
       otras: ["Cardiología", "Nefrología", "Medicina interna", "Pediatría"],
     },
     enfermeriaDomicilio: null,
-    otrasCiudades: [
-      {
-        ciudad: "Ciudad Juárez",
-        sedes: [
-          { nombre: "Star Médica", ruta: "/star-medica-juarez" },
-          { nombre: "UME", ruta: "/ume-juarez" },
-        ],
-      },
-    ],
+    // La página ya es de Juárez: sin la franja «¿Tu cirugía es en…?» (Star y UME van en hospitales).
+    otrasCiudades: [],
     membresia: null,
     preciosMembresia: null,
     enlaceMembresia: null,
