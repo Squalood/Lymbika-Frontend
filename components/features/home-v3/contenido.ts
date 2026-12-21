@@ -13,7 +13,7 @@ export const PORTADA = {
   kicker: "Infraestructura de salud con inteligencia artificial",
   titulo: "Tu cirugía, coordinada de principio a fin.",
   descripcion:
-    "Especialistas, hospitales, estudios y financiamiento en un solo lugar. Tú decides; nosotros coordinamos cada paso.",
+    "Tecnología médica y un coordinador humano que conectan especialistas, hospitales, estudios y financiamiento. Tú decides; nosotros movemos cada pieza.",
   ctaPaciente: "Cotizar mi cirugía",
   ctaOrganizacion: "Soy una organización",
 };
@@ -43,17 +43,76 @@ export const ORGANIZACIONES = {
     "Un coordinador por cuenta",
     "Precios de red por escrito",
     "Reportes de uso y de casos",
-    "Farmacia, estudios y cirugía en un solo lugar",
+    "Farmacia, estudios y cirugía con la misma red",
   ],
 };
 
 /**
- * Organizaciones que trabajan con Lymbika, con permiso para mostrar su logo (Dr. Parra,
- * 21-dic-2026: «tenemos ya los permisos»). Archivos en `public/logos/aliados/` (PNG ≤ 480 px)
- * o el logo que ya existe de la unidad. Para sumar una: su archivo y una línea aquí.
+ * Logos de la franja «Dónde estamos»: Lymbika y las sedes y organizaciones donde trabaja, con
+ * permiso para mostrarlos (Dr. Parra, 21-dic-2026: «tenemos ya los permisos»). Sin `logo` se
+ * pinta el nombre con la misma altura mientras llega el archivo (EMA y UME, 21-dic-2026).
+ * Para sumar una: su archivo en `public/logos/aliados/` (PNG ≤ 480 px) y una línea aquí.
  */
-export const ALIADOS: { nombre: string; logo: string; ancho: number; alto: number }[] = [
+export const ALIADOS: { nombre: string; logo?: string; ancho?: number; alto?: number; conNombre?: boolean }[] = [
+  // El SVG es solo el isotipo: va con el nombre al lado.
+  { nombre: "Lymbika", logo: "/logos/isotipo-lymbika.svg", ancho: 400, alto: 400, conNombre: true },
   { nombre: "Star Médica", logo: "/logos/aliados/star-medica.png", ancho: 480, alto: 128 },
+  { nombre: "Hospital EMA" },
+  { nombre: "UME" },
+  { nombre: "Wiebe Healthcare", logo: "/logos/aliados/wiebe.png", ancho: 240, alto: 240 },
   { nombre: "R+C Farma", logo: "/unidades/rc-farma/logo.svg", ancho: 1546, alto: 418 },
   { nombre: "CANACO Servytur Juárez", logo: "/logos/aliados/canaco-juarez.png", ancho: 240, alto: 240 },
+];
+
+/**
+ * Sedes Lymbika que no son páginas de farmacia (`FARMACIAS`): consultorios dentro de hospital y
+ * puntos de la red. `href` interno = subsitio; externo = WhatsApp del punto.
+ */
+export type Sede = {
+  clave: string;
+  nombre: string;
+  ciudad: string;
+  detalle: string;
+  /** Foto local (`/unidades/...`) o slug de hospital en Strapi cuya foto se usa. */
+  foto?: string;
+  fotoHospital?: string;
+  logo?: string;
+  href: string;
+  externo?: boolean;
+  accion: string;
+  color: string;
+};
+
+export const SEDES: Sede[] = [
+  {
+    clave: "star-medica",
+    nombre: "Lymbika en Star Médica",
+    ciudad: "Ciudad Juárez, Chihuahua",
+    detalle: "Consultorio 631 y coordinación quirúrgica dentro del hospital.",
+    foto: "/unidades/farmacia-lymbika/hospital-star-medica-640.webp",
+    href: "/star-medica-juarez",
+    accion: "Ver sede y cirugías",
+    color: "#0e1840",
+  },
+  {
+    clave: "ume",
+    nombre: "Lymbika en UME",
+    ciudad: "Ciudad Juárez, Chihuahua",
+    detalle: "Cirugía con precio accesible y especialistas de la red.",
+    fotoHospital: "ume",
+    href: "/ume-juarez",
+    accion: "Ver sede y cirugías",
+    color: "#1f4fd8",
+  },
+  {
+    clave: "wiebe",
+    nombre: "Wiebe Healthcare",
+    ciudad: "Janos, Chihuahua",
+    detalle: "Campo 6, colonia Las Virginias. Consulta, laboratorio y especialistas que llegan a la comunidad.",
+    logo: "/logos/aliados/wiebe.png",
+    href: "https://wa.me/526361227050",
+    externo: true,
+    accion: "Escribir por WhatsApp",
+    color: "#2b5ea8",
+  },
 ];

@@ -16,6 +16,7 @@ import Organizaciones from "./organizaciones";
 import Confianza from "./confianza";
 import Cierre from "./cierre";
 import DatosEstructurados from "./datos-estructurados";
+import { SEDES } from "./contenido";
 
 type Seccion<C extends HomeSection["__component"]> = Extract<HomeSection, { __component: C }>;
 
@@ -71,7 +72,7 @@ export default async function HomeV3({ homePage }: { homePage: HomePageType | nu
           sugerencias: hero?.searchSuggestions,
         }}
         hospitales={totalHospitales}
-        centros={centros.length}
+        centros={centros.length + SEDES.length}
         satisfaccion={satisfaccion ? `+${satisfaccion}` : null}
       />
       <Aliados />
@@ -79,7 +80,11 @@ export default async function HomeV3({ homePage }: { homePage: HomePageType | nu
       <Cirugias cirugias={cirugias} />
       <ComoFunciona />
       <Hospitales juarez={hospitales} otras={otrasCiudades} />
-      <Centros centros={centros} />
+      <Centros
+        farmacias={centros}
+        sedes={SEDES}
+        fotosHospital={Object.fromEntries(hospitales.filter((h) => h.slug && h.foto).map((h) => [h.slug!, h.foto!]))}
+      />
       <Confianza
         galeria={galeria ? { titulo: galeria.title, fotos: galeria.images ?? [] } : null}
         videos={videos ? { titulo: videos.title, lista: videos.videos ?? [] } : null}

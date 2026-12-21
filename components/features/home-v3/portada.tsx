@@ -20,7 +20,7 @@ export default function Portada({ imagen, buscador, hospitales, centros, satisfa
   const cifras = [
     { valor: `+${PACIENTES_ATENDIDOS}`, texto: "pacientes atendidos" },
     hospitales > 0 ? { valor: String(hospitales), texto: "hospitales en la red" } : null,
-    centros > 0 ? { valor: String(centros), texto: "centros de atención" } : null,
+    centros > 0 ? { valor: String(centros), texto: "espacios Lymbika" } : null,
     satisfaccion ? { valor: satisfaccion, texto: "de satisfacción" } : null,
   ].filter((c): c is { valor: string; texto: string } => c !== null);
 
@@ -36,9 +36,23 @@ export default function Portada({ imagen, buscador, hospitales, centros, satisfa
           className="object-cover opacity-20 object-[80%_50%]"
         />
       )}
-      <div className="absolute inset-0 bg-gradient-to-br from-navy via-navy/90 to-[#1f4fd8]/60" aria-hidden />
+      {/* Azul de marca a navy (el hero de siempre era bg-primary) y el isotipo de Lymbika grande,
+          en blanco translúcido, como sello de fondo. */}
+      <div className="absolute inset-0 bg-gradient-to-br from-navy via-navy/85 to-primary/80" aria-hidden />
       <div
-        className="absolute -right-32 -top-32 h-[28rem] w-[28rem] rounded-full bg-[#c8f031]/10 blur-3xl"
+        className="pointer-events-none absolute -right-24 top-24 h-[34rem] w-[34rem] bg-white/[0.06] sm:-right-10 lg:top-10 lg:h-[44rem] lg:w-[44rem]"
+        style={{
+          WebkitMaskImage: "url(/logos/isotipo-lymbika.svg)",
+          maskImage: "url(/logos/isotipo-lymbika.svg)",
+          WebkitMaskRepeat: "no-repeat",
+          maskRepeat: "no-repeat",
+          WebkitMaskSize: "contain",
+          maskSize: "contain",
+        }}
+        aria-hidden
+      />
+      <div
+        className="absolute -left-32 bottom-0 h-[24rem] w-[24rem] rounded-full bg-[#c8f031]/10 blur-3xl"
         aria-hidden
       />
 
@@ -108,7 +122,21 @@ function TarjetaCaso() {
   return (
     <div className="hidden rounded-3xl border border-white/10 bg-white/[0.06] p-6 shadow-2xl backdrop-blur lg:block">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-white">Tu caso Lymbika</p>
+        <p className="flex items-center gap-2 text-sm font-semibold text-white">
+          <span
+            className="h-6 w-6 bg-[#c8f031]"
+            style={{
+              WebkitMaskImage: "url(/logos/isotipo-lymbika.svg)",
+              maskImage: "url(/logos/isotipo-lymbika.svg)",
+              WebkitMaskSize: "contain",
+              maskSize: "contain",
+              WebkitMaskRepeat: "no-repeat",
+              maskRepeat: "no-repeat",
+            }}
+            aria-hidden
+          />
+          Tu caso Lymbika
+        </p>
         <span className="rounded-full bg-[#c8f031] px-2.5 py-0.5 text-xs font-semibold text-navy">En coordinación</span>
       </div>
       <ol className="mt-5 space-y-4">
