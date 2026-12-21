@@ -1,13 +1,16 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import {
   catalogosDelCaso,
   doctorAsignado,
+  esSoloDoctor,
   listarEquipo,
 } from "@/app/data/services/case-admin-service";
 import { NuevoCasoForm } from "../components/nuevo-caso-form";
 
 export default async function NuevoCasoPage() {
+  if (await esSoloDoctor()) redirect("/dashboard/asistente/consulta");
   const [{ procedimientos }, doctor, equipo] = await Promise.all([
     catalogosDelCaso(),
     doctorAsignado(),

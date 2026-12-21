@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
-import { verificarAcceso } from "@/app/data/services/case-admin-service";
+import { esSoloDoctor, verificarAcceso } from "@/app/data/services/case-admin-service";
 import { getAuthToken } from "@/app/data/services/get-token";
 import SugerirMejora from "./components/sugerir-mejora";
 import TamanoTexto from "./components/tamano-texto";
@@ -47,7 +47,7 @@ async function veePracticas(): Promise<boolean> {
  * backend ya le filtra los casos a los suyos (también dentro del asistente).
  */
 export default async function AsistenteLayout({ children }: { children: React.ReactNode }) {
-  const [acceso, conPracticas] = await Promise.all([verificarAcceso(), veePracticas()]);
+  const [acceso, conPracticas, soloDoctor] = await Promise.all([verificarAcceso(), veePracticas(), esSoloDoctor()]);
 
   if (acceso === "sin-sesion") redirect("/signin?callbackUrl=/dashboard/asistente");
 
@@ -75,19 +75,20 @@ export default async function AsistenteLayout({ children }: { children: React.Re
             <Link href="/dashboard" className="shrink-0 text-sm text-primary underline-offset-4 hover:underline" aria-label="Volver al panel">
               ← Panel
             </Link>
-            <Link href="/dashboard/asistente" className="flex min-w-0 items-center gap-1.5 truncate font-semibold">
+            <Link href={soloDoctor ? "/dashboard/asistente/consulta" : "/dashboard/asistente"} className="flex min-w-0 items-center gap-1.5 truncate font-semibold">
               <IsotipoLymbika className="h-5 w-5 shrink-0 text-primary" />
-              Mi trabajo <span className="hidden font-normal text-muted-foreground sm:inline">Lymbika</span>
+              {soloDoctor ? "Consultorio" : "Mi trabajo"} <span className="hidden font-normal text-muted-foreground sm:inline">Lymbika</span>
             </Link>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+            {/* Al doctor el título ya lo lleva a su Consultorio; aquí van sus pacientes. */}
             <Link
-              href="/dashboard/asistente/consulta"
+              href={soloDoctor ? "/dashboard/asistente/pacientes" : "/dashboard/asistente/consulta"}
               className="whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline"
             >
-              Consultorio
+              {soloDoctor ? "Mis pacientes" : "Consultorio"}
             </Link>
-            {conPracticas && (
+            {conPracticas && !soloDoctor && (
               <Link
                 href="/dashboard/asistente/practicas"
                 className="hidden whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline sm:inline"
@@ -95,19 +96,23 @@ export default async function AsistenteLayout({ children }: { children: React.Re
                 Prácticas
               </Link>
             )}
-            <Link
-              href="/dashboard/asistente/paginas"
-              className="hidden whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline sm:inline"
-            >
-              Páginas
-            </Link>
-            <Link
-              href="/dashboard/operations"
-              className="whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline"
-            >
-              <span className="hidden sm:inline">Ir a </span>Operación
-            </Link>
-            <SugerirMejora />
+            {!soloDoctor && (
+              <>
+                <Link
+                  href="/dashboard/asistente/paginas"
+                  className="hidden whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline sm:inline"
+                >
+                  Páginas
+                </Link>
+                <Link
+                  href="/dashboard/operations"
+                  className="whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline"
+                >
+                  <span className="hidden sm:inline">Ir a </span>Operación
+                </Link>
+                <SugerirMejora />
+              </>
+            )}
             <TamanoTexto />
           </div>
         </div>

@@ -40,7 +40,7 @@ export default function CasoTrabajoVista({
   onCoordinar: (abrir: boolean) => void;
   onElegir: (pendienteId: string) => void;
   onCambio: () => void;
-  onPedirAyuda: (caso: { documentId: string; paciente: string }, pendiente: PendienteTrabajo | null) => void;
+  onPedirAyuda?: (caso: { documentId: string; paciente: string }, pendiente: PendienteTrabajo | null) => void;
 }) {
   const [datos, setDatos] = useState<CasoTrabajo | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -99,13 +99,15 @@ export default function CasoTrabajoVista({
           <p className="mt-0.5 text-sm text-slate-500">{[distintivo, caso.etapa].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="flex w-full shrink-0 items-center gap-1 pl-14 sm:w-auto sm:pl-0">
-          <button
-            type="button"
-            onClick={() => onPedirAyuda({ documentId: caso.documentId, paciente }, pendiente)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-navy ring-1 ring-navy/20 hover:bg-navy/[0.05]"
-          >
-            <Sparkles className="h-4 w-4" aria-hidden /> Pedir ayuda
-          </button>
+          {onPedirAyuda && (
+            <button
+              type="button"
+              onClick={() => onPedirAyuda({ documentId: caso.documentId, paciente }, pendiente)}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-navy ring-1 ring-navy/20 hover:bg-navy/[0.05]"
+            >
+              <Sparkles className="h-4 w-4" aria-hidden /> Pedir ayuda
+            </button>
+          )}
           <Link href={`/dashboard/operations/${caso.documentId}`} className="grid h-10 w-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100" aria-label={`Abrir el expediente de ${paciente}`}>
             <ArrowUpRight className="h-5 w-5" aria-hidden />
           </Link>
@@ -580,14 +582,16 @@ function Resolver({ p, decision, onHecho }: { p: PendienteTrabajo; decision: boo
 }
 
 /** Pendiente sin paciente (rutinas del día, tareas internas): la acción y su cierre, sin contexto clínico. */
-export function TareaSinCaso({ pendiente: p, onCambio, onPedirAyuda }: { pendiente: PendienteTrabajo; onCambio: () => void; onPedirAyuda: (caso: null, pendiente: PendienteTrabajo) => void }) {
+export function TareaSinCaso({ pendiente: p, onCambio, onPedirAyuda }: { pendiente: PendienteTrabajo; onCambio: () => void; onPedirAyuda?: (caso: null, pendiente: PendienteTrabajo) => void }) {
   return (
     <article className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200" aria-label="Tarea del día">
       <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6">
         <h2 className="text-base font-semibold text-slate-500">Tarea del día · sin paciente</h2>
-        <button type="button" onClick={() => onPedirAyuda(null, p)} className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-navy ring-1 ring-navy/20 hover:bg-navy/[0.05]">
-          <Sparkles className="h-4 w-4" aria-hidden /> Pedir ayuda
-        </button>
+        {onPedirAyuda && (
+          <button type="button" onClick={() => onPedirAyuda(null, p)} className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-navy ring-1 ring-navy/20 hover:bg-navy/[0.05]">
+            <Sparkles className="h-4 w-4" aria-hidden /> Pedir ayuda
+          </button>
+        )}
       </header>
       <div className="px-4 py-5 sm:px-6">
         <section aria-label="Acción principal" className={cn("rounded-2xl border-l-4 bg-white p-4 ring-1 ring-slate-200 sm:p-5", ESTADO[p.estado].borde)}>

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { esSoloDoctor } from "@/app/data/services/case-admin-service";
 import { FARMACIAS } from "@/lib/unidades/farmacias";
 import { resumenConteos } from "./acciones";
 import PanelPaginas from "./panel-paginas";
@@ -18,6 +20,7 @@ export const dynamic = "force-dynamic";
  * quién los ve.
  */
 export default async function PaginasPage() {
+  if (await esSoloDoctor()) redirect("/dashboard/asistente/consulta");
   const r = await resumenConteos(7);
   if (!r.ok) {
     return (

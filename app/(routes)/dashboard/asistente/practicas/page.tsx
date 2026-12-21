@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { esSoloDoctor } from "@/app/data/services/case-admin-service";
 import { practicasEquipo } from "../consulta/acciones";
 import PanelPracticas from "./panel-practicas";
 
@@ -17,6 +19,7 @@ export const dynamic = "force-dynamic";
  * doctor ve lo suyo en su consultorio).
  */
 export default async function PracticasPage() {
+  if (await esSoloDoctor()) redirect("/dashboard/asistente/consulta");
   const r = await practicasEquipo();
   if (!r.ok) {
     return (

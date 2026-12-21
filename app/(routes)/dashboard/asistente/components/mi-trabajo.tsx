@@ -35,7 +35,8 @@ export default function MiTrabajoVista({
   inicial: MiTrabajo | null;
   casoInicial: string | null;
   coordinarInicial: boolean;
-  onPedirAyuda: (caso: { documentId: string; paciente: string } | null, pendiente: PendienteTrabajo | null) => void;
+  /** Abre el asistente con el pendiente. Sin él (página «Mis pacientes» del doctor) no se ofrece. */
+  onPedirAyuda?: (caso: { documentId: string; paciente: string } | null, pendiente: PendienteTrabajo | null) => void;
   /** Cuántos pendientes quedan por hacer (para el número de la pestaña «Mi trabajo»). */
   onPorHacer?: (n: number) => void;
   onVerBandeja: (() => void) | null;
@@ -63,12 +64,12 @@ export default function MiTrabajoVista({
 
   const pestanas = useMemo(() => {
     if (!datos) return [];
-    const l: Array<{ id: Pestana; etiqueta: string; n: number; icono: typeof Inbox }> = [{ id: "trabajo", etiqueta: "Mi trabajo", n: datos.pendientes.length, icono: Inbox }];
+    const l: Array<{ id: Pestana; etiqueta: string; n: number; icono: typeof Inbox }> = [{ id: "trabajo", etiqueta: onPedirAyuda ? "Mi trabajo" : "Por revisar", n: datos.pendientes.length, icono: Inbox }];
     if (datos.misCasos) l.push({ id: "casos", etiqueta: "Mis casos", n: datos.misCasos.length, icono: Stethoscope });
     if (datos.escalados) l.push({ id: "escalados", etiqueta: "Escalados", n: datos.escalados.length, icono: ClipboardList });
     if (datos.nuevosEspecialistas) l.push({ id: "nuevos", etiqueta: "Nuevos de especialistas", n: datos.nuevosEspecialistas.length, icono: Stethoscope });
     return l;
-  }, [datos]);
+  }, [datos, onPedirAyuda]);
 
   if (!datos) {
     return (
@@ -97,7 +98,7 @@ export default function MiTrabajoVista({
           <p className="text-sm font-medium text-slate-500">
             {saludo()}, {nombre}
           </p>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Mi trabajo</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{onPedirAyuda ? "Mi trabajo" : "Mis pacientes"}</h1>
           <p className="mt-0.5 text-[15px] text-slate-600">
             {perfil === "medico"
               ? datos.pendientes.length

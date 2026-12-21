@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { getAuthToken } from "./get-token";
+import { getUserMeLoader } from "./get-user-me-loader";
 import { AdminCaseType, MiembroEquipo, OpcionCatalogo } from "@/types/case";
 import { ESTADOS_CERRADOS, ETAPAS, VISTAS, type Etapa, type Vista } from "@/lib/case/labels";
 import { hoyEnJuarez, sumarDias } from "@/lib/case/operations";
@@ -59,6 +60,22 @@ export async function doctorAsignado(): Promise<DoctorAsignado | null> {
   const { json } = await consultarAcceso();
   return json?.meta?.doctorAsignado ?? null;
 }
+
+/**
+ * ¿Es un doctor de la red y nada más? (dic-2026, Dr. Parra: «solo tiene que ver
+ * su consultorio»). Comparte rol con el equipo, así que se reconoce por su ficha.
+ * No cuenta quien además dirige, supervisa o lleva coordinación médica: ese
+ * trabaja con el equipo y ve todo. Si no se puede saber, no se le quita nada.
+ * Solo ajusta la vista; qué datos recibe lo decide Strapi (misma regla en
+ * `esSoloDoctor` de `operacion/utils/equipo.ts`).
+ */
+export const esSoloDoctor = cache(async (): Promise<boolean> => {
+  const [doctor, yo] = await Promise.all([doctorAsignado(), getUserMeLoader()]);
+  if (!doctor || !yo.ok) return false;
+  const { nivelEquipo, areasTrabajo } = yo.data as { nivelEquipo?: string | null; areasTrabajo?: unknown };
+  if (["direccion", "direccion_medica", "control"].includes(nivelEquipo ?? "")) return false;
+  return !(Array.isArray(areasTrabajo) && areasTrabajo.includes("coordinacion_medica"));
+});
 
 export type FiltrosBandeja = {
   etapa?: Etapa | "urgentes" | null;

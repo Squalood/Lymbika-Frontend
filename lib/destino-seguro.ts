@@ -12,6 +12,13 @@ export function destinoInterno(valor: unknown, respaldo = "/dashboard"): string 
 }
 
 /**
+ * Recién iniciada la sesión, el panel general lleva la marca `entrada`: así el
+ * doctor cae directo en su Consultorio, pero puede volver a /dashboard (cuenta,
+ * membresía, cerrar sesión) sin que lo regresen.
+ */
+export const conEntrada = (destino: string) => (destino === "/dashboard" ? "/dashboard?entrada=1" : destino);
+
+/**
  * Cookie corta con el destino del login con Google: el viaje pasa por Google y
  * Strapi, que no conservan el `callbackUrl`, así que se guarda antes de salir
  * (/api/auth/google/iniciar) y se lee en el callback.

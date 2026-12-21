@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bot, ShieldAlert } from "lucide-react";
-import { doctorAsignado, verificarAcceso } from "@/app/data/services/case-admin-service";
+import { doctorAsignado, esSoloDoctor, verificarAcceso } from "@/app/data/services/case-admin-service";
 
 export const metadata: Metadata = {
   title: "Operación | Lymbika",
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
  * Strapi que el rol del usuario tenga permiso sobre `case`.
  */
 export default async function OperacionLayout({ children }: { children: React.ReactNode }) {
-  const [acceso, doctor] = await Promise.all([verificarAcceso(), doctorAsignado()]);
+  const [acceso, doctor, soloDoctor] = await Promise.all([verificarAcceso(), doctorAsignado(), esSoloDoctor()]);
 
   if (acceso === "sin-sesion") redirect("/signin?callbackUrl=/dashboard/operations");
 
@@ -31,6 +31,21 @@ export default async function OperacionLayout({ children }: { children: React.Re
           Volver al inicio
         </Link>
       </main>
+    );
+  }
+
+  // Doctor de la red: solo el expediente de sus pacientes, sin la navegación del equipo.
+  if (soloDoctor) {
+    return (
+      <div className="min-h-screen bg-muted/30">
+        <div className="border-b bg-background">
+          <nav className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 text-sm">
+            <Link href="/dashboard/asistente/consulta" className="font-semibold">Consultorio</Link>
+            <Link href="/dashboard/asistente/pacientes" className="text-primary underline-offset-4 hover:underline">Mis pacientes</Link>
+          </nav>
+        </div>
+        <div className="mx-auto max-w-6xl px-4 py-6">{children}</div>
+      </div>
     );
   }
 

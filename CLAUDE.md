@@ -107,6 +107,7 @@ El doctor manda diseños en HTML hechos con IA; antes de integrar uno, mapear ca
   - tres formas de abrir: ya estoy en el consultorio, videollamada, o voy en camino y llego en 10–60 min;
   - cronómetro, «Tus pacientes ven», «Ya llegué», «Terminar práctica» y «Mi registro».
 - Solo sale si el usuario está ligado a un `doctor`: `GET /practicas/mia` responde 403 si no. Se liga en `/dashboard/configuracion` › Doctores (`seccion-doctores.tsx`).
+- Doctor de la red (`esSoloDoctor` en `case-admin-service.ts`: ficha ligada, sin nivel de dirección/supervisión ni área de coordinación médica): al iniciar sesión cae en Consultorio (`?entrada=1`) y solo ve Consultorio, `/dashboard/asistente/pacientes` («Mis pacientes») y el expediente de los suyos; lo del equipo lo redirige.
 - Las acciones están en `consulta/acciones.ts` y los tipos en `consulta/tipos.ts` (`Practica`).
 - Backend: colección `practica` (ver el CLAUDE.md del backend).
 - Panel del equipo en `/dashboard/asistente/practicas`: estado por doctor y una tabla de 7 días con abrió, dijo que llegaba, llegó, cerró y minutos. Strapi decide quién entra; los doctores no.

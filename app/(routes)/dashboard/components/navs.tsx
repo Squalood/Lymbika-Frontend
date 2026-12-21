@@ -3,7 +3,7 @@
 import { logoutAction } from "@/app/data/actions/auth-actions";
 import { limpiarDatosLocales } from "@/lib/datos-locales";
 import { UserType } from "@/types/user";
-import { Bot, ChevronRight, ClipboardList, LogOut, LucideIcon, Settings, SlidersHorizontal, SquareUserRound } from "lucide-react";
+import { Bot, ChevronRight, ClipboardList, LogOut, LucideIcon, Settings, SlidersHorizontal, SquareUserRound, Stethoscope, Users } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { ContadorAvisos } from "@/components/features/avisos/contador-avisos";
@@ -11,6 +11,8 @@ import { ContadorAvisos } from "@/components/features/avisos/contador-avisos";
 type Props = {
   userData?: UserType | null;
   puedeOperar?: boolean;
+  /** Doctor de la red: su Consultorio y sus pacientes en lugar de lo del equipo. */
+  esDoctor?: boolean;
   /** Dirección: equipo, agendas, triage y rutinas. */
   puedeConfigurar?: boolean;
 };
@@ -50,6 +52,23 @@ const cards: CardData[] = [
     link: "#",
     icon: Settings,
     isBackgroundCard: true,
+  },
+];
+
+const doctorCards: CardData[] = [
+  {
+    title: "Consultorio",
+    description: "Tus consultas, recetas y tu práctica.",
+    icon: Stethoscope,
+    image: "",
+    link: "/dashboard/asistente/consulta",
+  },
+  {
+    title: "Mis pacientes",
+    description: "Cómo va cada uno de tus casos y qué sigue.",
+    icon: Users,
+    image: "",
+    link: "/dashboard/asistente/pacientes",
   },
 ];
 
@@ -140,10 +159,10 @@ const Card = ({ title, description, icon:Icon, link, image, isBackgroundCard, an
   );
 };
 
-const Navs = ({ userData, puedeOperar, puedeConfigurar }: Props) => {
+const Navs = ({ userData, puedeOperar, esDoctor, puedeConfigurar }: Props) => {
   // Para quien opera casos, Operación es lo primero de la cuadrícula (el
   // asistente va aparte, arriba); dirección ve además Configuración del equipo.
-  const visibles = [...(puedeOperar ? [operationsCard] : []), ...(puedeConfigurar ? [configuracionCard] : []), ...cards];
+  const visibles = [...(esDoctor ? doctorCards : []), ...(puedeOperar ? [operationsCard] : []), ...(puedeConfigurar ? [configuracionCard] : []), ...cards];
 
   return (
     <div className="max-w-6xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14 mx-auto">

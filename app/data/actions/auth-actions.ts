@@ -9,7 +9,7 @@ import {
 } from "@/app/data/services/auth-service";
 import { AuthState } from "@/types/auth";
 import { translateAuthError } from "@/app/data/services/auth-errors";
-import { destinoInterno } from "@/lib/destino-seguro";
+import { conEntrada, destinoInterno } from "@/lib/destino-seguro";
 
 const config = {
   maxAge: 60 * 60 * 24 * 7, // 1 week
@@ -150,7 +150,7 @@ export async function loginUserAction(
   cookieStore.set("jwt", responseData.jwt, config);
 
   // Destino del formulario (p. ej. /dashboard/asistente); solo rutas internas.
-  redirect(destinoInterno(payload.get("callbackUrl")));
+  redirect(conEntrada(destinoInterno(payload.get("callbackUrl"))));
 
   return {
     ...prevState,

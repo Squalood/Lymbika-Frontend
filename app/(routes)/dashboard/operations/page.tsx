@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import {
   contarBandeja,
   doctorAsignado,
+  esSoloDoctor,
   listarCasos,
   type FilaBandeja,
   type FiltrosBandeja,
@@ -135,6 +136,7 @@ export default async function BandejaPage({ searchParams }: Props) {
   // Con un solo resultado se abre el caso; el folio no se pinta en el buscador ni en avisos.
   const esFolio = /^LYM-[A-Z0-9]+(?:-[A-Z0-9]+)*$/i.test(q.trim());
   if (esFolio && casos.length === 1) redirect(`/dashboard/operations/${encodeURIComponent(casos[0].documentId)}`);
+  if (await esSoloDoctor()) redirect("/dashboard/asistente/pacientes");
 
   return (
     <div className="space-y-5">

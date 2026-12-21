@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   catalogosDelCaso,
   doctorAsignado,
+  esSoloDoctor,
   listarEquipo,
   obtenerCaso,
 } from "@/app/data/services/case-admin-service";
@@ -39,11 +40,12 @@ function Dato({ label, valor }: { label: string; valor?: string | null }) {
 
 export default async function CasoOperacionPage({ params }: Props) {
   const { documentId } = await params;
-  const [caso, catalogos, doctor, equipo] = await Promise.all([
+  const [caso, catalogos, doctor, equipo, soloDoctor] = await Promise.all([
     obtenerCaso(documentId),
     catalogosDelCaso(),
     doctorAsignado(),
     listarEquipo(),
+    esSoloDoctor(),
   ]);
   if (!caso) notFound();
 
@@ -55,10 +57,10 @@ export default async function CasoOperacionPage({ params }: Props) {
   return (
     <div className="space-y-5">
       <Link
-        href="/dashboard/operations"
+        href={soloDoctor ? "/dashboard/asistente/pacientes" : "/dashboard/operations"}
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4" /> Bandeja
+        <ArrowLeft className="h-4 w-4" /> {soloDoctor ? "Mis pacientes" : "Bandeja"}
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-3">
