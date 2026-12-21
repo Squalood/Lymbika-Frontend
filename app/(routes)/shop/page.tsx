@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BadgePercent, MessageCircle } from "lucide-react";
-import { etiquetaPeriodo, textoPrueba } from "@/lib/membresia";
+import { regaloAnual, textoPrueba } from "@/lib/membresia";
 import { formatPrice } from "@/lib/format-price";
 import { getPlanFarmacia, getSiteConfig } from "@/lib/strapi/pages";
 import { getProductosPorSlug } from "@/lib/strapi/products";
@@ -80,7 +80,8 @@ export default async function Page() {
           {planFarmacia && (
             <p className="mt-3 text-lg font-bold">
               {textoPrueba(planFarmacia) && <span className="block text-[#c8f031]">{textoPrueba(planFarmacia)}</span>}
-              {formatPrice(planFarmacia.priceP, 0)} por persona o {formatPrice(planFarmacia.priceF, 0)} por familia {etiquetaPeriodo(planFarmacia)}
+              {formatPrice(planFarmacia.priceP, 0)} por persona o {formatPrice(planFarmacia.priceF, 0)} por familia al mes
+              {regaloAnual(planFarmacia, false) && <span className="block text-sm font-normal text-blue-100">Si pagas el año, {regaloAnual(planFarmacia, false)}.</span>}
             </p>
           )}
           <Link href="/membership" className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#c8f031] px-6 font-semibold text-navy hover:brightness-95">

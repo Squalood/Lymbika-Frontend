@@ -34,6 +34,7 @@ const MENSAJES_CHECKOUT: Record<string, string> = {
 export async function iniciarSuscripcion(
   membershipId: string,
   tipo: TipoPlan,
+  periodo: "mes" | "anio" = "mes",
   /** Contratada desde el carrito: Stripe regresa ahí en vez de al panel. */
   origen?: "carrito"
 ): Promise<SuscripcionResult> {
@@ -56,6 +57,7 @@ export async function iniciarSuscripcion(
     const res = await mutateData("POST", "/api/subscription/checkout", {
       membershipId,
       tipo,
+      periodo,
       ...(origen && { origen }),
     });
 

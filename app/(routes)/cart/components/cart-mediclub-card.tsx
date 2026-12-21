@@ -1,11 +1,12 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BadgePercent, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSiteConfig } from "@/components/site-config-provider";
 import { useSubscribe } from "@/hooks/use-subscribe";
 import { formatPrice } from "@/lib/format-price";
-import { etiquetaPeriodo, textoPrueba } from "@/lib/membresia";
+import { precioPlan, regaloAnual, textoPrueba, type PeriodoPlan } from "@/lib/membresia";
 import type { MembershipType } from "@/types/membership";
 import { AuthUserProps } from "./types";
 
@@ -20,6 +21,7 @@ interface CartMediClubCardProps {
 export function CartMediClubCard({ user, ahorro, planFarmacia }: CartMediClubCardProps) {
   const { membershipName } = useSiteConfig();
   const { subscribe, pending } = useSubscribe("carrito");
+  const [periodo, setPeriodo] = useState<PeriodoPlan>("mes");
 
   if (user?.membershipActive) {
     return (
@@ -31,7 +33,8 @@ export function CartMediClubCard({ user, ahorro, planFarmacia }: CartMediClubCar
   }
   if (ahorro <= 0) return null;
 
-  const prueba = textoPrueba(planFarmacia);
+  const regalo = planFarmacia && regaloAnual(planFarmacia, false);
+  const prueba = periodo === "mes" ? textoPrueba(planFarmacia) : null;
   return (
     <section className="w-full rounded-3xl bg-navy p-5 text-white">
       <BadgePercent className="h-8 w-8 text-[#c8f031]" aria-hidden />
@@ -43,19 +46,34 @@ export function CartMediClubCard({ user, ahorro, planFarmacia }: CartMediClubCar
           <p className="mt-1 text-sm text-blue-100">
             Con {planFarmacia.name.trim()} pagas el precio de miembro.{prueba && ` ${prueba} si es tu primera membresía.`}
           </p>
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            {([["Personal", planFarmacia.priceP, false], ["Familiar", planFarmacia.priceF, true]] as const).map(
-              ([nombre, precio, familiar]) => (
+          {precioPlan(planFarmacia, "anio", false) && (
+            <div className="mt-4 grid grid-cols-2 gap-1 rounded-full bg-white/10 p-1" role="group" aria-label="Forma de pago">
+              {(["mes", "anio"] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  aria-pressed={periodo === p}
+                  onClick={() => setPeriodo(p)}
+                  className={`min-h-11 rounded-full px-2 text-sm font-semibold transition ${periodo === p ? "bg-white text-navy" : "text-white"}`}
+                >
+                  {p === "mes" ? "Por mes" : `Por año${regalo ? `: ${regalo}` : ""}`}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {([["Personal", false], ["Familiar", true]] as const).map(
+              ([nombre, familiar]) => (
                 <button
                   key={nombre}
                   type="button"
                   disabled={pending}
-                  onClick={() => subscribe(planFarmacia.documentId, familiar)}
+                  onClick={() => subscribe(planFarmacia.documentId, familiar, periodo)}
                   className={`rounded-2xl px-3 py-3 text-center text-navy transition disabled:opacity-60 ${familiar ? "bg-white hover:bg-blue-50" : "bg-[#c8f031] hover:brightness-95"}`}
                 >
                   <span className="block text-sm font-semibold">{nombre}</span>
-                  <span className="block text-2xl font-bold leading-tight">{formatPrice(precio, 0)}</span>
-                  <span className="block text-xs">{etiquetaPeriodo(planFarmacia)}</span>
+                  <span className="block text-2xl font-bold leading-tight">{formatPrice(precioPlan(planFarmacia, periodo, familiar) ?? 0, 0)}</span>
+                  <span className="block text-xs">{periodo === "mes" ? "al mes" : "al año"}</span>
                 </button>
               )
             )}

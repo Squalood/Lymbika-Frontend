@@ -9,7 +9,7 @@
   import { MembershipType } from "@/types/membership";
   import { cn } from "@/lib/utils";
   import { formatPrice } from "@/lib/format-price";
-  import { textoPrueba } from "@/lib/membresia";
+  import { precioPlan, regaloAnual, textoPrueba } from "@/lib/membresia";
   import { useSubscribe } from "@/hooks/use-subscribe";
 
   interface PlansMemberPageProps {
@@ -118,7 +118,7 @@
                             <span className="text-5xl font-bold">
                               {formatPrice(isFamilyPlan ? plan.priceF ?? 0 : plan.priceP ?? 0, 0)}
                             </span>
-                            <span className="text-sm text-muted-foreground mb-1.5">{plan.periodo === "anio" ? "/ año" : pricePeriod}</span>
+                            <span className="text-sm text-muted-foreground mb-1.5">{pricePeriod}</span>
                           </div>
                           {textoPrueba(plan) && (
                             <p className="-mt-6 text-sm font-semibold text-primary">{textoPrueba(plan)} en tu primera membresía</p>
@@ -141,6 +141,12 @@
                               >
                                 {pending ? "Un momento…" : plan.button.label}
                                 {!pending && iconMap[plan.button.icon as keyof typeof iconMap]}
+                              </Button>
+                            )}
+                            {precioPlan(plan, "anio", isFamilyPlan) && (
+                              <Button variant="outline" disabled={pending} onClick={() => subscribe(plan.documentId, isFamilyPlan, "anio")}>
+                                {formatPrice(precioPlan(plan, "anio", isFamilyPlan) ?? 0, 0)} al año
+                                {regaloAnual(plan, isFamilyPlan) && `: ${regaloAnual(plan, isFamilyPlan)}`}
                               </Button>
                             )}
                             {plan.secondaryButton && (

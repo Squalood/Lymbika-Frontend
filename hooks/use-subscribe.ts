@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import type { PeriodoPlan } from "@/lib/membresia";
 import { iniciarSuscripcion } from "@/app/data/actions/subscription-actions";
 
 /**
@@ -17,13 +18,14 @@ export function useSubscribe(origen?: "carrito") {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
-  const subscribe = (membershipId: string, isFamilyPlan: boolean) => {
+  const subscribe = (membershipId: string, isFamilyPlan: boolean, periodo: PeriodoPlan = "mes") => {
     if (pending) return;
 
     startTransition(async () => {
       const res = await iniciarSuscripcion(
         membershipId,
         isFamilyPlan ? "familiar" : "personal",
+        periodo,
         origen
       );
 
