@@ -7,12 +7,14 @@ import { AlertTriangle, Store, Users, Stethoscope } from "lucide-react";
  * cifras tal cual las calcula Strapi (`GET /operacion/panorama`, sin IA). El
  * asistente después solo dice qué aconseja. Supervisión recibe ventas sin
  * montos: aquí se respeta (si no hay `monto`, solo se cuentan ventas).
+ * Farmacias de solo proveeduría (Wiebe): su mostrador es del dueño del punto,
+ * así que salen como «consumo» y no entran a las ventas de Lymbika.
  */
 
 type Suma = { ventas: number; monto?: number };
 export type PanoramaRapido = {
   fecha: string;
-  ventas: { total: { hoy: Suma; ayer: Suma; semana: Suma }; farmacias: Array<{ farmacia: string; hoy: Suma; semana: Suma; diasSinVenta: string[]; cajasSinCorte: number }> };
+  ventas: { total: { hoy: Suma; ayer: Suma; semana: Suma }; consumo?: { hoy: Suma; ayer: Suma; semana: Suma } | null; farmacias: Array<{ farmacia: string; soloProveeduria?: boolean; hoy: Suma; semana: Suma; diasSinVenta: string[]; cajasSinCorte: number }> };
   pacientes: { consultasHoy: number; consultas7: number; casosNuevos7: number; casosAbiertos: number; casosSinSiguienteAccion: number; cirugiasProximas7: number };
   equipo: Array<{ persona: string; plan: number | null; abiertas: number; vencidas: number; cerradasHoy: number; cerradas7: number }>;
   noCumplido: { vencidas: number; sinResponsable: number };
@@ -45,11 +47,19 @@ export default function TarjetaPanorama({ p }: { p: PanoramaRapido }) {
         <Dato titulo="Ayer" valor={suma(v.ayer)} />
         <Dato titulo="7 días" valor={suma(v.semana)} />
       </div>
+      {p.ventas.consumo && (
+        <p className="text-xs text-slate-600">
+          Consumo en farmacias que surtimos (venta del dueño del punto, fuera del total): hoy {suma(p.ventas.consumo.hoy)} · 7 días {suma(p.ventas.consumo.semana)}
+        </p>
+      )}
       {p.ventas.farmacias.length > 0 && (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white text-sm ring-1 ring-[#E3EAF7]">
           {p.ventas.farmacias.map((f) => (
             <li key={f.farmacia} className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-2">
-              <span className="font-semibold text-navy">{f.farmacia}</span>
+              <span className="font-semibold text-navy">
+                {f.farmacia}
+                {f.soloProveeduria && <span className="ml-2 rounded-full bg-[#E6F6F7] px-2 py-0.5 text-[11px] font-bold text-[#0E7C86]">consumo</span>}
+              </span>
               <span className="text-slate-600">
                 Hoy {suma(f.hoy)} · 7 días {suma(f.semana)}
                 {f.diasSinVenta.length > 0 && <b className="ml-2 text-[#D9481C]">{f.diasSinVenta.length} {f.diasSinVenta.length === 1 ? "día" : "días"} sin venta</b>}
