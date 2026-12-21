@@ -822,8 +822,8 @@ body.con-presupuesto{padding-bottom:160px}
 .red .nota a{color:var(--brillo,#fff);font-weight:800}
 
 /* Isotipo de Lymbika detrás del recorte del doctor (Juárez, retrato.isotipo) */
-.hb-isotipo{position:absolute;z-index:-1;pointer-events:none;aspect-ratio:1;background:center/contain no-repeat;opacity:.16;width:78%;right:-24%;top:-6%}
+.hb-isotipo{position:absolute;z-index:-1;pointer-events:none;aspect-ratio:1;background:center/contain no-repeat;opacity:.32;width:78%;right:-24%;top:-6%}
 @media(max-width:759px){.hb-isotipo{width:70%;right:-18%;top:8%}}
 @media(min-width:760px){.hero-fluido .hb-isotipo{width:92%;right:-14%;top:2%}}
-@keyframes hb-iso{from{opacity:0;transform:scale(.9) rotate(-12deg)}to{opacity:.16;transform:none}}
+@keyframes hb-iso{from{opacity:0;transform:scale(.9) rotate(-12deg)}to{opacity:.32;transform:none}}
 @media(prefers-reduced-motion:no-preference){.hb-isotipo{animation:hb-iso 1.1s cubic-bezier(.2,.8,.2,1) .05s both}}
