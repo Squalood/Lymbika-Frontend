@@ -119,7 +119,8 @@ export function opcionesInicio(hoy: string, lider: boolean): Accion[] {
       { etiqueta: "Mensajes del equipo", descripcion: "La lista de cada quien", categoria: "whatsapp", icono: MessageCircle, mensaje: "Mensajes del equipo de hoy" },
       { etiqueta: "¿Cómo vamos?", descripcion: "Ventas, pacientes y equipo", categoria: "dia", icono: TrendingUp, panorama: true, mensaje: "¿Cómo vamos?" },
       { etiqueta: "Mis puntos", descripcion: "Cada consultorio y farmacia", categoria: "dia", icono: MapPin, mensaje: "¿Cómo van los puntos?" },
-      paciente,
+      // Inconsistencias por persona con su WhatsApp listo (que_pedir_semana, regla 53).
+      { etiqueta: "¿Qué les pido?", descripcion: "Lo chueco de cada quien esta semana", categoria: "whatsapp", icono: ClipboardCheck, mensaje: "¿Qué les pido esta semana a cada quien?" },
       cirugias,
     ];
   }
