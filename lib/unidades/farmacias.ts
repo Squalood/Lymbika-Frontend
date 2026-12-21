@@ -149,7 +149,7 @@ export type Farmacia = {
    */
   /**
    * Lymbika Centro de Atención (21-dic-2026, Dr. Parra): agencia integral de salud y puerta de
-   * entrada a la red. Cambia el inicio («Tu salud, en un solo lugar» con cuatro acciones), pone
+   * entrada a la red. Cambia el inicio («Atención médica completa en Ciudad Juárez» con cuatro acciones; «Tu salud, en un solo lugar» se quitó el 21-dic-2026 por muy visto), pone
    * los especialistas de la red (`getEspecialistasRed`, Strapi) con buscador por especialidad o
    * necesidad, estudios y diagnóstico, cirugía con financiamiento, farmacia con menos peso y salud
    * empresarial. `origen` va en el saludo de cada mensaje para saber de dónde vino la solicitud
@@ -425,11 +425,11 @@ export const FARMACIAS: Record<string, Farmacia> = {
     ruta: "/farmacia-lymbika-juarez",
     // Lymbika Centro de Atención (Dr. Parra, 21-dic-2026): ya no se anuncia como farmacia.
     nombre: "Lymbika Centro de Atención",
-    lema: "Tu salud, en un solo lugar",
+    lema: "Consulta, especialistas, estudios y cirugía",
     centro: {
       origen: "Lymbika Centro de Atención Ciudad Juárez",
-      titulo: "Tu salud, en un solo lugar.",
-      subtitulo: "Consulta médica, especialistas, estudios, medicamentos y cirugías en Ciudad Juárez.",
+      titulo: "Atención médica completa en Ciudad Juárez.",
+      subtitulo: "Consulta médica, especialistas, estudios, medicamentos y cirugías, coordinados por la red Lymbika.",
       estudios: [
         "Análisis clínicos",
         "Perfiles de laboratorio",
