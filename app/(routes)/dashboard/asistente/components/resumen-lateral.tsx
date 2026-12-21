@@ -111,7 +111,7 @@ export default function ResumenLateral({
             type="button"
             onClick={onPanorama}
             disabled={deshabilitado}
-            className="mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-navy text-sm font-bold text-white transition hover:bg-navy/90 disabled:opacity-50"
+            className="mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[#2F6BFF] text-sm font-bold text-white transition hover:bg-[#245AE0] disabled:opacity-50"
           >
             ¿Cómo vamos? Ver detalle y consejo
           </button>

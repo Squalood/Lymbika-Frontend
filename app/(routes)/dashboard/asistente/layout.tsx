@@ -1,10 +1,21 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
+import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import { verificarAcceso } from "@/app/data/services/case-admin-service";
 import SugerirMejora from "./components/sugerir-mejora";
 import TamanoTexto from "./components/tamano-texto";
 import IsotipoLymbika from "./components/isotipo-lymbika";
+
+/**
+ * Tipografía propia del asistente (dic-2026, Dr. Parra: «la tipografía está muy
+ * genérica»): Figtree para leer (redonda y cálida, se lee bien en chico) y
+ * Bricolage Grotesque en los títulos (con carácter). Solo aquí: el sitio
+ * público sigue con Urbanist.
+ */
+const cuerpo = Figtree({ subsets: ["latin"], display: "swap", variable: "--font-cuerpo" });
+const titulo = Bricolage_Grotesque({ subsets: ["latin"], display: "swap", variable: "--font-titulo" });
+const TITULOS = "[&_h1]:font-[family-name:var(--font-titulo)] [&_h2]:font-[family-name:var(--font-titulo)] [&_h3]:font-[family-name:var(--font-titulo)] [&_h1]:tracking-tight [&_h2]:tracking-tight [&_h3]:tracking-tight";
 
 /**
  * El asistente lee y propone cambios a casos, así que entra quien entra a
@@ -33,7 +44,7 @@ export default async function AsistenteLayout({ children }: { children: React.Re
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className={`min-h-screen bg-slate-50 ${cuerpo.variable} ${titulo.variable} ${cuerpo.className} ${TITULOS}`}>
       <div className="border-b bg-background">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">

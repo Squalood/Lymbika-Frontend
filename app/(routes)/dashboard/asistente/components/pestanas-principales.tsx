@@ -24,11 +24,11 @@ export default function PestanasPrincipales({
   return (
     <div className="sticky top-0 z-30 -mx-4 mb-4 bg-slate-50/90 px-4 py-2 backdrop-blur sm:mx-0 sm:px-0">
       <nav aria-label="Secciones" className="mx-auto flex w-full max-w-md gap-1 sm:w-fit rounded-full bg-white p-1 shadow-sm ring-1 ring-slate-200">
-        <button type="button" onClick={() => onCambiar("ia")} aria-current={vista === "ia" ? "page" : undefined} className={cn(base, vista === "ia" ? "bg-navy text-white" : "text-slate-600 hover:bg-slate-100")}>
+        <button type="button" onClick={() => onCambiar("ia")} aria-current={vista === "ia" ? "page" : undefined} className={cn(base, vista === "ia" ? "bg-[#2F6BFF] text-white shadow-sm" : "text-slate-600 hover:bg-slate-100")}>
           <OrbeIA activo={pensando} tamano="sm" className="!h-6 !w-6" />
           Lymbika IA
         </button>
-        <button type="button" onClick={() => onCambiar("trabajo")} aria-current={vista === "trabajo" ? "page" : undefined} className={cn(base, vista === "trabajo" ? "bg-navy text-white" : "text-slate-600 hover:bg-slate-100")}>
+        <button type="button" onClick={() => onCambiar("trabajo")} aria-current={vista === "trabajo" ? "page" : undefined} className={cn(base, vista === "trabajo" ? "bg-[#2F6BFF] text-white shadow-sm" : "text-slate-600 hover:bg-slate-100")}>
           <Inbox className="h-4 w-4" aria-hidden />
           Mi trabajo
           {porHacer > 0 && (
