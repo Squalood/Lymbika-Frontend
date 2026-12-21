@@ -565,16 +565,23 @@ const FOTO_EN_UNIDADES: Record<string, { encuadre: string }> = {
   "dra-ana-karen-ramirez-iracheta": { encuadre: "78% 30%" },
 };
 
-/** La lista curada de especialistas de la red en Juárez (la de Star Médica y UME). */
-export const getEspecialistasRed = () => doctoresDeSede();
+/**
+ * Especialistas de la red en Juárez para Lymbika Centro de Atención: la lista curada de Star
+ * Médica y UME y después `extra` (slugs de la configuración del centro).
+ */
+export async function getEspecialistasRed(extra: string[] = []): Promise<DoctorUnidad[]> {
+  const nuevos = extra.filter((s) => !DOCTORES_UNIDADES.includes(s));
+  const [base, mas] = await Promise.all([doctoresDeSede(), nuevos.length ? doctoresDeSede(nuevos, "doctores-red-extra") : Promise.resolve([])]);
+  return [...base, ...mas];
+}
 
-async function doctoresDeSede(): Promise<DoctorUnidad[]> {
-  const filtro = DOCTORES_UNIDADES.map((s, i) => `filters[slug][$in][${i}]=${encodeURIComponent(s)}`).join("&");
+async function doctoresDeSede(slugs: string[] = DOCTORES_UNIDADES, etiqueta = "doctores-unidades"): Promise<DoctorUnidad[]> {
+  const filtro = slugs.map((s, i) => `filters[slug][$in][${i}]=${encodeURIComponent(s)}`).join("&");
   const lista = await strapiLista<DoctorStrapi>(
     `doctors?${filtro}&fields[0]=doctorName&fields[1]=slug&fields[2]=priceCon&fields[3]=location&fields[4]=dayAvailable` +
       `&fields[5]=startAvailability&fields[6]=closedAvailability&populate[image][fields][0]=url` +
-      `&populate[mainImage][fields][0]=url&populate[services][fields][0]=serviceName&pagination[pageSize]=${DOCTORES_UNIDADES.length}`,
-    "doctores-unidades"
+      `&populate[mainImage][fields][0]=url&populate[services][fields][0]=serviceName&pagination[pageSize]=${slugs.length}`,
+    etiqueta
   );
   const neuro = (d: DoctorUnidad) => (/neuro/i.test(d.especialidad ?? "") ? 0 : 1);
   return lista
@@ -595,5 +602,5 @@ async function doctoresDeSede(): Promise<DoctorUnidad[]> {
       };
     })
     .filter((d) => d.foto)
-    .sort((a, b) => neuro(a) - neuro(b) || DOCTORES_UNIDADES.indexOf(a.slug) - DOCTORES_UNIDADES.indexOf(b.slug));
+    .sort((a, b) => neuro(a) - neuro(b) || slugs.indexOf(a.slug) - slugs.indexOf(b.slug));
 }

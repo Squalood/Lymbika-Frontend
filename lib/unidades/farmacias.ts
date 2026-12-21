@@ -161,6 +161,10 @@ export type Farmacia = {
     /** Tipos de estudio que se cotizan (se hacen con proveedores de la red; no se publica precio). */
     estudios: string[];
     empresas: boolean;
+    /** Más especialistas de Strapi además de la lista curada (`getEspecialistasRed`). */
+    redExtra: string[];
+    /** Texto de la franja de enfermería (p. ej. curaciones e inyecciones que hace el médico). */
+    enfermeria?: { titulo: string; texto: string };
   };
   enfoqueCirugia?: {
     titulo: string;
@@ -434,6 +438,23 @@ export const FARMACIAS: Record<string, Farmacia> = {
         "Estudios preoperatorios",
       ],
       empresas: true,
+      // Dr. Parra (21-dic-2026): «prioricemos cirugías pero hay más». Los de Strapi con Ciudad
+      // Juárez en su ficha, especialidad y foto que no estaban en la lista curada.
+      redExtra: [
+        "dr-adrian-martinez-ruiz-1",
+        "dr-fabian-contreras",
+        "dr-mario-loui-soltero-chavira",
+        "dr-carlos-escudero-agonizante-1",
+        "dr-armando-zuniga-dominguez",
+        "dr-edgar-christian-maynez-sibrian",
+        "dr-jorge-de-la-salud-rodriguez-rodriguez",
+        "dr-alejandro-ordonez-sawatsky",
+        "dr-carlos-alberto-silva-torres",
+        "dr-ernesto-camacho",
+        "dr-lorenzo-soberanes-maya",
+      ],
+      // Dr. Parra (21-dic-2026): sí hay curaciones e inyecciones, pero solo las hace el médico.
+      enfermeria: { titulo: "Curaciones e inyecciones", texto: "Las hace el médico del centro. Pregunta por el servicio que necesitas." },
     },
     ciudad: "Ciudad Juárez",
     zona: "America/Ciudad_Juarez",

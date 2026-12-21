@@ -70,6 +70,8 @@ const MOTIVOS: Record<string, string> = {
   "gineco - obstetricia": "Embarazo, control ginecológico, Papanicolaou",
   otorrinolaringologia: "Oído, nariz, garganta, sinusitis, amígdalas",
   "cirugia plastica": "Cirugía estética y reconstructiva",
+  "cirugia bariatrica": "Obesidad: manga y bypass gástrico",
+  "medicina del trabajo": "Salud laboral y exámenes médicos para empresas",
 };
 /** Nombre con acentos de las especialidades que Strapi trae sin ellos. */
 const ESPECIALIDAD_LEGIBLE: Record<string, string> = {
@@ -77,11 +79,19 @@ const ESPECIALIDAD_LEGIBLE: Record<string, string> = {
   "cirugia oncologica": "Cirugía oncológica",
   "cirugia plastica": "Cirugía plástica",
   "cirugia general": "Cirugía general",
+  "cirugia bariatrica": "Cirugía bariátrica",
+  "medicina del trabajo": "Medicina del trabajo",
   "gineco - obstetricia": "Ginecología y obstetricia",
 };
 const especialidadDe = (esp: string | null | undefined) => (esp ? ESPECIALIDAD_LEGIBLE[normal(esp)] ?? esp.trim() : null);
 const normal = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 const motivosDe = (esp: string | null) => (esp ? MOTIVOS[normal(esp)] ?? null : null);
+
+/** Especialidades quirúrgicas: van primero en el centro (Dr. Parra: «prioricemos cirugías»). */
+const QUIRURGICA = /cirug|neuroc|traumat|ortop|urolog|otorrino|gineco|bariat/i;
+/** Quirúrgicas primero, sin cambiar el orden dentro de cada grupo (curados antes que los extra). */
+const cirugiaPrimero = (lista: DoctorUnidad[]) =>
+  lista.map((d, i) => ({ d, i, q: QUIRURGICA.test(d.especialidad ?? "") ? 0 : 1 })).sort((a, b) => a.q - b.q || a.i - b.i).map((x) => x.d);
 
 /** «Star Medica 913» → «Torre Médica Star Médica · cons. 913»; otra ubicación tal cual. */
 function sedeDe(ubicacion: string | null | undefined, ciudad: string) {
@@ -360,8 +370,8 @@ export function guia(f: Farmacia, membresia: string, doctores: DoctorResuelto[] 
       ],
     },
     enfermeria: {
-      titulo: "Enfermería",
-      mensaje: "Quiero un servicio de enfermería.",
+      titulo: f.centro?.enfermeria?.titulo ?? "Enfermería",
+      mensaje: f.centro?.enfermeria ? `Quiero preguntar por ${f.centro.enfermeria.titulo.toLowerCase()} con el médico.` : "Quiero un servicio de enfermería.",
       preguntas: [
         ...(f.enfermeriaDomicilio
           ? [{ texto: "¿Dónde lo necesitas?", opciones: [op("En el consultorio", "En el consultorio."), { ...op(`A domicilio · ${pesos(f.enfermeriaDomicilio)}`, "A domicilio."), direccion: true }] }]
@@ -679,6 +689,9 @@ ${d.enfoque ? `<p class="doctor-enfoque">${html(d.enfoque)}</p>` : ""}
 
 /** Enfermería en una franja bajo la agenda (con agenda ya no va la sección "Consultorio de al lado"). */
 function franjaEnfermeria(f: Farmacia) {
+  const propia = f.centro?.enfermeria;
+  if (propia)
+    return `<a class="franja-enf" href="${html(whatsapp(f, `Quiero preguntar por ${propia.titulo.toLowerCase()}.`))}"${conGuia("enfermeria")} target="_blank" rel="noopener noreferrer"><span class="franja-enf-ico">${icono("enfermera")}</span><span><strong>${html(propia.titulo)}</strong>${html(propia.texto)}</span><b class="franja-flecha">Pedir →</b></a>`;
   const texto = f.enfermeriaDomicilio
     ? `En el consultorio o en tu casa, <b>a domicilio ${pesos(f.enfermeriaDomicilio)} MXN</b>.`
     : "Pregunta por el servicio que necesitas.";
@@ -790,7 +803,7 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
     getCirugiasDestacadas(),
     getSiteConfig(),
     resolverDoctores(f),
-    f.centro ? getEspecialistasRed() : Promise.resolve([] as DoctorUnidad[]),
+    f.centro ? getEspecialistasRed(f.centro.redExtra).then(cirugiaPrimero) : Promise.resolve([] as DoctorUnidad[]),
   ]);
   // Las de `preciosCirugia.primero` (aunque no sean destacadas) van antes, sin repetir.
   const primero = f.preciosCirugia?.primero.length ? await getCirugiasPorSlug(f.preciosCirugia.primero) : [];
