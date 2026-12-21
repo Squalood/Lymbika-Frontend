@@ -136,8 +136,47 @@ export type Farmacia = {
   fraseAhorro: string;
   /** Precio de la consulta general en MXN; null = no se publica. */
   precioConsulta: number | null;
-  /** El precio es el más bajo de varias consultas: se anuncia «desde $X» (Farmacia Lymbika). */
+  /** El precio es el más bajo de varias consultas: se anuncia «desde $X». */
   consultaDesde?: boolean;
+  /**
+   * Página orientada a cirugía (Farmacia Lymbika, 21-dic-2026, Dr. Parra): la consulta es la
+   * puerta y la cirugía el objetivo. Cambia el titular, los accesos del inicio (Cirugía en lugar
+   * de Estudios), el segundo botón del inicio («Me indicaron una cirugía»), sube «¿Te indicaron
+   * cirugía?» justo después de la agenda con tres pasos, y muestra el precio de cirugía también en
+   * dólares (tipo de cambio de site-config). `ingles`: línea para pacientes de El Paso.
+   */
+  /**
+   * Lymbika Centro de Atención (21-dic-2026, Dr. Parra): agencia integral de salud y puerta de
+   * entrada a la red. Cambia el inicio («Tu salud, en un solo lugar» con cuatro acciones), pone
+   * los especialistas de la red (`getEspecialistasRed`, Strapi) con buscador por especialidad o
+   * necesidad, estudios y diagnóstico, cirugía con financiamiento, farmacia con menos peso y salud
+   * empresarial. `origen` va en el saludo de cada mensaje para saber de dónde vino la solicitud
+   * aunque el servicio se haga en otra sede. Distingue lo que hay aquí («Aquí») de lo que se
+   * coordina con la red («Red Lymbika»).
+   */
+  centro?: {
+    origen: string;
+    titulo: string;
+    subtitulo: string;
+    /** Tipos de estudio que se cotizan (se hacen con proveedores de la red; no se publica precio). */
+    estudios: string[];
+    empresas: boolean;
+    /** Más especialistas de Strapi además de la lista curada (`getEspecialistasRed`). */
+    redExtra: string[];
+    /** Texto de la franja de enfermería (p. ej. curaciones e inyecciones que hace el médico). */
+    enfermeria?: { titulo: string; texto: string };
+  };
+  enfoqueCirugia?: {
+    titulo: string;
+    resaltado: string;
+    /** Una línea: qué pasa con la valoración con cirujano. */
+    valoracion: string;
+    /** Detalle bajo «Consulta $X» en los accesos del inicio. */
+    detalleConsulta: string;
+    /** Frase de la agenda en lugar de «Eliges día y hora; te confirmamos por WhatsApp.». */
+    notaAgenda?: string;
+    ingles?: string;
+  };
   /**
    * Productos de venta libre o herbolarios que se anuncian con precio, por slug de Strapi.
    * Lista curada por el responsable sanitario: el campo `conReceta` de Strapi no es confiable
@@ -208,10 +247,10 @@ export type Farmacia = {
   indexar: boolean;
   /**
    * Puentes internacionales con ruta en Google Maps hasta la farmacia (pacientes que cruzan desde
-   * El Paso). `origen` = búsqueda de Maps del puente; `minutos` en auto solo si alguien lo confirmó
-   * (no se calcula: la geocodificación abierta no ubica bien la dirección).
+   * El Paso). `origen` = búsqueda de Maps del puente; `km` y `minutos` en auto, sin contar la fila
+   * del puente.
    */
-  puentes?: { nombre: string; origen: string; minutos?: number }[];
+  puentes?: { nombre: string; origen: string; km?: number; minutos?: number }[];
 };
 
 export const FARMACIAS: Record<string, Farmacia> = {
@@ -382,15 +421,48 @@ export const FARMACIAS: Record<string, Farmacia> = {
   "farmacia-lymbika-juarez": {
     clave: "farmacia-lymbika-juarez",
     ruta: "/farmacia-lymbika-juarez",
-    nombre: "Farmacia Lymbika",
-    lema: "Tu farmacia y consultorio en Juárez",
+    // Lymbika Centro de Atención (Dr. Parra, 21-dic-2026): ya no se anuncia como farmacia.
+    nombre: "Lymbika Centro de Atención",
+    lema: "Tu salud, en un solo lugar",
+    centro: {
+      origen: "Lymbika Centro de Atención Ciudad Juárez",
+      titulo: "Tu salud, en un solo lugar.",
+      subtitulo: "Consulta médica, especialistas, estudios, medicamentos y cirugías en Ciudad Juárez.",
+      estudios: [
+        "Análisis clínicos",
+        "Perfiles de laboratorio",
+        "Ultrasonido",
+        "Radiografía",
+        "Tomografía",
+        "Resonancia magnética",
+        "Estudios preoperatorios",
+      ],
+      empresas: true,
+      // Dr. Parra (21-dic-2026): «prioricemos cirugías pero hay más». Los de Strapi con Ciudad
+      // Juárez en su ficha, especialidad y foto que no estaban en la lista curada.
+      redExtra: [
+        "dr-adrian-martinez-ruiz-1",
+        "dr-fabian-contreras",
+        "dr-mario-loui-soltero-chavira",
+        "dr-carlos-escudero-agonizante-1",
+        "dr-armando-zuniga-dominguez",
+        "dr-edgar-christian-maynez-sibrian",
+        "dr-jorge-de-la-salud-rodriguez-rodriguez",
+        "dr-alejandro-ordonez-sawatsky",
+        "dr-carlos-alberto-silva-torres",
+        "dr-ernesto-camacho",
+        "dr-lorenzo-soberanes-maya",
+      ],
+      // Dr. Parra (21-dic-2026): sí hay curaciones e inyecciones, pero solo las hace el médico.
+      enfermeria: { titulo: "Curaciones e inyecciones", texto: "Las hace el médico del centro. Pregunta por el servicio que necesitas." },
+    },
     ciudad: "Ciudad Juárez",
     zona: "America/Ciudad_Juarez",
     ciudadCompleta: "Ciudad Juárez, Chihuahua",
     logo: "/logos/logo-lymbika.svg",
     // Dr. Parra (21-dic-2026): «centro de atención y farmacia».
     logoTexto: "Lymbika",
-    logoSubtexto: "Centro de atención y farmacia",
+    logoSubtexto: "Centro de Atención · Ciudad Juárez",
     powered: false,
     favicon: "/favicon.svg",
     // Lima del isotipo para el toque comercial de R+C (21-dic-2026), con letra navy.
@@ -423,8 +495,18 @@ export const FARMACIAS: Record<string, Farmacia> = {
       recorte: { src: "/unidades/rc-farma/dr-parra-recorte.webp", ancho: 750, alto: 968 },
     },
     fraseAhorro: "Aquí cuidar tu salud cuesta menos.",
-    precioConsulta: 99,
-    consultaDesde: true,
+    // $199, lo que siempre se ha cobrado en Juárez (Dr. Parra, 21-dic-2026; antes «desde $99»).
+    precioConsulta: 199,
+    enfoqueCirugia: {
+      titulo: "Tu consulta hoy.",
+      resaltado: "Tu cirugía, resuelta.",
+      // La valoración con cirujano sirve para cerrar la cirugía y se descuenta de su precio.
+      valoracion: "La valoración con cirujano se descuenta del precio de tu cirugía.",
+      detalleConsulta: "Citas hasta las 8 p. m., también sábado",
+      notaAgenda: "Atendemos después del trabajo: hasta las 8 p. m., también sábado.",
+      // Atienden en inglés el Dr. Parra, la Dra. Calleros y la Dra. Dalilah (Dr. Parra, 21-dic-2026).
+      ingles: "We speak English. Surgery prices in USD, 10 minutes from the Zaragoza bridge.",
+    },
     productos: [
       "tempra-24hrs-caja-c-12-tabletas",
       "aspirina-500-mg-caja-c-40-tabletas-1",
@@ -447,7 +529,15 @@ export const FARMACIAS: Record<string, Farmacia> = {
         // La misma fachada del subsitio de Star Médica (public/unidades/fachada.jpg), recortada a 3:2.
         foto: { base: "/unidades/farmacia-lymbika/hospital-star-medica", alt: "Fachada del Hospital Star Médica en Ciudad Juárez" },
       },
-      { nombre: "UME Ciudad Juárez" },
+      // Fotos de UME, EMA y Cirugía Especializada: las de su ficha en Strapi (21-dic-2026, Dr.
+      // Parra), recortadas a 3:2 (a la de Cirugía Especializada se le quitó el texto de anuncio).
+      { nombre: "UME Ciudad Juárez", foto: { base: "/unidades/farmacia-lymbika/hospital-ume", alt: "Fachada de UME, Unidad Médica Especializada, en Ciudad Juárez" } },
+      { nombre: "Hospital EMA", foto: { base: "/unidades/farmacia-lymbika/hospital-ema", alt: "Entrada del Hospital EMA en Ciudad Juárez" } },
+      {
+        nombre: "Cirugía Especializada",
+        direccion: "Quirófano ambulatorio junto al puente",
+        foto: { base: "/unidades/farmacia-lymbika/hospital-cirugia-especializada", alt: "Fachada de Cirugía Especializada en Ciudad Juárez" },
+      },
     ],
     estudiosEn: null,
     especialidades: {
@@ -476,7 +566,7 @@ export const FARMACIAS: Record<string, Farmacia> = {
         slug: "dra-dalilah-lara",
         especialidad: "Medicina general",
         enfoque: null,
-        precio: 99,
+        precio: 199,
         dias: [1, 2, 3, 4, 5, 6],
         desde: "08:00",
         hasta: "20:00",
@@ -487,7 +577,7 @@ export const FARMACIAS: Record<string, Farmacia> = {
         slug: "dr-edgar-daniel-mireles-medina",
         especialidad: "Medicina general",
         enfoque: null,
-        precio: 99,
+        precio: 199,
         dias: [1, 2, 3, 4, 5, 6],
         desde: "17:00",
         hasta: "20:00",
@@ -503,11 +593,14 @@ export const FARMACIAS: Record<string, Farmacia> = {
     estudiosImagen: null,
     buscador: true,
     presupuesto: true,
-    // Pedido del Dr. Parra (21-dic-2026): distancia a los puentes. Minutos por confirmar.
+    // Pedido del Dr. Parra (21-dic-2026): distancia a los puentes, sobre todo Libre y Zaragoza.
+    // Ruta en auto calculada con OSRM (OpenStreetMap) desde el lado de Juárez de cada puente hasta
+    // Paseo de la Victoria y Tapioca (donde Maps pone el 9350): Libre 16.7 km/16 min, Zaragoza
+    // 8.8 km/8 min, Paso del Norte 13.7 km/15 min, sin tráfico; los minutos se redondean hacia arriba.
     puentes: [
-      { nombre: "Puente Libre (Córdova–Américas)", origen: "Puente Internacional Córdova de las Américas, Ciudad Juárez" },
-      { nombre: "Puente Zaragoza–Ysleta", origen: "Puente Internacional Zaragoza, Ciudad Juárez" },
-      { nombre: "Puente Paso del Norte (Santa Fe)", origen: "Puente Internacional Paso del Norte, Ciudad Juárez" },
+      { nombre: "Puente Libre (Córdova–Américas)", origen: "Puente Internacional Córdova de las Américas, Ciudad Juárez", km: 17, minutos: 20 },
+      { nombre: "Puente Zaragoza–Ysleta", origen: "Puente Internacional Zaragoza, Ciudad Juárez", km: 9, minutos: 10 },
+      { nombre: "Puente Paso del Norte (Santa Fe)", origen: "Puente Internacional Paso del Norte, Ciudad Juárez", km: 14, minutos: 20 },
     ],
     // Indexada desde el 21-dic-2026 (visto bueno en el chat): en el sitemap y /schedules redirige aquí.
     indexar: true,
