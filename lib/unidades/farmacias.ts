@@ -30,6 +30,11 @@ export type DoctorAgenda = {
   hasta: string;
   /** Minutos por cita (separación entre horarios ofrecidos). */
   duracion: number;
+  /**
+   * Hueco sin citas dentro de `desde`–`hasta` (HH:MM), p. ej. la Dra. Dalilah en Farmacia Lymbika:
+   * mañana y después de las 5 (21-dic-2026). No se ofrece ninguna cita que se encime con él.
+   */
+  pausa?: { desde: string; hasta: string };
 };
 
 /**
@@ -120,6 +125,8 @@ export type Farmacia = {
   fraseAhorro: string;
   /** Precio de la consulta general en MXN; null = no se publica. */
   precioConsulta: number | null;
+  /** El precio es el más bajo de varias consultas: se anuncia «desde $X» (Farmacia Lymbika). */
+  consultaDesde?: boolean;
   /**
    * Productos de venta libre o herbolarios que se anuncian con precio, por slug de Strapi.
    * Lista curada por el responsable sanitario: el campo `conReceta` de Strapi no es confiable
@@ -348,6 +355,130 @@ export const FARMACIAS: Record<string, Farmacia> = {
     buscador: true,
     presupuesto: true,
     // Indexada desde el 8-dic-2026 (decisión del Dr. Parra).
+    indexar: true,
+  },
+  // Farmacia Lymbika en Ciudad Juárez (21-dic-2026, Dr. Parra): el mismo diseño de R+C con los
+  // colores de Lymbika. Sustituirá a /schedules (diseño anterior). Doctores: la Dra. Dalilah Lara
+  // en la mañana y, después de las 5, ella y el Dr. Mireles. La Dra. Calleros no atiende en esta
+  // dirección. Sin lista de precios de estudios en Juárez ni enfermería a domicilio. Cirugías al
+  // precio de lymbika.com (Strapi), sin factor.
+  "farmacia-lymbika-juarez": {
+    clave: "farmacia-lymbika-juarez",
+    ruta: "/farmacia-lymbika-juarez",
+    nombre: "Farmacia Lymbika",
+    lema: "Tu farmacia y consultorio en Juárez",
+    ciudad: "Ciudad Juárez",
+    zona: "America/Ciudad_Juarez",
+    ciudadCompleta: "Ciudad Juárez, Chihuahua",
+    logo: "/logos/logo-lymbika.svg",
+    favicon: "/favicon.svg",
+    colores: { marca: "#0e1840", acento: "#1f4fd8" },
+    whatsapp: "526561100446",
+    telefonoVisible: "656 110 0446",
+    // La de la página actual (/schedules) y la ficha de la Dra. Dalilah Lara en Strapi.
+    direccion: "Av. Paseo de la Victoria 9350, Ciudad Juárez, Chih.",
+    direccionConfirmada: true,
+    mapa: "Av. Paseo de la Victoria 9350, Ciudad Juárez, Chihuahua",
+    horario: "Lunes a sábado, de 8:00 a. m. a 8:00 p. m.",
+    horarioSchema: "Mo-Sa 08:00-20:00",
+    responsableSanitario: "Dr. Gabriel Omar Parra Pizarro",
+    cedulaResponsable: "10849164",
+    agradecimiento: null,
+    foto: null,
+    // El mismo recorte del Dr. Parra que en R+C (red médica Lymbika, no quien da la consulta).
+    retrato: {
+      base: "/unidades/rc-farma/dr-parra",
+      nombre: "Dr. Gabriel Omar Parra Pizarro",
+      cargo: "Red médica Lymbika",
+      alt: "Dr. Gabriel Omar Parra Pizarro, de la red médica Lymbika",
+      ayuda: "¿En qué te ayudamos hoy?",
+      recorte: { src: "/unidades/rc-farma/dr-parra-recorte.webp", ancho: 750, alto: 968 },
+    },
+    fraseAhorro: "Aquí cuidar tu salud cuesta menos.",
+    precioConsulta: 99,
+    consultaDesde: true,
+    productos: [
+      "tempra-24hrs-caja-c-12-tabletas",
+      "aspirina-500-mg-caja-c-40-tabletas-1",
+      "tabcin-caja-c-12-tabletas-efervescentes",
+      "xl-3-antigripal-caja-c-10-tabletas",
+      "pepto-bismol-caja-c-12-tabletas",
+      "vick-vaporub-unguento-tarro-c-50g",
+      "arnica-nartex-caja-c-30-tabletas-1",
+      "cali-pomada-emoliente-arnica-c-50g",
+      "electrolit-fresa-625-ml",
+      "suerox-adulto-8-iones-lima-limon-630-ml-1",
+      "redoxon-activ-frasco-c-30-comprimidos",
+      "bepanthen-5-tubo-c-30g",
+      "termometro-clinico-digital-sensi-medical-1-pieza",
+      "curitas-transpiel-caja-c-10-unidades",
+    ],
+    hospitales: [
+      { nombre: "Hospital Star Médica Ciudad Juárez" },
+      { nombre: "UME Ciudad Juárez" },
+    ],
+    estudiosEn: null,
+    especialidades: {
+      quirurgicas: [
+        "Cirugía general",
+        "Traumatología y ortopedia",
+        "Neurocirugía",
+        "Ginecología y obstetricia",
+        "Otorrinolaringología",
+        "Cirugía plástica",
+      ],
+      otras: ["Cardiología", "Nefrología", "Medicina interna", "Pediatría"],
+    },
+    enfermeriaDomicilio: null,
+    otrasCiudades: [
+      {
+        ciudad: "Ciudad Juárez",
+        sedes: [
+          { nombre: "Star Médica", ruta: "/star-medica-juarez" },
+          { nombre: "UME", ruta: "/ume-juarez" },
+        ],
+      },
+    ],
+    membresia: null,
+    preciosMembresia: null,
+    enlaceMembresia: null,
+    mostrarMembresia: false,
+    preciosCirugia: null,
+    // Orden pedido: primero la Dra. Dalilah Lara (mañana y después de las 5), luego el Dr. Mireles
+    // (después de las 5). Precio, días y horas exactas por confirmar con el Dr. Parra.
+    agenda: [
+      {
+        slug: "dra-dalilah-lara",
+        especialidad: "Medicina general",
+        enfoque: null,
+        precio: 99,
+        dias: [1, 2, 3, 4, 5, 6],
+        desde: "08:00",
+        hasta: "20:00",
+        pausa: { desde: "13:00", hasta: "17:00" },
+        duracion: 20,
+      },
+      {
+        slug: "dr-edgar-daniel-mireles-medina",
+        especialidad: "Medicina general",
+        enfoque: null,
+        precio: 99,
+        dias: [1, 2, 3, 4, 5, 6],
+        desde: "17:00",
+        hasta: "20:00",
+        duracion: 20,
+      },
+    ],
+    especialistas: [],
+    especialistasMas: {
+      titulo: "¿Buscas un especialista?",
+      texto: "La red Lymbika tiene especialistas en Star Médica y UME, en Juárez, y por videollamada. Dinos qué necesitas y te conectamos.",
+    },
+    correo: "lymbikagroup@gmail.com",
+    estudiosImagen: null,
+    buscador: true,
+    presupuesto: true,
+    // Indexada desde el 21-dic-2026 (visto bueno en el chat): en el sitemap y /schedules redirige aquí.
     indexar: true,
   },
 };

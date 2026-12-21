@@ -26,6 +26,9 @@ const nextConfig: NextConfig = {
       { source: "/surgery/:path*", destination: "/specialty", permanent: true },
       // /healthHubs se renombró a /for-doctors (nov-2026).
       { source: "/healthHubs", destination: "/for-doctors", permanent: true },
+      // La landing de la sucursal pasó al diseño de las farmacias (21-dic-2026). Solo la raíz:
+      // las páginas de cada doctor (/schedules/<slug>) se quedan.
+      { source: "/schedules", destination: "/farmacia-lymbika-juarez", permanent: true },
       // Atajo del equipo (y start_url del manifest). Temporal a propósito: si
       // el asistente cambia de lugar, el navegador no se queda con el destino.
       // La sesión la exige proxy.ts al llegar a /dashboard.
