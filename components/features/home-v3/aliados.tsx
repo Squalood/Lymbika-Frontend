@@ -2,7 +2,7 @@ import Image from "next/image";
 import { ALIADOS } from "./contenido";
 
 /**
- * Franja «Dónde estamos»: Lymbika y las sedes y organizaciones donde trabaja (lista en
+ * Franja «Dónde estamos»: las sedes y organizaciones donde trabaja (lista en
  * `contenido.ts`). Logos con sus colores originales; sin archivo, el nombre a la misma altura.
  */
 export default function Aliados() {
@@ -10,37 +10,24 @@ export default function Aliados() {
   return (
     <section className="border-b bg-white" aria-labelledby="aliados-titulo">
       <div className="mx-auto max-w-6xl px-5 py-8">
-        <p id="aliados-titulo" className="text-center text-sm font-semibold text-navy/70 sm:text-left">
+        <p id="aliados-titulo" className="text-center text-sm font-semibold text-navy/70">
           Dónde estamos y con quién trabajamos
         </p>
-        <ul className="mt-5 flex flex-wrap items-center justify-center gap-x-8 gap-y-6 sm:justify-between lg:flex-nowrap lg:gap-x-6">
+        {/* Cuadrícula pareja: 2 columnas en celular, 3 en tableta y una fila en escritorio; cada
+            logo centrado en una celda del mismo alto. */}
+        <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {ALIADOS.map((a) => (
-            <li key={a.nombre} className="flex h-11 items-center sm:h-12">
+            <li
+              key={a.nombre}
+              className="flex h-20 items-center justify-center rounded-2xl border border-slate-100 bg-white px-4 shadow-[0_4px_14px_rgba(14,24,64,0.05)]"
+            >
               {a.emblema ? (
-                <span className="flex h-full items-center gap-2" title={a.nombre}>
+                <span className="flex h-10 items-center gap-2" title={a.nombre}>
                   <Image src={a.emblema} alt="" width={240} height={240} unoptimized className="h-full w-auto rounded-md" />
-                  <span className="font-serif text-3xl font-semibold lowercase leading-none tracking-tight text-[#3b2a22] sm:text-4xl">
+                  <span className="font-serif text-3xl font-semibold lowercase leading-none tracking-tight text-[#3b2a22]">
                     {a.texto ?? a.nombre}
                   </span>
                   <span className="sr-only">{a.nombre}</span>
-                </span>
-              ) : a.logo && a.conNombre ? (
-                <span className="flex h-full items-center gap-2">
-                  <span
-                    className="h-9 w-9 bg-primary sm:h-10 sm:w-10"
-                    style={{
-                      WebkitMaskImage: `url(${a.logo})`,
-                      maskImage: `url(${a.logo})`,
-                      WebkitMaskSize: "contain",
-                      maskSize: "contain",
-                      WebkitMaskRepeat: "no-repeat",
-                      maskRepeat: "no-repeat",
-                      WebkitMaskPosition: "center",
-                      maskPosition: "center",
-                    }}
-                    aria-hidden
-                  />
-                  <span className="text-2xl font-bold tracking-tight text-navy sm:text-3xl">{a.nombre}</span>
                 </span>
               ) : a.logo ? (
                 <Image
@@ -49,10 +36,10 @@ export default function Aliados() {
                   width={a.ancho ?? 240}
                   height={a.alto ?? 120}
                   unoptimized
-                  className="h-full w-auto object-contain"
+                  className={(a.ancho ?? 240) / (a.alto ?? 120) < 1.5 ? "h-14 w-14 object-contain" : "h-auto max-h-11 w-auto max-w-full object-contain"}
                 />
               ) : (
-                <span className="whitespace-nowrap text-xl font-bold tracking-tight text-navy sm:text-2xl">{a.nombre}</span>
+                <span className="text-center text-lg font-bold tracking-tight text-navy">{a.nombre}</span>
               )}
             </li>
           ))}

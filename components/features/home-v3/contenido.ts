@@ -48,7 +48,7 @@ export const ORGANIZACIONES = {
 };
 
 /**
- * Logos de la franja «Dónde estamos»: Lymbika y las sedes y organizaciones donde trabaja, con
+ * Logos de la franja «Dónde estamos»: las sedes y organizaciones donde trabaja, con
  * permiso para mostrarlos (Dr. Parra, 21-dic-2026: «tenemos ya los permisos»). Sin `logo` se
  * pinta el nombre con la misma altura. EMA y UME salen de las fotos de su fachada (ficha de
  * Strapi): el emblema de EMA recortado (`emblema` + `texto`) y el de UME redibujado en SVG.
@@ -63,8 +63,6 @@ export const ALIADOS: {
   emblema?: string;
   texto?: string;
 }[] = [
-  // El SVG es solo el isotipo: va con el nombre al lado.
-  { nombre: "Lymbika", logo: "/logos/isotipo-lymbika.svg", ancho: 400, alto: 400, conNombre: true },
   { nombre: "Star Médica", logo: "/logos/aliados/star-medica.png", ancho: 480, alto: 128 },
   { nombre: "Hospital EMA", emblema: "/logos/aliados/ema-emblema.png", texto: "ema" },
   { nombre: "UME", logo: "/logos/aliados/ume.svg", ancho: 420, alto: 120 },

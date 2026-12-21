@@ -66,8 +66,8 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
         </svg>
       </div>
 
-      <div className="relative mx-auto grid max-w-6xl gap-4 px-5 pt-8 sm:pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-2">
-        <div className="relative z-10 pb-4 lg:pb-24">
+      <div className="relative mx-auto grid max-w-6xl gap-4 px-5 pt-2 sm:pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-2">
+        <div className="relative z-10 pb-14 sm:pb-4 lg:pb-24">
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-primary">
             <span className="h-[3px] w-6 rounded-full bg-[#c8f031]" aria-hidden />
             {PORTADA.kicker}
@@ -87,7 +87,9 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
           </p>
         </div>
 
-        <figure className="relative mx-auto h-[24rem] w-full max-w-md self-end sm:h-[30rem] lg:h-[36rem] lg:max-w-none">
+        {/* En celular el doctor va primero, de orilla a orilla y con sus olas (como el banner de
+            Juárez); luego el título y el cotizador. En escritorio, a la derecha. */}
+        <figure className="relative -mx-5 order-first h-[22rem] self-end overflow-hidden sm:mx-auto sm:h-[30rem] sm:w-full sm:max-w-md sm:overflow-visible lg:order-none lg:h-[36rem] lg:max-w-none">
           {/* Isotipo grande esquinado detrás de la cabeza, en degradado de los azules de la marca
               (primario → cielo → turquesa), como en Juárez pero con más color. */}
           <span
@@ -105,9 +107,9 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
             height={814}
             priority
             unoptimized
-            className="lym-doc absolute bottom-0 right-[-4%] h-[86%] w-auto max-w-[104%] object-contain sm:right-0 lg:h-[90%] object-bottom drop-shadow-[0_18px_28px_rgba(14,24,64,0.18)]"
+            className="lym-doc absolute bottom-6 right-[-6%] h-[92%] sm:bottom-0 sm:h-[86%] w-auto max-w-[104%] object-contain sm:right-0 lg:h-[90%] object-bottom drop-shadow-[0_18px_28px_rgba(14,24,64,0.18)]"
           />
-          <ul className="absolute bottom-20 left-0 z-20 space-y-2 max-sm:scale-90 max-sm:origin-bottom-left sm:bottom-28 lg:-left-6 lg:bottom-32">
+          <ul className="absolute bottom-14 left-4 z-20 space-y-1.5 max-sm:scale-[0.8] max-sm:origin-bottom-left sm:left-0 sm:space-y-2 sm:bottom-28 lg:-left-6 lg:bottom-32">
             {sellos.map(({ icono: Icono, valor, texto, giro }, i) => (
               <li
                 key={texto}
@@ -124,7 +126,11 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
               </li>
             ))}
           </ul>
-          <figcaption className="absolute bottom-10 right-0 z-20 rounded-xl bg-white px-3 py-1.5 text-[11px] font-semibold text-navy shadow-[0_10px_26px_rgba(14,24,64,0.15)] sm:bottom-12 sm:text-xs">
+          <svg className="absolute inset-x-0 bottom-0 z-10 h-12 w-full sm:hidden" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden>
+            <path d="M0 16 C120 -4 250 36 400 6 V60 H0Z" fill="#c8f031" />
+            <path d="M0 28 C130 10 260 46 400 18 V60 H0Z" fill="#fff" />
+          </svg>
+          <figcaption className="absolute bottom-3 right-4 z-20 sm:right-0 rounded-xl bg-white px-3 py-1.5 text-[11px] font-semibold text-navy sm:bottom-12 sm:text-xs sm:shadow-[0_10px_26px_rgba(14,24,64,0.15)]">
             Dr. Gabriel Omar Parra Pizarro · Fundador
             <span className="hidden font-normal text-navy/60 sm:inline"> · {centros} espacios en Chihuahua</span>
           </figcaption>
