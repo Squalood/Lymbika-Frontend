@@ -1,0 +1,143 @@
+/**
+ * Textos de la home v3 que todavía no tienen campo en Strapi. Lo editable sigue saliendo de
+ * Strapi cuando existe (buscador del hero, galería, videos, FAQ, bloque de organizaciones);
+ * esto es solo el respaldo y lo que es nuevo en este diseño.
+ *
+ * Cifras: solo las confirmadas por el Dr. Parra. «Más de 5,000 pacientes atendidos» (21-dic-2026)
+ * son pacientes de todo tipo, no cirugías: no escribir «5,000 cirugías».
+ */
+
+export const PACIENTES_ATENDIDOS = "5,000";
+
+export const PORTADA = {
+  kicker: "Infraestructura de salud con inteligencia artificial",
+  titulo: "Tu cirugía, coordinada de principio a fin.",
+  descripcion:
+    "Tecnología médica y un coordinador humano que conectan especialistas, hospitales, estudios y financiamiento. Tú decides; nosotros movemos cada pieza.",
+  ctaPaciente: "Cotizar mi cirugía",
+  ctaOrganizacion: "Soy una organización",
+};
+
+/** Etapas del caso que se ven en la tarjeta del hero y en «Cómo funciona». */
+export const ETAPAS = [
+  { titulo: "Cuéntanos tu caso", detalle: "Por WhatsApp o en línea, en 2 minutos. Sin costo." },
+  { titulo: "Valoración y estudios", detalle: "Te agendamos con el especialista y los estudios que hagan falta." },
+  { titulo: "Cotización clara", detalle: "Un precio por escrito con hospital, honorarios y lo que incluye." },
+  { titulo: "Cirugía y seguimiento", detalle: "Te acompañamos el día de la cirugía y en tu recuperación." },
+];
+
+export const ORGANIZACIONES = {
+  badge: "Para organizaciones",
+  titulo: "Salud coordinada para tus colaboradores y afiliados",
+  descripcion:
+    "Conectamos a tu población con consultas, medicamentos, estudios, especialistas y cirugías a precio de red, con reportes claros y un solo punto de contacto.",
+  segmentos: [
+    { clave: "empresa", titulo: "Empresas y maquiladoras", detalle: "Consulta en planta o cerca, medicamentos a precio de proveedor y casos quirúrgicos sin incapacidades eternas." },
+    { clave: "corporativo", titulo: "Corporativos", detalle: "Beneficio de salud para tus equipos en varias ciudades, con un solo coordinador." },
+    { clave: "gobierno", titulo: "Gobiernos y municipios", detalle: "Farmacias y centros de atención operados por Lymbika para tu población." },
+    { clave: "aseguradora", titulo: "Aseguradoras y TPA", detalle: "Red de especialistas y hospitales con precios cerrados y seguimiento de cada caso." },
+    { clave: "hospital", titulo: "Hospitales", detalle: "Pacientes coordinados hacia tus quirófanos, con estudios y cotización listos." },
+    { clave: "internacional", titulo: "Organizaciones internacionales de salud", detalle: "Atención en la frontera para afiliados de EE. UU.: cirugía, estudios y seguimiento en México." },
+  ],
+  beneficios: [
+    "Un coordinador por cuenta",
+    "Precios de red por escrito",
+    "Reportes de uso y de casos",
+    "Farmacia, estudios y cirugía con la misma red",
+  ],
+};
+
+/**
+ * Logos de la franja «Dónde estamos»: Lymbika y las sedes y organizaciones donde trabaja, con
+ * permiso para mostrarlos (Dr. Parra, 21-dic-2026: «tenemos ya los permisos»). Sin `logo` se
+ * pinta el nombre con la misma altura. EMA y UME salen de las fotos de su fachada (ficha de
+ * Strapi): el emblema de EMA recortado (`emblema` + `texto`) y el de UME redibujado en SVG.
+ * Para sumar una: su archivo en `public/logos/aliados/` (PNG ≤ 480 px) y una línea aquí.
+ */
+export const ALIADOS: {
+  nombre: string;
+  logo?: string;
+  ancho?: number;
+  alto?: number;
+  conNombre?: boolean;
+  emblema?: string;
+  texto?: string;
+}[] = [
+  // El SVG es solo el isotipo: va con el nombre al lado.
+  { nombre: "Lymbika", logo: "/logos/isotipo-lymbika.svg", ancho: 400, alto: 400, conNombre: true },
+  { nombre: "Star Médica", logo: "/logos/aliados/star-medica.png", ancho: 480, alto: 128 },
+  { nombre: "Hospital EMA", emblema: "/logos/aliados/ema-emblema.png", texto: "ema" },
+  { nombre: "UME", logo: "/logos/aliados/ume.svg", ancho: 420, alto: 120 },
+  { nombre: "Wiebe Healthcare", logo: "/logos/aliados/wiebe.png", ancho: 240, alto: 240 },
+  { nombre: "R+C Farma", logo: "/unidades/rc-farma/logo.svg", ancho: 1546, alto: 418 },
+  { nombre: "CANACO Servytur Juárez", logo: "/logos/aliados/canaco-juarez.png", ancho: 240, alto: 240 },
+];
+
+/**
+ * Sedes Lymbika que no son páginas de farmacia (`FARMACIAS`): consultorios dentro de hospital y
+ * puntos de la red. `href` interno = subsitio; externo = WhatsApp del punto.
+ */
+export type Sede = {
+  clave: string;
+  nombre: string;
+  ciudad: string;
+  detalle: string;
+  /** Foto local (`/unidades/...`) o slug de hospital en Strapi cuya foto se usa. */
+  foto?: string;
+  fotoHospital?: string;
+  logo?: string;
+  href: string;
+  externo?: boolean;
+  accion: string;
+  color: string;
+};
+
+export const SEDES: Sede[] = [
+  {
+    clave: "star-medica",
+    nombre: "Lymbika en Star Médica",
+    ciudad: "Ciudad Juárez, Chihuahua",
+    detalle: "Consultorio 631 y coordinación quirúrgica dentro del hospital.",
+    foto: "/unidades/farmacia-lymbika/hospital-star-medica-640.webp",
+    href: "/star-medica-juarez",
+    accion: "Ver sede y cirugías",
+    color: "#0e1840",
+  },
+  {
+    clave: "ume",
+    nombre: "Lymbika en UME",
+    ciudad: "Ciudad Juárez, Chihuahua",
+    detalle: "Cirugía con precio accesible y especialistas de la red.",
+    fotoHospital: "ume",
+    href: "/ume-juarez",
+    accion: "Ver sede y cirugías",
+    color: "#1f4fd8",
+  },
+  {
+    clave: "wiebe",
+    nombre: "Wiebe Healthcare",
+    ciudad: "Janos, Chihuahua",
+    detalle: "Campo 6, colonia Las Virginias. Consulta, laboratorio y especialistas que llegan a la comunidad.",
+    // Foto del cartel de la jornada Lymbika × Wiebe en Janos (consultas de pediatría y ginecología).
+    foto: "/images/home-v3/wiebe-comunidad.jpg",
+    logo: "/logos/aliados/wiebe.png",
+    href: "https://wa.me/526361227050",
+    externo: true,
+    accion: "Escribir por WhatsApp",
+    color: "#2b5ea8",
+  },
+];
+
+/**
+ * Fondo favorito del Dr. Parra (21-dic-2026): el de «Especialistas, hospitales y cirugías» del
+ * Centro de Atención Juárez (`.red` en `public/unidades/farmacia.css`, con acento #1f4fd8 y menta
+ * #0f9d8a): azul profundo a azul a turquesa, brillo azul arriba a la derecha y menta abajo.
+ */
+export const FONDO_RED = {
+  backgroundColor: "#1553c0",
+  backgroundImage: [
+    "radial-gradient(70% 45% at 100% 0, rgba(31,79,216,.28), transparent 70%)",
+    "radial-gradient(60% 40% at 0 100%, rgba(15,157,138,.45), transparent 75%)",
+    "linear-gradient(165deg, #0d3d9e 0%, #1553c0 50%, #0f7590 100%)",
+  ].join(","),
+};
