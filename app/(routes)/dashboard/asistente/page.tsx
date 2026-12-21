@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 export default async function AsistentePage({
   searchParams,
 }: {
-  searchParams: Promise<{ caso?: string; coordinar?: string; ia?: string }>;
+  searchParams: Promise<{ caso?: string; coordinar?: string; ia?: string; empezar?: string }>;
 }) {
   const q = await searchParams;
   const trabajoInicial = (await cookies()).get(COOKIE_VISTA)?.value === "trabajo";
@@ -55,7 +55,8 @@ export default async function AsistentePage({
       miTrabajo={trabajo}
       casoInicial={caso}
       coordinarInicial={Boolean(caso && q.coordinar === "1")}
-      iaInicial={q.ia === "1"}
+      iaInicial={q.ia === "1" || q.empezar === "1"}
+      empezarInicial={q.empezar === "1"}
       trabajoInicial={trabajoInicial}
     />
   );
