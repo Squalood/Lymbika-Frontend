@@ -111,6 +111,19 @@ export type CorreoRutinas = {
   /** Última entrega generada por rutina (ISO). */
   ultimaEntrega: Record<string, string>;
   lista: string[];
+  /** SMTP_HOST en el servidor: sin él no sale ningún correo. */
+  smtp?: boolean;
+  /** ¿Le llegó hoy el correo de las 8:00 a cada quien? (operacion/utils/correo-hoy.ts) */
+  correoHoy?: CorreoHoy | null;
+};
+
+export type CorreoHoy = {
+  fecha: string;
+  /** Minutos del día (480 = 8:00); null si está apagado. */
+  hora: number | null;
+  enviados: number;
+  diagnostico: string | null;
+  personas: Array<{ nombre: string; estado: string; texto: string; hora: string | null }>;
 };
 
 export type ConfiguracionOperacion = {
