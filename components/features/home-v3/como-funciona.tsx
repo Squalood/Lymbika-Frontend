@@ -70,7 +70,8 @@ export default function ComoFunciona() {
               Nuestra inteligencia artificial hace el trabajo pesado de día y de noche; el equipo médico revisa y firma
               cada paso.
             </p>
-            <ul className="mt-5 space-y-2.5">
+            {/* En celular el tablero de abajo ya cuenta lo mismo. */}
+            <ul className="mt-5 hidden space-y-2.5 sm:block">
               {CAPACIDADES_AGENTE.map((c) => (
                 <li key={c} className="flex gap-2.5 text-sm text-blue-50">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#c8f031]" aria-hidden /> {c}
@@ -124,12 +125,12 @@ export default function ComoFunciona() {
 
         <ul className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 lg:grid-cols-3">
           {SERVICIOS.map(({ icono: Icono, titulo, detalle }) => (
-            <li key={titulo} className="rounded-3xl border border-white/10 bg-white/[0.05] p-4 sm:p-5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#c8f031] text-navy">
+            <li key={titulo} className="rounded-3xl border border-white/10 bg-white/[0.05] p-3 max-sm:flex max-sm:items-center max-sm:gap-2.5 sm:p-5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#c8f031] text-navy sm:h-10 sm:w-10 sm:rounded-2xl">
                 <Icono className="h-5 w-5" aria-hidden />
               </span>
-              <h3 className="mt-3 font-semibold leading-snug sm:mt-4">{titulo}</h3>
-              <p className="mt-1 text-sm text-blue-100/80">{detalle}</p>
+              <h3 className="text-sm font-semibold leading-snug sm:mt-4 sm:text-base">{titulo}</h3>
+              <p className="mt-1 hidden text-sm text-blue-100/80 sm:block">{detalle}</p>
             </li>
           ))}
         </ul>

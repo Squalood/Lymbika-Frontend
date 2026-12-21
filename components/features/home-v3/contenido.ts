@@ -10,10 +10,11 @@
 export const PACIENTES_ATENDIDOS = "5,000";
 
 export const PORTADA = {
-  kicker: "Cirugías y especialistas en Chihuahua",
+  // Solo donde ya hay operación completa (Dr. Parra, 21-dic-2026): Juárez y Delicias, no todo Chihuahua.
+  kicker: "Especialistas en Juárez y Delicias",
   titulo: "Tu cirugía, coordinada de principio a fin.",
   descripcion:
-    "Tecnología médica y un coordinador humano que conectan especialistas, hospitales, estudios y financiamiento. Tú decides; nosotros movemos cada pieza.",
+    "Especialista, hospital, precio claro y pagos a meses, con un coordinador que te acompaña en cada paso.",
   ctaPaciente: "Cotizar mi cirugía",
   ctaOrganizacion: "Soy una organización",
 };
@@ -125,6 +126,14 @@ export const SEDES: Sede[] = [
     color: "#2b5ea8",
   },
 ];
+
+/** Ciudad anunciada, todavía sin operación: no cuenta como espacio ni lleva enlace. */
+export const PROXIMA_CIUDAD: { nombre: string; ciudad: string; detalle: string; foto?: string } = {
+  nombre: "Chihuahua capital",
+  ciudad: "Chihuahua, Chihuahua",
+  detalle: "Muy pronto. Mientras tanto te atendemos en Juárez y Delicias.",
+  // Falta la foto de la ciudad (con permiso de uso): va en public/images/home-v3/ y su ruta aquí.
+};
 
 /**
  * Fondo favorito del Dr. Parra (21-dic-2026): el de «Especialistas, hospitales y cirugías» del

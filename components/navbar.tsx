@@ -5,6 +5,7 @@ import MenuList from "./menu-list";
 import ItemsMenuMobile from "./items-menu-mobile";
 import ToggleTheme from "./toggle-theme";
 import { useCart } from "@/hooks/use-cart";
+import { useMontado } from "@/hooks/use-montado";
 import { UseLovedProducts } from "@/hooks/use-loved-products";
 import { LoggedInUser } from "./custom/user-login";
 import { Button } from "./ui/button";
@@ -30,6 +31,7 @@ interface AuthUserProps {
     const router = useRouter();
     const pathname = usePathname();
     const cart = useCart();
+    const montado = useMontado();
     const { lovedItems } = UseLovedProducts();
     
     const [showSearch, setShowSearch] = useState(false);
@@ -61,8 +63,19 @@ interface AuthUserProps {
             {/* Avisos del equipo (contador y notificaciones): una sola consulta para todo el sitio. */}
             <SondeoAvisos activo={Boolean(user)} usuarioId={user?.id ?? null} />
             <div className={`${positionAbs} flex items-center justify-between p-4 mx-auto sm:max-w-4xl md:max-w-6xl`}>
-                <h1 className={`text-2xl ${textColor} cursor-pointer`} onClick={() => router.push("/")}>
+                <h1 className={`flex items-center gap-2 text-2xl ${textColor} cursor-pointer`} onClick={() => router.push("/")}>
+                    {/* Isotipo como máscara: toma el color del texto (blanco en la home, negro en lo demás). */}
+                    <span
+                        className="h-7 w-7 shrink-0 bg-current"
+                        style={{
+                            WebkitMask: "url(/logos/isotipo-lymbika.svg) center / contain no-repeat",
+                            mask: "url(/logos/isotipo-lymbika.svg) center / contain no-repeat",
+                        }}
+                        aria-hidden
+                    />
+                    <span>
                     {navContent?.h1_brand_name ?? "Lymbika"} <span className="font-bold">{navContent?.h1_brand_suffix ?? "Healthcare"}</span>
+                    </span>
                 </h1>
                 <div className="items-center justify-between hidden lg:flex z-50">
                     <MenuList navContent={navContent} />
@@ -114,6 +127,13 @@ interface AuthUserProps {
                     <Button variant="ghost" size="icon" className={`${textColor} hover:${!textColor}`} onClick={() => setShowSearch((prev) => !prev)} aria-label="Mostrar búsqueda">
                         <Search/>
                     </Button>
+                    {/* En celular el carrito solo vivía dentro del menú: con productos, sale aquí. */}
+                    {montado && cart.items.length > 0 && (
+                        <Button variant="ghost" size="icon" className={`relative ${textColor}`} onClick={() => router.push("/cart")} aria-label={`Ver carrito, ${cart.items.length} productos`}>
+                            <ShoppingCart />
+                            <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#c8f031] px-1 text-[10px] font-bold text-navy">{cart.items.length}</span>
+                        </Button>
+                    )}
                     <ItemsMenuMobile user={user} navContent={navContent} />
                 </div>
             </div>

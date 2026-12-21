@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { ArrowRight, Clock, MapPin } from "lucide-react";
 import type { Farmacia } from "@/lib/unidades/farmacias";
-import { CARRUSEL_CELULAR, type Sede } from "./contenido";
+import { CARRUSEL_CELULAR, FONDO_RED, PROXIMA_CIUDAD, type Sede } from "./contenido";
 
 type Tarjeta = {
   clave: string;
@@ -119,6 +119,23 @@ export default function Centros({
             </a>
           </li>
         ))}
+        <li className="w-[84%] shrink-0 snap-start sm:w-auto">
+          <article className="flex h-full flex-col overflow-hidden rounded-3xl border border-dashed border-primary/40 bg-white sm:grid sm:grid-cols-[0.9fr_1.1fr]">
+            <div className="relative flex aspect-[16/10] items-center justify-center overflow-hidden sm:aspect-auto sm:min-h-[12rem]" style={FONDO_RED}>
+              {PROXIMA_CIUDAD.foto ? (
+                <Image src={PROXIMA_CIUDAD.foto} alt={PROXIMA_CIUDAD.nombre} fill sizes="(min-width: 768px) 260px, 84vw" className="object-cover" />
+              ) : (
+                <MapPin className="h-14 w-14 text-white/90" aria-hidden />
+              )}
+              <span className="absolute left-3 top-3 rounded-full bg-[#c8f031] px-3 py-1 text-xs font-bold text-navy">Próximamente</span>
+            </div>
+            <div className="flex flex-1 flex-col p-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">{PROXIMA_CIUDAD.ciudad}</p>
+              <h3 className="mt-1 text-xl font-bold text-navy">{PROXIMA_CIUDAD.nombre}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{PROXIMA_CIUDAD.detalle}</p>
+            </div>
+          </article>
+        </li>
       </ul>
     </section>
   );

@@ -10,13 +10,14 @@ import { SearchableType } from "@/types/search";
 type Props = {
   /** Catálogos en los que busca esta barra. Por defecto, todos. */
   include?: SearchableType[];
+  placeholder?: string;
 };
 
 /**
  * Barra de búsqueda del navbar y de la tienda. Carga diferida, filtrado y
  * navegación viven en useSearch, la misma lógica que la barra del hero.
  */
-export function SearchGeneral({ include }: Props) {
+export function SearchGeneral({ include, placeholder = "Buscar Medicinas, doctores y etc..." }: Props) {
   const {
     containerRef,
     searchTerm,
@@ -32,7 +33,7 @@ export function SearchGeneral({ include }: Props) {
     <div ref={containerRef} className="relative w-full">
       <Input
         type="text"
-        placeholder="Buscar Medicinas, doctores y etc..."
+        placeholder={placeholder}
         value={searchTerm}
         onFocus={handleFocus}
         onChange={(e) => handleChange(e.target.value)}

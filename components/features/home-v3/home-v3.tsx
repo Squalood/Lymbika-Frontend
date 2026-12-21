@@ -17,6 +17,7 @@ import Confianza from "./confianza";
 import Cierre from "./cierre";
 import DatosEstructurados from "./datos-estructurados";
 import type { CirugiaRapida } from "./cotizador-rapido";
+import { telefonoVisible } from "@/lib/site-config";
 import { mensualidadMinima } from "@/lib/financiamiento";
 import { SEDES } from "./contenido";
 
@@ -89,6 +90,7 @@ export default async function HomeV3({ homePage }: { homePage: HomePageType | nu
         }}
         hospitales={totalHospitales}
         centros={centros.length + SEDES.length}
+        telefono={telefonoVisible(config.whatsappNumber)}
         satisfaccion={satisfaccion ? `+${satisfaccion}` : null}
       />
       <Necesidades whatsapp={config.whatsappNumber} />
