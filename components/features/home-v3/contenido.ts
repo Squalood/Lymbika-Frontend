@@ -50,15 +50,24 @@ export const ORGANIZACIONES = {
 /**
  * Logos de la franja «Dónde estamos»: Lymbika y las sedes y organizaciones donde trabaja, con
  * permiso para mostrarlos (Dr. Parra, 21-dic-2026: «tenemos ya los permisos»). Sin `logo` se
- * pinta el nombre con la misma altura mientras llega el archivo (EMA y UME, 21-dic-2026).
+ * pinta el nombre con la misma altura. EMA y UME salen de las fotos de su fachada (ficha de
+ * Strapi): el emblema de EMA recortado (`emblema` + `texto`) y el de UME redibujado en SVG.
  * Para sumar una: su archivo en `public/logos/aliados/` (PNG ≤ 480 px) y una línea aquí.
  */
-export const ALIADOS: { nombre: string; logo?: string; ancho?: number; alto?: number; conNombre?: boolean }[] = [
+export const ALIADOS: {
+  nombre: string;
+  logo?: string;
+  ancho?: number;
+  alto?: number;
+  conNombre?: boolean;
+  emblema?: string;
+  texto?: string;
+}[] = [
   // El SVG es solo el isotipo: va con el nombre al lado.
   { nombre: "Lymbika", logo: "/logos/isotipo-lymbika.svg", ancho: 400, alto: 400, conNombre: true },
   { nombre: "Star Médica", logo: "/logos/aliados/star-medica.png", ancho: 480, alto: 128 },
-  { nombre: "Hospital EMA" },
-  { nombre: "UME" },
+  { nombre: "Hospital EMA", emblema: "/logos/aliados/ema-emblema.png", texto: "ema" },
+  { nombre: "UME", logo: "/logos/aliados/ume.svg", ancho: 420, alto: 120 },
   { nombre: "Wiebe Healthcare", logo: "/logos/aliados/wiebe.png", ancho: 240, alto: 240 },
   { nombre: "R+C Farma", logo: "/unidades/rc-farma/logo.svg", ancho: 1546, alto: 418 },
   { nombre: "CANACO Servytur Juárez", logo: "/logos/aliados/canaco-juarez.png", ancho: 240, alto: 240 },

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 120" role="img" aria-label="UME Unidad Médica Especializada">
+  <circle cx="60" cy="60" r="52" fill="#fff" stroke="#2a5aa8" stroke-width="4"/>
+  <circle cx="45" cy="38" r="10" fill="#2f6fd0"/>
+  <path d="M24 56 C36 52 54 52 66 55 L52 66 L46 96 L40 66 Z" fill="#2f6fd0"/>
+  <circle cx="74" cy="30" r="11" fill="#3fae49"/>
+  <path d="M58 24 C64 40 70 46 74 46 C82 46 92 44 100 40 C94 50 86 56 82 58 L76 98 L68 60 C62 54 58 40 58 24 Z" fill="#3fae49"/>
+  <text x="128" y="56" font-family="Urbanist,Arial,sans-serif" font-size="40" font-weight="800" fill="#1f3f86" letter-spacing="2">UME</text>
+  <text x="128" y="86" font-family="Urbanist,Arial,sans-serif" font-size="19" font-weight="600" fill="#2a5aa8">Unidad Médica Especializada</text>
+</svg>

@@ -16,7 +16,15 @@ export default function Aliados() {
         <ul className="mt-5 flex flex-wrap items-center justify-center gap-x-8 gap-y-6 sm:justify-between lg:flex-nowrap lg:gap-x-6">
           {ALIADOS.map((a) => (
             <li key={a.nombre} className="flex h-11 items-center sm:h-12">
-              {a.logo && a.conNombre ? (
+              {a.emblema ? (
+                <span className="flex h-full items-center gap-2" title={a.nombre}>
+                  <Image src={a.emblema} alt="" width={240} height={240} unoptimized className="h-full w-auto rounded-md" />
+                  <span className="font-serif text-3xl font-semibold lowercase leading-none tracking-tight text-[#3b2a22] sm:text-4xl">
+                    {a.texto ?? a.nombre}
+                  </span>
+                  <span className="sr-only">{a.nombre}</span>
+                </span>
+              ) : a.logo && a.conNombre ? (
                 <span className="flex h-full items-center gap-2">
                   <span
                     className="h-9 w-9 bg-primary sm:h-10 sm:w-10"
