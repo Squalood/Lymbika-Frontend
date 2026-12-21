@@ -38,13 +38,15 @@ export default function SeccionDoctores({ cuentas, doctores, roles, rolDoctor }:
     .map((d) => ({ ...d, nombre: d.nombre.trim() }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 
-  function enviar(e: React.FormEvent) {
-    e.preventDefault();
-    const v = schemaActivarDoctor.safeParse(f);
+  /** Ligada a su ficha pero sin rol del equipo (p. ej. se ligó en el admin): todavía no entra. */
+  const leFaltaRol = (c: CuentaDoctor) => c.activo && Boolean(c.email) && !roles.some((r) => r.nombre === c.rol);
+
+  function activar(datos: FormDoctor) {
+    const v = schemaActivarDoctor.safeParse(datos);
     if (!v.success) return setErrores(erroresPorCampo(v.error));
     setErrores({});
     startTransition(async () => {
-      const r = await activarDoctor(f).catch(() => ({ ok: false as const, error: "No se pudo activar. Intenta de nuevo." }));
+      const r = await activarDoctor(datos).catch(() => ({ ok: false as const, error: "No se pudo activar. Intenta de nuevo." }));
       if (!r.ok) {
         if ("campos" in r && r.campos) setErrores(r.campos);
         return void toast.error(r.error);
@@ -61,7 +63,13 @@ export default function SeccionDoctores({ cuentas, doctores, roles, rolDoctor }:
         El doctor se registra en lymbika.com y aquí ligas su cuenta a su ficha. Entra a su Consultorio y ve solo sus casos.
       </p>
 
-      <form onSubmit={enviar} noValidate className="space-y-4 rounded-xl border bg-muted/30 p-3 sm:p-4">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          activar(f);
+        }}
+        noValidate
+        className="space-y-4 rounded-xl border bg-muted/30 p-3 sm:p-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <Campo id="doc-email" etiqueta="Correo con el que se registró" error={errores.email}>
             <Input id="doc-email" type="email" autoComplete="off" autoCapitalize="none" value={f.email} onChange={(e) => cambiar("email", e.target.value)} maxLength={120} />
@@ -110,6 +118,15 @@ export default function SeccionDoctores({ cuentas, doctores, roles, rolDoctor }:
                 {c.rol && ` · ${c.rol}`}
                 {!c.activo && " · cuenta desactivada"}
               </p>
+              {leFaltaRol(c) && (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-950">
+                  <p>Falta darle el rol: todavía no puede entrar.</p>
+                  <Button type="button" size="sm" disabled={guardando} onClick={() => activar({ email: c.email ?? "", doctor: c.doctor.documentId, rol: f.rol })}>
+                    {guardando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : <UserCheck className="mr-1 h-4 w-4" aria-hidden />}
+                    Terminar de activar
+                  </Button>
+                </div>
+              )}
             </li>
           ))}
         </ul>
