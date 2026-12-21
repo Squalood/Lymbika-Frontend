@@ -58,7 +58,7 @@ export default function CotizadorRapido({
             onClick={() => setPestana(clave)}
             className={cn(
               "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-2 text-xs font-semibold transition sm:flex-row sm:gap-1.5 sm:text-sm",
-              pestana === clave ? "bg-white text-primary shadow" : "text-navy/60 hover:text-navy"
+              pestana === clave ? "bg-white text-[#1f4fd8] shadow" : "text-navy/60 hover:text-navy"
             )}
           >
             <Icono className="h-4 w-4" aria-hidden />
@@ -90,7 +90,7 @@ export default function CotizadorRapido({
                 <p className="text-xs text-muted-foreground">Paquete desde</p>
                 <p className="text-3xl font-bold tracking-tight">{formatPrice(elegida.precio, 0)}</p>
                 {elegida.mensual && (
-                  <p className="text-sm font-medium text-primary">
+                  <p className="text-sm font-medium text-[#1f4fd8]">
                     o {formatPrice(elegida.mensual.monto, 0)} al mes a {elegida.mensual.meses} meses
                   </p>
                 )}
@@ -101,7 +101,7 @@ export default function CotizadorRapido({
             </div>
             <Link
               href={`/case/start?servicio=${encodeURIComponent(elegida.slug)}`}
-              className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-3.5 font-semibold text-white transition hover:brightness-110"
+              className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-[#1f4fd8] px-5 py-3.5 font-semibold text-white transition hover:brightness-110"
             >
               Quiero esta cotización <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
@@ -132,7 +132,7 @@ export default function CotizadorRapido({
               href={whatsappLink(whatsappNumber, "Hola, quiero cotizar unos estudios.")}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-3.5 font-semibold text-white transition hover:brightness-110"
+              className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-[#1f4fd8] px-5 py-3.5 font-semibold text-white transition hover:brightness-110"
             >
               Cotizar estudios por WhatsApp <ArrowRight className="h-4 w-4" aria-hidden />
             </a>

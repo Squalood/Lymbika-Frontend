@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { whatsappLink } from "@/lib/site-config";
-import { PACIENTES_ATENDIDOS } from "./contenido";
+import { FONDO_RED, PACIENTES_ATENDIDOS } from "./contenido";
 
 /** Llamado final, más la barra fija del celular (sin JS: solo enlaces). */
 export default function Cierre({ whatsapp }: { whatsapp: string }) {
@@ -8,7 +8,7 @@ export default function Cierre({ whatsapp }: { whatsapp: string }) {
   return (
     <>
       <section className="px-5 pb-28 pt-6 sm:pb-20">
-        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#1f4fd8] to-navy px-6 py-12 text-center text-white sm:px-12">
+        <div style={FONDO_RED} className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] px-6 py-12 text-center text-white sm:px-12">
           <div className="absolute -left-20 -top-20 h-64 w-64 rounded-full bg-[#c8f031]/15 blur-3xl" aria-hidden />
           <h2 className="relative text-3xl font-bold tracking-tight sm:text-4xl">
             Más de {PACIENTES_ATENDIDOS} pacientes ya confiaron en Lymbika

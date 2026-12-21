@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, ClipboardList, FileText, FlaskConical, HeartHandshake, Pill, Video } from "lucide-react";
-import { ETAPAS } from "./contenido";
+import { ETAPAS, FONDO_RED } from "./contenido";
 
 /**
  * Clínica virtual Lymbika: lo que el paciente hace desde el teléfono (servicios que ya existen:
@@ -18,8 +18,7 @@ const SERVICIOS = [
 
 export default function ComoFunciona() {
   return (
-    <section className="relative overflow-hidden bg-navy py-14 text-white sm:py-20" aria-labelledby="clinica-titulo">
-      <div className="absolute -right-40 top-0 h-[30rem] w-[30rem] rounded-full bg-primary/40 blur-3xl" aria-hidden />
+    <section className="relative overflow-hidden py-14 text-white sm:py-20" style={FONDO_RED} aria-labelledby="clinica-titulo">
       <div className="relative mx-auto max-w-6xl px-5">
         <p className="text-sm font-semibold uppercase tracking-wider text-[#c8f031]">Clínica virtual Lymbika</p>
         <h2 id="clinica-titulo" className="mt-2 max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl">

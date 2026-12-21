@@ -118,3 +118,17 @@ export const SEDES: Sede[] = [
     color: "#2b5ea8",
   },
 ];
+
+/**
+ * Fondo favorito del Dr. Parra (21-dic-2026): el de «Especialistas, hospitales y cirugías» del
+ * Centro de Atención Juárez (`.red` en `public/unidades/farmacia.css`, con acento #1f4fd8 y menta
+ * #0f9d8a): azul profundo a azul a turquesa, brillo azul arriba a la derecha y menta abajo.
+ */
+export const FONDO_RED = {
+  backgroundColor: "#1553c0",
+  backgroundImage: [
+    "radial-gradient(70% 45% at 100% 0, rgba(31,79,216,.28), transparent 70%)",
+    "radial-gradient(60% 40% at 0 100%, rgba(15,157,138,.45), transparent 75%)",
+    "linear-gradient(165deg, #0d3d9e 0%, #1553c0 50%, #0f7590 100%)",
+  ].join(","),
+};
