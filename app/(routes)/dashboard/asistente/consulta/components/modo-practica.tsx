@@ -10,7 +10,7 @@ import type { Practica } from "../tipos";
 /**
  * Modo práctica (dic-2026, pedido del Dr. Parra): la carátula del consultorio en el celular.
  * Todo de un toque, porque el doctor no va a leer instrucciones: el círculo grande hace lo que
- * toca según el momento (Llegué → Ya llegué → Terminar). Ir en camino y videollamada son dos
+ * toca según el momento (Activemos práctica → Ya llegué → Terminar; Dr. Parra, 21-dic-2026: «que diga activemos práctica más que llegué»). Ir en camino y videollamada son dos
  * botones chicos abajo. Cada paso queda con su hora en Strapi (`practica`); el equipo lo ve en
  * /dashboard/asistente/practicas y la página de la farmacia muestra "Atendiendo ahora" o
  * "Llega a las…". La farmacia no se pregunta: es la del doctor (`lugar`).
@@ -96,7 +96,7 @@ export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial
         : { fondo: "radial-gradient(circle at 35% 30%,#3fe0c4,#0f9d8a 60%,#0b6f86)", aro: "#3fe0c4", arriba: video ? "EN VIDEOLLAMADA" : "ATENDIENDO", centro: cronometro(abierta!.llegoEn ?? abierta!.abiertaEn, ahora), abajo: "toca para terminar" }
       : estado === "en_camino"
         ? { fondo: "radial-gradient(circle at 35% 30%,#ffb27f,#fd7a2e 60%,#e05a10)", aro: "#fd7a2e", arriba: abierta?.llegadaEstimada ? `TE ESPERAN ${hora(abierta.llegadaEstimada).toUpperCase()}` : "EN CAMINO", centro: "Ya llegué", abajo: "tócalo al llegar" }
-        : { fondo: "radial-gradient(circle at 35% 30%,#ff8a4c,#fd5704 60%,#d94500)", aro: "#fd5704", arriba: "BUEN DÍA", centro: "Llegué", abajo: "un toque y listo" };
+        : { fondo: "radial-gradient(circle at 35% 30%,#ff8a4c,#fd5704 60%,#d94500)", aro: "#fd5704", arriba: "BUEN DÍA", centro: "Activemos práctica", abajo: "un toque y listo" };
 
   const fondo =
     estado === "activa" ? "from-[#021e59] via-[#0a3784] to-[#0b6f86]" : estado === "en_camino" ? "from-[#021e59] via-[#3a2a6a] to-[#b4460f]" : "from-[#021e59] via-[#0a2f7a] to-[#0d3d9e]";
@@ -140,7 +140,7 @@ export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial
             style={{ background: circulo.fondo, boxShadow: `0 0 0 10px ${circulo.aro}33, 0 0 0 22px ${circulo.aro}18, 0 18px 40px #00000055` }}
           >
             <span className="px-4 text-center text-[11px] font-extrabold tracking-[0.12em] opacity-90">{circulo.arriba}</span>
-            <span className={`font-extrabold leading-none tracking-tight tabular-nums ${circulo.centro.length > 9 ? "text-2xl" : "text-[2.6rem]"}`}>{ocupado ? <Loader2 className="h-9 w-9 animate-spin" /> : circulo.centro}</span>
+            <span className={`px-5 text-center font-extrabold leading-[1.05] tracking-tight tabular-nums ${circulo.centro.length > 9 ? "text-2xl" : "text-[2.6rem]"}`}>{ocupado ? <Loader2 className="h-9 w-9 animate-spin" /> : circulo.centro}</span>
             <span className="text-xs font-bold opacity-85">{circulo.abajo}</span>
           </motion.button>
 
