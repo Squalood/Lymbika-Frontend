@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { motion, useReducedMotion } from "framer-motion";
-import { Car, ChevronDown, Loader2, Video } from "lucide-react";
+import { CalendarCheck, Car, Check, ChevronDown, Loader2, Plus, Video } from "lucide-react";
 import { abrirPractica, avisarLlegada, cerrarPractica, miPractica } from "../acciones";
-import type { Practica } from "../tipos";
+import type { DiaDoctor, Practica } from "../tipos";
+import { EVENTO_NUEVA_CONSULTA, type NuevaConsultaDe } from "./consultorio";
 
 /**
  * Modo práctica (dic-2026, pedido del Dr. Parra): la carátula del consultorio en el celular.
@@ -14,6 +15,12 @@ import type { Practica } from "../tipos";
  * botones chicos abajo. Cada paso queda con su hora en Strapi (`practica`); el equipo lo ve en
  * /dashboard/asistente/practicas y la página de la farmacia muestra "Atendiendo ahora" o
  * "Llega a las…". La farmacia no se pregunta: es la del doctor (`lugar`).
+ *
+ * Sin presión (Dr. Parra, 21-dic-2026: «actívalo para algo más interesante, no que genere
+ * presión»): el círculo ya no late ni corre un cronómetro, y el doctor no ve puntualidad ni
+ * retrasos (eso queda en el panel del equipo). Con la práctica abierta, el círculo es
+ * «Nueva consulta» y abajo va «Tu día»: sus citas de hoy con «Empezar», que abre la consulta
+ * con el paciente ya puesto, y cuántas consultas lleva. Cerrar es un botón chico.
  */
 
 const hora = (iso: string | number | Date) => new Date(iso).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
@@ -21,17 +28,14 @@ const fecha = (iso: string | number | Date) => new Date(iso).toLocaleDateString(
 const duracion = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min` : `${min} min`);
 const MINUTOS = [15, 30, 60];
 
-function cronometro(desde: string, ahora: number) {
-  const s = Math.max(0, Math.floor((ahora - new Date(desde).getTime()) / 1000));
-  const h = Math.floor(s / 3600);
-  const m = String(Math.floor(s / 60) % 60).padStart(2, "0");
-  return h ? `${h}:${m}` : `${m}:${String(s % 60).padStart(2, "0")}`;
-}
 
 type Respuesta = { ok: true; data: Practica } | { ok: false; error: string };
 
-export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial: { abierta: Practica | null; registro: Practica[] } | null; nombre: string; foto: string | null; lugar: string }) {
+const pedirConsulta = (de: NuevaConsultaDe = {}) => window.dispatchEvent(new CustomEvent<NuevaConsultaDe>(EVENTO_NUEVA_CONSULTA, { detail: de }));
+
+export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial: { abierta: Practica | null; registro: Practica[]; dia?: DiaDoctor } | null; nombre: string; foto: string | null; lugar: string }) {
   const [abierta, setAbierta] = useState<Practica | null>(inicial?.abierta ?? null);
+  const [dia, setDia] = useState<DiaDoctor>(inicial?.dia ?? { citas: [], consultas: 0 });
   const [registro, setRegistro] = useState<Practica[]>(inicial?.registro ?? []);
   const [ahora, setAhora] = useState(() => Date.now());
   const [camino, setCamino] = useState(false);
@@ -42,9 +46,9 @@ export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial
   const plazo = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const t = setInterval(() => setAhora(Date.now()), abierta ? 1000 : 30_000);
+    const t = setInterval(() => setAhora(Date.now()), 30_000);
     return () => clearInterval(t);
-  }, [abierta]);
+  }, []);
 
   // Con la pestaña de vuelta al frente (el celular dormido), se relee por si cambió en otro lado.
   useEffect(() => {
@@ -54,6 +58,7 @@ export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial
       if (r.ok) {
         setAbierta(r.data.abierta);
         setRegistro(r.data.registro);
+        if (r.data.dia) setDia(r.data.dia);
       }
     };
     document.addEventListener("visibilitychange", alVolver);
@@ -75,27 +80,32 @@ export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial
 
   const estado = abierta?.estado ?? "apagada";
   const video = abierta?.modalidad === "videollamada";
+  // La siguiente cita de hoy (la que no pasó hace más de 30 min).
+  const proxima = dia.citas.find((c) => new Date(c.inicio).getTime() > ahora - 30 * 60_000) ?? null;
 
-  // El círculo: una sola acción por momento. Terminar pide un segundo toque (4 s) para no cerrar sin querer.
+  // El círculo: una sola acción por momento. Abierta, abre una consulta nueva.
   function tocar() {
-    if (estado === "apagada") return correr(() => abrirPractica("consultorio", null), "Listo: apareces como atendiendo.");
-    if (estado === "en_camino") return correr(avisarLlegada, "Llegaste: ya apareces como atendiendo.");
+    if (estado === "apagada") return correr(() => abrirPractica("consultorio", null), "Listo: tus pacientes te ven atendiendo.");
+    if (estado === "en_camino") return correr(avisarLlegada, "Llegaste: tus pacientes te ven atendiendo.");
+    pedirConsulta();
+  }
+
+  // Cerrar es un botón chico; pide un segundo toque (4 s) para no cerrar sin querer.
+  function cerrar() {
     if (!confirmar) {
       setConfirmar(true);
       if (plazo.current) clearTimeout(plazo.current);
       plazo.current = setTimeout(() => setConfirmar(false), 4000);
       return;
     }
-    correr(cerrarPractica, "Práctica cerrada. ¡Buen trabajo!");
+    correr(cerrarPractica, dia.consultas ? `Consultorio cerrado. Hoy atendiste ${dia.consultas} ${dia.consultas === 1 ? "consulta" : "consultas"}.` : "Consultorio cerrado.");
   }
 
   const circulo =
     estado === "activa"
-      ? confirmar
-        ? { fondo: "radial-gradient(circle at 35% 30%,#ff8a4c,#fd5704 60%,#d94500)", aro: "#fd5704", arriba: "¿TERMINAR?", centro: "Toca otra vez", abajo: "para cerrar" }
-        : { fondo: "radial-gradient(circle at 35% 30%,#3fe0c4,#0f9d8a 60%,#0b6f86)", aro: "#3fe0c4", arriba: video ? "EN VIDEOLLAMADA" : "ATENDIENDO", centro: cronometro(abierta!.llegoEn ?? abierta!.abiertaEn, ahora), abajo: "toca para terminar" }
+      ? { fondo: "radial-gradient(circle at 35% 30%,#3fe0c4,#0f9d8a 60%,#0b6f86)", aro: "#3fe0c4", arriba: video ? "EN VIDEOLLAMADA" : "ATENDIENDO", centro: "Nueva consulta", abajo: proxima ? `sigue ${proxima.paciente?.split(" ")[0] ?? "tu cita"} · ${hora(proxima.inicio)}` : "un toque y empiezas" }
       : estado === "en_camino"
-        ? { fondo: "radial-gradient(circle at 35% 30%,#ffb27f,#fd7a2e 60%,#e05a10)", aro: "#fd7a2e", arriba: abierta?.llegadaEstimada ? `TE ESPERAN ${hora(abierta.llegadaEstimada).toUpperCase()}` : "EN CAMINO", centro: "Ya llegué", abajo: "tócalo al llegar" }
+        ? { fondo: "radial-gradient(circle at 35% 30%,#ffb27f,#fd7a2e 60%,#e05a10)", aro: "#fd7a2e", arriba: "EN CAMINO", centro: "Ya llegué", abajo: "tócalo al llegar" }
         : { fondo: "radial-gradient(circle at 35% 30%,#ff8a4c,#fd5704 60%,#d94500)", aro: "#fd5704", arriba: "BUEN DÍA", centro: "Activemos práctica", abajo: "un toque y listo" };
 
   const fondo =
@@ -105,8 +115,6 @@ export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial
 
   const hoy = useMemo(() => registro.filter((p) => new Date(p.abiertaEn).toDateString() === new Date(ahora).toDateString()), [registro, ahora]);
   const minutosHoy = hoy.reduce((t, p) => (p.documentId === abierta?.documentId ? t : t + p.minutos), 0) + (abierta && estado === "activa" ? Math.round((ahora - new Date(abierta.llegoEn ?? abierta.abiertaEn).getTime()) / 60_000) : 0);
-  const conRetraso = registro.filter((p) => p.retraso !== null);
-  const puntualidad = conRetraso.length ? Math.round((conRetraso.filter((p) => (p.retraso ?? 0) <= 5).length / conRetraso.length) * 100) : null;
 
   return (
     <section className="space-y-2">
@@ -133,14 +141,12 @@ export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial
             disabled={ocupado}
             onClick={tocar}
             aria-label={`${circulo.centro}, ${circulo.abajo}`}
-            animate={quieto || ocupado ? undefined : { scale: estado === "activa" && !confirmar ? [1, 1.02, 1] : [1, 1.06, 1] }}
-            transition={{ duration: estado === "activa" ? 1.8 : 2.2, repeat: Infinity, ease: "easeInOut" }}
-            whileTap={{ scale: 0.94 }}
+            whileTap={quieto ? undefined : { scale: 0.94 }}
             className="flex h-48 w-48 flex-col items-center justify-center gap-1 rounded-full text-white disabled:opacity-80"
             style={{ background: circulo.fondo, boxShadow: `0 0 0 10px ${circulo.aro}33, 0 0 0 22px ${circulo.aro}18, 0 18px 40px #00000055` }}
           >
             <span className="px-4 text-center text-[11px] font-extrabold tracking-[0.12em] opacity-90">{circulo.arriba}</span>
-            <span className={`px-5 text-center font-extrabold leading-[1.05] tracking-tight tabular-nums ${circulo.centro.length > 9 ? "text-2xl" : "text-[2.6rem]"}`}>{ocupado ? <Loader2 className="h-9 w-9 animate-spin" /> : circulo.centro}</span>
+            <span className={`px-5 text-center font-extrabold leading-[1.05] tracking-tight tabular-nums ${circulo.centro.length > 9 ? "text-2xl" : "text-[2.6rem]"}`}>{ocupado ? <Loader2 className="h-9 w-9 animate-spin" /> : estado === "activa" ? <><Plus className="mx-auto mb-1 h-7 w-7" />{circulo.centro}</> : circulo.centro}</span>
             <span className="text-xs font-bold opacity-85">{circulo.abajo}</span>
           </motion.button>
 
@@ -148,6 +154,12 @@ export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial
             <p className="mt-2 text-xs text-white/80">
               Tus pacientes ven <b className={`ml-1 rounded-full px-2 py-0.5 ${estado === "activa" ? "bg-[#e3f5f2] text-[#0b6f62]" : "bg-[#fff0e8] text-[#b23f00]"}`}>{publico}</b>
             </p>
+          )}
+
+          {estado === "activa" && (
+            <button type="button" disabled={ocupado} onClick={cerrar} className={`mt-1 rounded-full px-4 py-2 text-xs font-bold ${confirmar ? "bg-white text-[#021e59]" : "text-white/70 underline-offset-4 hover:underline"}`}>
+              {confirmar ? "Toca otra vez para cerrar" : `Cerrar consultorio · abierto desde ${hora(abierta!.llegoEn ?? abierta!.abiertaEn)}`}
+            </button>
           )}
 
           {estado === "apagada" && (
@@ -176,10 +188,41 @@ export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial
         </div>
       </div>
 
+      {(dia.citas.length > 0 || estado !== "apagada") && (
+        <div className="rounded-2xl bg-background p-4 shadow-sm">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="flex items-center gap-1.5 font-bold text-[#021e59]">
+              <CalendarCheck className="h-4 w-4 text-[#0f9d8a]" /> Tu día
+            </p>
+            <p className="text-xs text-muted-foreground">{dia.consultas ? `Llevas ${dia.consultas} ${dia.consultas === 1 ? "consulta" : "consultas"}` : "Aún sin consultas"}</p>
+          </div>
+          {dia.citas.length ? (
+            <ul className="mt-2 divide-y">
+              {dia.citas.map((c) => {
+                const paso = new Date(c.inicio).getTime() < ahora - 30 * 60_000;
+                return (
+                  <li key={c.caso} className={`flex items-center justify-between gap-3 py-2 ${paso ? "opacity-60" : ""}`}>
+                    <span className="min-w-0">
+                      <b className="mr-2 tabular-nums text-[#021e59]">{hora(c.inicio)}</b>
+                      <span className="font-medium">{c.paciente ?? c.folio ?? "Paciente"}</span>
+                      {c.confirmada && <Check className="ml-1 inline h-4 w-4 text-[#0f9d8a]" aria-label="Confirmó" />}
+                    </span>
+                    <button type="button" onClick={() => pedirConsulta({ nombre: c.paciente, telefono: c.telefono, caso: c.caso })} className="h-9 shrink-0 rounded-full bg-[#021e59] px-4 text-xs font-bold text-white">
+                      Empezar
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="mt-1 text-sm text-muted-foreground">Sin citas apartadas hoy. En la página te ven «Atendiendo ahora» y pueden apartar contigo.</p>
+          )}
+        </div>
+      )}
+
       <button type="button" onClick={() => setVerRegistro((v) => !v)} aria-expanded={verRegistro} className="flex w-full items-center justify-between rounded-2xl bg-background px-4 py-3 text-sm shadow-sm">
         <span>
           Hoy <b className="tabular-nums text-[#021e59]">{duracion(minutosHoy)}</b>
-          {puntualidad !== null && <span className="text-muted-foreground"> · a tiempo {puntualidad} %</span>}
         </span>
         <span className="flex items-center gap-1 font-bold text-primary">
           Mi registro <ChevronDown className={`h-4 w-4 transition ${verRegistro ? "rotate-180" : ""}`} />
@@ -206,8 +249,6 @@ export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial
                   <b className="inline-block text-[#021e59] first-letter:uppercase">{fecha(p.abiertaEn)}</b>
                   <span className="block text-xs text-muted-foreground">
                     {p.modalidad === "videollamada" ? "Videollamada" : "Consultorio"} · {hora(p.llegoEn ?? p.abiertaEn)} a {p.cerradaEn ? hora(p.cerradaEn) : "—"}
-                    {p.retraso !== null && p.retraso > 5 ? ` · ${p.retraso} min tarde` : ""}
-                    {p.cierreAutomatico ? " · se cerró sola" : ""}
                   </span>
                 </span>
                 <b className="shrink-0 tabular-nums">{duracion(p.minutos)}</b>
