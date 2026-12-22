@@ -7,7 +7,7 @@
  */
 
 import { getAuthToken } from "@/app/data/services/get-token";
-import type { Consulta, DatosConsultorio, DiaDoctor, Dictado, PlanAgente, Practica, ProductoReceta, ResumenConsulta } from "./tipos";
+import type { Consulta, ResumenPractica, DatosConsultorio, DiaDoctor, Dictado, PlanAgente, Practica, ProductoReceta, ResumenConsulta } from "./tipos";
 
 type Resultado<T> = { ok: true; data: T; extra?: Record<string, unknown> } | { ok: false; error: string };
 
@@ -44,6 +44,11 @@ export async function verConsulta(id: string) {
 
 export async function datosConsultorio() {
   return pedir<DatosConsultorio>("GET", "/consultas/doctor/membrete");
+}
+
+/** Cifras de «Tu clínica virtual»: este mes contra el anterior y consultas por semana. */
+export async function resumenPractica() {
+  return pedir<ResumenPractica>("GET", "/consultas/doctor/resumen");
 }
 
 export async function crearConsulta(datos: Partial<Consulta>) {

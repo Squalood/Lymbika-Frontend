@@ -65,6 +65,10 @@ export type DatosConsultorio = {
 
 export type RecetasDeDiagnostico = { diagnostico: string; clave: string; veces: number; lineas: Array<LineaReceta & { veces: number }> };
 
+/** «Tu clínica virtual»: cifras del doctor (GET /consultas/doctor/resumen). */
+export type CifrasMes = { consultas: number; pacientes: number; nuevos: number; recetas: number; aFarmacia: number; citasPagina: number; horas: number };
+export type ResumenPractica = { mes: string; actual: CifrasMes; anterior: CifrasMes; semanas: Array<{ inicio: string; consultas: number }>; total: number };
+
 export type ProductoReceta = {
   documentId: string;
   nombre: string;
