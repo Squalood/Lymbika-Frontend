@@ -44,6 +44,7 @@ const CIFRAS: { k: keyof CifrasMes; t: string; sufijo?: string }[] = [
 
 export default function ClinicaVirtual({
   nombre,
+  foto = null,
   resumen,
   lista = [],
   paginaPublica,
@@ -53,6 +54,7 @@ export default function ClinicaVirtual({
   onRecorrido,
 }: {
   nombre: string | null;
+  foto?: string | null;
   resumen: ResumenPractica | null;
   lista?: ResumenConsulta[];
   paginaPublica: string | null;
@@ -76,7 +78,7 @@ export default function ClinicaVirtual({
     { t: "Especialistas y cirugía", d: "Refiere a la red; el equipo coordina y cotiza", icono: Stethoscope, accion: { destino: "farmacia" } },
     { t: "Seguimiento por WhatsApp", d: "El mensaje queda listo y el equipo lo agenda", icono: MessageCircle, accion: { destino: "farmacia" } },
     { t: "Mis pacientes", d: "Cada caso, qué sigue y pedirle algo al equipo", icono: Users, accion: { href: "/dashboard/asistente/pacientes" } },
-    { t: "Modo práctica", d: "Un toque abre tu consultorio y registra tu tiempo de práctica", icono: CalendarHeart, accion: { ancla: "modo-practica" } },
+    { t: "Tu agenda", d: "Tu práctica o tus valoraciones, arriba", icono: CalendarHeart, accion: { ancla: "modo-practica" } },
     ...(paginaPublica ? [{ t: "Tu página", d: "Tu perfil público en lymbika.com", icono: Globe, accion: { href: paginaPublica } }] : []),
     { t: "Calculadoras", d: "IMC, dosis por peso, depuración de creatinina", icono: Calculator, accion: { destino: "calculadoras" as Destino } },
   ];
@@ -87,9 +89,23 @@ export default function ClinicaVirtual({
         <div className="flex flex-wrap items-center justify-between gap-3 bg-[#021e59] px-5 py-4 text-white sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             {/* El logo nítido y completo (antes era un isotipo deslavado en la esquina). */}
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white">
-              {/* eslint-disable-next-line @next/next/no-img-element -- SVG local */}
-              <img src="/logos/isotipo-lymbika.svg" alt="Lymbika" className="h-7 w-7" />
+            {/* El doctor con su foto (su «avatar»), con el sello de Lymbika; sin foto, el logo nítido. */}
+            <span className="relative shrink-0">
+              {foto ? (
+                // eslint-disable-next-line @next/next/no-img-element -- foto del perfil público
+                <img src={foto} alt="" className="h-14 w-14 rounded-full object-cover ring-2 ring-white/80" />
+              ) : (
+                <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- SVG local */}
+                  <img src="/logos/isotipo-lymbika.svg" alt="Lymbika" className="h-8 w-8" />
+                </span>
+              )}
+              {foto && (
+                <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-white ring-2 ring-[#021e59]">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- SVG local */}
+                  <img src="/logos/isotipo-lymbika.svg" alt="Lymbika" className="h-4 w-4" />
+                </span>
+              )}
             </span>
             <div className="min-w-0">
               <p className="text-xs font-bold text-[#c8f031]">Tu clínica virtual · asistente operativo y comercial</p>
