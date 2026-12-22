@@ -1,9 +1,4 @@
-"use client";
-
-import { useState } from "react";
-import { BookingDialog } from "@/components/booking-dialog";
-import { Button } from "@/components/ui/button";
-import { DoctorType } from "@/types/doctor";
+import { DoctorPerfilType } from "@/types/doctor";
 import {
   BadgeCheck,
   CalendarCheck,
@@ -13,59 +8,23 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useIsDesktop } from "@/hooks/use-is-desktop";
-import WhatsAppQrDialog from "@/components/whatsapp-qr-dialog";
-import { useSiteConfig } from "@/components/site-config-provider";
-import { whatsappLink } from "@/lib/site-config";
 import { clean } from "@/lib/utils";
+import BotonCita, { type DatosCita } from "./boton-cita";
 
-export type InfoDoctorProps = {
-  doctor: DoctorType;
-  /** Variante de /schedules del doctor; si viene, reemplaza al calendario y a WhatsApp. */
-  agendaHref?: string;
+type Props = {
+  doctor: DoctorPerfilType;
+  cita: DatosCita;
 };
 
-const DoctorTop = (props: InfoDoctorProps) => {
-  const { whatsappNumber } = useSiteConfig();
-  const { doctor, agendaHref } = props;
-  const isDesktop = useIsDesktop();
-  const [dialogOpen, setDialogOpen] = useState(false);
-
+/** Encabezado del perfil: el de siempre, sin el banner (Adrián, 22-dic-2026). `bannerImage` sigue en Strapi. */
+const DoctorTop = ({ doctor, cita }: Props) => {
   const imageUrl =
     doctor.image && doctor.image.length > 0
       ? doctor.image[0].url
       : "/placeholder-image.webp";
 
-  const hasEmbedUrl =
-    !!doctor.contactButton && doctor.contactButton.startsWith("http");
-
-  const embedUrl = hasEmbedUrl
-    ? doctor.contactButton!.includes("?")
-      ? `${doctor.contactButton}&embed=1`
-      : `${doctor.contactButton}?embed=1`
-    : null;
-
-  const whatsappUrl = doctor.contactButton && !hasEmbedUrl
-    ? `https://wa.me/${doctor.contactButton}`
-    : whatsappLink(whatsappNumber);
-
   return (
     <div className="flex flex-col">
-      <div className="w-full rounded-t-lg overflow-hidden">
-        {doctor.bannerImage?.url ? (
-          <Image
-            src={doctor.bannerImage.url}
-            alt={doctor.doctorName}
-            width={1200}
-            height={400}
-            className="w-full h-40 sm:h-56 object-cover"
-            priority
-          />
-        ) : (
-          <div />
-        )}
-      </div>
-
       <div className="flex flex-col md:flex-row md:justify-between">
         <div className="flex items-start gap-4 p-6">
           {/* Imagen del doctor */}
@@ -79,9 +38,9 @@ const DoctorTop = (props: InfoDoctorProps) => {
           {/* Información del doctor */}
           <div>
             <div className="flex flex-col lg:flex-row">
-              <h2 className="text-xl font-semibold text-black">
+              <h1 className="text-xl font-semibold text-black">
                 {doctor.doctorName}
-              </h2>
+              </h1>
               {/* Mostrar "Agente Médico" solo si tiene Medicina General */}
               {doctor.services?.some(
                 (s) => s.serviceName === "Medicina General ",
@@ -119,38 +78,13 @@ const DoctorTop = (props: InfoDoctorProps) => {
         </div>
 
         <div className="flex flex-col items-center justify-center mb-6 md:mb-0 sm:w-48">
-          {agendaHref ? (
-            <Button asChild className="w-1/2 md:w-full mr-0">
-              <Link href={agendaHref}>
-                <CalendarCheck className="mr-2" />
-                Solicitar cita
-              </Link>
-            </Button>
-          ) : embedUrl ? (
-            <BookingDialog
-              src={embedUrl}
-              title={`Solicitar cita — ${doctor.doctorName}`}
-              trigger={
-                <Button className="w-1/2 md:w-full mr-0">
-                  <CalendarCheck className="mr-2" />
-                  Solicitar cita
-                </Button>
-              }
-            />
-          ) : (
-            <>
-              <Button
-                className="w-1/2 md:w-full mr-0"
-                onClick={isDesktop ? () => setDialogOpen(true) : () => window.open(whatsappUrl, "_blank")}
-              >
-                <CalendarCheck className="mr-2" />
-                Solicitar cita
-              </Button>
-              <WhatsAppQrDialog url={whatsappUrl} open={dialogOpen} onOpenChange={setDialogOpen} />
-            </>
-          )}
+          {/* En celular no sale: ya está en la barra fija de abajo (doctor-cierre). */}
+          <BotonCita cita={cita} className="hidden w-full sm:inline-flex">
+            <CalendarCheck className="mr-2" />
+            Solicitar cita
+          </BotonCita>
 
-          <div className="flex justify-between pt-6">
+          <div className="flex justify-between sm:pt-6">
             <ul className="flex space-x-6">
               {doctor.instagram && (
                 <li>

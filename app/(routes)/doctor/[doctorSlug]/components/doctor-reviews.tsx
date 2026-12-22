@@ -3,11 +3,10 @@ import { Star } from "lucide-react";
 import DoctorComment from "./doctor-comment";
 import { ReviewType } from "@/types/review";
 import ReviewForm from "@/components/review-form";
-import { DoctorType } from "@/types/doctor";
 import { UserType } from "@/types/user";
 
 type Props = {
-  doctor: DoctorType;
+  doctor: { id: number };
   /** Las pide la página en el servidor, así salen en el HTML. */
   reviews: ReviewType[];
   userData?: UserType | null;
@@ -17,8 +16,8 @@ const DoctorReviews = ({ doctor, reviews, userData }: Props) => {
 
   if (reviews.length === 0) {
     return (
-      <div id="reviews" className="w-full p-6">
-        <h3 className="text-lg font-semibold mb-4">Reseñas de Clientes</h3>
+      <div id="reviews" className="w-full scroll-mt-24 px-5 py-8 sm:px-0 sm:py-10">
+        <h2 className="mb-4 text-2xl font-bold tracking-tight text-navy sm:text-3xl">Reseñas de pacientes</h2>
         <p>No hay reseñas aún para este doctor.</p>
         <ReviewForm user={userData?.id} doctor={doctor.id} />
       </div>
@@ -52,11 +51,11 @@ const DoctorReviews = ({ doctor, reviews, userData }: Props) => {
   ));
 
   return (
-    <div id="reviews" className="w-full p-6">
-      <h3 className="text-lg font-semibold mb-4 flex items-center gap-1">
-        Reseñas de Clientes
+    <div id="reviews" className="w-full scroll-mt-24 px-5 py-8 sm:px-0 sm:py-10">
+      <h2 className="mb-4 flex items-center gap-1 text-2xl font-bold tracking-tight text-navy sm:text-3xl">
+        Reseñas de pacientes
         <span title="Basado en comentarios de pacientes" className="text-gray-400 cursor-help">ⓘ</span>
-      </h3>
+      </h2>
 
       <div className="flex flex-col sm:flex-row justify-between">
         <div className="flex flex-col items-start gap-2 mb-6 sm:mb-0">

@@ -20,6 +20,7 @@ const DoctorVideos = ({ videos, doctorName }: DoctorVideosProps) => {
           <iframe
             src={`https://www.youtube.com/embed/${video.videoID}`}
             title={`Video del doctor ${doctorName || "Médico"}`}
+            loading="lazy"
             className="w-full h-full rounded-xl"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen

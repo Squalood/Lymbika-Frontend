@@ -1,80 +1,69 @@
-import { DoctorType } from "@/types/doctor";
-import DoctorVideos from "./doctor-videos";
-import { CheckCircle, ChevronDown } from "lucide-react";
+import { ChevronDown, ExternalLink, Quote } from "lucide-react";
 import RichTextRenderer from "@/components/rich-text-renderer";
-import { useState } from "react";
+import { clean } from "@/lib/utils";
+import type { DoctorPerfilType } from "@/types/doctor";
+import Seccion from "./seccion";
 
-export type InfoDoctorProps = {
-  doctor: DoctorType;
-};
-
-const DoctorAbout = (props: InfoDoctorProps) => {
-  const { doctor } = props;
-  const videos = doctor.videos || [];
-  const [expanded, setExpanded] = useState(false);
+/**
+ * Trayectoria, credenciales capturadas y reseña destacada. Aquí no va ninguna certificación fija
+ * en código: antes salía "Consejo Mexicano de Especialidades Médicas" en casi todos los perfiles
+ * sin un dato que la respaldara.
+ */
+export default function DoctorAbout({ doctor }: { doctor: DoctorPerfilType }) {
+  const { landing } = doctor;
+  const about = clean(doctor.about);
+  const tieneExperiencia = (doctor.experience?.length ?? 0) > 0;
+  const credenciales = (landing?.credenciales ?? []).map((c) => clean(c.text)).filter((t): t is string => !!t);
+  const resena = clean(landing?.resenaDestacada)?.replace(/^[“"«]+|[”"»]+$/g, "");
+  if (!about && !tieneExperiencia && credenciales.length === 0 && !resena) return null;
 
   return (
-    <div className="p-4">
-      {/* Descripción larga */}
-      <div className="space-y-4 mb-6">
-        <p className="text-sm leading-relaxed">
-          {doctor.about}
-        </p>
-      </div>
-
-      {/* Información de columnas o Experiencia */}
-      {doctor.experience?.length > 0 ? (
-        <div className="text-sm">
-          <div className={`relative overflow-hidden transition-all duration-500 ${expanded ? "max-h-none" : "max-h-64"}`}>
-            <RichTextRenderer content={doctor.experience} />
-            {!expanded && (
-              <div className="absolute bottom-0 left-0 w-full h-16 bg-gradient-to-t from-background to-transparent pointer-events-none" />
-            )}
-          </div>
-          <button
-            onClick={() => setExpanded((prev) => !prev)}
-            className="mt-3 flex items-center gap-1 text-primary text-sm font-medium hover:underline"
-          >
-            {expanded ? "Ver menos" : "Ver más"}
-            <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${expanded ? "rotate-180" : ""}`} />
-          </button>
+    <Seccion id="sobre" kicker="Trayectoria" titulo={`Conoce a ${clean(landing?.nombreCorto)?.replace(/\.$/, "") ?? doctor.doctorName.trim()}`}>
+      <div className={resena ? "grid gap-6 md:grid-cols-[1.3fr_0.7fr]" : ""}>
+        <div>
+          {about && <p className="whitespace-pre-line leading-relaxed text-navy/85">{about}</p>}
+          {credenciales.length > 0 && (
+            <ul className="mt-4 flex flex-wrap gap-2">
+              {credenciales.map((t) => (
+                <li key={t} className="rounded-full bg-blue-50 px-3 py-1.5 text-sm font-semibold text-primary">
+                  {t}
+                </li>
+              ))}
+            </ul>
+          )}
+          {tieneExperiencia && (
+            <details className="group mt-5 rounded-3xl border bg-white" open={!about}>
+              <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 font-semibold text-navy [&::-webkit-details-marker]:hidden">
+                Formación y experiencia
+                <ChevronDown className="h-5 w-5 transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <div className="px-5 pb-5 text-[15px] text-navy/85">
+                <RichTextRenderer content={doctor.experience} />
+              </div>
+            </details>
+          )}
         </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 text-sm">
-          <div>
-            <p className="font-semibold mb-1">Especialidades</p>
-            {doctor.services?.length > 0 ? (
-              doctor.services.map((s) => (
-                <span key={s.id} className="block">{s.serviceName}</span>
-              ))
-            ) : (
-              <span>No disponible</span>
-            )}
-          </div>
-          <div>
-            <p className="font-semibold mb-1">Ubicación</p>
-            <p>{doctor.location}</p>
-          </div>
-          <div>
-            <p className="font-semibold mb-1">Idiomas hablados</p>
-            <p>{doctor.languagesSpoken}</p>
-          </div>
-          <div>
-            {/* Mostrar Certificado */}
-              <p className="w-full flex justify-center gap-2 text-xs lg:text-sm font-semibold text-green-400 bg-green-100 py-2 px-2 rounded-full">
-                <CheckCircle size={32} className="text-green-400" />
-                Certificación por el Consejo Mexicano de Especialidades Médicas
-              </p>
-          </div>
-        </div>
-      )}
-      <div className="pt-8">
-        {videos.length > 0 && (
-          <DoctorVideos videos={videos} doctorName={doctor.doctorName} />
+        {resena && (
+          <figure className="flex flex-col justify-between rounded-3xl bg-navy p-6 text-white">
+            <Quote className="h-8 w-8 text-[#c8f031]" aria-hidden />
+            <blockquote className="mt-4 text-lg leading-relaxed">“{resena}”</blockquote>
+            <figcaption className="mt-5 text-sm text-blue-200">
+              {clean(landing?.googleResenasUrl) ? (
+                <a
+                  href={landing!.googleResenasUrl!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-semibold text-white hover:underline"
+                >
+                  Ver opiniones en Google <ExternalLink className="h-4 w-4" aria-hidden />
+                </a>
+              ) : (
+                "Opinión de paciente"
+              )}
+            </figcaption>
+          </figure>
         )}
       </div>
-    </div>
+    </Seccion>
   );
-};
-
-export default DoctorAbout;
+}
