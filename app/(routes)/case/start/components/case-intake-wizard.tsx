@@ -8,7 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useSiteConfig } from "@/components/site-config-provider";
 import { FONDO_RED } from "@/components/features/home-v3/contenido";
-import { crearCaso } from "@/app/data/actions/case-actions";
+import { crearCaso, iniciarPrimerPago } from "@/app/data/actions/case-actions";
+import { MONTO_PRIMER_PAGO, POLITICA_PRIMER_PAGO } from "@/lib/case/primer-pago";
 import { detectarEmergencia } from "@/lib/case/emergency-detection";
 import { sinAcentos, type OpcionCaso, type ProcedimientoCaso } from "@/lib/case/opciones";
 import { formatPrice } from "@/lib/format-price";
@@ -191,6 +192,14 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
     }
     // Si recarga o vuelve después, cae en su caso y no en un formulario vacío que lo duplique.
     window.history.replaceState(window.history.state, "", `/case/${respuesta.token}`);
+    // Valoración: directo al pago, sin otro clic. Si no abre, el pase muestra el botón de pago.
+    if (accion === "valoracion" && procedimiento) {
+      const pago = await iniciarPrimerPago(respuesta.token);
+      if (pago.ok) {
+        window.location.href = pago.url;
+        return;
+      }
+    }
     setResultado({ caseNumber: respuesta.caseNumber, token: respuesta.token });
     setEnviando(false);
   }
@@ -352,6 +361,11 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
                   <CalendarCheck className="h-5 w-5" aria-hidden /> Agendar mi valoración
                 </Principal>
               )}
+              {procedimiento && (
+                <p className="-mt-1 text-center text-xs text-muted-foreground">
+                  Primer pago en línea de {formatPrice(MONTO_PRIMER_PAGO, 0)}, con la consulta incluida; se descuenta de tu cirugía.
+                </p>
+              )}
               <a
                 href={whatsappLink(
                   whatsappNumber,
@@ -407,7 +421,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
             {accion === "valoracion" && (
               <div>
                 <Pastillas titulo="¿Qué horario te acomoda? (opcional)" opciones={HORARIOS} value={horario} onChange={setHorario} />
-                <p className="mt-2 text-xs text-muted-foreground">Tu coordinador te propone las próximas fechas disponibles con el cirujano.</p>
+                <p className="mt-2 text-xs text-muted-foreground">Con tu pago te confirmamos la próxima fecha disponible con el cirujano.</p>
               </div>
             )}
             {procedimiento && (
@@ -425,9 +439,13 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
             {intentado && <Falta texto={falta.acepta} />}
             {errorEnvio && <p role="alert" className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{errorEnvio}</p>}
             <Principal tipo="submit" disabled={enviando}>
-              {enviando ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden /> Enviando…</> : accion === "valoracion" ? "Solicitar mi valoración" : "Guardar mi cotización"}
+              {enviando ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden /> Enviando…</> : accion === "valoracion" ? `Continuar al pago · ${formatPrice(MONTO_PRIMER_PAGO, 0)}` : "Guardar mi cotización"}
             </Principal>
-            <p className="text-center text-xs text-muted-foreground">Sin costo ni compromiso. Lymbika coordina tu atención; no sustituye una valoración médica.</p>
+            <p className="text-center text-xs text-muted-foreground">
+              {accion === "valoracion" && procedimiento
+                ? `Primer pago de ${formatPrice(MONTO_PRIMER_PAGO, 0)}, con tarjeta. ${POLITICA_PRIMER_PAGO}`
+                : "Sin costo ni compromiso. Lymbika coordina tu atención; no sustituye una valoración médica."}
+            </p>
           </form>
         )}
       </div>

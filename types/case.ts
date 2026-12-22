@@ -41,6 +41,8 @@ export type PatientCaseType = {
   quote: { amount: number | null; validUntil: string | null } | null;
   surgery: { date: string; confirmed: boolean } | null;
   followUpTasks: { title: string; done: boolean }[];
+  /** Primer pago en línea; null si no lo ha iniciado (y en casos anteriores al pago). */
+  pago?: { estado: "pendiente" | "pagado" | "reembolsado"; monto: number | null; fecha: string | null } | null;
 };
 
 export type CaseIntakePayload = {
