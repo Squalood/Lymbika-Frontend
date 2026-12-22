@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Camera, Store, Truck } from "lucide-react";
 import { SearchGeneral } from "@/components/search-general";
 import { FONDO_RED } from "@/components/features/home-v3/contenido";
@@ -7,13 +8,22 @@ import type { SearchableType } from "@/types/search";
 // La barra de la tienda solo busca productos y doctores.
 const TIPOS_BUSQUEDA: SearchableType[] = ["product", "doctor"];
 
+type PortadaTiendaProps = {
+  whatsapp: string;
+  /** Del `hero` de la entrada «farmacia» de pages en Strapi; vacíos, el texto de aquí. */
+  titulo?: string;
+  descripcion?: string;
+  foto?: string;
+};
+
 /** Inicio corto: buscar o mandar la receta, y los productos asoman en la primera pantalla. */
-export default function PortadaTienda({ whatsapp }: { whatsapp: string }) {
+export default function PortadaTienda({ whatsapp, titulo, descripcion, foto }: PortadaTiendaProps) {
   return (
     <section className="relative z-10 text-white" style={FONDO_RED}>
-      <div className="mx-auto max-w-6xl px-5 pb-7 pt-7 sm:pb-12 sm:pt-12">
-        <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">¿Qué necesitas de la farmacia?</h1>
-        <p className="mt-2 text-blue-100 sm:text-lg">Más de 2,000 productos. Pide en línea y paga con tarjeta.</p>
+      {foto && <Image src={foto} alt="" fill priority sizes="100vw" className="object-cover opacity-15" />}
+      <div className="relative mx-auto max-w-6xl px-5 pb-7 pt-7 sm:pb-12 sm:pt-12">
+        <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">{titulo?.trim() || "¿Qué necesitas de la farmacia?"}</h1>
+        <p className="mt-2 text-blue-100 sm:text-lg">{descripcion?.trim() || "Más de 2,000 productos. Pide en línea y paga con tarjeta."}</p>
         <div className="mt-5 max-w-2xl text-navy">
           <SearchGeneral include={TIPOS_BUSQUEDA} placeholder="Busca por nombre o sal, ej. paracetamol" />
         </div>

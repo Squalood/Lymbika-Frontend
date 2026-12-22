@@ -13,7 +13,13 @@ const MAXIMO = 6;
  * tarifas y Google no veía). Son las destacadas de siempre (`destacado` en Strapi), las mismas
  * que usan R+C y Farmacia Lymbika: no se re-curan desde aquí.
  */
-export default function Cirugias({ cirugias }: { cirugias: FeaturedSurgeryType[] }) {
+type CirugiasProps = {
+  cirugias: FeaturedSurgeryType[];
+  /** Textos del bloque «home.carousel-services» de Strapi. */
+  textos?: { titulo?: string; subtitulo?: string; descripcion?: string; desde?: string };
+};
+
+export default function Cirugias({ cirugias, textos }: CirugiasProps) {
   const lista = cirugias.filter((c) => c.minPrice > 0 && c.service.specialty?.slug).slice(0, MAXIMO);
   const ejemplo = lista.map((c) => mensualidadMinima(c.minPrice)).find(Boolean);
 
@@ -22,12 +28,13 @@ export default function Cirugias({ cirugias }: { cirugias: FeaturedSurgeryType[]
       <div className="mx-auto max-w-6xl px-5">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wider text-primary">Cirugías con precio</p>
+            <p className="text-sm font-semibold uppercase tracking-wider text-primary">{textos?.subtitulo?.trim().replace(/:$/, "") || "Cirugías con precio"}</p>
             <h2 id="cirugias-titulo" className="mt-2 text-3xl font-bold tracking-tight text-navy sm:text-4xl">
-              Conoce el costo antes de decidir
+              {textos?.titulo?.trim() || "Conoce el costo antes de decidir"}
             </h2>
             <p className="mt-3 max-w-2xl text-muted-foreground">
-              Paquetes con hospital, honorarios y seguimiento. Un coordinador te confirma el precio final por escrito.
+              {textos?.descripcion?.trim() ||
+                "Paquetes con hospital, honorarios y seguimiento. Un coordinador te confirma el precio final por escrito."}
             </p>
           </div>
           <Link href="/specialty" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">
@@ -60,7 +67,7 @@ export default function Cirugias({ cirugias }: { cirugias: FeaturedSurgeryType[]
                     </div>
                     <div className="flex flex-1 flex-col p-5">
                       <h3 className="font-semibold text-navy">{service.name}</h3>
-                      <p className="mt-3 text-sm text-muted-foreground">Desde</p>
+                      <p className="mt-3 text-sm text-muted-foreground">{textos?.desde?.trim() || "Desde"}</p>
                       <p className="text-2xl font-bold text-navy">{formatPrice(minPrice, 0)}</p>
                       {plan && (
                         <p className="text-sm text-primary">o {formatPrice(plan.monthly, 0)} al mes a {plan.meses} meses</p>

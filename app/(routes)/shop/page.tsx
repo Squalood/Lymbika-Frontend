@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BadgePercent, MessageCircle } from "lucide-react";
-import { getSiteConfig } from "@/lib/strapi/pages";
+import PromoCarousel from "@/components/promosection";
+import { getShopPage, getSiteConfig } from "@/lib/strapi/pages";
 import { getProductosPorSlug } from "@/lib/strapi/products";
 import { strapiLista } from "@/lib/strapi/client";
 import { anunciable } from "@/lib/unidades/pagina-farmacia";
@@ -20,8 +21,9 @@ export const metadata: Metadata = {
 
 /** Tienda: buscar o mandar la receta, categorías y productos; la membresía va después de comprar. */
 export default async function Page() {
-  const [config, categorias, productos] = await Promise.all([
+  const [config, { hero, promo }, categorias, productos] = await Promise.all([
     getSiteConfig(),
+    getShopPage(),
     strapiLista<CategoryType>("categories?fields[0]=categoryName&fields[1]=slug", "tienda/categorias"),
     getProductosPorSlug([...new Set(FILAS.flatMap((f) => f.slugs))]),
   ]);
@@ -38,7 +40,12 @@ export default async function Page() {
 
   return (
     <main className="pb-12 sm:pb-20">
-      <PortadaTienda whatsapp={config.whatsappNumber} />
+      <PortadaTienda
+        whatsapp={config.whatsappNumber}
+        titulo={hero?.hero?.title}
+        descripcion={hero?.hero?.description}
+        foto={hero?.hero?.image?.url}
+      />
 
       {categorias.length > 0 && (
         <nav aria-label="Categorías de la farmacia" className="border-b bg-slate-50">
@@ -58,6 +65,8 @@ export default async function Page() {
       )}
 
       <ArmaTuKit />
+
+      <PromoCarousel promos={promo?.promo ?? []} aspectRatio="square" />
 
       {FILAS.map((f) => (
         <FilaProductos

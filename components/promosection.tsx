@@ -66,7 +66,7 @@ const PromoCarousel = ({ promos, aspectRatio = "video" }: PromoCarouselProps) =>
 
   return (
     <div className="max-w-6xl mx-auto px-4 mt-0 mb-10 sm:py-10">
-      <h1 className="py-4 font-bold text-xl">Nuestras últimas promociones</h1>
+      <h2 className="py-4 font-bold text-xl">Nuestras últimas promociones</h2>
       <Carousel
         setApi={setApi}
         opts={{ align: "start", loop: true }}

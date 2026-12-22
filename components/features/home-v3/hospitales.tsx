@@ -12,6 +12,8 @@ const NIVEL: Record<NonNullable<HospitalRed["precio"]>, string> = {
 };
 
 type HospitalesProps = {
+  /** Título del bloque «home.hospital-section» de Strapi. */
+  titulo?: string;
   juarez: HospitalRed[];
   /** Hospitales de otras ciudades tomados de las páginas de farmacia (R+C: Delicias). */
   otras: { ciudad: string; hospitales: Hospital[] }[];
@@ -21,7 +23,7 @@ type HospitalesProps = {
  * Hospitales como sedes: dan confianza institucional, pero la acción es siempre coordinar con
  * Lymbika (/case/start), nunca un enlace al hospital, para que el paciente siga con nosotros.
  */
-export default function Hospitales({ juarez, otras }: HospitalesProps) {
+export default function Hospitales({ titulo, juarez, otras }: HospitalesProps) {
   const otrasConHospitales = otras.filter((o) => o.hospitales.length > 0);
   if (juarez.length === 0 && otrasConHospitales.length === 0) return null;
 
@@ -30,7 +32,7 @@ export default function Hospitales({ juarez, otras }: HospitalesProps) {
       <div className="mx-auto max-w-6xl px-5">
         <p className="text-sm font-semibold uppercase tracking-wider text-primary">Red hospitalaria</p>
         <h2 id="hospitales-titulo" className="mt-2 text-3xl font-bold tracking-tight text-navy sm:text-4xl">
-          Hospitales donde coordinamos tu procedimiento
+          {titulo?.trim() || "Hospitales donde coordinamos tu procedimiento"}
         </h2>
         <p className="mt-3 max-w-2xl text-muted-foreground">
           Elige la sede que te acomode. Lymbika coordina contigo el especialista, la cotización y el seguimiento.

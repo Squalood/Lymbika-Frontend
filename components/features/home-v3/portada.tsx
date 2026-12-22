@@ -8,6 +8,9 @@ type PortadaProps = {
   /** WhatsApp ya con formato, para la franja de contacto en celular. */
   telefono: string;
   cirugias: CirugiaRapida[];
+  /** Título y descripción del bloque «hero.hero» de Strapi; vacíos, el texto de `PORTADA`. */
+  titulo?: string;
+  descripcion?: string;
   buscador?: { placeholder?: string; boton?: string; sugerencias?: string[] | null };
   hospitales: number;
   centros: number;
@@ -35,7 +38,7 @@ const FONDO_CLARO = {
  * original) con el isotipo detrás de la cabeza y pegado a las olas lima y blanca, que esconden el
  * corte. Único <h1> de la página.
  */
-export default function Portada({ cirugias, buscador, hospitales, centros, satisfaccion, telefono }: PortadaProps) {
+export default function Portada({ cirugias, titulo, descripcion, buscador, hospitales, centros, satisfaccion, telefono }: PortadaProps) {
   const sellos = [
     { icono: Users, valor: `+${PACIENTES_ATENDIDOS}`, texto: "pacientes atendidos", giro: "-rotate-2" },
     hospitales > 0 ? { icono: Building, valor: String(hospitales), texto: "hospitales en la red", giro: "rotate-1" } : null,
@@ -81,9 +84,13 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
             {PORTADA.kicker}
           </p>
           <h1 className="mt-4 text-4xl font-extrabold leading-[1.02] tracking-tight text-navy sm:text-5xl lg:text-[3.75rem]">
-            Tu cirugía, <span className="text-primary">coordinada</span> de principio a fin.
+            {titulo?.trim() || (
+              <>
+                Tu cirugía, <span className="text-primary">coordinada</span> de principio a fin.
+              </>
+            )}
           </h1>
-          <p className="mt-4 max-w-xl text-base text-slate-600 sm:text-lg">{PORTADA.descripcion}</p>
+          <p className="mt-4 max-w-xl text-base text-slate-600 sm:text-lg">{descripcion?.trim() || PORTADA.descripcion}</p>
           <div className="mt-6 max-w-xl">
             <CotizadorRapido cirugias={cirugias} buscador={buscador} />
           </div>

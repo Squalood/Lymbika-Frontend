@@ -1,5 +1,6 @@
 import TopContact from "@/components/top-contact";
 import Faq from "@/components/faq";
+import PromoCarousel from "@/components/promosection";
 import { getSiteConfig } from "@/lib/strapi/pages";
 import { getCirugiasDestacadas } from "@/lib/strapi/cirugias-destacadas";
 import { getHospitalesRed } from "@/lib/strapi/home-v3";
@@ -34,9 +35,12 @@ function bloque<C extends HomeSection["__component"]>(home: HomePageType | null,
  * paralelo; cada sección se oculta sola si su dato viene vacío, así que Strapi caído deja una
  * página completa con textos de respaldo en vez de un error.
  *
- * Lo que sí sigue mandando Strapi: imagen y buscador del hero (`hero.hero`), satisfacción
- * (`home.text-banner`), testimonio (`home.turist-section`), galería, videos, FAQ y el bloque
- * de organizaciones (`home.are-doctors-section`).
+ * Lo que manda Strapi: título, descripción y buscador (`hero.hero`), satisfacción
+ * (`home.text-banner`), encabezado de las etapas, botón y testimonio (`home.turist-section`),
+ * textos de cirugías (`home.carousel-services`), título de hospitales (`home.hospital-section`),
+ * promociones (`home.promo-carousel`), galería, videos, FAQ y organizaciones
+ * (`home.are-doctors-section`). Sin efecto todavía: orden de los bloques, imagen y botón del hero,
+ * video de `turist-section`, `home.clinics`, `home.choose-category` y `home.alyus-section`.
  */
 export default async function HomeV3({ homePage }: { homePage: HomePageType | null }) {
   const [config, cirugias, hospitales] = await Promise.all([
@@ -51,6 +55,9 @@ export default async function HomeV3({ homePage }: { homePage: HomePageType | nu
   const galeria = bloque(homePage, "gallery.gallery");
   const videos = bloque(homePage, "home.videos-section");
   const faq = bloque(homePage, "home.surgery-faq");
+  const servicios = bloque(homePage, "home.carousel-services");
+  const tituloHospitales = bloque(homePage, "home.hospital-section")?.title;
+  const promos = bloque(homePage, "home.promo-carousel");
   const orgs = bloque(homePage, "home.are-doctors-section");
 
   // «Más del 90% de satisfacción» → «90%». Solo si el texto trae un porcentaje.
@@ -83,6 +90,8 @@ export default async function HomeV3({ homePage }: { homePage: HomePageType | nu
       <TopContact />
       <Portada
         cirugias={cirugiasRapidas}
+        titulo={hero?.title}
+        descripcion={hero?.description}
         buscador={{
           placeholder: hero?.searchPlaceholder,
           boton: hero?.searchButtonText,
@@ -95,9 +104,26 @@ export default async function HomeV3({ homePage }: { homePage: HomePageType | nu
       />
       <Necesidades whatsapp={config.whatsappNumber} />
       <Aliados />
-      <Cirugias cirugias={cirugias} />
-      <ComoFunciona />
-      <Hospitales juarez={hospitales} otras={otrasCiudades} />
+      <PromoCarousel promos={promos?.promos ?? []} aspectRatio={promos?.aspectRatio} />
+      <Cirugias
+        cirugias={cirugias}
+        textos={{
+          titulo: servicios?.title,
+          subtitulo: servicios?.subTitle,
+          descripcion: servicios?.description,
+          desde: servicios?.priceLabel,
+        }}
+      />
+      <ComoFunciona
+        proceso={{
+          etiqueta: turista?.label,
+          titulo: turista?.title,
+          descripcion: turista?.description,
+          botonTexto: turista?.ctaText,
+          botonUrl: turista?.ctaHref,
+        }}
+      />
+      <Hospitales titulo={tituloHospitales} juarez={hospitales} otras={otrasCiudades} />
       <Centros
         farmacias={centros}
         sedes={SEDES}

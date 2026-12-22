@@ -43,7 +43,12 @@ const SERVICIOS = [
   { icono: HeartHandshake, titulo: "Coordinador humano", detalle: "Una persona responde por tu caso de principio a fin." },
 ];
 
-export default function ComoFunciona() {
+type ComoFuncionaProps = {
+  /** Encabezado de las etapas y botón: bloque «home.turist-section» de Strapi. Sin título, solo las etapas. */
+  proceso?: { etiqueta?: string; titulo?: string; descripcion?: string; botonTexto?: string; botonUrl?: string };
+};
+
+export default function ComoFunciona({ proceso }: ComoFuncionaProps) {
   return (
     <section className="relative py-20 text-white sm:py-28" style={FONDO_RED} aria-labelledby="clinica-titulo">
       <Ola lado="arriba" relleno="#f8fafc" />
@@ -135,7 +140,14 @@ export default function ComoFunciona() {
           ))}
         </ul>
 
-        <ol className="mt-10 grid gap-4 rounded-3xl bg-white p-5 text-navy sm:grid-cols-2 sm:p-6 lg:grid-cols-4">
+        {proceso?.titulo?.trim() && (
+          <div className="mt-12 max-w-3xl">
+            {proceso.etiqueta && <p className="text-sm font-semibold uppercase tracking-wider text-[#c8f031]">{proceso.etiqueta}</p>}
+            <h3 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{proceso.titulo}</h3>
+            {proceso.descripcion && <p className="mt-3 text-blue-100">{proceso.descripcion}</p>}
+          </div>
+        )}
+        <ol className="mt-6 grid gap-4 rounded-3xl bg-white p-5 text-navy sm:grid-cols-2 sm:p-6 lg:grid-cols-4">
           {ETAPAS.map((etapa, i) => (
             <li key={etapa.titulo} className="flex gap-3">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
@@ -151,10 +163,10 @@ export default function ComoFunciona() {
 
         <div className="mt-8 flex justify-center">
           <Link
-            href="/case/start"
+            href={proceso?.botonUrl?.trim() || "/case/start"}
             className="inline-flex items-center gap-2 rounded-full bg-[#c8f031] px-6 py-3.5 font-semibold text-navy hover:brightness-95"
           >
-            Empezar mi caso <ArrowRight className="h-4 w-4" aria-hidden />
+            {proceso?.botonTexto?.replace(/→\s*$/, "").trim() || "Empezar mi caso"} <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </div>
       </div>
