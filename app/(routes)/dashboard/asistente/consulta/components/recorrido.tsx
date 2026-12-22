@@ -16,7 +16,7 @@ const MARCA = ["ring-4", "ring-[#c8f031]", "ring-offset-2", "rounded-3xl"];
 
 const PASOS: { id: string | null; titulo: string; texto: string }[] = [
   { id: null, titulo: "Soy tu asistente Lymbika", texto: "Esta es tu clínica virtual. Aquí tienes tu consultorio, tus pacientes y toda la red de Lymbika: farmacia, laboratorio, especialistas y cirugía. Te enseño en un minuto." },
-  { id: "modo-practica", titulo: "Abre tu consultorio", texto: "Un toque y tus pacientes te ven «Atendiendo ahora» en la página, donde pueden apartar cita contigo. Ya abierto, el mismo botón empieza una consulta y abajo ves a quién te toca hoy." },
+  { id: "modo-practica", titulo: "Tu consultorio, a tu manera", texto: "Si atiendes al momento, un toque abre tu práctica y tus pacientes te ven «Atendiendo ahora». Si atiendes por cita, aquí ves tus valoraciones, tu camino de la valoración a la cirugía y cómo recibir más consultas." },
   { id: "hoy-te-propongo", titulo: "Tu asistente te propone", texto: "Cada día te digo qué conviene hacer para operar y crecer: recetas que esperan en farmacia, pacientes a quienes invitar a regresar y cómo recibir citas desde tu página. Un toque y lo haces." },
   { id: "tu-resumen", titulo: "Cómo va tu práctica", texto: "Tus consultas del mes contra el mes pasado, tus pacientes nuevos, las recetas que mandaste a farmacia y las citas que te llegaron por tu página. Aquí lo ves crecer semana a semana." },
   { id: "tus-servicios", titulo: "Todo lo que tienes", texto: "Cada tarjeta abre lo que dice: receta a la farmacia con existencias, documentos, estudios, especialistas y cirugía con precio cerrado, seguimiento por WhatsApp y tus pacientes." },

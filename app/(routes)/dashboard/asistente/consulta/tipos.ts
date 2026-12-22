@@ -123,6 +123,9 @@ export type PlanAgente = {
 /** «Tu día» del modo práctica: citas de hoy de sus pacientes y consultas que lleva. */
 export type CitaDelDia = { caso: string; inicio: string; paciente: string | null; telefono: string | null; confirmada: boolean; folio: string | null };
 export type DiaDoctor = { citas: CitaDelDia[]; consultas: number };
+/** Doctor «por cita» (cirujano/especialista): valoraciones de 14 días y su camino a la cirugía. */
+export type Embudo = { valoracion: number; decidiendo: number; programadas: number; operadosMes: number };
+export type PorCita = { proximas: CitaDelDia[]; embudo: Embudo };
 
 /** Una práctica del doctor (Strapi `api::practica.practica`, resumida por el servidor). */
 export type EventoPractica = { en: string; tipo: "abrio" | "en_camino" | "llego" | "cambio" | "cerro" | "cierre_automatico"; texto: string };

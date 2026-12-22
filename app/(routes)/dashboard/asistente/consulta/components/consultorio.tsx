@@ -73,7 +73,7 @@ const FARMACIA_LOCAL = "consultorio:farmacia";
 export const EVENTO_NUEVA_CONSULTA = "consultorio:nueva";
 export type NuevaConsultaDe = { nombre?: string | null; telefono?: string | null; caso?: string | null };
 
-export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, resumen = null, paginaPublica = null }: { datos: DatosConsultorio; lista: ResumenConsulta[]; inicial: Consulta | null; hoy: string; resumen?: ResumenPractica | null; paginaPublica?: string | null }) {
+export default function Consultorio({ foto = null, datos, lista: listaInicial, inicial, hoy, resumen = null, paginaPublica = null }: { datos: DatosConsultorio; lista: ResumenConsulta[]; inicial: Consulta | null; hoy: string; resumen?: ResumenPractica | null; paginaPublica?: string | null; foto?: string | null }) {
   const [lista, setLista] = useState(listaInicial);
   const [consulta, setConsulta] = useState<Consulta | null>(inicial);
   const [pestana, setPestana] = useState<Pestana>("nota");
@@ -291,6 +291,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
       {!consulta ? (
         <ClinicaVirtual
           nombre={membreteBase.nombre ?? null}
+          foto={foto}
           resumen={resumen}
           lista={lista}
           paginaPublica={paginaPublica}

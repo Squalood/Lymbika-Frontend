@@ -7,6 +7,8 @@ import { FARMACIAS } from "@/lib/unidades/farmacias";
 import { datosConsultorio, listarConsultas, miPractica, resumenPractica, verConsulta } from "./acciones";
 import Consultorio from "./components/consultorio";
 import ModoPractica from "./components/modo-practica";
+import ConsultaPorCita from "./components/consulta-por-cita";
+import { perfilDe } from "./especialidades";
 
 export const metadata: Metadata = {
   title: "Consultorio | Lymbika",
@@ -51,9 +53,20 @@ export default async function ConsultaPage({ searchParams }: { searchParams: Pro
   // para los especialistas la práctica es el registro de su tiempo (Dr. Parra, 21-dic-2026).
   const enPagina = !!slug && Object.values(FARMACIAS).some((f) => f.agenda?.some((a) => a.slug === slug));
 
+  // Dos perfiles (Dr. Parra, 21-dic-2026): el médico de la agenda de una página atiende al momento
+  // («Activemos práctica»); el especialista o cirujano de la torre atiende por cita, y su carátula
+  // es su agenda de valoraciones y su camino a la cirugía.
+  const porCita = !enPagina && !!perfilDe(m.especialidad) && !!p?.porCita;
+  const fotoDoc = img ? urlImagen(img, { width: 256 }) : null;
+  const lugarDoc = datos.data.farmacias.find((f) => f.documentId === datos.data.farmaciaPorOmision)?.nombre ?? (m.especialidad || "Tu consultorio");
+  const nombreDoc = m.nombre || p?.doctor?.nombre?.trim() || "Tu práctica";
+
   return (
     <div className="space-y-4">
-      {practica.ok && (
+      {practica.ok && porCita && p?.porCita && (
+        <ConsultaPorCita nombre={nombreDoc} foto={fotoDoc} lugar={[m.especialidad, m.direccion].filter(Boolean).join(" · ") || lugarDoc} slug={slug} abiertaInicial={p.abierta} porCita={p.porCita} />
+      )}
+      {practica.ok && !porCita && (
         <ModoPractica
           inicial={p}
           nombre={m.nombre || p?.doctor?.nombre?.trim() || "Tu práctica"}
@@ -62,7 +75,7 @@ export default async function ConsultaPage({ searchParams }: { searchParams: Pro
           lugar={datos.data.farmacias.find((f) => f.documentId === datos.data.farmaciaPorOmision)?.nombre ?? (m.especialidad || "Tu consultorio")}
         />
       )}
-      <Consultorio datos={datos.data} lista={lista.ok ? lista.data : []} inicial={inicial?.ok ? inicial.data : null} hoy={hoyEnJuarez()} resumen={resumen.ok ? resumen.data : null} paginaPublica={slug ? `/doctor/${slug}` : null} />
+      <Consultorio foto={fotoDoc} datos={datos.data} lista={lista.ok ? lista.data : []} inicial={inicial?.ok ? inicial.data : null} hoy={hoyEnJuarez()} resumen={resumen.ok ? resumen.data : null} paginaPublica={slug ? `/doctor/${slug}` : null} />
     </div>
   );
 }
