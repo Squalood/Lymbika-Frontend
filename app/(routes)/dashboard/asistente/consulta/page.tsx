@@ -3,6 +3,7 @@ import Link from "next/link";
 import { hoyEnJuarez } from "@/lib/case/operations";
 import { getDoctorBySlug } from "@/lib/strapi/doctors";
 import { urlImagen } from "@/lib/media";
+import { FARMACIAS } from "@/lib/unidades/farmacias";
 import { datosConsultorio, listarConsultas, miPractica, resumenPractica, verConsulta } from "./acciones";
 import Consultorio from "./components/consultorio";
 import ModoPractica from "./components/modo-practica";
@@ -46,6 +47,9 @@ export default async function ConsultaPage({ searchParams }: { searchParams: Pro
   const ficha = slug ? await getDoctorBySlug(slug) : null;
   const img = ficha?.image?.[0]?.url;
   const m = datos.data.membrete;
+  // Solo los doctores de la agenda de una página (Juárez, R+C) salen «Atendiendo ahora» al público;
+  // para los especialistas la práctica es el registro de su tiempo (Dr. Parra, 21-dic-2026).
+  const enPagina = !!slug && Object.values(FARMACIAS).some((f) => f.agenda?.some((a) => a.slug === slug));
 
   return (
     <div className="space-y-4">
@@ -54,6 +58,7 @@ export default async function ConsultaPage({ searchParams }: { searchParams: Pro
           inicial={p}
           nombre={m.nombre || p?.doctor?.nombre?.trim() || "Tu práctica"}
           foto={img ? urlImagen(img, { width: 256 }) : null}
+          enPagina={enPagina}
           lugar={datos.data.farmacias.find((f) => f.documentId === datos.data.farmaciaPorOmision)?.nombre ?? (m.especialidad || "Tu consultorio")}
         />
       )}
