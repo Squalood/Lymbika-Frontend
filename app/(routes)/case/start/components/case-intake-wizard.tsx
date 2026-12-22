@@ -1,16 +1,18 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bookmark, CalendarCheck, Loader2, MessageCircle } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useSiteConfig } from "@/components/site-config-provider";
 import { FONDO_RED } from "@/components/features/home-v3/contenido";
 import { crearCaso } from "@/app/data/actions/case-actions";
 import { detectarEmergencia } from "@/lib/case/emergency-detection";
 import { sinAcentos, type OpcionCaso, type ProcedimientoCaso } from "@/lib/case/opciones";
 import { formatPrice } from "@/lib/format-price";
+import { whatsappLink } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 import type { CaseIntent, YesNoUnsure } from "@/types/case";
 import { BuscadorProcedimiento } from "./buscador-procedimiento";
@@ -18,23 +20,26 @@ import { CaseConfirmation } from "./case-confirmation";
 import { EmergencyBanner } from "./emergency-banner";
 import { ListaOpciones } from "./lista-opciones";
 import { Pastillas } from "./pastillas";
-import { PAGOS, RevisarPaquete, VALORACIONES, type Pago, type Valoracion } from "./revisar-paquete";
+import { PAGOS, RevisarPaquete, type Pago } from "./revisar-paquete";
 
 const MAX_RELATO = 1200;
 const PASOS = ["Buscar", "Elegir", "Revisar", "Tus datos"];
 
 type Ciudad = "juarez" | "delicias";
-type Cuando = "pronto" | "meses" | "cotizando";
+/** Lo que eligió hacer después de ver su paquete: es la intención que se registra (acción observable). */
+type Accion = "valoracion" | "guardar";
+type Horario = "manana" | "tarde" | "sabado" | "cualquiera";
 type Indicacion = "indicada" | "revisado" | "no";
 
 const CIUDADES: { value: Ciudad; label: string }[] = [
   { value: "juarez", label: "Ciudad Juárez" },
   { value: "delicias", label: "Delicias" },
 ];
-const CUANDO: { value: Cuando; label: string }[] = [
-  { value: "pronto", label: "Este mes" },
-  { value: "meses", label: "En 1 a 3 meses" },
-  { value: "cotizando", label: "Solo cotizo" },
+const HORARIOS: { value: Horario; label: string }[] = [
+  { value: "manana", label: "Mañanas" },
+  { value: "tarde", label: "Tardes" },
+  { value: "sabado", label: "Sábado" },
+  { value: "cualquiera", label: "Cualquiera" },
 ];
 const INDICACION: { value: Indicacion; label: string }[] = [
   { value: "indicada", label: "Sí, me la indicó" },
@@ -47,7 +52,8 @@ const REVISION: Record<Indicacion, { reviewedByDoctor: YesNoUnsure; surgeryIndic
   revisado: { reviewedByDoctor: "yes", surgeryIndicated: "no" },
   no: { reviewedByDoctor: "no", surgeryIndicated: "no" },
 };
-const INTENCION: Record<Cuando, CaseIntent> = { pronto: "schedule", meses: "assessment", cotizando: "cost" };
+const INTENCION: Record<Accion, CaseIntent> = { valoracion: "assessment", guardar: "cost" };
+const ACCION_TEXTO: Record<Accion, string> = { valoracion: "Agendar su valoración", guardar: "Guardar su cotización" };
 
 type Props = {
   procedimientos: ProcedimientoCaso[];
@@ -58,9 +64,12 @@ type Props = {
 };
 
 /**
- * «Coordinar mi caso» como reservar un vuelo (Dr. Parra, 21-dic-2026): buscar (qué, dónde,
- * cuándo), elegir hospital con precio, datos y pase con folio. El backend no cambió: hospital,
- * precio visto y fecha viajan en el relato, que es lo que lee el coordinador.
+ * «Coordinar mi caso» como reservar un vuelo (Dr. Parra, 21-dic-2026): buscar (qué y dónde),
+ * elegir hospital con precio, revisar el paquete y elegir el siguiente paso (agendar valoración,
+ * resolver dudas o guardar la cotización). Sin «¿cuándo quieres tu cirugía?» (corrección del
+ * 21-dic-2026): la fecha sale después, de la valoración y la disponibilidad del hospital. El
+ * backend no cambió: hospital, precio visto y acción elegida viajan en el relato y en `intent`.
+ * Los casos anteriores conservan su línea «Cuándo:» en el relato; nada la lee.
  */
 export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null }: Props) {
   // Llegó desde un paquete o un hospital con precio (landing, home, menú): como en Expedia, cae
@@ -73,10 +82,11 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
   const [orientacion, setOrientacion] = useState(false);
   const [relato, setRelato] = useState("");
   const [ciudad, setCiudad] = useState<Ciudad>("juarez");
-  const [cuando, setCuando] = useState<Cuando | null>(null);
   const [opcion, setOpcion] = useState<OpcionCaso | null>(opcionInicial);
   const [pago, setPago] = useState<Pago | null>(null);
-  const [valoracion, setValoracion] = useState<Valoracion | null>(null);
+  const [accion, setAccion] = useState<Accion>("valoracion");
+  const [horario, setHorario] = useState<Horario | null>(null);
+  const { whatsappNumber } = useSiteConfig();
   const [indicacion, setIndicacion] = useState<Indicacion | null>(null);
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
@@ -121,13 +131,11 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
         ]
       : base;
   const nombreCiudad = CIUDADES.find((c) => c.value === ciudad)!.label;
-  const textoCuando = CUANDO.find((c) => c.value === cuando)?.label ?? "";
   const nombreProcedimiento = procedimiento?.nombre ?? "Orientación médica";
-  const buscarListo = cuando !== null && (procedimiento !== null || relato.trim().length >= 3);
+  const buscarListo = procedimiento !== null || relato.trim().length >= 3;
   const falta = {
     nombre: nombre.trim().length < 2 && "Escribe el nombre del paciente.",
     telefono: telefono.replace(/\D/g, "").length < 10 && "Escribe los 10 dígitos.",
-    indicacion: !indicacion && "Elige una opción.",
     acepta: !acepta && "Necesitamos tu permiso para contactarte.",
   };
   const datosListos = !Object.values(falta).some(Boolean);
@@ -142,7 +150,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
   }
 
   async function enviar() {
-    if (!indicacion || !cuando || enviando) return;
+    if (enviando) return;
     setEnviando(true);
     setErrorEnvio(null);
     const lugar = opcion
@@ -153,17 +161,17 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
         `Procedimiento: ${nombreProcedimiento}`,
         `Dónde se quiere atender: ${nombreCiudad}. Opción elegida: ${lugar}`,
         hospital && `Llegó desde el hospital: ${hospital}`,
-        `Cuándo: ${textoCuando}`,
+        `Siguiente paso que eligió: ${ACCION_TEXTO[accion]}`,
         pago && `Cómo quiere pagar: ${PAGOS.find((p) => p.value === pago)?.label}`,
-        valoracion && `Valoración: ${VALORACIONES.find((v) => v.value === valoracion)?.label}`,
+        accion === "valoracion" && horario && `Horario que le acomoda para la valoración: ${HORARIOS.find((h) => h.value === horario)?.label}`,
         relato.trim() && `En sus palabras: ${relato.trim()}`,
       ]
         .filter(Boolean)
         .join("\n"),
-      ...REVISION[indicacion],
+      ...(indicacion ? REVISION[indicacion] : { reviewedByDoctor: "unsure" as const, surgeryIndicated: "unsure" as const }),
       // Los estudios se piden después, en el pase y en «Mi caso».
       documentsStatus: "send_later",
-      intent: procedimiento ? INTENCION[cuando] : "unsure",
+      intent: procedimiento ? INTENCION[accion] : "unsure",
       fullName: nombre,
       phone: telefono,
       city: nombreCiudad,
@@ -193,11 +201,11 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
             procedimiento: nombreProcedimiento,
             lugar: opcion?.lugar ?? "Te recomendamos",
             precio: opcion?.precio ?? null,
-            cuando: textoCuando,
             paciente: nombre.trim(),
             ciudad: nombreCiudad,
+            accion,
             pago: PAGOS.find((p) => p.value === pago)?.label,
-            valoracion: VALORACIONES.find((v) => v.value === valoracion)?.label,
+            horario: accion === "valoracion" ? HORARIOS.find((h) => h.value === horario)?.label : undefined,
           }}
         />
       </div>
@@ -217,7 +225,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
             ))}
           </ol>
           <h1 className="mt-6 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
-            {["Cotiza tu cirugía", opciones.length ? "Elige dónde" : "Te cotizamos", "Revisa tu paquete", "¿Quién se atiende?"][paso]}
+            {["Cotiza tu cirugía", opciones.length ? "Elige dónde" : "Te cotizamos", "Revisa tu paquete", accion === "valoracion" ? "Agenda tu valoración" : "Guarda tu cotización"][paso]}
           </h1>
           {paso === 0 && hospital && (
             <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">
@@ -226,7 +234,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
           )}
           {paso > 0 && (
             <p className="mt-1 text-blue-100">
-              {[nombreProcedimiento, nombreCiudad, textoCuando, paso === 3 && opcion?.lugar].filter(Boolean).join(" · ")}
+              {[nombreProcedimiento, nombreCiudad, paso === 3 && opcion?.lugar].filter(Boolean).join(" · ")}
             </p>
           )}
         </div>
@@ -284,7 +292,6 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
               {detectarEmergencia(relato) && <div className="mt-3"><EmergencyBanner /></div>}
             </div>
             <Pastillas titulo="¿Dónde?" opciones={CIUDADES} value={ciudad} onChange={(c) => { setCiudad(c); setOpcion(null); }} />
-            <Pastillas titulo="¿Cuándo?" opciones={CUANDO} value={cuando} onChange={setCuando} />
             <Principal onClick={() => ir(1)} disabled={!buscarListo}>
               {procedimiento && opciones.length ? "Ver hospitales y precios" : "Continuar"} <ArrowRight className="h-5 w-5" aria-hidden />
             </Principal>
@@ -313,20 +320,39 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
               procedimiento={nombreProcedimiento}
               opcion={opcion}
               ciudad={nombreCiudad}
-              cuandoTexto={textoCuando}
               pago={pago}
               onPago={setPago}
-              valoracion={valoracion}
-              onValoracion={setValoracion}
             />
-            {cuando === null && (
-              <section className="rounded-3xl bg-white p-5 shadow-sm">
-                <Pastillas titulo="¿Para cuándo quieres la cirugía?" opciones={CUANDO} value={cuando} onChange={setCuando} />
-              </section>
-            )}
-            <Principal onClick={() => ir(3)} disabled={!pago || !valoracion || cuando === null}>
-              Continuar con mis datos <ArrowRight className="h-5 w-5" aria-hidden />
-            </Principal>
+            <section className="space-y-3 rounded-3xl bg-white p-5 shadow-xl" aria-label="Siguiente paso">
+              <h2 className="font-bold text-navy">¿Cómo quieres seguir?</h2>
+              {/* Con un procedimiento elegido, la valoración es el paso natural y va primero. */}
+              {procedimiento && (
+                <Principal onClick={() => { setAccion("valoracion"); ir(3); }} disabled={false}>
+                  <CalendarCheck className="h-5 w-5" aria-hidden /> Agendar mi valoración
+                </Principal>
+              )}
+              <a
+                href={whatsappLink(
+                  whatsappNumber,
+                  `Hola, tengo dudas sobre ${nombreProcedimiento}${opcion ? ` en ${opcion.lugar}` : ""} (${nombreCiudad})${opcion?.precio ? `, precio visto ${formatPrice(opcion.precio, 0)}` : ""}.`
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  "flex min-h-14 w-full items-center justify-center gap-2 rounded-full px-6 text-lg font-bold transition",
+                  procedimiento ? "border-2 border-primary text-primary hover:bg-primary/5" : "bg-[#c8f031] text-navy hover:brightness-95"
+                )}
+              >
+                <MessageCircle className="h-5 w-5" aria-hidden /> Resolver mis dudas
+              </a>
+              <button
+                type="button"
+                onClick={() => { setAccion("guardar"); ir(3); }}
+                className="flex min-h-12 w-full items-center justify-center gap-2 text-base font-semibold text-primary"
+              >
+                <Bookmark className="h-5 w-5" aria-hidden /> Guardar mi cotización
+              </button>
+            </section>
           </div>
         )}
 
@@ -357,10 +383,15 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
                 {intentado && <Falta texto={falta.telefono} />}
               </div>
             </div>
-            <div>
-              <Pastillas titulo="¿Un médico ya te indicó cirugía?" opciones={INDICACION} value={indicacion} onChange={setIndicacion} />
-              {intentado && <Falta texto={falta.indicacion} />}
-            </div>
+            {accion === "valoracion" && (
+              <div>
+                <Pastillas titulo="¿Qué horario te acomoda? (opcional)" opciones={HORARIOS} value={horario} onChange={setHorario} />
+                <p className="mt-2 text-xs text-muted-foreground">Tu coordinador te propone las próximas fechas disponibles con el cirujano.</p>
+              </div>
+            )}
+            {procedimiento && (
+              <Pastillas titulo="¿Un médico ya te la indicó? (opcional)" opciones={INDICACION} value={indicacion} onChange={setIndicacion} />
+            )}
             {/* Trampa para bots: invisible para personas. */}
             <input type="text" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
             <div className="flex items-start gap-3">
@@ -373,7 +404,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
             {intentado && <Falta texto={falta.acepta} />}
             {errorEnvio && <p role="alert" className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{errorEnvio}</p>}
             <Principal tipo="submit" disabled={enviando}>
-              {enviando ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden /> Enviando…</> : "Obtener mi pase"}
+              {enviando ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden /> Enviando…</> : accion === "valoracion" ? "Solicitar mi valoración" : "Guardar mi cotización"}
             </Principal>
             <p className="text-center text-xs text-muted-foreground">Sin costo ni compromiso. Lymbika coordina tu atención; no sustituye una valoración médica.</p>
           </form>
