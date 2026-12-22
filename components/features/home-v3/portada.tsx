@@ -127,6 +127,13 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
             unoptimized
             className="lym-doc absolute bottom-8 right-[-6%] h-[92%] w-auto max-w-none object-contain object-bottom drop-shadow-[0_14px_24px_rgba(19,32,58,0.2)] sm:bottom-0 sm:right-0 sm:h-[96%]"
           />
+          {/* Título del banner en celular, como «Somos tu familia médica» de Juárez. */}
+          <p className="absolute left-5 top-5 z-20 text-[1.6rem] font-extrabold uppercase leading-[1.02] tracking-tight text-navy sm:hidden" aria-hidden>
+            <span className="mb-2 block h-1 w-12 rounded-full bg-primary" />
+            Somos tu
+            <span className="block text-primary">familia</span>
+            <span className="block text-primary">médica</span>
+          </p>
           <ul className="absolute bottom-20 left-4 z-20 space-y-1.5 max-sm:scale-[0.8] max-sm:origin-bottom-left sm:left-0 sm:space-y-2 sm:bottom-28 lg:-left-6 lg:bottom-32">
             {sellos.map(({ icono: Icono, valor, texto, giro }, i) => (
               <li

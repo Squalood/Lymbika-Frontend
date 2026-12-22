@@ -1,6 +1,7 @@
 export type HospitalType = {
   id: number;
   hospitalName: string;
+  slug?: string;
   infraestructura: number;
   servicio: number;
   precio: "economico" | "estandar" | "premium";
