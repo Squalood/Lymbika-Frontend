@@ -3,7 +3,7 @@ import Image from "next/image";
 import { Building2, Check, CreditCard, Headset, Hospital, Stethoscope, TestTube2, CalendarHeart } from "lucide-react";
 import { formatPrice } from "@/lib/format-price";
 import { mensualidadMinima } from "@/lib/financiamiento";
-import type { OpcionCaso } from "@/lib/case/opciones";
+import { HOSPITAL_POR_CONFIRMAR, type OpcionCaso } from "@/lib/case/opciones";
 import { Pastillas } from "./pastillas";
 
 export type Pago = "contado" | "meses" | "seguro";
@@ -35,7 +35,7 @@ export function RevisarPaquete({ procedimiento, opcion, ciudad, pago, onPago }: 
     { icono: Headset, titulo: "Tu coordinador te escribe", texto: "Por WhatsApp. Es tu contacto de principio a fin." },
     { icono: Stethoscope, titulo: "Valoración con el cirujano", texto: "Confirma si la necesitas y cierra el precio por escrito." },
     { icono: TestTube2, titulo: "Estudios preoperatorios", texto: "Te decimos cuáles y dónde; los subes a tu caso." },
-    { icono: Hospital, titulo: `Cirugía en ${lugar}`, texto: "La fecha se acuerda contigo según la valoración y la disponibilidad del hospital." },
+    { icono: Hospital, titulo: lugar === HOSPITAL_POR_CONFIRMAR ? "Cirugía en el hospital que confirmes" : `Cirugía en ${lugar}`, texto: "La fecha se acuerda contigo según la valoración y la disponibilidad del hospital." },
     { icono: CalendarHeart, titulo: "Alta y seguimiento", texto: "Revisiones posoperatorias y tu coordinador al pendiente." },
   ];
 
@@ -56,6 +56,7 @@ export function RevisarPaquete({ procedimiento, opcion, ciudad, pago, onPago }: 
             <p className="text-sm text-muted-foreground">
               {lugar} · {ciudad}
             </p>
+            {!!opcion?.doctores?.length && <p className="text-sm text-navy">Con {opcion.doctores.join(" o ")}</p>}
           </div>
         </div>
         {opcion && opcion.incluye.length > 0 && (
@@ -69,7 +70,7 @@ export function RevisarPaquete({ procedimiento, opcion, ciudad, pago, onPago }: 
         )}
         <div className="flex items-end justify-between gap-3 border-t bg-slate-50 px-5 py-4">
           <div>
-            <p className="text-xs text-muted-foreground">Total de referencia</p>
+            <p className="text-xs text-muted-foreground">Total de referencia{opcion?.desde ? ", desde" : ""}</p>
             <p className="text-2xl font-bold tracking-tight text-navy">{opcion?.precio ? formatPrice(opcion.precio, 0) : "Por confirmar"}</p>
           </div>
           {mensual && (

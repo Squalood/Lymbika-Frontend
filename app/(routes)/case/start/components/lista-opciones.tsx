@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Building2, Check, ChevronDown, Headset } from "lucide-react";
 import { formatPrice } from "@/lib/format-price";
 import { mensualidadMinima } from "@/lib/financiamiento";
-import { sinAcentos, type OpcionCaso } from "@/lib/case/opciones";
+import { HOSPITAL_POR_CONFIRMAR, sinAcentos, type OpcionCaso } from "@/lib/case/opciones";
 import { cn } from "@/lib/utils";
 
 type Props = { opciones: OpcionCaso[]; onElegir: (o: OpcionCaso | null) => void; pedido?: string | null };
@@ -41,12 +41,16 @@ export function ListaOpciones({ opciones, onElegir, pedido = null }: Props) {
                 </span>
                 <p className="font-semibold leading-tight text-navy">{o.lugar}</p>
                 <p className="text-xs text-muted-foreground">Ciudad Juárez</p>
+                {!!o.doctores?.length && <p className="mt-0.5 text-sm text-navy">Con {o.doctores.join(" o ")}</p>}
               </div>
             </div>
             <div className="mt-3 flex items-end justify-between gap-3">
               <div>
                 {o.precio ? (
-                  <p className="text-2xl font-bold tracking-tight text-navy">{formatPrice(o.precio, 0)}</p>
+                  <p className="text-2xl font-bold tracking-tight text-navy">
+                    {o.desde && <span className="text-sm font-medium text-muted-foreground">desde </span>}
+                    {formatPrice(o.precio, 0)}
+                  </p>
                 ) : (
                   <p className="font-semibold text-navy">Precio por confirmar</p>
                 )}
@@ -65,6 +69,9 @@ export function ListaOpciones({ opciones, onElegir, pedido = null }: Props) {
                 Elegir
               </button>
             </div>
+            {o.lugar === HOSPITAL_POR_CONFIRMAR && o.incluye.length === 0 && (
+              <p className="mt-2 text-xs text-muted-foreground">Te confirmamos por escrito el hospital y qué incluye el precio.</p>
+            )}
             {o.incluye.length > 0 && (
               <>
                 <button

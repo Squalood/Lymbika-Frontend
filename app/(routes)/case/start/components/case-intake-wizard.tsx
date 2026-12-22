@@ -166,6 +166,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
         `Dónde se quiere atender: ${nombreCiudad}. Opción elegida: ${lugar}`,
         hospital && `Llegó desde el hospital: ${hospital}`,
         `Siguiente paso que eligió: ${ACCION_TEXTO[accion]}`,
+        !!opcion?.doctores?.length && `Médico del paquete: ${opcion.doctores.join(" o ")}`,
         pago && `Cómo quiere pagar: ${PAGOS.find((p) => p.value === pago)?.label}`,
         accion === "valoracion" && horario && `Horario que le acomoda para la valoración: ${HORARIOS.find((h) => h.value === horario)?.label}`,
         relato.trim() && `En sus palabras: ${relato.trim()}`,
