@@ -14,6 +14,7 @@ import {
 import { formatPrice } from "@/lib/format-price";
 import { getWhatsAppUrl } from "@/lib/medical-service-types";
 import { useSiteConfig } from "@/components/site-config-provider";
+import { FONDO_RED } from "@/components/features/home-v3/contenido";
 
 export default function Financing({ service }: { service: MedicalServiceType }) {
   const { whatsappNumber } = useSiteConfig();
@@ -48,7 +49,7 @@ export default function Financing({ service }: { service: MedicalServiceType }) 
       </div>
 
       <div className="rounded-2xl border overflow-hidden max-w-3xl mx-auto">
-        <div className="bg-[#0b1630] px-6 py-5 flex items-center gap-3">
+        <div className="px-6 py-5 flex items-center gap-3" style={FONDO_RED}>
           <div className="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
             <CreditCard className="w-5 h-5 text-white" />
           </div>
