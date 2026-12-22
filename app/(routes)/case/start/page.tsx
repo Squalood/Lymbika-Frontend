@@ -34,6 +34,9 @@ export default async function CaseStartPage({ searchParams }: Props) {
     if (servicio) inicial = { slug: servicio.slug, nombre: servicio.name, especialidad: null, popular: false, opciones: [] };
   }
 
+  // Hospital desde el que llegó (menú «Hospitales» o «Coordinar aquí»); texto libre acotado.
+  const hospital = typeof params.hospital === "string" ? params.hospital.trim().slice(0, 80) || null : null;
+
   const utm: Record<string, string> = {};
   for (const [clave, valor] of Object.entries(params)) {
     if (clave.startsWith("utm_") && typeof valor === "string") utm[clave] = valor;
@@ -41,7 +44,7 @@ export default async function CaseStartPage({ searchParams }: Props) {
 
   return (
     <main className="min-h-screen bg-slate-100">
-      <CaseIntakeWizard procedimientos={procedimientos} inicial={inicial} utm={utm} />
+      <CaseIntakeWizard procedimientos={procedimientos} inicial={inicial} utm={utm} hospital={hospital} />
     </main>
   );
 }

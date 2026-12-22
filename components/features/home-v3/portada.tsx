@@ -53,10 +53,12 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
       `}</style>
 
       {/* Franja del navbar con el azul de lymbika.com. */}
-      <div className="relative h-[6.5rem] bg-primary sm:h-[7.25rem]">
+      <div className="relative z-30 h-[6.5rem] bg-primary sm:h-[7.25rem]">
         <div className="absolute inset-0 bg-gradient-to-r from-primary via-primary to-[#2f6fe4]" aria-hidden />
         <svg className="absolute -bottom-px left-0 h-6 w-full" viewBox="0 0 1440 40" preserveAspectRatio="none" aria-hidden>
-          <path d="M0 40 C360 0 1080 0 1440 40Z" fill="#fff" />
+          <path d="M0 40 C360 0 1080 0 1440 40Z" className="fill-[#eef3ff] sm:fill-white" />
+          {/* Línea lima sobre la curva: une la franja azul con el banner, sin franja blanca plana. */}
+          <path d="M0 40 C360 0 1080 0 1440 40" fill="none" stroke="#c8f031" strokeWidth="4" vectorEffect="non-scaling-stroke" />
         </svg>
         {/* En celular `TopContact` va oculto y su espacio sobre el navbar quedaba vacío: aquí van las
             ciudades y el WhatsApp. */}
@@ -70,7 +72,7 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
         </div>
       </div>
 
-      <div className="relative mx-auto grid max-w-6xl gap-4 px-5 pt-2 sm:pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-2">
+      <div className="relative mx-auto grid max-w-6xl gap-4 px-5 pt-0 sm:pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-2">
         <div className="relative z-10 pb-14 sm:pb-4 lg:pb-24">
           {/* En celular funde el blanco de las olas del doctor con el fondo azulado, sin corte. */}
           <div className="absolute -inset-x-5 -top-4 -z-10 h-56 bg-gradient-to-b from-white to-transparent sm:hidden" aria-hidden />
@@ -95,14 +97,14 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
 
         {/* En celular el doctor va primero, de orilla a orilla y con sus olas (como el banner de
             Juárez); luego el título y el cotizador. En escritorio, a la derecha. */}
-        <figure className="relative -mx-5 order-first h-[24rem] self-end overflow-hidden sm:mx-auto sm:h-[30rem] sm:w-full sm:max-w-md sm:overflow-visible lg:order-none lg:h-[36rem] lg:max-w-none">
+        <figure className="relative -mx-5 -mt-6 order-first h-[25.5rem] sm:mt-0 self-end overflow-hidden sm:mx-auto sm:h-[30rem] sm:w-full sm:max-w-md sm:overflow-visible lg:order-none lg:h-[36rem] lg:max-w-none">
           {/* Fondo del banner en celular, el mismo del Centro de Atención Juárez: brillo azul detrás
               del doctor sobre blanco a durazno claro. */}
           <span
             className="absolute inset-0 sm:hidden"
             style={{
               background:
-                "radial-gradient(48% 75% at 80% 72%, #b7c7f3 0, transparent 70%), linear-gradient(180deg, #fff 0, #fff7f1 48%, #ffe8d8 100%)",
+                "radial-gradient(48% 75% at 80% 72%, #b7c7f3 0, transparent 70%), linear-gradient(180deg, #eef3ff 0, #fff7f1 48%, #ffe8d8 100%)",
             }}
             aria-hidden
           />
@@ -125,10 +127,10 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
             height={968}
             priority
             unoptimized
-            className="lym-doc absolute bottom-8 right-[-6%] h-[92%] w-auto max-w-none object-contain object-bottom drop-shadow-[0_14px_24px_rgba(19,32,58,0.2)] sm:bottom-0 sm:right-0 sm:h-[96%]"
+            className="lym-doc absolute bottom-8 right-[-6%] h-[86%] w-auto max-w-none object-contain object-bottom drop-shadow-[0_14px_24px_rgba(19,32,58,0.2)] sm:bottom-0 sm:right-0 sm:h-[96%]"
           />
           {/* Título del banner en celular, como «Somos tu familia médica» de Juárez. */}
-          <p className="absolute left-5 top-5 z-20 text-[1.6rem] font-extrabold uppercase leading-[1.02] tracking-tight text-navy sm:hidden" aria-hidden>
+          <p className="absolute left-5 top-10 z-20 text-[1.6rem] font-extrabold uppercase leading-[1.02] tracking-tight text-navy sm:hidden" aria-hidden>
             <span className="mb-2 block h-1 w-12 rounded-full bg-primary" />
             Somos tu
             <span className="block text-primary">familia</span>

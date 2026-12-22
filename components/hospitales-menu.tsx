@@ -10,7 +10,7 @@ import { HospitalType } from "@/types/hospital";
  * no hay clínicas publicadas: el disparador se llama «Hospitales» en Strapi (`clinics_trigger`) y
  * desde dic-2026 la colección `clinic` llega vacía, así que el menú salía en blanco.
  * Star Médica y UME llevan a su subsitio (route handler: `<a>`, no `next/link`); los demás, a
- * /hospitals.
+ * «Coordinar mi caso» con el hospital ya elegido (`/case/start?hospital=`).
  */
 const SUBSITIO: Record<string, string> = {
   "star-medica": "/star-medica-juarez",
@@ -23,7 +23,9 @@ const NIVEL: Record<HospitalType["precio"], string> = {
   premium: "$$$",
 };
 
-const destino = (h: HospitalType) => (h.slug && SUBSITIO[h.slug]) || "/hospitals";
+/** Subsitio si lo tiene; si no, la coordinación con ese hospital ya elegido. */
+const destino = (h: HospitalType) =>
+  (h.slug && SUBSITIO[h.slug]) || `/case/start?hospital=${encodeURIComponent(h.hospitalName)}`;
 
 export function HospitalesMenu({ hospitals }: { hospitals: HospitalType[] }) {
   return (
