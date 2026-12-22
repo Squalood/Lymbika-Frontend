@@ -917,7 +917,12 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
           <div
             className={cn(
               "sticky bottom-0 z-10 space-y-2.5 bg-white px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-4",
-              completo ? "lg:px-[max(1.5rem,calc((100%-48rem)/2))] lg:pb-6" : enIA ? "bg-transparent bg-gradient-to-t from-slate-50 from-80% to-transparent pt-4" : "border-t border-slate-200"
+              completo
+                ? "lg:px-[max(1.5rem,calc((100%-48rem)/2))] lg:pb-6"
+                : // Fondo sólido bajo los atajos: con el degradado transparente, en el celular los botones quedaban encima de las tarjetas (22-dic-2026).
+                  enIA
+                  ? "bg-slate-50 pt-3 before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-gradient-to-t before:from-slate-50 before:to-transparent"
+                  : "border-t border-slate-200"
             )}
           >
             {casoChat && (

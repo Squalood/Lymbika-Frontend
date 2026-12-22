@@ -12,15 +12,52 @@ import { AlertTriangle, Store, Users, Stethoscope } from "lucide-react";
  */
 
 type Suma = { ventas: number; monto?: number };
+type Utilidad = { venta: number; utilidad: number; margen: number | null; sinCosto: number };
+type Linea = { nombre: string; cantidad: number; venta: number; utilidad: number | null };
 export type PanoramaRapido = {
   fecha: string;
-  ventas: { total: { hoy: Suma; ayer: Suma; semana: Suma }; consumo?: { hoy: Suma; ayer: Suma; semana: Suma } | null; farmacias: Array<{ farmacia: string; soloProveeduria?: boolean; hoy: Suma; semana: Suma; diasSinVenta: string[]; cajasSinCorte: number }> };
-  pacientes: { consultasHoy: number; consultas7: number; casosNuevos7: number; casosAbiertos: number; casosSinSiguienteAccion: number; cirugiasProximas7: number };
+  ventas: {
+    total: { hoy: Suma; ayer: Suma; semana: Suma };
+    consumo?: { hoy: Suma; ayer: Suma; semana: Suma } | null;
+    /** Solo dirección (supervisión la recibe en null). */
+    utilidad?: { hoy: Utilidad; ayer: Utilidad; semana: Utilidad } | null;
+    farmacias: Array<{
+      farmacia: string;
+      soloProveeduria?: boolean;
+      hoy: Suma;
+      semana: Suma;
+      diasSinVenta: string[];
+      /** Días hábiles seguidos sin venta hasta ayer (0 si vendió hoy). */
+      rachaSinVenta?: number;
+      cadencia?: "diaria" | "semanal";
+      diasDesdePedido?: number | null;
+      pedidoAtrasado?: boolean;
+      cajasSinCorte: number;
+      utilidad?: { semana: Utilidad } | null;
+      deQueFue?: Linea[];
+    }>;
+  };
+  pacientes: {
+    consultasHoy: number;
+    consultas7: number;
+    consultasPorDoctor7?: Record<string, number>;
+    casosNuevos7: number;
+    casosAbiertos: number;
+    casosSinSiguienteAccion: number;
+    cirugiasProximas7: number;
+    estudios7?: { total: number; conResultado: number; porTipo: Record<string, number>; porLaboratorio: Record<string, number> };
+  };
   equipo: Array<{ persona: string; plan: number | null; abiertas: number; vencidas: number; cerradasHoy: number; cerradas7: number }>;
   noCumplido: { vencidas: number; sinResponsable: number };
 };
 
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
+const margen = (u: Utilidad) => (u.margen != null ? ` · ${u.margen}%` : "");
+const top = (r: Record<string, number> | undefined, n = 4) =>
+  Object.entries(r ?? {})
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, n);
+
 export const suma = (s: Suma) => (s.monto != null ? `${pesos(s.monto)} · ${s.ventas} ${s.ventas === 1 ? "venta" : "ventas"}` : `${s.ventas} ${s.ventas === 1 ? "venta" : "ventas"}`);
 
 function Dato({ titulo, valor, nota, alerta }: { titulo: string; valor: string; nota?: string; alerta?: boolean }) {
@@ -47,6 +84,15 @@ export default function TarjetaPanorama({ p }: { p: PanoramaRapido }) {
         <Dato titulo="Ayer" valor={suma(v.ayer)} />
         <Dato titulo="7 días" valor={suma(v.semana)} />
       </div>
+      {p.ventas.utilidad && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <Dato titulo="Utilidad hoy" valor={`${pesos(p.ventas.utilidad.hoy.utilidad)}${margen(p.ventas.utilidad.hoy)}`} />
+          <Dato titulo="Utilidad 7 días" valor={`${pesos(p.ventas.utilidad.semana.utilidad)}${margen(p.ventas.utilidad.semana)}`} />
+          {p.ventas.utilidad.semana.sinCosto > 0 && (
+            <Dato titulo="Sin costo capturado" valor={pesos(p.ventas.utilidad.semana.sinCosto)} nota="Ventas de 7 días que no suman a la utilidad" alerta />
+          )}
+        </div>
+      )}
       {p.ventas.consumo && (
         <p className="text-xs text-slate-600">
           Consumo en farmacias que surtimos (venta del dueño del punto, fuera del total): hoy {suma(p.ventas.consumo.hoy)} · 7 días {suma(p.ventas.consumo.semana)}
@@ -62,9 +108,40 @@ export default function TarjetaPanorama({ p }: { p: PanoramaRapido }) {
               </span>
               <span className="text-slate-600">
                 Hoy {suma(f.hoy)} · 7 días {suma(f.semana)}
-                {f.diasSinVenta.length > 0 && <b className="ml-2 text-[#D9481C]">{f.diasSinVenta.length} {f.diasSinVenta.length === 1 ? "día" : "días"} sin venta</b>}
+                {f.cadencia === "semanal" ? (
+                  <b className={`ml-2 ${f.pedidoAtrasado ? "text-[#D9481C]" : "text-slate-500"}`}>
+                    Pedido semanal{f.diasDesdePedido != null ? ` · último hace ${f.diasDesdePedido} ${f.diasDesdePedido === 1 ? "día" : "días"}` : " · sin pedido registrado"}
+                  </b>
+                ) : (
+                  // Solo días SEGUIDOS sin vender; si vendió hoy no hay alerta.
+                  (f.rachaSinVenta ?? 0) > 0 && (
+                    <b className="ml-2 text-[#D9481C]">
+                      {f.rachaSinVenta === 1 ? "Ayer sin venta" : `${f.rachaSinVenta} días seguidos sin venta`}
+                    </b>
+                  )
+                )}
                 {f.cajasSinCorte > 0 && <b className="ml-2 text-[#D9481C]">{f.cajasSinCorte} sin corte</b>}
               </span>
+              {f.utilidad && (
+                <span className="w-full text-xs text-slate-500">
+                  Utilidad 7 días {pesos(f.utilidad.semana.utilidad)}
+                  {margen(f.utilidad.semana)}
+                  {f.utilidad.semana.sinCosto > 0 && ` · ${pesos(f.utilidad.semana.sinCosto)} sin costo capturado`}
+                </span>
+              )}
+              {f.deQueFue && f.deQueFue.length > 0 && (
+                <details className="w-full text-xs text-slate-600">
+                  <summary className="cursor-pointer font-semibold text-[#2F6BFF]">¿De qué fue?</summary>
+                  <ul className="mt-1 space-y-0.5">
+                    {f.deQueFue.map((l) => (
+                      <li key={l.nombre}>
+                        {l.nombre} · {l.cantidad} · {pesos(l.venta)}
+                        {l.utilidad != null && <span className="text-slate-500"> · nos quedan {pesos(l.utilidad)}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </li>
           ))}
         </ul>
@@ -79,6 +156,25 @@ export default function TarjetaPanorama({ p }: { p: PanoramaRapido }) {
         <Dato titulo="Sin siguiente acción" valor={String(p.pacientes.casosSinSiguienteAccion)} alerta={p.pacientes.casosSinSiguienteAccion > 0} />
         <Dato titulo="Cirugías 7 días" valor={String(p.pacientes.cirugiasProximas7)} />
       </div>
+      {(top(p.pacientes.consultasPorDoctor7).length > 0 || (p.pacientes.estudios7?.total ?? 0) > 0) && (
+        <div className="space-y-1 rounded-2xl bg-white px-3 py-2.5 text-sm text-navy ring-1 ring-[#E3EAF7]">
+          {top(p.pacientes.consultasPorDoctor7).length > 0 && (
+            <p>
+              <b>Consultas 7 días:</b> {top(p.pacientes.consultasPorDoctor7).map(([d, n]) => `${d} ${n}`).join(" · ")}
+            </p>
+          )}
+          {p.pacientes.estudios7 && p.pacientes.estudios7.total > 0 && (
+            <>
+              <p>
+                <b>Estudios 7 días:</b> {p.pacientes.estudios7.total} pedidos · {p.pacientes.estudios7.conResultado} con resultado
+              </p>
+              <p className="text-xs text-slate-600">
+                Por laboratorio: {top(p.pacientes.estudios7.porLaboratorio).map(([l, n]) => `${l} ${n}`).join(" · ")} · Más pedidos: {top(p.pacientes.estudios7.porTipo, 3).map(([t, n]) => `${t} ${n}`).join(" · ")}
+              </p>
+            </>
+          )}
+        </div>
+      )}
 
       <p className="flex items-center gap-2 pt-1 text-sm font-bold text-navy">
         <Users className="h-4 w-4 text-[#2F6BFF]" aria-hidden /> Equipo
