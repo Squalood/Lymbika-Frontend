@@ -72,6 +72,16 @@ export async function referirPaciente(id: string, especialidad: string, motivo: 
   return pedir<Consulta>("POST", `/consultas/${id}/referir`, { especialidad, motivo, urgente });
 }
 
+/** «Coordinar con Lymbika»: tareas reales del equipo, ligadas al caso del paciente (lo crea si falta). */
+export async function coordinarConsulta(
+  id: string,
+  datos: { opKey: string; necesidades: Array<{ tipo: string; detalle: string }>; nota: string; pacienteNombre?: string; pacienteTelefono?: string; consentimiento?: boolean },
+) {
+  if (!ID.test(id)) return { ok: false as const, error: "Consulta no válida." };
+  if (!datos.necesidades.length || datos.necesidades.length > 6) return { ok: false as const, error: "Elige de 1 a 6 cosas." };
+  return pedir<{ caso: string; folio: string | null; creado: boolean; pendientes: number }>("POST", `/consultas/${id}/coordinar`, datos);
+}
+
 export async function dictarConsulta(texto: string) {
   return pedir<Dictado>("POST", "/consultas/doctor/dictado", { texto });
 }
