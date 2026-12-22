@@ -99,7 +99,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
   const [intentado, setIntentado] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
-  const [resultado, setResultado] = useState<{ caseNumber: string; token: string } | null>(null);
+  const [resultado, setResultado] = useState<{ caseNumber: string; token: string; pagaDespues: boolean } | null>(null);
 
   const inicio = useRef<HTMLDivElement>(null);
   const primerRender = useRef(true);
@@ -153,7 +153,8 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
     }
   }
 
-  async function enviar() {
+  /** `pagarAhora: false` = dejó sus datos y paga después, desde el pase o «Mi caso» (Dr. Parra, 22-dic-2026). */
+  async function enviar(pagarAhora = true) {
     if (enviando) return;
     setEnviando(true);
     setErrorEnvio(null);
@@ -168,6 +169,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
         `Siguiente paso que eligió: ${ACCION_TEXTO[accion]}`,
         !!opcion?.doctores?.length && `Médico del paquete: ${opcion.doctores.join(" o ")}`,
         pago && `Cómo quiere pagar: ${PAGOS.find((p) => p.value === pago)?.label}`,
+        accion === "valoracion" && !pagarAhora && "Dejó sus datos sin pagar todavía: contactarlo para la valoración",
         accion === "valoracion" && horario && `Horario que le acomoda para la valoración: ${HORARIOS.find((h) => h.value === horario)?.label}`,
         relato.trim() && `En sus palabras: ${relato.trim()}`,
       ]
@@ -194,14 +196,14 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
     // Si recarga o vuelve después, cae en su caso y no en un formulario vacío que lo duplique.
     window.history.replaceState(window.history.state, "", `/case/${respuesta.token}`);
     // Valoración: directo al pago, sin otro clic. Si no abre, el pase muestra el botón de pago.
-    if (accion === "valoracion" && procedimiento) {
+    if (pagarAhora && accion === "valoracion" && procedimiento) {
       const pago = await iniciarPrimerPago(respuesta.token);
       if (pago.ok) {
         window.location.href = pago.url;
         return;
       }
     }
-    setResultado({ caseNumber: respuesta.caseNumber, token: respuesta.token });
+    setResultado({ caseNumber: respuesta.caseNumber, token: respuesta.token, pagaDespues: !pagarAhora });
     setEnviando(false);
   }
 
@@ -364,7 +366,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
               )}
               {procedimiento && (
                 <p className="-mt-1 text-center text-xs text-muted-foreground">
-                  Primer pago en línea de {formatPrice(MONTO_PRIMER_PAGO, 0)}, con la consulta incluida; se descuenta de tu cirugía.
+                  Primer pago en línea de {formatPrice(MONTO_PRIMER_PAGO, 0)}, con la consulta incluida; se descuenta de tu cirugía. Tu cita puede ser desde el día siguiente.
                 </p>
               )}
               <a
@@ -422,7 +424,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
             {accion === "valoracion" && (
               <div>
                 <Pastillas titulo="¿Qué horario te acomoda? (opcional)" opciones={HORARIOS} value={horario} onChange={setHorario} />
-                <p className="mt-2 text-xs text-muted-foreground">Con tu pago te confirmamos la próxima fecha disponible con el cirujano.</p>
+                <p className="mt-2 text-xs text-muted-foreground">Tu cita puede ser desde el día siguiente. Te confirmamos la hora por WhatsApp.</p>
               </div>
             )}
             {procedimiento && (
@@ -442,6 +444,18 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
             <Principal tipo="submit" disabled={enviando}>
               {enviando ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden /> Enviando…</> : accion === "valoracion" ? `Continuar al pago · ${formatPrice(MONTO_PRIMER_PAGO, 0)}` : "Guardar mi cotización"}
             </Principal>
+            {accion === "valoracion" && procedimiento && !enviando && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIntentado(true);
+                  if (datosListos) enviar(false);
+                }}
+                className="-mt-3 flex min-h-12 w-full items-center justify-center rounded-full border-2 border-primary px-6 font-semibold text-primary hover:bg-primary/5"
+              >
+                Dejar mis datos y pagar después
+              </button>
+            )}
             <p className="text-center text-xs text-muted-foreground">
               {accion === "valoracion" && procedimiento
                 ? `Primer pago de ${formatPrice(MONTO_PRIMER_PAGO, 0)}, con tarjeta. ${POLITICA_PRIMER_PAGO}`

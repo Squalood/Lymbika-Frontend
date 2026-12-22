@@ -18,12 +18,12 @@ export type ResumenCaso = {
   horario?: string;
 };
 
-type Props = { caseNumber: string; token: string; resumen: ResumenCaso };
+type Props = { caseNumber: string; token: string; pagaDespues?: boolean; resumen: ResumenCaso };
 
 const QUE_SIGUE = {
   valoracion: [
     ["Haces tu primer pago", "En línea y seguro. Incluye tu consulta de valoración y se descuenta de tu cirugía."],
-    ["Te confirmamos la fecha", "Por WhatsApp, la de tu valoración con el cirujano."],
+    ["Te confirmamos la cita", "Por WhatsApp. Puede ser desde el día siguiente."],
     ["Te valora el cirujano", "Confirma si la necesitas y cierra el precio por escrito; la fecha de cirugía se acuerda contigo."],
   ],
   guardar: [
@@ -34,12 +34,12 @@ const QUE_SIGUE = {
 };
 
 /** El pase, como el de abordar: folio, a dónde, cuándo y quién. No confirma la cirugía, y lo dice. */
-export function CaseConfirmation({ caseNumber, token, resumen }: Props) {
+export function CaseConfirmation({ caseNumber, token, pagaDespues = false, resumen }: Props) {
   const { whatsappNumber } = useSiteConfig();
   return (
     <div className="mx-auto max-w-md space-y-4">
       <h1 className="text-center text-2xl font-bold text-navy">
-        {resumen.accion === "valoracion" ? "Último paso: tu primer pago" : "Tu cotización quedó guardada"}
+        {pagaDespues ? "Listo, ya tenemos tus datos" : resumen.accion === "valoracion" ? "Último paso: tu primer pago" : "Tu cotización quedó guardada"}
       </h1>
 
       <article className="overflow-hidden rounded-3xl bg-white shadow-xl">
