@@ -67,6 +67,10 @@ const SIGNOS: { k: keyof Signos; t: string; p: string }[] = [
 
 const FARMACIA_LOCAL = "consultorio:farmacia";
 
+/** Lo manda «Tu día» del modo práctica para abrir la consulta de un paciente con cita. */
+export const EVENTO_NUEVA_CONSULTA = "consultorio:nueva";
+export type NuevaConsultaDe = { nombre?: string | null; telefono?: string | null; caso?: string | null };
+
 export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }: { datos: DatosConsultorio; lista: ResumenConsulta[]; inicial: Consulta | null; hoy: string }) {
   const [lista, setLista] = useState(listaInicial);
   const [consulta, setConsulta] = useState<Consulta | null>(inicial);
@@ -172,10 +176,10 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
     window.history.replaceState(null, "", `/dashboard/asistente/consulta?id=${r.data.documentId}`);
   }
 
-  async function nueva() {
+  async function nueva(paciente?: NuevaConsultaDe) {
     if (!(await guardarYa())) return;
     setCreando(true);
-    const r = await crearConsulta({ membrete: membreteBase });
+    const r = await crearConsulta({ membrete: membreteBase, ...(paciente ? { pacienteNombre: paciente.nombre, pacienteTelefono: paciente.telefono, caso: paciente.caso } : {}) } as Partial<Consulta>);
     setCreando(false);
     if (!r.ok) return toast.error(r.error);
     idActual.current = r.data.documentId;
@@ -183,9 +187,21 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
     setEstado("guardado");
     setPestana("nota");
     setSignoActivo("ta");
-    setLista((l) => [{ documentId: r.data.documentId, folio: r.data.folio, fecha: r.data.fecha, estado: r.data.estado, pacienteNombre: null, pacienteEdad: null, diagnostico: null, pedidoEstado: r.data.pedidoEstado }, ...l]);
+    setLista((l) => [{ documentId: r.data.documentId, folio: r.data.folio, fecha: r.data.fecha, estado: r.data.estado, pacienteNombre: r.data.pacienteNombre ?? null, pacienteEdad: null, diagnostico: null, pedidoEstado: r.data.pedidoEstado }, ...l]);
     window.history.replaceState(null, "", `/dashboard/asistente/consulta?id=${r.data.documentId}`);
   }
+
+  // «Empezar» en Tu día (modo práctica) abre aquí la consulta de ese paciente.
+  const nuevaRef = useRef(nueva);
+  nuevaRef.current = nueva;
+  useEffect(() => {
+    const alPedir = (e: Event) => {
+      void nuevaRef.current((e as CustomEvent<NuevaConsultaDe>).detail);
+      document.getElementById("consultorio")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    window.addEventListener(EVENTO_NUEVA_CONSULTA, alPedir);
+    return () => window.removeEventListener(EVENTO_NUEVA_CONSULTA, alPedir);
+  }, []);
 
   useEffect(() => {
     const q = busqueda.trim();
@@ -221,7 +237,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
   const etiquetaGuardado = { guardado: "Guardado", pendiente: "Sin guardar…", guardando: "Guardando…", error: "Sin guardar" }[estado];
 
   return (
-    <div className="space-y-4" style={{ "--tema": colorTema } as React.CSSProperties}>
+    <div id="consultorio" className="scroll-mt-4 space-y-4" style={{ "--tema": colorTema } as React.CSSProperties}>
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-background px-4 py-3 shadow-sm">
       <div className="flex items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element -- SVG local; el loader de next/image es para la media de S3 */}
@@ -236,7 +252,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
     </div>
     <div className="grid gap-4 lg:grid-cols-[17rem_1fr]">
       <aside className="space-y-3">
-        <Button className="h-11 w-full rounded-full bg-[var(--tema,#0E9AA7)] font-semibold text-white hover:brightness-95" onClick={nueva} disabled={creando}>
+        <Button className="h-11 w-full rounded-full bg-[var(--tema,#0E9AA7)] font-semibold text-white hover:brightness-95" onClick={() => nueva()} disabled={creando}>
           {creando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />} Nueva consulta
         </Button>
         <div className="relative">
@@ -290,7 +306,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
                 </li>
               ))}
             </ul>
-            <Button onClick={nueva} disabled={creando} size="lg" className="mt-8 h-14 rounded-full bg-[var(--tema,#0E9AA7)] px-7 text-base font-bold text-white hover:brightness-95">
+            <Button onClick={() => nueva()} disabled={creando} size="lg" className="mt-8 h-14 rounded-full bg-[var(--tema,#0E9AA7)] px-7 text-base font-bold text-white hover:brightness-95">
               {creando ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Plus className="mr-2 h-5 w-5" />} Empezar una consulta
             </Button>
           </div>

@@ -7,7 +7,7 @@
  */
 
 import { getAuthToken } from "@/app/data/services/get-token";
-import type { Consulta, DatosConsultorio, Dictado, PlanAgente, Practica, ProductoReceta, ResumenConsulta } from "./tipos";
+import type { Consulta, DatosConsultorio, DiaDoctor, Dictado, PlanAgente, Practica, ProductoReceta, ResumenConsulta } from "./tipos";
 
 type Resultado<T> = { ok: true; data: T; extra?: Record<string, unknown> } | { ok: false; error: string };
 
@@ -88,7 +88,7 @@ export async function preguntarAgente(id: string, mensaje: string, farmacia: str
 // cierra; el equipo ve el registro en /dashboard/asistente/practicas.
 
 export async function miPractica() {
-  return pedir<{ doctor?: { documentId: string; nombre: string; slug: string | null }; abierta: Practica | null; registro: Practica[] }>("GET", "/practicas/mia");
+  return pedir<{ doctor?: { documentId: string; nombre: string; slug: string | null }; abierta: Practica | null; registro: Practica[]; dia?: DiaDoctor }>("GET", "/practicas/mia");
 }
 
 export async function abrirPractica(modalidad: "consultorio" | "videollamada", minutos: number | null) {
