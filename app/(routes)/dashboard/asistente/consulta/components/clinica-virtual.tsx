@@ -76,7 +76,7 @@ export default function ClinicaVirtual({
     { t: "Especialistas y cirugía", d: "Refiere a la red; el equipo coordina y cotiza", icono: Stethoscope, accion: { destino: "farmacia" } },
     { t: "Seguimiento por WhatsApp", d: "El mensaje queda listo y el equipo lo agenda", icono: MessageCircle, accion: { destino: "farmacia" } },
     { t: "Mis pacientes", d: "Cada caso, qué sigue y pedirle algo al equipo", icono: Users, accion: { href: "/dashboard/asistente/pacientes" } },
-    { t: "Modo práctica", d: "Tus pacientes te ven «Atendiendo ahora» en la página", icono: CalendarHeart, accion: { ancla: "modo-practica" } },
+    { t: "Modo práctica", d: "Un toque abre tu consultorio y registra tu tiempo de práctica", icono: CalendarHeart, accion: { ancla: "modo-practica" } },
     ...(paginaPublica ? [{ t: "Tu página", d: "Tu perfil público en lymbika.com", icono: Globe, accion: { href: paginaPublica } }] : []),
     { t: "Calculadoras", d: "IMC, dosis por peso, depuración de creatinina", icono: Calculator, accion: { destino: "calculadoras" as Destino } },
   ];
