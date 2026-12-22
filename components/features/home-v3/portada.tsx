@@ -14,15 +14,6 @@ type PortadaProps = {
   satisfaccion?: string | null;
 };
 
-const MASCARA_ISOTIPO = {
-  WebkitMaskImage: "url(/logos/isotipo-lymbika.svg)",
-  maskImage: "url(/logos/isotipo-lymbika.svg)",
-  WebkitMaskRepeat: "no-repeat",
-  maskRepeat: "no-repeat",
-  WebkitMaskSize: "contain",
-  maskSize: "contain",
-} as const;
-
 /**
  * Fondo claro del inicio, como el del Centro de Atención Juárez (Dr. Parra, 21-dic-2026: «el
  * header básate en este»), en los azules de lymbika.com: blanco con brillos azul (primario),
@@ -104,29 +95,39 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
 
         {/* En celular el doctor va primero, de orilla a orilla y con sus olas (como el banner de
             Juárez); luego el título y el cotizador. En escritorio, a la derecha. */}
-        <figure className="relative -mx-5 order-first h-[22rem] self-end overflow-hidden sm:mx-auto sm:h-[30rem] sm:w-full sm:max-w-md sm:overflow-visible lg:order-none lg:h-[36rem] lg:max-w-none">
-          {/* Isotipo grande esquinado detrás de la cabeza, en degradado de los azules de la marca
-              (primario → cielo → turquesa), como en Juárez pero con más color. En celular va
-              tenue y hacia la izquierda, como sombra: a la derecha el doctor tapaba el centro y solo
-              se veía un arco. */}
+        <figure className="relative -mx-5 order-first h-[24rem] self-end overflow-hidden sm:mx-auto sm:h-[30rem] sm:w-full sm:max-w-md sm:overflow-visible lg:order-none lg:h-[36rem] lg:max-w-none">
+          {/* Fondo del banner en celular, el mismo del Centro de Atención Juárez: brillo azul detrás
+              del doctor sobre blanco a durazno claro. */}
           <span
-            className="absolute left-[-5%] top-[1%] aspect-square w-[80%] max-w-[21rem] opacity-[0.18] sm:left-auto sm:max-w-none sm:right-[-24%] sm:top-[-8%] sm:w-[104%] sm:opacity-40 lg:right-[-26%] lg:top-[-14%] lg:w-[118%]"
+            className="absolute inset-0 sm:hidden"
             style={{
-              ...MASCARA_ISOTIPO,
-              backgroundImage: "linear-gradient(150deg, #1a3dbf 0%, #2f6fe4 48%, #0f9d8a 100%)",
+              background:
+                "radial-gradient(48% 75% at 80% 72%, #b7c7f3 0, transparent 70%), linear-gradient(180deg, #fff 0, #fff7f1 48%, #ffe8d8 100%)",
             }}
             aria-hidden
           />
+          {/* Isotipo de color detrás de la cabeza: el mismo archivo y la misma posición que en Juárez
+              (.hb-isotipo de farmacia.css). */}
           <Image
-            src="/images/home-v3/dr-parra-recorte.webp"
+            src="/unidades/farmacia-lymbika/isotipo.svg"
+            alt=""
+            width={400}
+            height={400}
+            unoptimized
+            className="pointer-events-none absolute right-[-26%] top-[-2%] aspect-square w-[88%] max-w-none opacity-[0.32] sm:right-[-24%] sm:top-[-8%] sm:w-[112%]"
+            aria-hidden
+          />
+          {/* El mismo recorte del Dr. Parra que en Juárez y R+C. */}
+          <Image
+            src="/unidades/rc-farma/dr-parra-recorte.webp"
             alt="Dr. Gabriel Omar Parra Pizarro, fundador de Lymbika"
-            width={745}
-            height={814}
+            width={750}
+            height={968}
             priority
             unoptimized
-            className="lym-doc absolute bottom-6 right-[-6%] h-[92%] sm:bottom-0 sm:h-[86%] w-auto max-w-[104%] object-contain sm:right-0 lg:h-[90%] object-bottom drop-shadow-[0_18px_28px_rgba(14,24,64,0.18)]"
+            className="lym-doc absolute bottom-8 right-[-6%] h-[92%] w-auto max-w-none object-contain object-bottom drop-shadow-[0_14px_24px_rgba(19,32,58,0.2)] sm:bottom-0 sm:right-0 sm:h-[96%]"
           />
-          <ul className="absolute bottom-14 left-4 z-20 space-y-1.5 max-sm:scale-[0.8] max-sm:origin-bottom-left sm:left-0 sm:space-y-2 sm:bottom-28 lg:-left-6 lg:bottom-32">
+          <ul className="absolute bottom-20 left-4 z-20 space-y-1.5 max-sm:scale-[0.8] max-sm:origin-bottom-left sm:left-0 sm:space-y-2 sm:bottom-28 lg:-left-6 lg:bottom-32">
             {sellos.map(({ icono: Icono, valor, texto, giro }, i) => (
               <li
                 key={texto}
@@ -143,11 +144,12 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
               </li>
             ))}
           </ul>
-          <svg className="absolute inset-x-0 bottom-0 z-10 h-12 w-full sm:hidden" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden>
-            <path d="M0 16 C120 -4 250 36 400 6 V60 H0Z" fill="#c8f031" />
-            <path d="M0 28 C130 10 260 46 400 18 V60 H0Z" fill="#fff" />
+          <svg className="absolute inset-x-0 bottom-0 z-10 h-16 w-full sm:hidden" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden>
+            <path d="M0 18 C120 -4 250 40 400 6 V90 H0Z" fill="#c8f031" />
+            <path d="M0 30 C130 10 260 50 400 20 V90 H0Z" fill="#fff" />
+            <path d="M0 85 C140 77 270 92 400 81 V90 H0Z" fill="#0e1840" />
           </svg>
-          <figcaption className="absolute bottom-3 right-4 z-20 sm:right-0 rounded-xl bg-white px-3 py-1.5 text-[11px] font-semibold text-navy sm:bottom-12 sm:text-xs sm:shadow-[0_10px_26px_rgba(14,24,64,0.15)]">
+          <figcaption className="absolute bottom-4 left-0 right-0 z-20 text-center text-[11px] font-semibold text-navy sm:bottom-12 sm:left-auto sm:right-0 sm:rounded-xl sm:bg-white sm:px-3 sm:py-1.5 sm:text-xs sm:shadow-[0_10px_26px_rgba(14,24,64,0.15)]">
             Dr. Gabriel Omar Parra Pizarro · Fundador
             <span className="hidden font-normal text-navy/60 sm:inline"> · {centros} espacios en el estado de Chihuahua</span>
           </figcaption>
