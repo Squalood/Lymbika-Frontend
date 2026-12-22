@@ -56,7 +56,12 @@ export default function Agente({
   antes,
   onActualizada,
   onArchivos,
+  inicial = null,
+  onInicialUsado,
 }: {
+  /** Lo que el doctor escribió o dictó en Inicio: se manda solo al abrir la consulta. */
+  inicial?: string | null;
+  onInicialUsado?: () => void;
   consulta: Consulta;
   hoy: string;
   farmacia: string | null;
@@ -135,6 +140,16 @@ export default function Agente({
       return { ok: false as const, error: "Sin conexión. Intenta de nuevo." };
     }
   }
+
+  const enviado = useRef(false);
+  useEffect(() => {
+    if (!inicial || enviado.current) return;
+    enviado.current = true;
+    onInicialUsado?.();
+    void enviar(inicial);
+    // Solo al abrir con texto de Inicio.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inicial]);
 
   async function enviar(mensaje = texto) {
     const archivos = adjuntos;
@@ -343,9 +358,9 @@ export default function Agente({
                             key={k}
                             type="button"
                             onClick={() => onIr(h.tipo === "receta" ? "receta" : h.tipo === "documento" ? "documentos" : "nota")}
-                            className="grid w-full grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-slate-100 px-4 py-2.5 text-left text-sm transition last:border-0 hover:bg-[#2F6BFF]/[0.06]"
+                            className="grid w-full grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-slate-100 px-4 py-2.5 text-left text-sm transition last:border-0 hover:bg-[#2459E8]/[0.06]"
                           >
-                            <span className="font-semibold text-[#2F6BFF]">{RENGLON[h.tipo]}</span>
+                            <span className="font-semibold text-[#2459E8]">{RENGLON[h.tipo]}</span>
                             <span className="truncate">{h.texto}</span>
                             <CornerDownRight className="h-4 w-4 text-slate-300" />
                           </button>
@@ -496,7 +511,7 @@ function MarcaLymbika({ girando }: { girando: boolean }) {
     <span className="relative flex h-12 w-12 shrink-0 items-center justify-center">
       <span
         aria-hidden
-        className="absolute inset-0 bg-gradient-to-br from-[#2F6BFF] via-[#5FB0C9] to-[#D7F53B]"
+        className="absolute inset-0 bg-gradient-to-br from-[#2459E8] via-[#5FB0C9] to-[#D7F53B]"
         style={{ WebkitMaskImage: "url(/logos/isotipo-lymbika.svg)", maskImage: "url(/logos/isotipo-lymbika.svg)", WebkitMaskSize: "contain", maskSize: "contain" }}
       />
       {girando && <span aria-hidden className="absolute -inset-1 animate-spin rounded-full border-2 border-transparent border-t-[#D7F53B] motion-reduce:animate-none" />}
@@ -509,7 +524,7 @@ function Onda() {
   return (
     <span aria-hidden className="flex h-4 items-end gap-0.5">
       {[0, 1, 2, 3].map((k) => (
-        <span key={k} className="w-1 animate-pulse rounded-full bg-[#2F6BFF] motion-reduce:animate-none" style={{ height: `${[60, 100, 45, 80][k]}%`, animationDelay: `${k * 150}ms` }} />
+        <span key={k} className="w-1 animate-pulse rounded-full bg-[#2459E8] motion-reduce:animate-none" style={{ height: `${[60, 100, 45, 80][k]}%`, animationDelay: `${k * 150}ms` }} />
       ))}
     </span>
   );

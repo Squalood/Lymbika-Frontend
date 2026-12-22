@@ -6,7 +6,8 @@ import { motion, useReducedMotion } from "framer-motion";
 import { CalendarCheck, Car, Check, ChevronDown, Loader2, Plus, Video } from "lucide-react";
 import { abrirPractica, avisarLlegada, cerrarPractica, miPractica } from "../acciones";
 import type { DiaDoctor, Practica } from "../tipos";
-import { EVENTO_NUEVA_CONSULTA, type NuevaConsultaDe } from "./consultorio";
+import type { NuevaConsultaDe } from "./consultorio";
+import { rutaNuevaConsulta } from "../../medico/nueva-consulta";
 
 /**
  * Modo práctica (dic-2026, pedido del Dr. Parra): la carátula del consultorio en el celular.
@@ -32,7 +33,8 @@ const MINUTOS = [15, 30, 60];
 
 type Respuesta = { ok: true; data: Practica } | { ok: false; error: string };
 
-const pedirConsulta = (de: NuevaConsultaDe = {}) => window.dispatchEvent(new CustomEvent<NuevaConsultaDe>(EVENTO_NUEVA_CONSULTA, { detail: de }));
+// La agenda ya no está encima del consultorio: «Empezar» abre la consulta con el paciente puesto.
+const pedirConsulta = (de: NuevaConsultaDe = {}) => window.location.assign(rutaNuevaConsulta({ paciente: de }));
 
 export default function ModoPractica({
   inicial,
@@ -124,7 +126,7 @@ export default function ModoPractica({
         : { fondo: "radial-gradient(circle at 35% 30%,#ff8a4c,#fd5704 60%,#d94500)", aro: "#fd5704", arriba: "BUEN DÍA", centro: "Activemos práctica", abajo: "un toque y listo" };
 
   const fondo =
-    estado === "activa" ? "from-[#021e59] via-[#0a3784] to-[#0b6f86]" : estado === "en_camino" ? "from-[#021e59] via-[#3a2a6a] to-[#b4460f]" : "from-[#021e59] via-[#0a2f7a] to-[#0d3d9e]";
+    estado === "activa" ? "from-[#102443] via-[#0a3784] to-[#0b6f86]" : estado === "en_camino" ? "from-[#102443] via-[#3a2a6a] to-[#b4460f]" : "from-[#102443] via-[#0a2f7a] to-[#0d3d9e]";
   const publico = !enPagina ? null : estado === "activa" ? (video ? "En videollamada" : "Atendiendo ahora") : estado === "en_camino" && abierta?.llegadaEstimada ? `Llega a las ${hora(abierta.llegadaEstimada)}` : null;
   const iniciales = nombre.replace(/^Dra?\.\s*/i, "").split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
 
@@ -157,7 +159,7 @@ export default function ModoPractica({
             onClick={tocar}
             aria-label={`${circulo.centro}, ${circulo.abajo}`}
             whileTap={quieto ? undefined : { scale: 0.94 }}
-            className="flex h-48 w-48 flex-col items-center justify-center gap-1 rounded-full text-white disabled:opacity-80"
+            className="flex h-40 w-40 flex-col items-center justify-center gap-1 rounded-full text-white disabled:opacity-80"
             style={{ background: circulo.fondo, boxShadow: `0 0 0 10px ${circulo.aro}33, 0 0 0 22px ${circulo.aro}18, 0 18px 40px #00000055` }}
           >
             <span className="px-4 text-center text-[11px] font-extrabold tracking-[0.12em] opacity-90">{circulo.arriba}</span>
@@ -172,7 +174,7 @@ export default function ModoPractica({
           )}
 
           {estado === "activa" && (
-            <button type="button" disabled={ocupado} onClick={cerrar} className={`mt-1 rounded-full px-4 py-2 text-xs font-bold ${confirmar ? "bg-white text-[#021e59]" : "text-white/70 underline-offset-4 hover:underline"}`}>
+            <button type="button" disabled={ocupado} onClick={cerrar} className={`mt-1 rounded-full px-4 py-2 text-xs font-bold ${confirmar ? "bg-white text-[#102443]" : "text-white/70 underline-offset-4 hover:underline"}`}>
               {confirmar ? "Toca otra vez para cerrar" : `Cerrar consultorio · abierto desde ${hora(abierta!.llegoEn ?? abierta!.abiertaEn)}`}
             </button>
           )}
@@ -183,7 +185,7 @@ export default function ModoPractica({
                 <div className="flex items-center justify-center gap-2">
                   <span className="text-sm font-bold text-white/80">Llego en</span>
                   {MINUTOS.map((m) => (
-                    <button key={m} type="button" disabled={ocupado} onClick={() => correr(() => abrirPractica("consultorio", m), "Tus pacientes ya saben a qué hora llegas.")} className="h-12 min-w-[4.25rem] rounded-full bg-white px-3 font-extrabold text-[#021e59]">
+                    <button key={m} type="button" disabled={ocupado} onClick={() => correr(() => abrirPractica("consultorio", m), "Tus pacientes ya saben a qué hora llegas.")} className="h-12 min-w-[4.25rem] rounded-full bg-white px-3 font-extrabold text-[#102443]">
                       {m === 60 ? "1 h" : `${m} min`}
                     </button>
                   ))}
@@ -206,7 +208,7 @@ export default function ModoPractica({
       {(dia.citas.length > 0 || estado !== "apagada") && (
         <div className="rounded-2xl bg-background p-4 shadow-sm">
           <div className="flex items-baseline justify-between gap-2">
-            <p className="flex items-center gap-1.5 font-bold text-[#021e59]">
+            <p className="flex items-center gap-1.5 font-bold text-[#102443]">
               <CalendarCheck className="h-4 w-4 text-[#0f9d8a]" /> Tu día
             </p>
             <p className="text-xs text-muted-foreground">{dia.consultas ? `Llevas ${dia.consultas} ${dia.consultas === 1 ? "consulta" : "consultas"}` : "Aún sin consultas"}</p>
@@ -218,11 +220,11 @@ export default function ModoPractica({
                 return (
                   <li key={c.caso} className={`flex items-center justify-between gap-3 py-2 ${paso ? "opacity-60" : ""}`}>
                     <span className="min-w-0">
-                      <b className="mr-2 tabular-nums text-[#021e59]">{hora(c.inicio)}</b>
+                      <b className="mr-2 tabular-nums text-[#102443]">{hora(c.inicio)}</b>
                       <span className="font-medium">{c.paciente ?? c.folio ?? "Paciente"}</span>
                       {c.confirmada && <Check className="ml-1 inline h-4 w-4 text-[#0f9d8a]" aria-label="Confirmó" />}
                     </span>
-                    <button type="button" onClick={() => pedirConsulta({ nombre: c.paciente, telefono: c.telefono, caso: c.caso })} className="h-9 shrink-0 rounded-full bg-[#021e59] px-4 text-xs font-bold text-white">
+                    <button type="button" onClick={() => pedirConsulta({ nombre: c.paciente, telefono: c.telefono, caso: c.caso })} className="h-9 shrink-0 rounded-full bg-[#102443] px-4 text-xs font-bold text-white">
                       Empezar
                     </button>
                   </li>
@@ -241,7 +243,7 @@ export default function ModoPractica({
 
       <button type="button" onClick={() => setVerRegistro((v) => !v)} aria-expanded={verRegistro} className="flex w-full items-center justify-between rounded-2xl bg-background px-4 py-3 text-sm shadow-sm">
         <span>
-          Hoy <b className="tabular-nums text-[#021e59]">{duracion(minutosHoy)}</b>
+          Hoy <b className="tabular-nums text-[#102443]">{duracion(minutosHoy)}</b>
         </span>
         <span className="flex items-center gap-1 font-bold text-primary">
           Mi registro <ChevronDown className={`h-4 w-4 transition ${verRegistro ? "rotate-180" : ""}`} />
@@ -255,7 +257,7 @@ export default function ModoPractica({
               {abierta.eventos.map((e, i) => (
                 <li key={i} className="relative py-1 text-sm">
                   <span className="absolute -left-[1.4rem] top-2.5 h-2.5 w-2.5 rounded-full bg-[#0f9d8a]" />
-                  <b className="mr-2 tabular-nums text-[#021e59]">{hora(e.en)}</b>
+                  <b className="mr-2 tabular-nums text-[#102443]">{hora(e.en)}</b>
                   {e.texto}
                 </li>
               ))}
@@ -265,7 +267,7 @@ export default function ModoPractica({
             {registro.filter((p) => p.estado === "cerrada").slice(0, 14).map((p) => (
               <li key={p.documentId} className="flex items-center justify-between gap-3 py-2 text-sm">
                 <span>
-                  <b className="inline-block text-[#021e59] first-letter:uppercase">{fecha(p.abiertaEn)}</b>
+                  <b className="inline-block text-[#102443] first-letter:uppercase">{fecha(p.abiertaEn)}</b>
                   <span className="block text-xs text-muted-foreground">
                     {p.modalidad === "videollamada" ? "Videollamada" : "Consultorio"} · {hora(p.llegoEn ?? p.abiertaEn)} a {p.cerradaEn ? hora(p.cerradaEn) : "—"}
                   </span>
