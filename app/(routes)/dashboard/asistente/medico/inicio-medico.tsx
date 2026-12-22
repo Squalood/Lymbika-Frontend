@@ -58,13 +58,13 @@ export default function InicioMedico({
     ? [
         { t: "Nueva valoración", icono: Plus, ir: {} },
         { t: "Mis pacientes", icono: Users, ir: "/dashboard/asistente/pacientes" },
-        { t: "Referir o coordinar", icono: Send, ir: { paso: "farmacia" } },
+        { t: "Coordinar con Lymbika", icono: Send, ir: { coordinar: true } },
         { t: "Solicitar estudios", icono: FlaskConical, ir: { paso: "documentos" } },
       ]
     : [
         { t: "Nueva consulta", icono: Plus, ir: {} },
         { t: "Mis pacientes", icono: Users, ir: "/dashboard/asistente/pacientes" },
-        { t: "Referir o coordinar", icono: Send, ir: { paso: "farmacia" } },
+        { t: "Coordinar con Lymbika", icono: Send, ir: { coordinar: true } },
         { t: "Solicitar estudios", icono: FlaskConical, ir: { paso: "documentos" } },
       ];
 
@@ -86,8 +86,8 @@ export default function InicioMedico({
   const red: Fila[] = [
     { t: "Farmacia", d: "Receta con existencias y precio; se surte en la farmacia de la red", icono: Pill, ir: { paso: "receta" as Paso } },
     { t: "Laboratorio e imagen", d: "Solicitud de estudios con tu membrete", icono: FlaskConical, ir: { paso: "documentos" as Paso } },
-    { t: "Especialistas", d: "Refiere a la red y sigue el caso del paciente", icono: Stethoscope, ir: { paso: "farmacia" as Paso } },
-    { t: "Hospitales y procedimientos", d: "Valoración, cotización y coordinación quirúrgica", icono: Hospital, ir: { paso: "farmacia" as Paso } },
+    { t: "Especialistas", d: "Referencia o valoración; el equipo agenda y te informa", icono: Stethoscope, ir: { coordinar: true } },
+    { t: "Hospitales y procedimientos", d: "Cotización, materiales, aseguradora y programación", icono: Hospital, ir: { coordinar: true } },
   ];
   const redOrden = porCita ? [red[3], red[2], red[1], red[0]] : red;
 

@@ -45,6 +45,8 @@ export type Consulta = {
   pedidoEn: string | null;
   surtidoEn: string | null;
   farmacia: { documentId: string; nombre: string } | null;
+  /** Caso del paciente en coordinación (si se coordinó con Lymbika o vino de una cita). */
+  caso?: { documentId: string; caseNumber: string | null } | null;
   cobroConsulta: { documentId: string; price: number | null } | null;
 };
 

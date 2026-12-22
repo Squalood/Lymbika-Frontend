@@ -16,6 +16,7 @@ import { fechaLarga } from "../plantillas";
 import type { Consulta, DatosConsultorio, Membrete, ResumenConsulta, Signos } from "../tipos";
 import { tomarPedido } from "../../medico/nueva-consulta";
 import Agente from "./agente";
+import CoordinarLymbika from "./coordinar-lymbika";
 import Calculadoras from "./calculadoras";
 import Documentos from "./documentos";
 import OpcionesRapidas from "./opciones-rapidas";
@@ -85,6 +86,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
   const [creando, setCreando] = useState(false);
   // Lo que el doctor escribió o dictó en Inicio: el asistente de la consulta lo ordena al abrir.
   const [textoInicial, setTextoInicial] = useState<string | null>(null);
+  const [coordinar, setCoordinar] = useState(false);
   // Los datos de la hoja que se usan para cada consulta nueva (el último que guardó el doctor).
   const [membreteBase, setMembreteBase] = useState<Membrete>(datos.membrete);
   // Signo cuyas opciones se ofrecen (al elegir una pasa solo al siguiente): «que me dé las opciones».
@@ -210,7 +212,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
     window.history.replaceState(null, "", "/dashboard/asistente/consulta");
     const pedido = tomarPedido();
     if (pedido?.texto) setTextoInicial(pedido.texto);
-    void nuevaRef.current(pedido?.paciente, pedido?.paso ?? "nota");
+    void nuevaRef.current(pedido?.paciente, pedido?.paso ?? "nota").then(() => { if (pedido?.coordinar && idActual.current) setCoordinar(true); });
   }, []);
   useEffect(() => {
     const alPedir = (e: Event) => {
@@ -301,11 +303,15 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
                 {consulta.folio} · {fechaLarga(consulta.fecha)}
+                {consulta.caso?.caseNumber && <span className="ml-2 rounded-full bg-[#00B7AD]/12 px-2 py-0.5 font-semibold text-[#007f78]">Caso {consulta.caso.caseNumber}</span>}
                 <span className={`ml-2 inline-flex items-center gap-1 ${estado === "error" ? "text-red-600" : ""}`}>
                   {estado === "guardado" ? <Check className="h-3 w-3" /> : estado === "guardando" ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
                   {etiquetaGuardado}
                 </span>
               </p>
+              <button type="button" onClick={() => setCoordinar(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#102443] px-4 text-xs font-bold text-white hover:brightness-110">
+                Coordinar con Lymbika
+              </button>
             </div>
             <div className="mt-3 grid items-center gap-2 sm:grid-cols-[auto_2fr_1fr_auto_1.2fr]">
               <span className="hidden h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary sm:flex">{iniciales(consulta.pacienteNombre)}</span>
@@ -463,6 +469,17 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
 
           <Hoja consulta={consulta} contenido={hoja} />
         </section>
+      )}
+
+      {consulta && (
+        <CoordinarLymbika
+          abierto={coordinar}
+          consulta={consulta}
+          especialidad={consulta.membrete?.especialidad ?? membreteBase.especialidad ?? null}
+          antes={guardarYa}
+          onCerrar={() => setCoordinar(false)}
+          onLigada={(caso, p) => setConsulta((c) => (c ? { ...c, caso, pacienteNombre: c.pacienteNombre?.trim() ? c.pacienteNombre : p.nombre, pacienteTelefono: c.pacienteTelefono || p.telefono } : c))}
+        />
       )}
 
       <EditarMembrete
