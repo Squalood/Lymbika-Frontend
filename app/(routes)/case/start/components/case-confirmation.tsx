@@ -5,7 +5,16 @@ import { FONDO_RED } from "@/components/features/home-v3/contenido";
 import { formatPrice } from "@/lib/format-price";
 import { whatsappLink } from "@/lib/site-config";
 
-export type ResumenCaso = { procedimiento: string; lugar: string; precio: number | null; cuando: string; paciente: string; ciudad: string };
+export type ResumenCaso = {
+  procedimiento: string;
+  lugar: string;
+  precio: number | null;
+  cuando: string;
+  paciente: string;
+  ciudad: string;
+  pago?: string;
+  valoracion?: string;
+};
 
 type Props = { caseNumber: string; token: string; resumen: ResumenCaso };
 
@@ -35,6 +44,8 @@ export function CaseConfirmation({ caseNumber, token, resumen }: Props) {
             <Dato titulo="Ciudad" valor={resumen.ciudad} />
             <Dato titulo="Cuándo" valor={resumen.cuando} />
             <Dato titulo="Paciente" valor={resumen.paciente} />
+            {resumen.pago && <Dato titulo="Pago" valor={resumen.pago} />}
+            {resumen.valoracion && <Dato titulo="Valoración" valor={resumen.valoracion} />}
           </dl>
         </div>
         <div className="relative border-t-2 border-dashed p-5">

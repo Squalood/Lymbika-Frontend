@@ -18,9 +18,10 @@ import { CaseConfirmation } from "./case-confirmation";
 import { EmergencyBanner } from "./emergency-banner";
 import { ListaOpciones } from "./lista-opciones";
 import { Pastillas } from "./pastillas";
+import { PAGOS, RevisarPaquete, VALORACIONES, type Pago, type Valoracion } from "./revisar-paquete";
 
 const MAX_RELATO = 1200;
-const PASOS = ["Buscar", "Elegir", "Tus datos"];
+const PASOS = ["Buscar", "Elegir", "Revisar", "Tus datos"];
 
 type Ciudad = "juarez" | "delicias";
 type Cuando = "pronto" | "meses" | "cotizando";
@@ -62,13 +63,20 @@ type Props = {
  * precio visto y fecha viajan en el relato, que es lo que lee el coordinador.
  */
 export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null }: Props) {
-  const [paso, setPaso] = useState(0);
+  // Llegó desde un paquete o un hospital con precio (landing, home, menú): como en Expedia, cae
+  // directo en «Revisa tu paquete» con esa opción ya elegida.
+  const [opcionInicial] = useState<OpcionCaso | null>(
+    () => (hospital && inicial?.opciones.find((o) => o.precio && sinAcentos(o.lugar) === sinAcentos(hospital))) || null
+  );
+  const [paso, setPaso] = useState(opcionInicial ? 2 : 0);
   const [procedimiento, setProcedimiento] = useState<ProcedimientoCaso | null>(inicial);
   const [orientacion, setOrientacion] = useState(false);
   const [relato, setRelato] = useState("");
   const [ciudad, setCiudad] = useState<Ciudad>("juarez");
   const [cuando, setCuando] = useState<Cuando | null>(null);
-  const [opcion, setOpcion] = useState<OpcionCaso | null>(null);
+  const [opcion, setOpcion] = useState<OpcionCaso | null>(opcionInicial);
+  const [pago, setPago] = useState<Pago | null>(null);
+  const [valoracion, setValoracion] = useState<Valoracion | null>(null);
   const [indicacion, setIndicacion] = useState<Indicacion | null>(null);
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
@@ -146,6 +154,8 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
         `Dónde se quiere atender: ${nombreCiudad}. Opción elegida: ${lugar}`,
         hospital && `Llegó desde el hospital: ${hospital}`,
         `Cuándo: ${textoCuando}`,
+        pago && `Cómo quiere pagar: ${PAGOS.find((p) => p.value === pago)?.label}`,
+        valoracion && `Valoración: ${VALORACIONES.find((v) => v.value === valoracion)?.label}`,
         relato.trim() && `En sus palabras: ${relato.trim()}`,
       ]
         .filter(Boolean)
@@ -186,6 +196,8 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
             cuando: textoCuando,
             paciente: nombre.trim(),
             ciudad: nombreCiudad,
+            pago: PAGOS.find((p) => p.value === pago)?.label,
+            valoracion: VALORACIONES.find((v) => v.value === valoracion)?.label,
           }}
         />
       </div>
@@ -205,7 +217,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
             ))}
           </ol>
           <h1 className="mt-6 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
-            {["Cotiza tu cirugía", opciones.length ? "Elige dónde" : "Te cotizamos", "¿Quién se atiende?"][paso]}
+            {["Cotiza tu cirugía", opciones.length ? "Elige dónde" : "Te cotizamos", "Revisa tu paquete", "¿Quién se atiende?"][paso]}
           </h1>
           {paso === 0 && hospital && (
             <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">
@@ -214,7 +226,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
           )}
           {paso > 0 && (
             <p className="mt-1 text-blue-100">
-              {[nombreProcedimiento, nombreCiudad, textoCuando, paso === 2 && opcion?.lugar].filter(Boolean).join(" · ")}
+              {[nombreProcedimiento, nombreCiudad, textoCuando, paso === 3 && opcion?.lugar].filter(Boolean).join(" · ")}
             </p>
           )}
         </div>
@@ -222,7 +234,12 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
 
       <div className="mx-auto -mt-16 max-w-2xl px-4 pb-16">
         {paso > 0 && (
-          <button type="button" onClick={() => window.history.back()} className="mb-2 flex min-h-11 items-center gap-1 text-sm font-semibold text-white">
+          <button
+            type="button"
+            // Si llegó directo a «Revisar» (desde un paquete), no hay pasos atrás en el historial:
+            // «Cambiar» lo lleva a la lista de hospitales en vez de sacarlo de la página.
+            onClick={() => (typeof window.history.state?.pasoCaso === "number" ? window.history.back() : ir(paso - 1))}
+            className="mb-2 flex min-h-11 items-center gap-1 text-sm font-semibold text-white">
             <ArrowLeft className="h-4 w-4" aria-hidden /> Cambiar
           </button>
         )}
@@ -291,6 +308,29 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
         )}
 
         {paso === 2 && (
+          <div className="space-y-4">
+            <RevisarPaquete
+              procedimiento={nombreProcedimiento}
+              opcion={opcion}
+              ciudad={nombreCiudad}
+              cuandoTexto={textoCuando}
+              pago={pago}
+              onPago={setPago}
+              valoracion={valoracion}
+              onValoracion={setValoracion}
+            />
+            {cuando === null && (
+              <section className="rounded-3xl bg-white p-5 shadow-sm">
+                <Pastillas titulo="¿Para cuándo quieres la cirugía?" opciones={CUANDO} value={cuando} onChange={setCuando} />
+              </section>
+            )}
+            <Principal onClick={() => ir(3)} disabled={!pago || !valoracion || cuando === null}>
+              Continuar con mis datos <ArrowRight className="h-5 w-5" aria-hidden />
+            </Principal>
+          </div>
+        )}
+
+        {paso === 3 && (
           <form
             className="space-y-6 rounded-3xl bg-white p-5 shadow-xl sm:p-7"
             onSubmit={(e) => {
