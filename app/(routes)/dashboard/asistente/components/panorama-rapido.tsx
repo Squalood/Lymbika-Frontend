@@ -12,7 +12,8 @@ import { AlertTriangle, Store, Users, Stethoscope } from "lucide-react";
  */
 
 type Suma = { ventas: number; monto?: number };
-type Utilidad = { venta: number; utilidad: number; margen: number | null; sinCosto: number };
+type Utilidad = { venta: number; utilidad: number; margen: number | null; sinCosto: number; administrado?: number; sinAcuerdo?: number };
+type Liquidacion = { doctor: string; consultas: number; procedimientos: number; cobrado: number; cuotaLymbika: number | null; aLiquidar: number | null; falta: string | null };
 type Linea = { nombre: string; cantidad: number; venta: number; utilidad: number | null };
 export type PanoramaRapido = {
   fecha: string;
@@ -21,6 +22,8 @@ export type PanoramaRapido = {
     consumo?: { hoy: Suma; ayer: Suma; semana: Suma } | null;
     /** Solo dirección (supervisión la recibe en null). */
     utilidad?: { hoy: Utilidad; ayer: Utilidad; semana: Utilidad } | null;
+    /** Liquidación por médico administrado (honorarios: solo dirección; supervisión la recibe en null). */
+    liquidacion?: { farmacia: string; semana: Liquidacion[]; mes: Liquidacion[] } | null;
     farmacias: Array<{
       farmacia: string;
       soloProveeduria?: boolean;
@@ -88,10 +91,34 @@ export default function TarjetaPanorama({ p }: { p: PanoramaRapido }) {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Dato titulo="Utilidad hoy" valor={`${pesos(p.ventas.utilidad.hoy.utilidad)}${margen(p.ventas.utilidad.hoy)}`} />
           <Dato titulo="Utilidad 7 días" valor={`${pesos(p.ventas.utilidad.semana.utilidad)}${margen(p.ventas.utilidad.semana)}`} />
+          {(p.ventas.utilidad.semana.administrado ?? 0) > 0 && (
+            <Dato titulo="Cobrado por los médicos 7 d" valor={pesos(p.ventas.utilidad.semana.administrado ?? 0)} nota="Es de ellos: se les liquida" />
+          )}
           {p.ventas.utilidad.semana.sinCosto > 0 && (
-            <Dato titulo="Sin costo capturado" valor={pesos(p.ventas.utilidad.semana.sinCosto)} nota="Ventas de 7 días que no suman a la utilidad" alerta />
+            <Dato titulo="Sin costo capturado" valor={pesos(p.ventas.utilidad.semana.sinCosto)} nota="Productos de 7 días que no suman a la utilidad" alerta />
           )}
         </div>
+      )}
+      {p.ventas.liquidacion && (p.ventas.liquidacion.semana.length > 0 || p.ventas.liquidacion.mes.length > 0) && (
+        <details className="rounded-2xl bg-white px-3 py-2.5 text-sm ring-1 ring-[#E3EAF7]" open>
+          <summary className="cursor-pointer font-bold text-navy">Liquidación {p.ventas.liquidacion.farmacia} · este mes</summary>
+          <ul className="mt-2 space-y-1.5">
+            {p.ventas.liquidacion.mes.map((l) => (
+              <li key={l.doctor} className="text-slate-700">
+                <b className="text-navy">{l.doctor}</b> · {l.consultas} {l.consultas === 1 ? "consulta" : "consultas"}
+                {l.procedimientos > 0 && ` · ${l.procedimientos} proced.`} · cobrado {pesos(l.cobrado)}
+                {l.cuotaLymbika != null ? (
+                  <>
+                    {" "}· Lymbika {pesos(l.cuotaLymbika)} · <b>le toca {pesos(l.aLiquidar ?? 0)}</b>
+                  </>
+                ) : (
+                  <b className="ml-1 text-[#D9481C]">{l.falta ?? "Falta su acuerdo"}</b>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-slate-500">Cuotas según Configuración › Acuerdos con médicos.</p>
+        </details>
       )}
       {p.ventas.consumo && (
         <p className="text-xs text-slate-600">

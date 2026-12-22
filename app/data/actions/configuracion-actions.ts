@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { mutateData } from "@/app/data/services/mutate-data";
 import {
   erroresPorCampo,
@@ -380,4 +381,37 @@ export async function mandarCorreoDeHoy(): Promise<Resultado<{ enviados: number;
     console.error("[configuracion] correo de hoy falló", e);
     return { ok: false, error: "No se pudo mandar el correo. Intenta de nuevo." };
   }
+}
+
+// ── Acuerdos con los médicos administrados (22-dic-2026) ────────────────────
+
+export type AcuerdoMedico = { doctor: string; nombre: string; cuotaConsulta: number | null; cuotaProcedimiento: number | null };
+export type Acuerdos = { farmacia: string; cuotaConsulta: number | null; cuotaProcedimiento: number | null; medicos: AcuerdoMedico[] };
+export type DatosAcuerdos = { acuerdos: Acuerdos; medicosConCobros: Array<{ doctor: string; nombre: string; lineas: number }> };
+
+/** Acuerdos guardados (o los de arranque) y los médicos que cobraron en esa farmacia en 60 días. Solo dirección. */
+export async function leerAcuerdos(): Promise<Resultado<{ datos: DatosAcuerdos }>> {
+  try {
+    const r = await mutateData("GET", "/api/operacion/configuracion/acuerdos");
+    if (r?.error) return { ok: false, error: r.error.status === 403 ? "Solo dirección ve los acuerdos con los médicos." : "No se pudieron leer los acuerdos." };
+    return { ok: true, datos: r.data as DatosAcuerdos };
+  } catch (e) {
+    console.error("[configuracion] leerAcuerdos falló", e);
+    return { ok: false, error: "No se pudieron leer los acuerdos." };
+  }
+}
+
+const schemaMonto = z.union([z.number().min(0).max(1_000_000), z.null()]);
+const schemaAcuerdos = z.object({
+  farmacia: z.string().trim().min(1).max(80),
+  cuotaConsulta: schemaMonto,
+  cuotaProcedimiento: schemaMonto,
+  medicos: z.array(z.object({ doctor: z.string().max(40), nombre: z.string().trim().min(1).max(80), cuotaConsulta: schemaMonto, cuotaProcedimiento: schemaMonto })).max(60),
+});
+
+export async function guardarAcuerdos(a: Acuerdos): Promise<Resultado> {
+  const v = schemaAcuerdos.safeParse(a);
+  if (!v.success) return { ok: false, error: "Revisa los montos: deben ser números de 0 en adelante." };
+  const r = await llamar("PUT", "/acuerdos", v.data, "No se pudieron guardar los acuerdos.");
+  return r.ok ? { ok: true } : r;
 }
