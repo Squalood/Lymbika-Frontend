@@ -8,6 +8,7 @@ import { preguntarAgente, programarSeguimiento, referirPaciente } from "../accio
 import { sumarDiasIso } from "../calculos";
 import { fechaLarga } from "../plantillas";
 import { aplicarPlan, type Hecho } from "../plan";
+import { lecturaRapida } from "../lectura-rapida";
 import { comprimirFoto } from "../comprimir";
 import type { ArchivoConsulta, Consulta, PlanAgente } from "../tipos";
 import { constructorVoz, type Reconocedor } from "../voz";
@@ -101,11 +102,18 @@ export default function Agente({
     const r = new C();
     r.lang = "es-MX";
     r.continuous = true;
-    r.interimResults = false;
+    // Texto mientras habla (22-dic-2026: «tarda más en transcribir»): lo provisional se ve al
+    // momento y se reemplaza cuando el navegador lo da por final.
+    r.interimResults = true;
+    const base = texto.trim();
+    let finales = "";
     r.onresult = (e) => {
-      let nuevo = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) nuevo += e.results[i][0].transcript;
-      if (nuevo) setTexto((d) => `${d}${d && !d.endsWith(" ") ? " " : ""}${nuevo.trim()}`);
+      let provisional = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finales += `${finales ? " " : ""}${e.results[i][0].transcript.trim()}`;
+        else provisional += e.results[i][0].transcript;
+      }
+      setTexto([base, finales, provisional.trim()].filter(Boolean).join(" "));
     };
     r.onend = () => setEscuchando(false);
     voz.current = r;
@@ -160,6 +168,18 @@ export default function Agente({
     setPista(null);
     setAdjuntos([]);
     setHilo((h) => [...h, { de: "doctor", texto: m, archivos: archivos.map((f) => f.name) }]);
+    // Al instante, sin esperar al modelo: signos, edad, sexo y alergias que se leen con certeza.
+    const rapida = lecturaRapida(m);
+    let llenadoAlInstante: string[] = [];
+    if (rapida) {
+      const { cambios, hechos } = aplicarPlan(actual.current, rapida, hoy);
+      if (Object.keys(cambios).length) {
+        onCambiar(cambios);
+        actual.current = { ...actual.current, ...cambios };
+        llenadoAlInstante = hechos.map((x) => x.texto);
+      }
+    }
+    setPista(llenadoAlInstante.length ? `Ya puse: ${llenadoAlInstante.join(" · ")}. Acomodo lo demás…` : null);
     setPensando(true);
     if (archivos.length && !(await antes())) {
       setPensando(false);
@@ -169,8 +189,10 @@ export default function Agente({
     }
     const r = archivos.length ? await conArchivos(m, archivos) : await preguntarAgente(consulta.documentId, m, farmacia);
     setPensando(false);
+    setPista(null);
     if (!r.ok) {
-      toast.error(r.error);
+      // Lo que ya se llenó al instante se queda; el texto regresa a la caja para reintentar.
+      toast.error(llenadoAlInstante.length ? `Ya quedó: ${llenadoAlInstante.join(" · ")}. Lo demás no se pudo acomodar (${r.error}); vuelve a mandarlo o escríbelo en la nota.` : r.error);
       setTexto(mensaje.trim());
       setAdjuntos(archivos);
       setHilo((h) => h.slice(0, -1));
@@ -245,7 +267,7 @@ export default function Agente({
           <MarcaLymbika girando={pensando} />
           <div className="min-w-0">
             <p className="text-xl font-extrabold leading-tight">¿Cómo te asisto, doctor?</p>
-            <p className="text-sm text-slate-500">{pensando ? "Acomodando lo que me dijiste…" : escuchando ? "Te escucho. Habla con naturalidad." : "Escríbeme o díctame revuelto. Yo lo pongo en su lugar."}</p>
+            <p className="text-sm text-slate-500">{pensando ? (pista ?? "Acomodando lo que me dijiste…") : escuchando ? "Te escucho. Habla con naturalidad." : "Escríbeme o díctame revuelto. Yo lo pongo en su lugar."}</p>
           </div>
         </div>
 
@@ -261,7 +283,7 @@ export default function Agente({
               }
             }}
             rows={Math.min(6, Math.max(2, texto.split("\n").length + Math.floor(texto.length / 70)))}
-            placeholder={escuchando ? "…" : pista ?? "juan pérez 45 años, garganta desde el lunes, 38.5, dx faringitis, paracetamol 500 c/8 3 días, incapacidad 3 días, lo reviso en una semana"}
+            placeholder={escuchando ? "…" : (!pensando && pista) || "juan pérez 45 años, garganta desde el lunes, 38.5, dx faringitis, paracetamol 500 c/8 3 días, incapacidad 3 días, lo reviso en una semana"}
             className="block w-full resize-none bg-transparent px-3 py-2 text-lg leading-snug text-navy caret-[color:var(--tema,#0E9AA7)] outline-none placeholder:text-slate-400"
           />
           {adjuntos.length > 0 && (

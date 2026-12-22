@@ -117,7 +117,7 @@ export default function InicioMedico({
             <span className="hidden pt-1 sm:block"><AvatarAsistente tam={32} hablando={dictado.escuchando} /></span>
             <textarea
               ref={caja}
-              value={texto}
+              value={dictado.provisional ? `${texto}${texto ? " " : ""}${dictado.provisional}` : texto}
               onChange={(e) => setTexto(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {

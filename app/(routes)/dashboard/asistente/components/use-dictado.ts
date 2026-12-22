@@ -32,6 +32,8 @@ export function useDictado(onTexto: (texto: string) => void) {
   const [disponible, setDisponible] = useState(false);
   const [escuchando, setEscuchando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Lo que va diciendo y el navegador aún no da por final: para mostrarlo al momento. */
+  const [provisional, setProvisional] = useState("");
   const rec = useRef<Reconocimiento | null>(null);
   const callback = useRef(onTexto);
   callback.current = onTexto;
@@ -50,13 +52,21 @@ export function useDictado(onTexto: (texto: string) => void) {
     if (!r) return;
     r.lang = "es-MX";
     r.continuous = true;
-    r.interimResults = false;
+    r.interimResults = true;
     r.onresult = (e) => {
       let texto = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) texto += e.results[i][0].transcript;
+      let previo = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) texto += e.results[i][0].transcript;
+        else previo += e.results[i][0].transcript;
+      }
+      setProvisional(previo.trim());
       if (texto.trim()) callback.current(texto.trim());
     };
-    r.onend = () => setEscuchando(false);
+    r.onend = () => {
+      setEscuchando(false);
+      setProvisional("");
+    };
     r.onerror = (e) => {
       setEscuchando(false);
       setError(e.error === "not-allowed" ? "Permite el micrófono en el navegador para dictar." : "No se pudo usar el micrófono.");
@@ -71,5 +81,5 @@ export function useDictado(onTexto: (texto: string) => void) {
     }
   }, [escuchando]);
 
-  return { disponible, escuchando, error, alternar };
+  return { disponible, escuchando, error, alternar, provisional };
 }

@@ -23,7 +23,7 @@ async function pedir<T>(metodo: "GET" | "POST" | "PUT", ruta: string, cuerpo?: u
       headers: { Authorization: `Bearer ${token}`, ...(cuerpo ? { "Content-Type": "application/json" } : {}) },
       body: cuerpo ? JSON.stringify({ data: cuerpo }) : undefined,
       cache: "no-store",
-      signal: AbortSignal.timeout(metodo === "POST" && (ruta.endsWith("/dictado") || ruta.endsWith("/agente")) ? 90_000 : 20_000),
+      signal: AbortSignal.timeout(metodo === "POST" && (ruta.endsWith("/dictado") || ruta.endsWith("/agente")) ? 45_000 : 20_000),
     });
     const json = await res.json().catch(() => null);
     if (!res.ok) return { ok: false, error: json?.error?.message ?? (res.status === 403 ? "Solo médicos o dirección médica." : `No se pudo (${res.status}).`) };
