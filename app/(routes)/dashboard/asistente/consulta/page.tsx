@@ -3,7 +3,7 @@ import Link from "next/link";
 import { hoyEnJuarez } from "@/lib/case/operations";
 import { getDoctorBySlug } from "@/lib/strapi/doctors";
 import { urlImagen } from "@/lib/media";
-import { datosConsultorio, listarConsultas, miPractica, verConsulta } from "./acciones";
+import { datosConsultorio, listarConsultas, miPractica, resumenPractica, verConsulta } from "./acciones";
 import Consultorio from "./components/consultorio";
 import ModoPractica from "./components/modo-practica";
 
@@ -22,11 +22,12 @@ export const dynamic = "force-dynamic";
  */
 export default async function ConsultaPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const { id } = await searchParams;
-  const [datos, lista, inicial, practica] = await Promise.all([
+  const [datos, lista, inicial, practica, resumen] = await Promise.all([
     datosConsultorio(),
     listarConsultas(),
     typeof id === "string" && /^[a-z0-9]{20,32}$/.test(id) ? verConsulta(id) : Promise.resolve(null),
     miPractica(),
+    resumenPractica(),
   ]);
 
   if (!datos.ok) {
@@ -56,7 +57,7 @@ export default async function ConsultaPage({ searchParams }: { searchParams: Pro
           lugar={datos.data.farmacias.find((f) => f.documentId === datos.data.farmaciaPorOmision)?.nombre ?? (m.especialidad || "Tu consultorio")}
         />
       )}
-      <Consultorio datos={datos.data} lista={lista.ok ? lista.data : []} inicial={inicial?.ok ? inicial.data : null} hoy={hoyEnJuarez()} />
+      <Consultorio datos={datos.data} lista={lista.ok ? lista.data : []} inicial={inicial?.ok ? inicial.data : null} hoy={hoyEnJuarez()} resumen={resumen.ok ? resumen.data : null} paginaPublica={slug ? `/doctor/${slug}` : null} />
     </div>
   );
 }

@@ -117,7 +117,7 @@ export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial
   const minutosHoy = hoy.reduce((t, p) => (p.documentId === abierta?.documentId ? t : t + p.minutos), 0) + (abierta && estado === "activa" ? Math.round((ahora - new Date(abierta.llegoEn ?? abierta.abiertaEn).getTime()) / 60_000) : 0);
 
   return (
-    <section className="space-y-2">
+    <section id="modo-practica" className="scroll-mt-4 space-y-2">
       <div className={`relative overflow-hidden rounded-[2rem] bg-gradient-to-br ${fondo} px-5 pb-5 pt-4 text-white shadow-xl transition-colors duration-700`}>
         <span aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full" style={{ background: `radial-gradient(circle, ${estado === "activa" ? "#3fe0c455" : "#fd570466"} 0%, transparent 68%)` }} />
 
