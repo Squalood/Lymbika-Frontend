@@ -1,7 +1,7 @@
 import { getPackageItems } from "@/lib/package-items";
 import type { PackageItemType } from "@/types/medical-service";
 
-/** Una forma de hacer el procedimiento: un hospital (o médico) con su precio. Como un vuelo en la lista. */
+/** Una forma de hacer el procedimiento: un hospital con su precio. El médico va aparte, nunca como lugar. */
 export type OpcionCaso = {
   id: string;
   lugar: string;
@@ -9,6 +9,10 @@ export type OpcionCaso = {
   foto: string | null;
   /** null = el hospital sí, pero sin tarifa capturada: «Precio por confirmar». */
   precio: number | null;
+  /** Hay tarifas de distinto precio en este lugar: `precio` es la menor. */
+  desde?: boolean;
+  /** Quién la realiza, según las tarifas de este lugar. */
+  doctores?: string[];
   incluye: string[];
 };
 
@@ -28,6 +32,9 @@ export type TarifaCaso = {
     specialty?: { serviceName?: string | null } | null;
   } | null;
 };
+
+/** Tarifa sin hospital capturado (solo médico): el paquete se ofrece igual y el hospital se confirma después. */
+export const HOSPITAL_POR_CONFIRMAR = "Hospital por confirmar";
 
 /** Debajo de esto es un error de captura (33 en vez de 33,000) o un servicio que no se coordina. */
 const PRECIO_MINIMO = 1000;
@@ -49,9 +56,11 @@ export function hospitalDeConceptos(conceptos: string[]): string | null {
 
 /**
  * Procedimientos con sus opciones. El hospital sale del concepto «Paciente Star Médica» de cada
- * tarifa (misma convención que `lib/strapi/catalogo-cirugias.ts`); si no lo trae, del médico.
+ * tarifa (misma convención que `lib/strapi/catalogo-cirugias.ts`). Si no lo trae, la tarifa va a
+ * una sola opción «Hospital por confirmar»: antes salía el médico como si fuera el hospital
+ * (hernias; Dr. Parra, 22-dic-2026). Los médicos de cada opción van en `doctores`.
  * De cada lugar queda la tarifa más barata, y las opciones van de menor a mayor precio. Al final,
- * sin precio, los hospitales ligados al servicio que no tienen tarifa y los de SIEMPRE.
+ * si no hay ese paquete, van sin precio los hospitales ligados al servicio que no tienen tarifa y los de SIEMPRE.
  */
 export function agruparOpciones(tarifas: TarifaCaso[], fotos: Map<string, string | null>): ProcedimientoCaso[] {
   const mapa = new Map<string, ProcedimientoCaso>();
@@ -78,9 +87,10 @@ export function agruparOpciones(tarifas: TarifaCaso[], fotos: Map<string, string
     const precio = Number(t.price) || 0;
     const conceptos = getPackageItems(t);
     const deHospital = hospitalDeConceptos(conceptos);
-    const lugar = deHospital ?? t.doctor?.doctorName?.replace(/\s+/g, " ").trim();
-    if (deHospital && lugar) sedes.add(lugar);
-    if (precio < PRECIO_MINIMO || !lugar) continue;
+    const lugar = deHospital ?? HOSPITAL_POR_CONFIRMAR;
+    if (deHospital) sedes.add(deHospital);
+    if (precio < PRECIO_MINIMO) continue;
+    const doctor = t.doctor?.doctorName?.replace(/\s+/g, " ").trim();
 
     const opcion: OpcionCaso = {
       id: t.documentId,
@@ -90,14 +100,22 @@ export function agruparOpciones(tarifas: TarifaCaso[], fotos: Map<string, string
       incluye: conceptos.filter((c) => !ES_HOSPITAL.test(c)),
     };
     const i = proc.opciones.findIndex((o) => o.lugar === lugar);
-    if (i < 0) proc.opciones.push(opcion);
-    else if (precio < (proc.opciones[i].precio ?? Infinity)) proc.opciones[i] = opcion;
+    const previa = proc.opciones[i];
+    const doctores = [...new Set([...(previa?.doctores ?? []), ...(doctor ? [doctor] : [])])];
+    if (!previa) {
+      proc.opciones.push({ ...opcion, doctores });
+      continue;
+    }
+    const precioPrevio = previa.precio ?? Infinity;
+    // A igual precio gana la que sí dice qué incluye.
+    const mejor = precio < precioPrevio || (precio === precioPrevio && opcion.incluye.length > previa.incluye.length) ? opcion : previa;
+    proc.opciones[i] = { ...mejor, doctores, desde: previa.desde || precio !== precioPrevio };
   }
   const lista = [...mapa.values()];
   for (const p of lista) {
     p.opciones.sort((a, b) => (a.precio ?? 0) - (b.precio ?? 0));
     const sedes = hospitales.get(p.slug);
-    if (!sedes?.size) continue;
+    if (!sedes?.size || p.opciones.some((o) => o.lugar === HOSPITAL_POR_CONFIRMAR)) continue;
     for (const lugar of new Set([...sedes, ...SIEMPRE])) {
       if (p.opciones.some((o) => sinAcentos(o.lugar) === sinAcentos(lugar))) continue;
       p.opciones.push({ id: `${p.slug}-${sinAcentos(lugar)}`, lugar, foto: fotos.get(sinAcentos(lugar)) ?? null, precio: null, incluye: [] });
