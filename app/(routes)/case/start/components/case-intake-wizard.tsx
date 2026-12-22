@@ -23,7 +23,10 @@ import { Pastillas } from "./pastillas";
 import { PAGOS, RevisarPaquete, type Pago } from "./revisar-paquete";
 
 const MAX_RELATO = 1200;
-const PASOS = ["Buscar", "Elegir", "Revisar", "Tus datos"];
+/** Tres pasos a la vista (Dr. Parra, 21-dic-2026): buscar y elegir van juntos en la misma pantalla. */
+const PASOS = ["Elige", "Revisa", "Tus datos"];
+/** Paso interno (0 buscar, 1 «te cotizamos», 2 revisar, 3 datos) → paso que ve el paciente. */
+const pasoVisible = (p: number) => Math.max(0, p - 1);
 
 type Ciudad = "juarez" | "delicias";
 /** Lo que eligió hacer después de ver su paquete: es la intención que se registra (acción observable). */
@@ -216,11 +219,11 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
     <div ref={inicio} className="scroll-mt-4">
       <div className="px-5 pb-24 pt-7 text-white sm:pt-10" style={FONDO_RED}>
         <div className="mx-auto max-w-2xl">
-          <ol className="flex gap-2" aria-label={`Paso ${paso + 1} de ${PASOS.length}`}>
+          <ol className="flex gap-2" aria-label={`Paso ${pasoVisible(paso) + 1} de ${PASOS.length}`}>
             {PASOS.map((p, i) => (
-              <li key={p} className="flex-1" aria-current={i === paso ? "step" : undefined}>
-                <span className={cn("block h-1 rounded-full", i <= paso ? "bg-[#c8f031]" : "bg-white/25")} />
-                <span className={cn("mt-1.5 block text-xs font-semibold", i <= paso ? "text-white" : "text-blue-200")}>{p}</span>
+              <li key={p} className="flex-1" aria-current={i === pasoVisible(paso) ? "step" : undefined}>
+                <span className={cn("block h-1 rounded-full", i <= pasoVisible(paso) ? "bg-[#c8f031]" : "bg-white/25")} />
+                <span className={cn("mt-1.5 block text-xs font-semibold", i <= pasoVisible(paso) ? "text-white" : "text-blue-200")}>{p}</span>
               </li>
             ))}
           </ol>
@@ -292,9 +295,27 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
               {detectarEmergencia(relato) && <div className="mt-3"><EmergencyBanner /></div>}
             </div>
             <Pastillas titulo="¿Dónde?" opciones={CIUDADES} value={ciudad} onChange={(c) => { setCiudad(c); setOpcion(null); }} />
-            <Principal onClick={() => ir(1)} disabled={!buscarListo}>
-              {procedimiento && opciones.length ? "Ver hospitales y precios" : "Continuar"} <ArrowRight className="h-5 w-5" aria-hidden />
-            </Principal>
+            {/* Con precios a la mano, los hospitales salen aquí mismo (abajo); si no, sigue a «Te cotizamos». */}
+            {!(procedimiento && opciones.length) && (
+              <Principal onClick={() => ir(1)} disabled={!buscarListo}>
+                Continuar <ArrowRight className="h-5 w-5" aria-hidden />
+              </Principal>
+            )}
+          </section>
+        )}
+
+        {paso === 0 && procedimiento && opciones.length > 0 && (
+          <section className="mt-6" aria-label="Hospitales y precios">
+            <h2 className="mb-3 px-1 text-lg font-bold text-navy">Hospitales y precios</h2>
+            <ListaOpciones
+              opciones={opciones}
+              pedido={hospital}
+              onElegir={(o) => {
+                setOpcion(o);
+                ir(2);
+              }}
+            />
+            <p className="mt-4 text-center text-xs text-muted-foreground">Precios en pesos. El definitivo se confirma en la valoración.</p>
           </section>
         )}
 
