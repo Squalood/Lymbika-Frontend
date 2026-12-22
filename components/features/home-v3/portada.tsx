@@ -97,7 +97,7 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
 
         {/* En celular el doctor va primero, de orilla a orilla y con sus olas (como el banner de
             Juárez); luego el título y el cotizador. En escritorio, a la derecha. */}
-        <figure className="relative -mx-5 -mt-6 order-first h-[25.5rem] sm:mt-0 self-end overflow-hidden sm:mx-auto sm:h-[30rem] sm:w-full sm:max-w-md sm:overflow-visible lg:order-none lg:h-[36rem] lg:max-w-none">
+        <figure className="relative -mx-5 -mt-6 order-first h-[27rem] sm:mt-0 self-end overflow-hidden sm:mx-auto sm:h-[30rem] sm:w-full sm:max-w-md sm:overflow-visible lg:order-none lg:h-[36rem] lg:max-w-none">
           {/* Fondo del banner en celular, el mismo del Centro de Atención Juárez: brillo azul detrás
               del doctor sobre blanco a durazno claro. */}
           <span
@@ -116,7 +116,7 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
             width={400}
             height={400}
             unoptimized
-            className="pointer-events-none absolute right-[-26%] top-[-2%] aspect-square w-[88%] max-w-none opacity-[0.32] sm:right-[-24%] sm:top-[-8%] sm:w-[112%]"
+            className="pointer-events-none absolute right-[-42%] top-[-22%] aspect-square w-[128%] max-w-none opacity-[0.32] sm:right-[-24%] sm:top-[-8%] sm:w-[112%]"
             aria-hidden
           />
           {/* El mismo recorte del Dr. Parra que en Juárez y R+C. */}
@@ -127,7 +127,7 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
             height={968}
             priority
             unoptimized
-            className="lym-doc absolute bottom-8 right-[-6%] h-[86%] w-auto max-w-none object-contain object-bottom drop-shadow-[0_14px_24px_rgba(19,32,58,0.2)] sm:bottom-0 sm:right-0 sm:h-[96%]"
+            className="lym-doc absolute bottom-8 right-[-6%] h-[82%] w-auto max-w-none object-contain object-bottom drop-shadow-[0_14px_24px_rgba(19,32,58,0.2)] sm:bottom-0 sm:right-0 sm:h-[96%]"
           />
           {/* Título del banner en celular, como «Somos tu familia médica» de Juárez. */}
           <p className="absolute left-5 top-10 z-20 text-[1.6rem] font-extrabold uppercase leading-[1.02] tracking-tight text-navy sm:hidden" aria-hidden>
