@@ -4,17 +4,20 @@ import { useState } from "react";
 import { Building2, Check, ChevronDown, Headset } from "lucide-react";
 import { formatPrice } from "@/lib/format-price";
 import { mensualidadMinima } from "@/lib/financiamiento";
-import type { OpcionCaso } from "@/lib/case/opciones";
+import { sinAcentos, type OpcionCaso } from "@/lib/case/opciones";
 import { cn } from "@/lib/utils";
 
-type Props = { opciones: OpcionCaso[]; onElegir: (o: OpcionCaso | null) => void };
+type Props = { opciones: OpcionCaso[]; onElegir: (o: OpcionCaso | null) => void; pedido?: string | null };
 
-/** Los resultados, como los vuelos: hospital, precio y «Elegir». La primera es la de menor precio. */
-export function ListaOpciones({ opciones, onElegir }: Props) {
+/** Los resultados, como los vuelos: hospital, precio y «Elegir». Marca la de menor precio y, si llegó desde un hospital, «Tu hospital». */
+export function ListaOpciones({ opciones, onElegir, pedido = null }: Props) {
   const [abierta, setAbierta] = useState<string | null>(null);
+  const conPrecio = opciones.filter((x) => x.precio);
+  const masBarata = conPrecio.length > 1 ? conPrecio.reduce((a, b) => (b.precio! < a.precio! ? b : a)).id : null;
+  const esPedido = (o: OpcionCaso) => !!pedido && sinAcentos(o.lugar) === sinAcentos(pedido);
   return (
     <ul className="space-y-3">
-      {opciones.map((o, i) => {
+      {opciones.map((o) => {
         const mensual = o.precio ? mensualidadMinima(o.precio) : null;
         const verIncluye = abierta === o.id;
         return (
@@ -28,9 +31,14 @@ export function ListaOpciones({ opciones, onElegir }: Props) {
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                {i === 0 && opciones.filter((x) => x.precio).length > 1 && (
-                  <span className="mb-1 inline-block rounded-full bg-[#c8f031] px-2 py-0.5 text-xs font-bold text-navy">Menor precio</span>
-                )}
+                <span className="flex flex-wrap gap-1">
+                  {esPedido(o) && (
+                    <span className="mb-1 inline-block rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-white">Tu hospital</span>
+                  )}
+                  {o.id === masBarata && (
+                    <span className="mb-1 inline-block rounded-full bg-[#c8f031] px-2 py-0.5 text-xs font-bold text-navy">Menor precio</span>
+                  )}
+                </span>
                 <p className="font-semibold leading-tight text-navy">{o.lugar}</p>
                 <p className="text-xs text-muted-foreground">Ciudad Juárez</p>
               </div>

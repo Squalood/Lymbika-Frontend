@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FONDO_RED } from "@/components/features/home-v3/contenido";
 import { crearCaso } from "@/app/data/actions/case-actions";
 import { detectarEmergencia } from "@/lib/case/emergency-detection";
-import type { OpcionCaso, ProcedimientoCaso } from "@/lib/case/opciones";
+import { sinAcentos, type OpcionCaso, type ProcedimientoCaso } from "@/lib/case/opciones";
 import { formatPrice } from "@/lib/format-price";
 import { cn } from "@/lib/utils";
 import type { CaseIntent, YesNoUnsure } from "@/types/case";
@@ -48,14 +48,20 @@ const REVISION: Record<Indicacion, { reviewedByDoctor: YesNoUnsure; surgeryIndic
 };
 const INTENCION: Record<Cuando, CaseIntent> = { pronto: "schedule", meses: "assessment", cotizando: "cost" };
 
-type Props = { procedimientos: ProcedimientoCaso[]; inicial: ProcedimientoCaso | null; utm: Record<string, string> };
+type Props = {
+  procedimientos: ProcedimientoCaso[];
+  inicial: ProcedimientoCaso | null;
+  utm: Record<string, string>;
+  /** Hospital desde el que llegó (`?hospital=`, menú «Hospitales» o «Coordinar aquí» de la home). */
+  hospital?: string | null;
+};
 
 /**
  * «Coordinar mi caso» como reservar un vuelo (Dr. Parra, 21-dic-2026): buscar (qué, dónde,
  * cuándo), elegir hospital con precio, datos y pase con folio. El backend no cambió: hospital,
  * precio visto y fecha viajan en el relato, que es lo que lee el coordinador.
  */
-export function CaseIntakeWizard({ procedimientos, inicial, utm }: Props) {
+export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null }: Props) {
   const [paso, setPaso] = useState(0);
   const [procedimiento, setProcedimiento] = useState<ProcedimientoCaso | null>(inicial);
   const [orientacion, setOrientacion] = useState(false);
@@ -95,7 +101,17 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm }: Props) {
   }
 
   // Los precios capturados son de Juárez; en Delicias cotiza el coordinador.
-  const opciones = ciudad === "juarez" ? procedimiento?.opciones ?? [] : [];
+  const base = ciudad === "juarez" ? procedimiento?.opciones ?? [] : [];
+  // Llegó desde un hospital: ese va primero; si el procedimiento no tiene tarifa ahí, se ofrece
+  // igual con «Precio por confirmar» (lo cotiza el coordinador).
+  const esPedido = (o: OpcionCaso) => !!hospital && sinAcentos(o.lugar) === sinAcentos(hospital);
+  const opciones =
+    hospital && ciudad === "juarez" && procedimiento
+      ? [
+          ...(base.some(esPedido) ? base.filter(esPedido) : [{ id: "hospital-pedido", lugar: hospital, foto: null, precio: null, incluye: [] }]),
+          ...base.filter((o) => !esPedido(o)),
+        ]
+      : base;
   const nombreCiudad = CIUDADES.find((c) => c.value === ciudad)!.label;
   const textoCuando = CUANDO.find((c) => c.value === cuando)?.label ?? "";
   const nombreProcedimiento = procedimiento?.nombre ?? "Orientación médica";
@@ -128,6 +144,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm }: Props) {
       narrative: [
         `Procedimiento: ${nombreProcedimiento}`,
         `Dónde se quiere atender: ${nombreCiudad}. Opción elegida: ${lugar}`,
+        hospital && `Llegó desde el hospital: ${hospital}`,
         `Cuándo: ${textoCuando}`,
         relato.trim() && `En sus palabras: ${relato.trim()}`,
       ]
@@ -190,6 +207,11 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm }: Props) {
           <h1 className="mt-6 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
             {["Cotiza tu cirugía", opciones.length ? "Elige dónde" : "Te cotizamos", "¿Quién se atiende?"][paso]}
           </h1>
+          {paso === 0 && hospital && (
+            <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">
+              <span className="h-2 w-2 rounded-full bg-[#c8f031]" aria-hidden /> En {hospital}
+            </p>
+          )}
           {paso > 0 && (
             <p className="mt-1 text-blue-100">
               {[nombreProcedimiento, nombreCiudad, textoCuando, paso === 2 && opcion?.lugar].filter(Boolean).join(" · ")}
@@ -256,6 +278,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm }: Props) {
           <>
             <ListaOpciones
               opciones={opciones}
+              pedido={hospital}
               onElegir={(o) => {
                 setOpcion(o);
                 ir(2);

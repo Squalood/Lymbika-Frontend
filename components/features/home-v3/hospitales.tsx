@@ -110,7 +110,7 @@ function TarjetaHospital({
         <h4 className="font-semibold text-navy">{nombre}</h4>
         {detalle && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{detalle}</p>}
         <Link
-          href="/case/start"
+          href={`/case/start?hospital=${encodeURIComponent(nombre)}`}
           className="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-semibold text-primary hover:underline"
         >
           Coordinar aquí <ArrowRight className="h-4 w-4" aria-hidden />
