@@ -13,8 +13,9 @@ import { EVENTO_NUEVA_CONSULTA, type NuevaConsultaDe } from "./consultorio";
  * Todo de un toque, porque el doctor no va a leer instrucciones: el círculo grande hace lo que
  * toca según el momento (Activemos práctica → Ya llegué → Terminar; Dr. Parra, 21-dic-2026: «que diga activemos práctica más que llegué»). Ir en camino y videollamada son dos
  * botones chicos abajo. Cada paso queda con su hora en Strapi (`practica`); el equipo lo ve en
- * /dashboard/asistente/practicas y la página de la farmacia muestra "Atendiendo ahora" o
- * "Llega a las…". La farmacia no se pregunta: es la del doctor (`lugar`).
+ * /dashboard/asistente/practicas y, solo si el doctor está en la agenda de una página
+ * (`enPagina`), esa página muestra "Atendiendo ahora" o "Llega a las…". Para los especialistas
+ * la práctica es el registro de su tiempo (Dr. Parra, 21-dic-2026). La farmacia no se pregunta: es la del doctor (`lugar`).
  *
  * Sin presión (Dr. Parra, 21-dic-2026: «actívalo para algo más interesante, no que genere
  * presión»): el círculo ya no late ni corre un cronómetro, y el doctor no ve puntualidad ni
@@ -33,7 +34,20 @@ type Respuesta = { ok: true; data: Practica } | { ok: false; error: string };
 
 const pedirConsulta = (de: NuevaConsultaDe = {}) => window.dispatchEvent(new CustomEvent<NuevaConsultaDe>(EVENTO_NUEVA_CONSULTA, { detail: de }));
 
-export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial: { abierta: Practica | null; registro: Practica[]; dia?: DiaDoctor } | null; nombre: string; foto: string | null; lugar: string }) {
+export default function ModoPractica({
+  inicial,
+  nombre,
+  foto,
+  lugar,
+  enPagina = false,
+}: {
+  inicial: { abierta: Practica | null; registro: Practica[]; dia?: DiaDoctor } | null;
+  nombre: string;
+  foto: string | null;
+  lugar: string;
+  /** Sale en la agenda de una página pública: el paciente lo ve «Atendiendo ahora». Si no (especialistas), la práctica solo registra su tiempo. */
+  enPagina?: boolean;
+}) {
   const [abierta, setAbierta] = useState<Practica | null>(inicial?.abierta ?? null);
   const [dia, setDia] = useState<DiaDoctor>(inicial?.dia ?? { citas: [], consultas: 0 });
   const [registro, setRegistro] = useState<Practica[]>(inicial?.registro ?? []);
@@ -85,8 +99,9 @@ export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial
 
   // El círculo: una sola acción por momento. Abierta, abre una consulta nueva.
   function tocar() {
-    if (estado === "apagada") return correr(() => abrirPractica("consultorio", null), "Listo: tus pacientes te ven atendiendo.");
-    if (estado === "en_camino") return correr(avisarLlegada, "Llegaste: tus pacientes te ven atendiendo.");
+    const aviso = enPagina ? "tus pacientes te ven atendiendo." : "tu práctica queda registrada.";
+    if (estado === "apagada") return correr(() => abrirPractica("consultorio", null), `Listo: ${aviso}`);
+    if (estado === "en_camino") return correr(avisarLlegada, `Llegaste: ${aviso}`);
     pedirConsulta();
   }
 
@@ -103,14 +118,14 @@ export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial
 
   const circulo =
     estado === "activa"
-      ? { fondo: "radial-gradient(circle at 35% 30%,#3fe0c4,#0f9d8a 60%,#0b6f86)", aro: "#3fe0c4", arriba: video ? "EN VIDEOLLAMADA" : "ATENDIENDO", centro: "Nueva consulta", abajo: proxima ? `sigue ${proxima.paciente?.split(" ")[0] ?? "tu cita"} · ${hora(proxima.inicio)}` : "un toque y empiezas" }
+      ? { fondo: "radial-gradient(circle at 35% 30%,#3fe0c4,#0f9d8a 60%,#0b6f86)", aro: "#3fe0c4", arriba: video ? "EN VIDEOLLAMADA" : "PRÁCTICA ACTIVA", centro: "Nueva consulta", abajo: proxima ? `sigue ${proxima.paciente?.split(" ")[0] ?? "tu cita"} · ${hora(proxima.inicio)}` : "un toque y empiezas" }
       : estado === "en_camino"
         ? { fondo: "radial-gradient(circle at 35% 30%,#ffb27f,#fd7a2e 60%,#e05a10)", aro: "#fd7a2e", arriba: "EN CAMINO", centro: "Ya llegué", abajo: "tócalo al llegar" }
         : { fondo: "radial-gradient(circle at 35% 30%,#ff8a4c,#fd5704 60%,#d94500)", aro: "#fd5704", arriba: "BUEN DÍA", centro: "Activemos práctica", abajo: "un toque y listo" };
 
   const fondo =
     estado === "activa" ? "from-[#021e59] via-[#0a3784] to-[#0b6f86]" : estado === "en_camino" ? "from-[#021e59] via-[#3a2a6a] to-[#b4460f]" : "from-[#021e59] via-[#0a2f7a] to-[#0d3d9e]";
-  const publico = estado === "activa" ? (video ? "En videollamada" : "Atendiendo ahora") : estado === "en_camino" && abierta?.llegadaEstimada ? `Llega a las ${hora(abierta.llegadaEstimada)}` : null;
+  const publico = !enPagina ? null : estado === "activa" ? (video ? "En videollamada" : "Atendiendo ahora") : estado === "en_camino" && abierta?.llegadaEstimada ? `Llega a las ${hora(abierta.llegadaEstimada)}` : null;
   const iniciales = nombre.replace(/^Dra?\.\s*/i, "").split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
 
   const hoy = useMemo(() => registro.filter((p) => new Date(p.abiertaEn).toDateString() === new Date(ahora).toDateString()), [registro, ahora]);
@@ -215,7 +230,11 @@ export default function ModoPractica({ inicial, nombre, foto, lugar }: { inicial
               })}
             </ul>
           ) : (
-            <p className="mt-1 text-sm text-muted-foreground">Sin citas apartadas hoy. En la página te ven «Atendiendo ahora» y pueden apartar contigo.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {enPagina
+                ? "Sin citas apartadas hoy. En la página te ven «Atendiendo ahora» y pueden apartar contigo."
+                : "Sin citas apartadas hoy. Tu tiempo de práctica queda registrado."}
+            </p>
           )}
         </div>
       )}
