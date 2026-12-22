@@ -9,27 +9,37 @@ export type ResumenCaso = {
   procedimiento: string;
   lugar: string;
   precio: number | null;
-  cuando: string;
   paciente: string;
   ciudad: string;
+  /** Lo que eligió en «¿Cómo quieres seguir?». */
+  accion: "valoracion" | "guardar";
   pago?: string;
-  valoracion?: string;
+  horario?: string;
 };
 
 type Props = { caseNumber: string; token: string; resumen: ResumenCaso };
 
-const QUE_SIGUE = [
-  ["Te escribimos", "Un coordinador confirma tus datos por WhatsApp."],
-  ["Te valora un especialista", "Ahí se confirma si la necesitas y el precio final."],
-  ["Eliges fecha", "Apartamos hospital y equipo médico contigo."],
-];
+const QUE_SIGUE = {
+  valoracion: [
+    ["Te escribimos", "Tu coordinador te propone las próximas fechas disponibles para la valoración."],
+    ["Te valora el cirujano", "Ahí se confirma si la necesitas y el precio final, por escrito."],
+    ["Acuerdan la fecha", "Según tu valoración, tus preferencias y la disponibilidad del hospital."],
+  ],
+  guardar: [
+    ["Tu cotización queda guardada", "Con este folio la retomas cuando quieras, en «Ver cómo va mi caso»."],
+    ["Pregunta lo que necesites", "Tu coordinador te ayuda por WhatsApp, sin compromiso."],
+    ["Cuando decidas, agenda tu valoración", "Ahí se confirma el precio final y se acuerda la fecha."],
+  ],
+};
 
 /** El pase, como el de abordar: folio, a dónde, cuándo y quién. No confirma la cirugía, y lo dice. */
 export function CaseConfirmation({ caseNumber, token, resumen }: Props) {
   const { whatsappNumber } = useSiteConfig();
   return (
     <div className="mx-auto max-w-md space-y-4">
-      <h1 className="text-center text-2xl font-bold text-navy">Listo, ya tienes tu pase</h1>
+      <h1 className="text-center text-2xl font-bold text-navy">
+        {resumen.accion === "valoracion" ? "Listo, pediste tu valoración" : "Tu cotización quedó guardada"}
+      </h1>
 
       <article className="overflow-hidden rounded-3xl bg-white shadow-xl">
         <div className="p-5 text-white" style={FONDO_RED}>
@@ -42,10 +52,9 @@ export function CaseConfirmation({ caseNumber, token, resumen }: Props) {
           <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
             <Dato titulo="Hospital" valor={resumen.lugar} />
             <Dato titulo="Ciudad" valor={resumen.ciudad} />
-            <Dato titulo="Cuándo" valor={resumen.cuando} />
             <Dato titulo="Paciente" valor={resumen.paciente} />
             {resumen.pago && <Dato titulo="Pago" valor={resumen.pago} />}
-            {resumen.valoracion && <Dato titulo="Valoración" valor={resumen.valoracion} />}
+            {resumen.horario && <Dato titulo="Horario preferido" valor={resumen.horario} />}
           </dl>
         </div>
         <div className="relative border-t-2 border-dashed p-5">
@@ -58,18 +67,18 @@ export function CaseConfirmation({ caseNumber, token, resumen }: Props) {
       </article>
 
       <a
-        href={whatsappLink(whatsappNumber, `Hola, mi folio es ${caseNumber}. Quiero coordinar: ${resumen.procedimiento} (${resumen.lugar}, ${resumen.ciudad}).`)}
+        href={whatsappLink(whatsappNumber, `Hola, mi folio es ${caseNumber}. ${resumen.accion === "valoracion" ? "Quiero agendar mi valoración" : "Guardé mi cotización"}: ${resumen.procedimiento} (${resumen.lugar}, ${resumen.ciudad}).`)}
         target="_blank"
         rel="noopener noreferrer"
         className="flex min-h-14 items-center justify-center rounded-full bg-[#c8f031] px-6 text-lg font-bold text-navy hover:brightness-95"
       >
-        Avanzar por WhatsApp
+        {resumen.accion === "valoracion" ? "Ver fechas por WhatsApp" : "Resolver mis dudas"}
       </a>
 
       <section className="rounded-3xl bg-white p-5 shadow-sm">
         <h2 className="font-bold text-navy">Qué sigue</h2>
         <ol className="mt-3 space-y-4">
-          {QUE_SIGUE.map(([titulo, texto], i) => (
+          {QUE_SIGUE[resumen.accion].map(([titulo, texto], i) => (
             <li key={titulo} className="flex gap-3">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">{i + 1}</span>
               <span>

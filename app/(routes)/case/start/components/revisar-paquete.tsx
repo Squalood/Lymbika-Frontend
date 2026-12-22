@@ -7,44 +7,35 @@ import type { OpcionCaso } from "@/lib/case/opciones";
 import { Pastillas } from "./pastillas";
 
 export type Pago = "contado" | "meses" | "seguro";
-export type Valoracion = "esta-semana" | "proxima-semana" | "despues";
 
 export const PAGOS: { value: Pago; label: string }[] = [
   { value: "contado", label: "De contado" },
   { value: "meses", label: "A meses con tarjeta" },
   { value: "seguro", label: "Con mi seguro" },
 ];
-export const VALORACIONES: { value: Valoracion; label: string }[] = [
-  { value: "esta-semana", label: "Esta semana" },
-  { value: "proxima-semana", label: "La próxima" },
-  { value: "despues", label: "Lo veo con el coordinador" },
-];
 
 type Props = {
   procedimiento: string;
   opcion: OpcionCaso | null;
   ciudad: string;
-  cuandoTexto: string;
   pago: Pago | null;
   onPago: (p: Pago) => void;
-  valoracion: Valoracion | null;
-  onValoracion: (v: Valoracion) => void;
 };
 
 /**
  * «Revisa tu paquete», el paso que en Expedia va antes de los datos del viajero (Dr. Parra,
- * 21-dic-2026: «falta darle la secuencia completa»): qué compras y qué incluye, cómo lo vas a
- * pagar, cuándo quieres la valoración y la ruta completa hasta el alta. No cobra: el apartado lo
- * cierra el coordinador.
+ * 21-dic-2026: «falta darle la secuencia completa»): qué incluye, cómo prefiere pagarlo (opcional)
+ * y la ruta completa hasta el alta. Sin preguntas de fecha: la marcan la valoración y el hospital.
+ * No cobra: el apartado lo cierra el coordinador.
  */
-export function RevisarPaquete({ procedimiento, opcion, ciudad, cuandoTexto, pago, onPago, valoracion, onValoracion }: Props) {
+export function RevisarPaquete({ procedimiento, opcion, ciudad, pago, onPago }: Props) {
   const mensual = opcion?.precio ? mensualidadMinima(opcion.precio) : null;
   const lugar = opcion?.lugar ?? "El hospital que te recomendemos";
   const ruta = [
-    { icono: Headset, titulo: "Tu coordinador te escribe", texto: "Hoy mismo, por WhatsApp. Es tu contacto de principio a fin." },
+    { icono: Headset, titulo: "Tu coordinador te escribe", texto: "Por WhatsApp. Es tu contacto de principio a fin." },
     { icono: Stethoscope, titulo: "Valoración con el cirujano", texto: "Confirma si la necesitas y cierra el precio por escrito." },
     { icono: TestTube2, titulo: "Estudios preoperatorios", texto: "Te decimos cuáles y dónde; los subes a tu caso." },
-    { icono: Hospital, titulo: `Cirugía en ${lugar}`, texto: `Apartamos fecha, quirófano y equipo médico${cuandoTexto ? ` (${cuandoTexto.toLowerCase()})` : ""}.` },
+    { icono: Hospital, titulo: `Cirugía en ${lugar}`, texto: "La fecha se acuerda contigo según la valoración y la disponibilidad del hospital." },
     { icono: CalendarHeart, titulo: "Alta y seguimiento", texto: "Revisiones posoperatorias y tu coordinador al pendiente." },
   ];
 
@@ -90,15 +81,14 @@ export function RevisarPaquete({ procedimiento, opcion, ciudad, cuandoTexto, pag
         </div>
       </section>
 
-      <section className="space-y-5 rounded-3xl bg-white p-5 shadow-sm">
-        <Pastillas titulo="¿Cómo lo quieres pagar?" opciones={PAGOS} value={pago} onChange={onPago} />
+      <section className="space-y-3 rounded-3xl bg-white p-5 shadow-sm">
+        <Pastillas titulo="¿Cómo prefieres pagarlo? (opcional)" opciones={PAGOS} value={pago} onChange={onPago} />
         {pago === "meses" && (
           <p className="-mt-2 flex gap-2 rounded-2xl bg-primary/5 p-3 text-xs text-navy">
             <CreditCard className="h-4 w-4 shrink-0 text-primary" aria-hidden />
             Con tarjeta de crédito participante, hasta 18 meses. El banco cobra sobretasa; te la decimos antes de pagar.
           </p>
         )}
-        <Pastillas titulo="¿Cuándo quieres tu valoración?" opciones={VALORACIONES} value={valoracion} onChange={onValoracion} />
       </section>
 
       <section className="rounded-3xl bg-white p-5 shadow-sm">
