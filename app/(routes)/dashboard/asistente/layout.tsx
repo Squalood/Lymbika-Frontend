@@ -7,6 +7,7 @@ import { getAuthToken } from "@/app/data/services/get-token";
 import SugerirMejora from "./components/sugerir-mejora";
 import TamanoTexto from "./components/tamano-texto";
 import IsotipoLymbika from "./components/isotipo-lymbika";
+import EntornoMedico from "./medico/entorno-medico";
 
 /**
  * Tipografía propia del asistente (dic-2026, Dr. Parra: «la tipografía está muy
@@ -26,18 +27,23 @@ const LIDERES = ["direccion", "direccion_medica", "control"];
  * consultorio y Strapi le niega `/practicas/equipo`. Si no se puede saber, se
  * muestra el enlace, como antes.
  */
-async function veePracticas(): Promise<boolean> {
+async function usuarioYPracticas(): Promise<{ conPracticas: boolean; doctor: { nombre: string; slug: string | null } | null }> {
   const token = await getAuthToken();
-  if (!token) return true;
+  if (!token) return { conPracticas: true, doctor: null };
   try {
     const url = new URL("/api/users/me", process.env.NEXT_PUBLIC_BACKEND_URL);
     url.searchParams.set("populate[doctor][fields][0]", "documentId");
+    url.searchParams.set("populate[doctor][fields][1]", "doctorName");
+    url.searchParams.set("populate[doctor][fields][2]", "slug");
     const r = await fetch(url.href, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-    if (!r.ok) return true;
-    const u = (await r.json()) as { doctor?: { documentId?: string } | null; nivelEquipo?: string | null };
-    return !u?.doctor?.documentId || LIDERES.includes(u.nivelEquipo ?? "");
+    if (!r.ok) return { conPracticas: true, doctor: null };
+    const u = (await r.json()) as { username?: string; doctor?: { documentId?: string; doctorName?: string | null; slug?: string | null } | null; nivelEquipo?: string | null };
+    return {
+      conPracticas: !u?.doctor?.documentId || LIDERES.includes(u.nivelEquipo ?? ""),
+      doctor: u?.doctor?.documentId ? { nombre: u.doctor.doctorName?.trim() || u.username || "Doctor", slug: u.doctor.slug ?? null } : null,
+    };
   } catch {
-    return true;
+    return { conPracticas: true, doctor: null };
   }
 }
 
@@ -47,7 +53,8 @@ async function veePracticas(): Promise<boolean> {
  * backend ya le filtra los casos a los suyos (también dentro del asistente).
  */
 export default async function AsistenteLayout({ children }: { children: React.ReactNode }) {
-  const [acceso, conPracticas, soloDoctor] = await Promise.all([verificarAcceso(), veePracticas(), esSoloDoctor()]);
+  const [acceso, usuario, soloDoctor] = await Promise.all([verificarAcceso(), usuarioYPracticas(), esSoloDoctor()]);
+  const conPracticas = usuario.conPracticas;
 
   if (acceso === "sin-sesion") redirect("/signin?callbackUrl=/dashboard/asistente");
 
@@ -64,6 +71,18 @@ export default async function AsistenteLayout({ children }: { children: React.Re
           Volver al panel
         </Link>
       </main>
+    );
+  }
+
+  // El médico de la red tiene su propio entorno profesional (Lymbika OS): Inicio, Pacientes,
+  // Agenda y Mi práctica, sin la barra del equipo.
+  if (soloDoctor) {
+    return (
+      <div className={`${cuerpo.variable} ${titulo.variable} ${cuerpo.className} ${TITULOS}`}>
+        <EntornoMedico nombre={usuario.doctor?.nombre ?? "Doctor"} slug={usuario.doctor?.slug ?? null}>
+          {children}
+        </EntornoMedico>
+      </div>
     );
   }
 

@@ -13,9 +13,8 @@ import { crearConsulta, guardarConsulta, listarConsultas, verConsulta } from "..
 import { imc, nivelSigno } from "../calculos";
 import { alternar, contiene, opcionesCampo, SIGUIENTE_SIGNO, VALORES_SIGNO } from "../opciones";
 import { fechaLarga } from "../plantillas";
-import type { Consulta, DatosConsultorio, Membrete, ResumenConsulta, ResumenPractica, Signos } from "../tipos";
-import ClinicaVirtual, { type Destino } from "./clinica-virtual";
-import Recorrido, { recorridoPendiente } from "./recorrido";
+import type { Consulta, DatosConsultorio, Membrete, ResumenConsulta, Signos } from "../tipos";
+import { tomarPedido } from "../../medico/nueva-consulta";
 import Agente from "./agente";
 import Calculadoras from "./calculadoras";
 import Documentos from "./documentos";
@@ -25,6 +24,7 @@ import Receta from "./receta";
 import Seguimiento from "./seguimiento";
 
 type Pestana = "nota" | "receta" | "documentos" | "calculadoras" | "farmacia";
+type Destino = Pestana;
 type EstadoGuardado = "guardado" | "pendiente" | "guardando" | "error";
 
 // Pasos de la consulta, en el orden en que se trabaja. Calculadoras va aparte: es una herramienta.
@@ -73,7 +73,7 @@ const FARMACIA_LOCAL = "consultorio:farmacia";
 export const EVENTO_NUEVA_CONSULTA = "consultorio:nueva";
 export type NuevaConsultaDe = { nombre?: string | null; telefono?: string | null; caso?: string | null };
 
-export default function Consultorio({ foto = null, datos, lista: listaInicial, inicial, hoy, resumen = null, paginaPublica = null }: { datos: DatosConsultorio; lista: ResumenConsulta[]; inicial: Consulta | null; hoy: string; resumen?: ResumenPractica | null; paginaPublica?: string | null; foto?: string | null }) {
+export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }: { datos: DatosConsultorio; lista: ResumenConsulta[]; inicial: Consulta | null; hoy: string }) {
   const [lista, setLista] = useState(listaInicial);
   const [consulta, setConsulta] = useState<Consulta | null>(inicial);
   const [pestana, setPestana] = useState<Pestana>("nota");
@@ -83,11 +83,8 @@ export default function Consultorio({ foto = null, datos, lista: listaInicial, i
   const [editarMembrete, setEditarMembrete] = useState(false);
   const [farmacia, setFarmaciaEstado] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
-  const [recorrido, setRecorrido] = useState(false);
-  // El recorrido sale solo la primera vez (en este aparato), con la portada a la vista.
-  useEffect(() => {
-    if (!inicial && recorridoPendiente()) setRecorrido(true);
-  }, [inicial]);
+  // Lo que el doctor escribió o dictó en Inicio: el asistente de la consulta lo ordena al abrir.
+  const [textoInicial, setTextoInicial] = useState<string | null>(null);
   // Los datos de la hoja que se usan para cada consulta nueva (el último que guardó el doctor).
   const [membreteBase, setMembreteBase] = useState<Membrete>(datos.membrete);
   // Signo cuyas opciones se ofrecen (al elegir una pasa solo al siguiente): «que me dé las opciones».
@@ -201,6 +198,20 @@ export default function Consultorio({ foto = null, datos, lista: listaInicial, i
   // «Empezar» en Tu día (modo práctica) abre aquí la consulta de ese paciente.
   const nuevaRef = useRef(nueva);
   nuevaRef.current = nueva;
+
+  // Desde Inicio, Agenda o el menú: `?nueva=1` (con lo que traiga, en sessionStorage) o `?membrete=1`.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("membrete") === "1") {
+      setEditarMembrete(true);
+      window.history.replaceState(null, "", "/dashboard/asistente/consulta");
+    }
+    if (q.get("nueva") !== "1") return;
+    window.history.replaceState(null, "", "/dashboard/asistente/consulta");
+    const pedido = tomarPedido();
+    if (pedido?.texto) setTextoInicial(pedido.texto);
+    void nuevaRef.current(pedido?.paciente, pedido?.paso ?? "nota");
+  }, []);
   useEffect(() => {
     const alPedir = (e: Event) => {
       void nuevaRef.current((e as CustomEvent<NuevaConsultaDe>).detail);
@@ -245,18 +256,6 @@ export default function Consultorio({ foto = null, datos, lista: listaInicial, i
 
   return (
     <div id="consultorio" className="scroll-mt-4 space-y-4" style={{ "--tema": colorTema } as React.CSSProperties}>
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-background px-4 py-3 shadow-sm">
-      <div className="flex items-center gap-3">
-        {/* eslint-disable-next-line @next/next/no-img-element -- SVG local; el loader de next/image es para la media de S3 */}
-        <img src="/logos/logo-lymbika.svg" alt="Lymbika" className="h-8 w-auto" />
-        <span className="hidden h-6 w-px bg-slate-200 sm:block" />
-        <span className="hidden font-semibold sm:block">Consultorio</span>
-      </div>
-      <div className="flex items-center gap-3 text-sm text-muted-foreground">
-        <span>{fechaLarga(hoy)}</span>
-        {membreteBase.nombre && <span className="hidden rounded-full bg-primary/10 px-3 py-1 font-medium text-primary sm:inline">{membreteBase.nombre}</span>}
-      </div>
-    </div>
     <div className="grid gap-4 lg:grid-cols-[17rem_1fr]">
       <aside className={`space-y-3 ${consulta ? "" : "order-2 lg:order-none"}`}>
         <Button className="h-11 w-full rounded-full bg-[var(--tema,#0E9AA7)] font-semibold text-white hover:brightness-95" onClick={() => nueva()} disabled={creando}>
@@ -289,17 +288,13 @@ export default function Consultorio({ foto = null, datos, lista: listaInicial, i
       </aside>
 
       {!consulta ? (
-        <ClinicaVirtual
-          nombre={membreteBase.nombre ?? null}
-          foto={foto}
-          resumen={resumen}
-          lista={lista}
-          paginaPublica={paginaPublica}
-          creando={creando}
-          onNueva={(destino) => void nueva(undefined, destino)}
-          onAbrir={(id) => void abrir(id)}
-          onRecorrido={() => setRecorrido(true)}
-        />
+        <div className="flex min-h-[16rem] flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
+          <p className="text-lg font-bold text-[#102443]">{creando ? "Abriendo la consulta…" : "Ninguna consulta abierta"}</p>
+          <p className="max-w-sm text-sm text-slate-500">Empieza una nueva o abre una de la lista. Escribe o dicta todo revuelto: la nota, la receta y los documentos se ordenan solos.</p>
+          <Button className="h-11 rounded-full bg-[#2459E8] px-6 font-semibold text-white hover:brightness-95" onClick={() => nueva()} disabled={creando}>
+            {creando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />} Nueva consulta
+          </Button>
+        </div>
       ) : (
         <section className="min-w-0 space-y-4">
           <div className="rounded-2xl border bg-background p-4">
@@ -331,6 +326,8 @@ export default function Consultorio({ foto = null, datos, lista: listaInicial, i
           <Agente
             key={consulta.documentId}
             consulta={consulta}
+            inicial={textoInicial}
+            onInicialUsado={() => setTextoInicial(null)}
             hoy={hoy}
             farmacia={farmacia}
             onCambiar={cambiar}
@@ -467,8 +464,6 @@ export default function Consultorio({ foto = null, datos, lista: listaInicial, i
           <Hoja consulta={consulta} contenido={hoja} />
         </section>
       )}
-
-      <Recorrido abierto={recorrido} onCerrar={() => setRecorrido(false)} />
 
       <EditarMembrete
         abierto={editarMembrete}

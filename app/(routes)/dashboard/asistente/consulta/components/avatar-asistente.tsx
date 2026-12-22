@@ -18,10 +18,10 @@ export default function AvatarAsistente({ tam = 44, hablando = false, voz }: { t
       transition={{ type: "spring", bounce: 0.5, duration: 0.5 }}
       aria-hidden
       className="relative inline-flex shrink-0 items-center justify-center rounded-full bg-[#EEF3FF]"
-      style={{ width: tam, height: tam, boxShadow: hablando ? "0 0 0 3px #c8f031" : "0 0 0 1px #DCE6FA" }}
+      style={{ width: tam, height: tam, boxShadow: hablando ? "0 0 0 3px #00B7AD" : "0 0 0 1px #DCE6FA" }}
     >
       <span
-        className="block bg-[#2F6BFF]"
+        className="block bg-[#2459E8]"
         style={{
           width: tam * 0.68,
           height: tam * 0.68,

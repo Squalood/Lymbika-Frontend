@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { CalendarCheck, Check, Copy, Globe, Loader2, Plus, Users } from "lucide-react";
 import { abrirPractica, cerrarPractica } from "../acciones";
 import type { Embudo, PorCita, Practica } from "../tipos";
-import { EVENTO_NUEVA_CONSULTA, type NuevaConsultaDe } from "./consultorio";
+import type { NuevaConsultaDe } from "./consultorio";
+import { rutaNuevaConsulta } from "../../medico/nueva-consulta";
 
 /**
  * Carátula del doctor «por cita» (Dr. Parra, 21-dic-2026: «el cirujano de la torre es por cita,
@@ -19,7 +20,8 @@ import { EVENTO_NUEVA_CONSULTA, type NuevaConsultaDe } from "./consultorio";
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit", timeZone: "America/Ciudad_Juarez" });
 const dia = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "America/Ciudad_Juarez" });
-const pedirConsulta = (de: NuevaConsultaDe = {}) => window.dispatchEvent(new CustomEvent<NuevaConsultaDe>(EVENTO_NUEVA_CONSULTA, { detail: de }));
+// La agenda ya no está encima del consultorio: «Empezar» abre la consulta con el paciente puesto.
+const pedirConsulta = (de: NuevaConsultaDe = {}) => window.location.assign(rutaNuevaConsulta({ paciente: de }));
 
 const PASOS: { k: keyof Embudo; t: string }[] = [
   { k: "valoracion", t: "En valoración" },
@@ -76,18 +78,18 @@ export default function ConsultaPorCita({
             // eslint-disable-next-line @next/next/no-img-element -- foto del perfil público
             <img src={foto} alt="" className="h-16 w-16 rounded-full object-cover ring-4 ring-[#EEF3FF]" />
           ) : (
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#EEF3FF] text-xl font-extrabold text-[#2F6BFF]">{iniciales}</span>
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#EEF3FF] text-xl font-extrabold text-[#2459E8]">{iniciales}</span>
           )}
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold text-[#2F6BFF]">Consulta por cita</p>
-            <p className="truncate text-xl font-extrabold leading-tight text-[#021e59]">{nombre}</p>
+            <p className="text-xs font-bold text-[#2459E8]">Consulta por cita</p>
+            <p className="truncate text-xl font-extrabold leading-tight text-[#102443]">{nombre}</p>
             <p className="truncate text-sm text-slate-500">{lugar}</p>
           </div>
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-            <button type="button" onClick={() => pedirConsulta()} className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#2F6BFF] px-5 font-extrabold text-white sm:flex-none">
+            <button type="button" onClick={() => pedirConsulta()} className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#2459E8] px-5 font-extrabold text-white sm:flex-none">
               <Plus className="h-5 w-5" /> Nueva valoración
             </button>
-            <button type="button" disabled={ocupado} onClick={consultorio} aria-pressed={!!abierta} className={`inline-flex h-12 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-bold ${abierta ? "bg-[#e3f5f2] text-[#0b6f62]" : "bg-slate-100 text-[#021e59]"}`}>
+            <button type="button" disabled={ocupado} onClick={consultorio} aria-pressed={!!abierta} className={`inline-flex h-12 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-bold ${abierta ? "bg-[#e3f5f2] text-[#0b6f62]" : "bg-slate-100 text-[#102443]"}`}>
               {ocupado ? <Loader2 className="h-4 w-4 animate-spin" /> : abierta ? <Check className="h-4 w-4" /> : null}
               {abierta ? "En consultorio" : "Estoy en consultorio"}
             </button>
@@ -96,19 +98,19 @@ export default function ConsultaPorCita({
 
         <div className="mt-5 grid gap-5 lg:grid-cols-2">
           <div>
-            <p className="flex items-center gap-1.5 font-bold text-[#021e59]">
-              <CalendarCheck className="h-4 w-4 text-[#2F6BFF]" /> Tus valoraciones
+            <p className="flex items-center gap-1.5 font-bold text-[#102443]">
+              <CalendarCheck className="h-4 w-4 text-[#2459E8]" /> Tus valoraciones
             </p>
             {porCita.proximas.length ? (
               <ul className="mt-2 divide-y divide-slate-100">
                 {porCita.proximas.map((c) => (
                   <li key={c.caso} className="flex items-center justify-between gap-3 py-2">
                     <span className="min-w-0 text-sm">
-                      <b className="mr-2 tabular-nums text-[#021e59] first-letter:uppercase">{dia(c.inicio)} · {hora(c.inicio)}</b>
+                      <b className="mr-2 tabular-nums text-[#102443] first-letter:uppercase">{dia(c.inicio)} · {hora(c.inicio)}</b>
                       <span className="font-medium">{c.paciente ?? c.folio ?? "Paciente"}</span>
                       {c.confirmada && <Check className="ml-1 inline h-4 w-4 text-[#0b6f62]" aria-label="Confirmó" />}
                     </span>
-                    <button type="button" onClick={() => pedirConsulta({ nombre: c.paciente, telefono: c.telefono, caso: c.caso })} className="h-9 shrink-0 rounded-full bg-[#021e59] px-4 text-xs font-bold text-white">
+                    <button type="button" onClick={() => pedirConsulta({ nombre: c.paciente, telefono: c.telefono, caso: c.caso })} className="h-9 shrink-0 rounded-full bg-[#102443] px-4 text-xs font-bold text-white">
                       Empezar
                     </button>
                   </li>
@@ -120,11 +122,11 @@ export default function ConsultaPorCita({
           </div>
 
           <div>
-            <p className="font-bold text-[#021e59]">De la valoración a la cirugía</p>
+            <p className="font-bold text-[#102443]">De la valoración a la cirugía</p>
             <ol className="mt-2 grid grid-cols-4 gap-1.5">
               {PASOS.map((p, i) => (
-                <li key={p.k} className={`rounded-2xl px-2 py-3 text-center ${i === 3 ? "bg-[#c8f031]/40" : "bg-[#F6F9FF]"}`}>
-                  <span className="block text-2xl font-extrabold tabular-nums text-[#021e59]">{porCita.embudo[p.k]}</span>
+                <li key={p.k} className={`rounded-2xl px-2 py-3 text-center ${i === 3 ? "bg-[#00B7AD]/40" : "bg-[#F6F9FF]"}`}>
+                  <span className="block text-2xl font-extrabold tabular-nums text-[#102443]">{porCita.embudo[p.k]}</span>
                   <span className="block text-[11px] leading-tight text-slate-600">{p.t}</span>
                 </li>
               ))}
@@ -135,24 +137,24 @@ export default function ConsultaPorCita({
       </div>
 
       <div className="rounded-[2rem] bg-[#F6F9FF] p-5 ring-1 ring-[#DCE6FA] sm:p-6">
-        <p className="font-extrabold text-[#021e59]">Recibe más consultas</p>
+        <p className="font-extrabold text-[#102443]">Recibe más consultas</p>
         <p className="text-sm text-slate-600">Cada valoración es una cirugía posible. Lymbika te las trae; aquí ayudas tú.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           {pagina && (
-            <button type="button" onClick={copiar} className="flex items-center gap-2 rounded-2xl bg-white p-3 text-left ring-1 ring-[#DCE6FA] hover:ring-[#2F6BFF]">
-              <Copy className="h-5 w-5 shrink-0 text-[#2F6BFF]" />
-              <span className="text-sm"><b className="block text-[#021e59]">Copiar mensaje con tu cita</b>Para WhatsApp o tus redes</span>
+            <button type="button" onClick={copiar} className="flex items-center gap-2 rounded-2xl bg-white p-3 text-left ring-1 ring-[#DCE6FA] hover:ring-[#2459E8]">
+              <Copy className="h-5 w-5 shrink-0 text-[#2459E8]" />
+              <span className="text-sm"><b className="block text-[#102443]">Copiar mensaje con tu cita</b>Para WhatsApp o tus redes</span>
             </button>
           )}
           {slug && (
-            <Link href={`/doctor/${slug}`} className="flex items-center gap-2 rounded-2xl bg-white p-3 ring-1 ring-[#DCE6FA] hover:ring-[#2F6BFF]">
-              <Globe className="h-5 w-5 shrink-0 text-[#2F6BFF]" />
-              <span className="text-sm"><b className="block text-[#021e59]">Tu página</b>Así te ven tus pacientes</span>
+            <Link href={`/doctor/${slug}`} className="flex items-center gap-2 rounded-2xl bg-white p-3 ring-1 ring-[#DCE6FA] hover:ring-[#2459E8]">
+              <Globe className="h-5 w-5 shrink-0 text-[#2459E8]" />
+              <span className="text-sm"><b className="block text-[#102443]">Tu página</b>Así te ven tus pacientes</span>
             </Link>
           )}
-          <Link href="/dashboard/asistente/pacientes" className="flex items-center gap-2 rounded-2xl bg-white p-3 ring-1 ring-[#DCE6FA] hover:ring-[#2F6BFF]">
-            <Users className="h-5 w-5 shrink-0 text-[#2F6BFF]" />
-            <span className="text-sm"><b className="block text-[#021e59]">Mis pacientes</b>Qué sigue con cada uno</span>
+          <Link href="/dashboard/asistente/pacientes" className="flex items-center gap-2 rounded-2xl bg-white p-3 ring-1 ring-[#DCE6FA] hover:ring-[#2459E8]">
+            <Users className="h-5 w-5 shrink-0 text-[#2459E8]" />
+            <span className="text-sm"><b className="block text-[#102443]">Mis pacientes</b>Qué sigue con cada uno</span>
           </Link>
         </div>
       </div>

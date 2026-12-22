@@ -7,6 +7,7 @@ import BarraCarrito from "@/components/barra-carrito";
 import WhatsAppButton from "@/components/whatsapp-button";
 import Recomendador from "@/components/features/recomendador/recomendador";
 import Footer from "@/components/footer";
+import SoloSitioPublico from "@/components/solo-sitio-publico";
 //import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import NextTopLoader from 'nextjs-toploader'
@@ -95,12 +96,15 @@ export default async function RootLayout({children,}: Readonly<{children: React.
         <SiteConfigProvider config={siteConfig}>
           <NextTopLoader/>
           <SessionErrorBanner error={userData.error} />
-          <Navbar user={userData.ok ? userData.data : null} navContent={navContent} />
+          <SoloSitioPublico>
+            <Navbar user={userData.ok ? userData.data : null} navContent={navContent} />
+          </SoloSitioPublico>
             {children}
           <Toaster richColors/>
-          <Footer />
-
-          <BarraCarrito user={userData.ok ? userData.data : null} />
+          <SoloSitioPublico>
+            <Footer />
+            <BarraCarrito user={userData.ok ? userData.data : null} />
+          </SoloSitioPublico>
           <WhatsAppButton />
           {/* Asistente de farmacia (Lymbika-Backend/docs/recomendador.md). Se enciende con
               NEXT_PUBLIC_RECOMENDADOR, que se revisa dentro del componente (en el navegador). */}
