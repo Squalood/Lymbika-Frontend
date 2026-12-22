@@ -78,3 +78,31 @@ export async function crearCaso(payload: CaseIntakePayload): Promise<CrearCasoRe
     return { ok: false, error: "No pudimos conectar con el servidor. Intenta de nuevo." };
   }
 }
+
+export type PrimerPagoResult = { ok: true; url: string } | { ok: false; error: string };
+
+/**
+ * Abre el primer pago del caso ($899 con la valoración incluida) en Stripe Checkout. El backend
+ * fija el monto; aquí solo va el token del caso. Por Server Action para pasar la IP del paciente
+ * al límite por IP del backend.
+ */
+export async function iniciarPrimerPago(token: string): Promise<PrimerPagoResult> {
+  if (!/^[A-Za-z0-9_-]{32}$/.test(token)) return { ok: false, error: "No encontramos tu caso." };
+  const ipCliente = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim();
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/cases/by-token/${token}/pago`, {
+      method: "POST",
+      headers: { ...(ipCliente && { "X-Forwarded-For": ipCliente }) },
+      cache: "no-store",
+    });
+    const json = await res.json().catch(() => null);
+    const url = typeof json?.url === "string" ? json.url : "";
+    if (!res.ok || !url.startsWith("https://checkout.stripe.com/")) {
+      return { ok: false, error: json?.error?.message ?? "No pudimos abrir el pago. Intenta de nuevo." };
+    }
+    return { ok: true, url };
+  } catch (error) {
+    console.error("[iniciarPrimerPago]", error);
+    return { ok: false, error: "No pudimos conectar con el servidor. Intenta de nuevo." };
+  }
+}

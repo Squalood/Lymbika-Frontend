@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { CheckCircle2, Circle, FileText } from "lucide-react";
 import { CompartirPase } from "@/components/features/caso/compartir-pase";
 import { SubirEstudios } from "@/components/features/caso/subir-estudios";
+import { BotonPrimerPago } from "@/components/features/caso/boton-primer-pago";
 import { FONDO_RED } from "@/components/features/home-v3/contenido";
 import type { CaseEstado, PatientCaseType } from "@/types/case";
 import { ESTADO_PACIENTE, ETAPA_DE_ESTADO, ETAPAS_PACIENTE, siguientePasoPaciente } from "@/lib/case/labels";
@@ -12,7 +13,11 @@ import { whatsappLink } from "@/lib/site-config";
 
 type Props = {
   params: Promise<{ token: string }>;
+  searchParams: Promise<{ pago?: string }>;
 };
+
+/** Antes de la valoración se puede hacer el primer pago desde aquí. */
+const ACEPTA_PAGO = new Set<CaseEstado>(["new", "in_coordination", "in_assessment"]);
 
 /** Después de la cirugía ya no se piden estudios aquí; el seguimiento es con el coordinador. */
 const ACEPTA_ESTUDIOS = new Set<CaseEstado>(["new", "in_coordination", "in_assessment", "in_decision", "scheduled"]);
@@ -38,8 +43,9 @@ function fechaSinHora(fecha: string | null) {
   return fecha ? formatLongDate(`${fecha}T12:00:00Z`) : null;
 }
 
-export default async function MiCasoPage({ params }: Props) {
+export default async function MiCasoPage({ params, searchParams }: Props) {
   const { token } = await params;
+  const { pago: vueltaDePago } = await searchParams;
   const [caso, config] = await Promise.all([getCaseByToken(token), getSiteConfig()]);
   if (!caso) notFound();
 
@@ -75,6 +81,26 @@ export default async function MiCasoPage({ params }: Props) {
           </div>
           <Avance etapa={ETAPA_DE_ESTADO[caso.estado]} detalle={ESTADO_PACIENTE[caso.estado]} />
         </article>
+
+        {caso.pago?.estado === "pagado" ? (
+          <p className="flex items-center gap-3 rounded-3xl bg-white p-5 font-semibold text-navy shadow-sm">
+            <CheckCircle2 className="h-6 w-6 shrink-0 text-green-600" aria-hidden />
+            Primer pago recibido{caso.pago.monto ? `: ${formatPrice(caso.pago.monto, 0)}` : ""}. Te confirmamos la fecha de tu valoración por WhatsApp.
+          </p>
+        ) : vueltaDePago === "ok" ? (
+          <p className="rounded-3xl bg-white p-5 font-semibold text-navy shadow-sm">
+            Estamos confirmando tu pago con el banco. En unos minutos se verá aquí.
+          </p>
+        ) : (
+          caso.medicalService &&
+          caso.pago?.estado !== "reembolsado" &&
+          ACEPTA_PAGO.has(caso.estado) && (
+            <section className="space-y-3 rounded-3xl bg-white p-5 shadow-sm">
+              <h2 className="font-bold text-navy">Aparta tu valoración</h2>
+              <BotonPrimerPago token={token} />
+            </section>
+          )
+        )}
 
         {hayDetalles && (
         <div className="divide-y rounded-3xl bg-white p-5 shadow-sm">

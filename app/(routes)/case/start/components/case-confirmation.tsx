@@ -1,6 +1,7 @@
 import { useSiteConfig } from "@/components/site-config-provider";
 import { CompartirPase } from "@/components/features/caso/compartir-pase";
 import { SubirEstudios } from "@/components/features/caso/subir-estudios";
+import { BotonPrimerPago } from "@/components/features/caso/boton-primer-pago";
 import { FONDO_RED } from "@/components/features/home-v3/contenido";
 import { formatPrice } from "@/lib/format-price";
 import { whatsappLink } from "@/lib/site-config";
@@ -21,9 +22,9 @@ type Props = { caseNumber: string; token: string; resumen: ResumenCaso };
 
 const QUE_SIGUE = {
   valoracion: [
-    ["Te escribimos", "Tu coordinador te propone las próximas fechas disponibles para la valoración."],
-    ["Te valora el cirujano", "Ahí se confirma si la necesitas y el precio final, por escrito."],
-    ["Acuerdan la fecha", "Según tu valoración, tus preferencias y la disponibilidad del hospital."],
+    ["Haces tu primer pago", "En línea y seguro. Incluye tu consulta de valoración y se descuenta de tu cirugía."],
+    ["Te confirmamos la fecha", "Por WhatsApp, la de tu valoración con el cirujano."],
+    ["Te valora el cirujano", "Confirma si la necesitas y cierra el precio por escrito; la fecha de cirugía se acuerda contigo."],
   ],
   guardar: [
     ["Tu cotización queda guardada", "Con este folio la retomas cuando quieras, en «Ver cómo va mi caso»."],
@@ -38,7 +39,7 @@ export function CaseConfirmation({ caseNumber, token, resumen }: Props) {
   return (
     <div className="mx-auto max-w-md space-y-4">
       <h1 className="text-center text-2xl font-bold text-navy">
-        {resumen.accion === "valoracion" ? "Listo, pediste tu valoración" : "Tu cotización quedó guardada"}
+        {resumen.accion === "valoracion" ? "Último paso: tu primer pago" : "Tu cotización quedó guardada"}
       </h1>
 
       <article className="overflow-hidden rounded-3xl bg-white shadow-xl">
@@ -66,13 +67,19 @@ export function CaseConfirmation({ caseNumber, token, resumen }: Props) {
         </div>
       </article>
 
+      {resumen.accion === "valoracion" && <BotonPrimerPago token={token} />}
+
       <a
         href={whatsappLink(whatsappNumber, `Hola, mi folio es ${caseNumber}. ${resumen.accion === "valoracion" ? "Quiero agendar mi valoración" : "Guardé mi cotización"}: ${resumen.procedimiento} (${resumen.lugar}, ${resumen.ciudad}).`)}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex min-h-14 items-center justify-center rounded-full bg-[#c8f031] px-6 text-lg font-bold text-navy hover:brightness-95"
+        className={
+          resumen.accion === "valoracion"
+            ? "flex min-h-12 items-center justify-center rounded-full border-2 border-primary px-6 font-bold text-primary hover:bg-primary/5"
+            : "flex min-h-14 items-center justify-center rounded-full bg-[#c8f031] px-6 text-lg font-bold text-navy hover:brightness-95"
+        }
       >
-        {resumen.accion === "valoracion" ? "Ver fechas por WhatsApp" : "Resolver mis dudas"}
+        {resumen.accion === "valoracion" ? "Prefiero preguntar antes" : "Resolver mis dudas"}
       </a>
 
       <section className="rounded-3xl bg-white p-5 shadow-sm">
