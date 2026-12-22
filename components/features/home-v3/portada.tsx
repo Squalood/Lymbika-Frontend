@@ -121,7 +121,7 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
           />
           {/* El mismo recorte del Dr. Parra que en Juárez y R+C. */}
           <Image
-            src="/unidades/rc-farma/dr-parra-recorte.webp"
+            src="/images/home-v3/dr-parra-juarez-limpio.webp"
             alt="Dr. Gabriel Omar Parra Pizarro, fundador de Lymbika"
             width={750}
             height={968}

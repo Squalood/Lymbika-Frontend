@@ -3,6 +3,7 @@ import { Check, MoveRight } from "lucide-react";
 import { MedicalServiceType } from "@/types/medical-service";
 import { Button } from "@/components/ui/button";
 import { getPackageItems } from "@/lib/package-items";
+import { hospitalDeConceptos } from "@/lib/case/opciones";
 import {
   Carousel,
   CarouselContent,
@@ -32,6 +33,10 @@ export default function Package({ service }: { service: MedicalServiceType }) {
         <CarouselContent className="-ml-4">
           {packageRates.map((rate, i) => {
             const packageItems = getPackageItems(rate);
+            // El paquete abre «Coordinar mi caso» con la cirugía y su hospital ya elegidos (antes
+            // iba a /schedules, que ahora redirige a la farmacia de Juárez: el paciente se salía).
+            const hospital = hospitalDeConceptos(packageItems);
+            const coordinar = `/case/start?servicio=${encodeURIComponent(service.slug)}${hospital ? `&hospital=${encodeURIComponent(hospital)}` : ""}`;
             return (
             <CarouselItem key={rate.id ?? i} className="pl-4 basis-[88%] sm:basis-1/2 mx-auto">
               <div className="rounded-2xl overflow-hidden border bg-white shadow-sm flex flex-col h-full">
@@ -75,7 +80,7 @@ export default function Package({ service }: { service: MedicalServiceType }) {
                     <p className="text-xs text-muted-foreground border-t pt-3">{rate.package_note}</p>
                   )}
                   <Button className="w-full gap-2" asChild>
-                    <Link href="/schedules">{t?.package_cta_button ?? "Agendar valoración"} <MoveRight className="w-4 h-4" /></Link>
+                    <Link href={coordinar}>{t?.package_cta_button ?? "Elegir este paquete"} <MoveRight className="w-4 h-4" /></Link>
                   </Button>
                 </div>
               </div>

@@ -41,6 +41,12 @@ const ALIAS: Record<string, string> = { ce: "Cirugía Especializada", ema: "Hosp
 const SIEMPRE = ["Hospital Ángeles"];
 const ES_HOSPITAL = /^\s*paciente\s+/i;
 
+/** El hospital de una tarifa, por su concepto «Paciente Star Médica» (con alias); null si no lo trae. */
+export function hospitalDeConceptos(conceptos: string[]): string | null {
+  const crudo = conceptos.find((c) => ES_HOSPITAL.test(c))?.replace(ES_HOSPITAL, "").trim();
+  return crudo ? ALIAS[sinAcentos(crudo)] ?? crudo : null;
+}
+
 /**
  * Procedimientos con sus opciones. El hospital sale del concepto «Paciente Star Médica» de cada
  * tarifa (misma convención que `lib/strapi/catalogo-cirugias.ts`); si no lo trae, del médico.
@@ -71,10 +77,8 @@ export function agruparOpciones(tarifas: TarifaCaso[], fotos: Map<string, string
 
     const precio = Number(t.price) || 0;
     const conceptos = getPackageItems(t);
-    const deHospital = conceptos.find((c) => ES_HOSPITAL.test(c))?.replace(ES_HOSPITAL, "").trim();
-    const lugar = deHospital
-      ? ALIAS[sinAcentos(deHospital)] ?? deHospital
-      : t.doctor?.doctorName?.replace(/\s+/g, " ").trim();
+    const deHospital = hospitalDeConceptos(conceptos);
+    const lugar = deHospital ?? t.doctor?.doctorName?.replace(/\s+/g, " ").trim();
     if (deHospital && lugar) sedes.add(lugar);
     if (precio < PRECIO_MINIMO || !lugar) continue;
 
