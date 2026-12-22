@@ -1,93 +1,101 @@
 import Image from "next/image";
 import { MoveRight } from "lucide-react";
 import { MedicalServiceType } from "@/types/medical-service";
-import { Button } from "@/components/ui/button";
 import { urlPoster, imgUrl } from "@/lib/media";
+import { getPackageItems } from "@/lib/package-items";
+import { mensualidadMinima } from "@/lib/financiamiento";
+import { formatPrice } from "@/lib/format-price";
 
+/**
+ * Portada de la landing con la envoltura de la home v3 (Dr. Parra, 22-dic-2026: «reajuste de
+ * envoltura, mismo contenido»): foto o video con velo navy de la marca en vez del gris, texto a
+ * la izquierda, botón principal lima y sin el indicador «Scroll». Los textos siguen saliendo de
+ * Strapi (`landingHero`, `landingTexts`).
+ */
 export default function Hero({ service }: { service: MedicalServiceType }) {
   const hero = service.landingHero;
   const t = service.landingTexts;
+  // Mensualidad del paquete más barato, igual que «Desde $X/mes» de Financiamiento.
+  const precios = (service.service_rates ?? [])
+    .filter((r) => getPackageItems(r).length > 0 && r.price > 0)
+    .map((r) => r.price);
+  const mensual = service.type === "procedure" && precios.length ? mensualidadMinima(Math.min(...precios)) : null;
 
   return (
-    <section
-      className="relative w-full flex items-center justify-center overflow-hidden"
-      style={{ height: "100vh", minHeight: 700 }}
-    >
+    <section className="relative isolate overflow-hidden text-white">
       {hero?.hero_video?.url ? (
         <video
-          className="absolute inset-0 w-full h-full object-cover object-top"
+          className="absolute inset-0 -z-10 h-full w-full object-cover object-top"
           src={imgUrl(hero.hero_video.url)}
           poster={urlPoster(imgUrl(hero.hero_video.url))}
-          autoPlay muted loop playsInline preload="metadata"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
         />
       ) : hero?.hero_image?.url ? (
-        <Image
-          src={imgUrl(hero.hero_image.url)}
-          alt={service.name}
-          fill sizes="100vw" className="object-cover object-top" priority
-        />
-      ) : (
-        <div className="absolute inset-0 bg-gray-900" />
-      )}
-
+        <Image src={imgUrl(hero.hero_image.url)} alt={service.name} fill sizes="100vw" className="-z-10 object-cover object-top" priority />
+      ) : null}
       <div
-        className="absolute inset-0"
-        style={{ background: "linear-gradient(160deg, rgba(13,13,12,0.62) 0%, rgba(13,13,12,0.38) 50%, rgba(13,13,12,0.55) 100%)" }}
+        className="absolute inset-0 -z-10"
+        aria-hidden
+        style={{
+          background:
+            "linear-gradient(180deg, rgba(14,24,64,.30) 0%, rgba(14,24,64,.55) 40%, rgba(14,24,64,.94) 100%), radial-gradient(80% 60% at 100% 0, rgba(31,79,216,.45), transparent 70%)",
+          backgroundColor: hero?.hero_video?.url || hero?.hero_image?.url ? undefined : "#0e1840",
+        }}
       />
 
-      <div className="relative z-10 text-center max-w-3xl px-6">
+      <div className="mx-auto flex min-h-[600px] max-w-6xl flex-col justify-end px-5 pb-12 pt-16 sm:min-h-[680px] sm:px-8 sm:pb-16">
         {hero?.eyebrow && (
-          <div className="inline-flex items-center gap-2 mb-7 px-4 py-1.5 rounded-full text-xs font-medium tracking-widest uppercase text-white/85 border border-white/20 bg-white/10">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
+          <p className="mb-5 inline-flex w-fit items-center gap-2 rounded-full bg-white/12 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-white/90 backdrop-blur">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#c8f031]" aria-hidden />
             {hero.eyebrow}
-          </div>
-        )}
-
-        <h1
-          className="font-extrabold text-white leading-none tracking-tight mb-5"
-          style={{ fontSize: "clamp(42px, 7vw, 80px)", letterSpacing: "-0.03em" }}
-        >
-          {service.name}
-        </h1>
-
-        {hero?.subtitle && (
-          <p className="text-white/75 leading-relaxed mx-auto mb-9"
-            style={{ fontSize: "clamp(15px, 1.8vw, 18px)", maxWidth: 520 }}
-          >
-            {hero.subtitle}
           </p>
         )}
 
+        <span className="mb-4 block h-1 w-14 rounded-full bg-[#c8f031]" aria-hidden />
+        <h1 className="max-w-3xl text-[2.6rem] font-extrabold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">{service.name}</h1>
+
+        {hero?.subtitle && <p className="mt-4 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">{hero.subtitle}</p>}
+
         {hero?.price_display && (
-          <div className="inline-flex items-baseline gap-2 mb-9 px-7 py-3.5 rounded-2xl border border-white/20 bg-white/10">
-            <span className="text-3xl font-extrabold text-white tracking-tight">{hero.price_display}</span>
-            <span className="text-xs font-semibold text-white/65 tracking-widest uppercase self-center">{t?.hero_price_label ?? "Todo incluido"}</span>
+          <div className="mt-6 w-fit rounded-2xl bg-white/12 px-5 py-3 backdrop-blur">
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-white/70">{t?.hero_price_label ?? "Todo incluido"}</p>
+            <p className="text-3xl font-extrabold tracking-tight">{hero.price_display}</p>
+            {mensual && (
+              <p className="text-sm font-semibold text-[#c8f031]">
+                o {formatPrice(mensual.monthly, 0)} al mes a {mensual.meses} meses
+              </p>
+            )}
           </div>
         )}
 
-        <div className="flex gap-3 justify-center flex-wrap mb-10">
-          <Button asChild className="rounded-full px-8 gap-2">
-            <a href="#package">{t?.hero_primary_button ?? "Ver los paquetes"} <MoveRight className="w-4 h-4" /></a>
-          </Button>
-          <Button asChild variant="outline" className="rounded-full px-8 border-white/35 text-white hover:bg-white/10 hover:text-white bg-transparent backdrop-blur-sm">
-            <a href="#beneficios">{t?.hero_secondary_button ?? "Conocer más"}</a>
-          </Button>
+        <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+          <a
+            href="#package"
+            className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-[#c8f031] px-8 text-lg font-bold text-navy transition hover:brightness-95"
+          >
+            {t?.hero_primary_button ?? "Ver los paquetes"} <MoveRight className="h-5 w-5" aria-hidden />
+          </a>
+          <a
+            href="#beneficios"
+            className="flex min-h-14 items-center justify-center rounded-full border-2 border-white/40 px-8 font-semibold text-white transition hover:bg-white/10"
+          >
+            {t?.hero_secondary_button ?? "Conocer más"}
+          </a>
         </div>
 
         {hero?.trust_pills && hero.trust_pills.length > 0 && (
-          <div className="flex gap-2 justify-center flex-wrap">
+          <ul className="mt-6 flex flex-wrap gap-2">
             {hero.trust_pills.map((pill, i) => (
-              <span key={i} className="text-xs text-white/60 bg-white/8 border border-white/12 px-3 py-1 rounded-full">
+              <li key={i} className="rounded-full border border-white/20 px-3 py-1 text-xs text-white/80">
                 {pill.text}
-              </span>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </div>
-
-      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-1.5 animate-bounce">
-        <span className="text-[11px] text-white/40 tracking-widest uppercase">Scroll</span>
-        <div className="w-px h-8" style={{ background: "linear-gradient(to bottom, rgba(255,255,255,0.4), transparent)" }} />
       </div>
     </section>
   );

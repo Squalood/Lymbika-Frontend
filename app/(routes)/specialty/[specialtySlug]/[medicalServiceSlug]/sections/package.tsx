@@ -4,6 +4,9 @@ import { MedicalServiceType } from "@/types/medical-service";
 import { Button } from "@/components/ui/button";
 import { getPackageItems } from "@/lib/package-items";
 import { hospitalDeConceptos } from "@/lib/case/opciones";
+import { mensualidadMinima } from "@/lib/financiamiento";
+import { formatPrice } from "@/lib/format-price";
+import { FONDO_RED } from "@/components/features/home-v3/contenido";
 import {
   Carousel,
   CarouselContent,
@@ -39,9 +42,9 @@ export default function Package({ service }: { service: MedicalServiceType }) {
             const coordinar = `/case/start?servicio=${encodeURIComponent(service.slug)}${hospital ? `&hospital=${encodeURIComponent(hospital)}` : ""}`;
             return (
             <CarouselItem key={rate.id ?? i} className="pl-4 basis-[88%] sm:basis-1/2 mx-auto">
-              <div className="rounded-2xl overflow-hidden border bg-white shadow-sm flex flex-col h-full">
+              <div className="rounded-3xl overflow-hidden border bg-white shadow-sm flex flex-col h-full">
                 {/* Header oscuro */}
-                <div className="bg-[#0b1630] px-6 pt-6 pb-5 space-y-3">
+                <div className="px-6 pt-6 pb-5 space-y-3" style={FONDO_RED}>
                   {rate.package_label && (
                     <span className="inline-flex text-xs font-semibold uppercase tracking-widest px-3 py-1 rounded-full bg-white/20 text-white">
                       {rate.package_label}
@@ -58,6 +61,11 @@ export default function Package({ service }: { service: MedicalServiceType }) {
                     </span>
                     <span className="text-sm text-white/60">MXN</span>
                   </div>
+                  {service.type === "procedure" && mensualidadMinima(rate.price) && (
+                    <p className="text-sm font-semibold text-[#c8f031]">
+                      o {formatPrice(mensualidadMinima(rate.price)!.monthly, 0)} al mes a {mensualidadMinima(rate.price)!.meses} meses
+                    </p>
+                  )}
                 </div>
 
                 {/* Items incluidos */}
@@ -79,7 +87,7 @@ export default function Package({ service }: { service: MedicalServiceType }) {
                   {rate.package_note && (
                     <p className="text-xs text-muted-foreground border-t pt-3">{rate.package_note}</p>
                   )}
-                  <Button className="w-full gap-2" asChild>
+                  <Button className="w-full gap-2 min-h-12 rounded-full bg-[#c8f031] text-base font-bold text-navy hover:bg-[#c8f031] hover:brightness-95" asChild>
                     <Link href={coordinar}>{t?.package_cta_button ?? "Elegir este paquete"} <MoveRight className="w-4 h-4" /></Link>
                   </Button>
                 </div>
