@@ -292,9 +292,11 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
         <ClinicaVirtual
           nombre={membreteBase.nombre ?? null}
           resumen={resumen}
+          lista={lista}
           paginaPublica={paginaPublica}
           creando={creando}
           onNueva={(destino) => void nueva(undefined, destino)}
+          onAbrir={(id) => void abrir(id)}
           onRecorrido={() => setRecorrido(true)}
         />
       ) : (

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import AvatarAsistente from "./avatar-asistente";
 
 /**
  * Recorrido de bienvenida del consultorio (Dr. Parra, 21-dic-2026: «me gustaría algo para un
@@ -14,8 +15,9 @@ const VISTO = "consultorio:recorrido:v1";
 const MARCA = ["ring-4", "ring-[#c8f031]", "ring-offset-2", "rounded-3xl"];
 
 const PASOS: { id: string | null; titulo: string; texto: string }[] = [
-  { id: null, titulo: "Bienvenido a tu clínica virtual", texto: "Aquí tienes tu consultorio, tus pacientes y toda la red de Lymbika: farmacia, laboratorio, especialistas y cirugía. Te enseño en un minuto." },
+  { id: null, titulo: "Soy tu asistente Lymbika", texto: "Esta es tu clínica virtual. Aquí tienes tu consultorio, tus pacientes y toda la red de Lymbika: farmacia, laboratorio, especialistas y cirugía. Te enseño en un minuto." },
   { id: "modo-practica", titulo: "Abre tu consultorio", texto: "Un toque y tus pacientes te ven «Atendiendo ahora» en la página, donde pueden apartar cita contigo. Ya abierto, el mismo botón empieza una consulta y abajo ves a quién te toca hoy." },
+  { id: "hoy-te-propongo", titulo: "Tu asistente te propone", texto: "Cada día te digo qué conviene hacer para operar y crecer: recetas que esperan en farmacia, pacientes a quienes invitar a regresar y cómo recibir citas desde tu página. Un toque y lo haces." },
   { id: "tu-resumen", titulo: "Cómo va tu práctica", texto: "Tus consultas del mes contra el mes pasado, tus pacientes nuevos, las recetas que mandaste a farmacia y las citas que te llegaron por tu página. Aquí lo ves crecer semana a semana." },
   { id: "tus-servicios", titulo: "Todo lo que tienes", texto: "Cada tarjeta abre lo que dice: receta a la farmacia con existencias, documentos, estudios, especialistas y cirugía con precio cerrado, seguimiento por WhatsApp y tus pacientes." },
   { id: "nueva-consulta", titulo: "Tú atiendes, la IA escribe", texto: "En una consulta escribe o dicta todo revuelto. Los signos y la nota se llenan a toques, y la receta te sugiere lo que sueles dar para ese diagnóstico. Todo se guarda solo." },
@@ -68,8 +70,13 @@ export default function Recorrido({ abierto, onCerrar }: { abierto: boolean; onC
           <X className="h-5 w-5" />
         </button>
       </div>
-      <h2 id="recorrido-titulo" className="mt-1 text-xl font-extrabold leading-tight">{p.titulo}</h2>
-      <p className="mt-1.5 text-[15px] leading-snug text-white/85">{p.texto}</p>
+      <div className="mt-1 flex items-start gap-3">
+        <AvatarAsistente tam={52} hablando voz={paso} />
+        <div className="min-w-0">
+          <h2 id="recorrido-titulo" className="text-xl font-extrabold leading-tight">{p.titulo}</h2>
+          <p className="mt-1.5 text-[15px] leading-snug text-white/85">{p.texto}</p>
+        </div>
+      </div>
       <div className="mt-4 flex items-center justify-between gap-2">
         <button type="button" onClick={() => setPaso((n) => Math.max(0, n - 1))} disabled={paso === 0} className="inline-flex h-11 items-center gap-1 rounded-full px-3 text-sm font-bold text-white/80 disabled:opacity-0">
           <ChevronLeft className="h-4 w-4" /> Atrás

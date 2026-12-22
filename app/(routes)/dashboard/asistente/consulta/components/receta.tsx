@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, ChevronDown, Minus, Plus, Search, Sparkles, Star, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, Minus, Plus, Search, Star, Trash2 } from "lucide-react";
+import AvatarAsistente from "./avatar-asistente";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -194,7 +195,7 @@ export default function Receta({
       {(propias.length > 0 || habituales.length > 0) && (
         <div className="space-y-2 rounded-2xl bg-[color-mix(in_srgb,var(--tema,#0E9AA7)_8%,white)] p-3">
           <p className="flex items-center gap-1.5 text-sm font-bold text-navy">
-            <Sparkles className="h-4 w-4 text-[color:var(--tema,#0E9AA7)]" aria-hidden /> Para {dx.length > 40 ? `${dx.slice(0, 40)}…` : dx}
+            <AvatarAsistente tam={24} /> Para {dx.length > 40 ? `${dx.slice(0, 40)}…` : dx}
           </p>
           {propias.length > 0 && (
             <div>
