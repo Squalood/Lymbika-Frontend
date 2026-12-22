@@ -9,12 +9,13 @@ import AvatarAsistente from "../consulta/components/avatar-asistente";
 import type { DiaDoctor, PorCita, ResumenConsulta } from "../consulta/tipos";
 import { COLOR } from "./marca";
 import { rutaNuevaConsulta, type Paso, type PedidoConsulta } from "./nueva-consulta";
+import ResuelveLymbika, { casosMencionados, esPreguntaDeCaso, Situacion, type SituacionCaso } from "./resuelve-lymbika";
 
 /**
  * Inicio del médico (visión Lymbika OS, dic-2026): un espacio de trabajo, no un tablero.
  * Arriba la pregunta y la caja para escribir o dictar (abre la consulta y el asistente clínico
- * la ordena); luego acciones rápidas según el perfil; y solo si hay datos reales: Tu día,
- * Requieren tu atención y Tu red Lymbika. Sin métricas ni actividad simulada.
+ * la ordena, o contesta aquí «¿qué pasó con…?»); luego acciones rápidas según el perfil; y solo
+ * si hay datos reales: Tu día, Requieren tu atención, Lo que Lymbika resuelve por ti y Tu red. Sin métricas ni actividad simulada.
  */
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit", timeZone: "America/Ciudad_Juarez" });
@@ -31,6 +32,8 @@ export default function InicioMedico({
   consultas,
   dia: diaDoc,
   citasPorCita,
+  casos,
+  errorCasos,
 }: {
   saludo: string;
   nombre: string;
@@ -39,15 +42,25 @@ export default function InicioMedico({
   consultas: ResumenConsulta[];
   dia: DiaDoctor | null;
   citasPorCita: PorCita | null;
+  casos: SituacionCaso[];
+  errorCasos: string | null;
 }) {
   const router = useRouter();
   const [texto, setTexto] = useState("");
   const caja = useRef<HTMLTextAreaElement | null>(null);
   const dictado = useDictado((t) => setTexto((v) => (v ? `${v} ${t}` : t)));
   const ir = (destino: PedidoConsulta | string) => router.push(typeof destino === "string" ? destino : rutaNuevaConsulta(destino));
+  // «¿Qué pasó con la cotización de Juan?»: se contesta aquí con lo que hay en sus casos, sin
+  // abrir una consulta. Lo demás abre la consulta y lo ordena el asistente clínico.
+  const [respuesta, setRespuesta] = useState<{ pregunta: string; casos: SituacionCaso[] } | null>(null);
   const enviar = () => {
     const t = texto.trim();
     if (!t) return caja.current?.focus();
+    if (esPreguntaDeCaso(t)) {
+      setRespuesta({ pregunta: t, casos: casosMencionados(t, casos) });
+      setTexto("");
+      return;
+    }
     ir({ texto: t });
   };
 
@@ -133,7 +146,33 @@ export default function InicioMedico({
           </div>
         </div>
         {dictado.error && <p className="mt-2 text-sm text-red-600">{dictado.error}</p>}
-        <p className="mt-2 px-1 text-xs text-slate-500">Se abre una consulta y el asistente ordena lo que escribiste en nota, receta y documentos. Tú revisas y firmas.</p>
+        {respuesta && (
+          <div className="mt-3 rounded-2xl border border-[#2459E8]/20 bg-white" role="status">
+            <div className="flex items-start gap-3 px-4 pt-3">
+              <AvatarAsistente tam={28} />
+              <p className="min-w-0 flex-1 text-sm text-[#102443]">
+                <span className="block text-xs text-slate-500">«{respuesta.pregunta}»</span>
+                {errorCasos
+                  ? `No pude leer tus casos ahora (${errorCasos}).`
+                  : respuesta.casos.length
+                    ? "Esto es lo que hay en tu caso, tal como lo tiene el equipo:"
+                    : casos.length
+                      ? "No encontré ese paciente entre tus casos. Abajo están todos los que el equipo lleva por ti."
+                      : "Aún no tienes casos con el equipo. Desde una consulta, «Coordinar con Lymbika» les pasa lo que necesites."}
+              </p>
+              <button type="button" onClick={() => setRespuesta(null)} className="text-xs font-semibold text-slate-500 hover:text-[#102443]">Cerrar</button>
+            </div>
+            {respuesta.casos.length > 0 && (
+              <ul className="mt-1 divide-y divide-slate-100">
+                {respuesta.casos.slice(0, 3).map((s) => (
+                  <li key={s.caso}><Situacion s={s} abierta /></li>
+                ))}
+              </ul>
+            )}
+            {!respuesta.casos.length && <div className="h-3" />}
+          </div>
+        )}
+        <p className="mt-2 px-1 text-xs text-slate-500">Se abre una consulta y el asistente ordena lo que escribiste en nota, receta y documentos. Tú revisas y firmas. Para saber de un paciente, pregunta «¿qué pasó con…?».</p>
 
         <div className="mt-4 flex flex-wrap gap-2">
           {rapidas.map((a) => (
@@ -192,6 +231,8 @@ export default function InicioMedico({
           </ul>
         </section>
       )}
+
+      <ResuelveLymbika casos={casos} error={errorCasos} />
 
       <section aria-labelledby="red">
         <h2 id="red" className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Tu red Lymbika</h2>

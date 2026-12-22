@@ -7,6 +7,7 @@
  */
 
 import { getAuthToken } from "@/app/data/services/get-token";
+import type { SituacionCaso } from "../medico/resuelve-lymbika";
 import type { Consulta, ResumenPractica, DatosConsultorio, DiaDoctor, PorCita, Dictado, PlanAgente, Practica, ProductoReceta, ResumenConsulta } from "./tipos";
 
 type Resultado<T> = { ok: true; data: T; extra?: Record<string, unknown> } | { ok: false; error: string };
@@ -47,6 +48,11 @@ export async function datosConsultorio() {
 }
 
 /** Cifras de «Tu clínica virtual»: este mes contra el anterior y consultas por semana. */
+/** «Lo que Lymbika resuelve por ti»: casos del médico con encargos, cotización, cita y cirugía. */
+export async function casosDelMedico() {
+  return pedir<SituacionCaso[]>("GET", "/consultas/doctor/casos");
+}
+
 export async function resumenPractica() {
   return pedir<ResumenPractica>("GET", "/consultas/doctor/resumen");
 }
