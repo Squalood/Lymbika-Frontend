@@ -74,6 +74,10 @@ const FARMACIA_LOCAL = "consultorio:farmacia";
 export const EVENTO_NUEVA_CONSULTA = "consultorio:nueva";
 export type NuevaConsultaDe = { nombre?: string | null; telefono?: string | null; caso?: string | null };
 
+/** Consulta que se abrió y quedó en blanco: sin paciente, sin diagnóstico, sin pedido. */
+const esVacia = (c: { estado: string; pacienteNombre?: string | null; diagnostico?: string | null; pedidoEstado?: string | null }) =>
+  c.estado === "borrador" && !c.pacienteNombre?.trim() && !c.diagnostico?.trim() && (!c.pedidoEstado || c.pedidoEstado === "sin_pedido");
+
 export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }: { datos: DatosConsultorio; lista: ResumenConsulta[]; inicial: Consulta | null; hoy: string }) {
   const [lista, setLista] = useState(listaInicial);
   const [consulta, setConsulta] = useState<Consulta | null>(inicial);
@@ -84,6 +88,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
   const [editarMembrete, setEditarMembrete] = useState(false);
   const [farmacia, setFarmaciaEstado] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
+  const [verVacias, setVerVacias] = useState(false);
   // Lo que el doctor escribió o dictó en Inicio: el asistente de la consulta lo ordena al abrir.
   const [textoInicial, setTextoInicial] = useState<string | null>(null);
   const [coordinar, setCoordinar] = useState(false);
@@ -184,6 +189,14 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
 
   async function nueva(paciente?: NuevaConsultaDe, destino: Destino = "nota") {
     if (!(await guardarYa())) return;
+    // Sin paciente, se reusa la consulta vacía de hoy en vez de crear otra «Sin nombre»
+    // (22-dic-2026, Dr. Parra: «hay una lista de sin nombre, me satura»).
+    const vacia = !paciente && listaRef.current.find((c) => esVacia(c) && c.fecha.slice(0, 10) === hoy);
+    if (vacia) {
+      await abrir(vacia.documentId);
+      setPestana(destino);
+      return;
+    }
     setCreando(true);
     const r = await crearConsulta({ membrete: membreteBase, ...(paciente ? { pacienteNombre: paciente.nombre, pacienteTelefono: paciente.telefono, caso: paciente.caso } : {}) } as Partial<Consulta>);
     setCreando(false);
@@ -198,6 +211,8 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
   }
 
   // «Empezar» en Tu día (modo práctica) abre aquí la consulta de ese paciente.
+  const listaRef = useRef(lista);
+  listaRef.current = lista;
   const nuevaRef = useRef(nueva);
   nuevaRef.current = nueva;
 
@@ -254,6 +269,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
     if (consulta) void imprimir({ tipo: "receta" });
   };
 
+  const vacias = lista.filter((c) => esVacia(c) && c.documentId !== consulta?.documentId).length;
   const etiquetaGuardado = { guardado: "Guardado", pendiente: "Sin guardar…", guardando: "Guardando…", error: "Sin guardar" }[estado];
 
   return (
@@ -269,7 +285,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
         </div>
         <div className="max-h-[60vh] space-y-1 overflow-auto">
           {lista.length === 0 && <p className="px-2 text-sm text-muted-foreground">Aún no hay consultas.</p>}
-          {lista.map((c) => (
+          {lista.filter((c) => verVacias || !esVacia(c) || c.documentId === consulta?.documentId).map((c) => (
             <button
               key={c.documentId}
               type="button"
@@ -283,6 +299,11 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
               </span>
             </button>
           ))}
+          {vacias > 0 && (
+            <button type="button" onClick={() => setVerVacias((v) => !v)} className="w-full px-3 py-1.5 text-left text-xs text-slate-500 hover:text-[#102443]">
+              {verVacias ? "Ocultar consultas vacías" : `${vacias} ${vacias === 1 ? "consulta vacía" : "consultas vacías"} (sin paciente ni nota)`}
+            </button>
+          )}
         </div>
         <button type="button" onClick={() => setEditarMembrete(true)} className="flex items-center gap-1 px-2 text-xs text-primary underline-offset-4 hover:underline">
           <Settings2 className="h-3.5 w-3.5" /> Mis datos para la hoja (cédula, especialidad…)

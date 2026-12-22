@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, Globe, Home, LogOut, Plus, Search, Settings, Stethoscope, UserRound, Users, X } from "lucide-react";
+import { CalendarDays, Globe, Home, LogOut, Plus, Search, Settings, Stethoscope, UserRound, Users, X, ArrowLeftRight } from "lucide-react";
 import { logoutAction } from "@/app/data/actions/auth-actions";
+import { volverADireccion } from "./vista-acciones";
 import { limpiarDatosLocales } from "@/lib/datos-locales";
 import { listarConsultas } from "../consulta/acciones";
 import type { ResumenConsulta } from "../consulta/tipos";
@@ -98,7 +99,7 @@ function Buscador({ onCerrar }: { onCerrar?: () => void }) {
   );
 }
 
-function MenuUsuario({ nombre, slug }: { nombre: string; slug: string | null }) {
+function MenuUsuario({ nombre, slug, puedeVolver }: { nombre: string; slug: string | null; puedeVolver: boolean }) {
   const [abierto, setAbierto] = useState(false);
   const caja = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -130,6 +131,13 @@ function MenuUsuario({ nombre, slug }: { nombre: string; slug: string | null }) 
           <Link href="/" className={fila} role="menuitem" onClick={() => setAbierto(false)}>
             <Globe className="h-4 w-4 text-slate-500" /> Ir a lymbika.com
           </Link>
+          {puedeVolver && (
+            <form action={volverADireccion} className="border-t border-slate-100">
+              <button type="submit" className={`${fila} font-semibold text-[#2459E8]`} role="menuitem">
+                <ArrowLeftRight className="h-4 w-4" /> Volver a dirección
+              </button>
+            </form>
+          )}
           <form action={logoutAction} onSubmit={() => limpiarDatosLocales()} className="border-t border-slate-100">
             <button type="submit" className={`${fila} text-slate-600`} role="menuitem">
               <LogOut className="h-4 w-4" /> Cerrar sesión
@@ -141,7 +149,7 @@ function MenuUsuario({ nombre, slug }: { nombre: string; slug: string | null }) 
   );
 }
 
-export default function EntornoMedico({ nombre, slug, children }: { nombre: string; slug: string | null; children: React.ReactNode }) {
+export default function EntornoMedico({ nombre, slug, puedeVolver = false, children }: { nombre: string; slug: string | null; puedeVolver?: boolean; children: React.ReactNode }) {
   const ruta = usePathname() ?? "";
   const router = useRouter();
   const [buscar, setBuscar] = useState(false);
@@ -184,7 +192,7 @@ export default function EntornoMedico({ nombre, slug, children }: { nombre: stri
                   <Plus className="h-4 w-4" /> Nueva consulta
                 </button>
               )}
-              <MenuUsuario nombre={nombre} slug={slug} />
+              <MenuUsuario nombre={nombre} slug={slug} puedeVolver={puedeVolver} />
             </>
           )}
         </div>

@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { ArrowUp, ChevronRight, FileText, FlaskConical, Hospital, Mic, MicOff, Paperclip, Pill, Plus, Send, Stethoscope, Users } from "lucide-react";
+import { ArrowUp, ChevronRight, FlaskConical, Mic, MicOff, Paperclip, Pill, Plus, Send, Users } from "lucide-react";
 import { useDictado } from "../components/use-dictado";
 import AvatarAsistente from "../consulta/components/avatar-asistente";
 import type { DiaDoctor, PorCita, ResumenConsulta } from "../consulta/tipos";
 import { COLOR } from "./marca";
-import { rutaNuevaConsulta, type Paso, type PedidoConsulta } from "./nueva-consulta";
+import { rutaNuevaConsulta, type PedidoConsulta } from "./nueva-consulta";
+import RedLymbika from "./red-lymbika";
+import type { HospitalRed } from "./datos-medico";
+import type { DoctorUnidad } from "@/lib/strapi/catalogo-cirugias";
 import ResuelveLymbika, { casosMencionados, esPreguntaDeCaso, Situacion, type SituacionCaso } from "./resuelve-lymbika";
 
 /**
@@ -22,7 +25,6 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-MX", { hour: 
 const dia = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "America/Ciudad_Juarez" });
 const diaLocal = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Ciudad_Juarez" }).format(new Date(iso));
 
-type Fila = { t: string; d: string; icono: typeof Pill; ir: PedidoConsulta | string };
 
 export default function InicioMedico({
   saludo,
@@ -34,6 +36,9 @@ export default function InicioMedico({
   citasPorCita,
   casos,
   errorCasos,
+  red,
+  farmacia,
+  especialidad,
 }: {
   saludo: string;
   nombre: string;
@@ -44,6 +49,9 @@ export default function InicioMedico({
   citasPorCita: PorCita | null;
   casos: SituacionCaso[];
   errorCasos: string | null;
+  red: { especialistas: DoctorUnidad[]; hospitales: HospitalRed[] };
+  farmacia: { id: string; nombre: string } | null;
+  especialidad: string | null;
 }) {
   const router = useRouter();
   const [texto, setTexto] = useState("");
@@ -95,19 +103,17 @@ export default function InicioMedico({
     ...(porCita && decidiendo ? [{ t: `${decidiendo} ${decidiendo === 1 ? "paciente decide" : "pacientes deciden"} su cirugía`, d: "El equipo tiene su cotización; ve qué sigue con cada uno.", ir: "/dashboard/asistente/pacientes" }] : []),
   ];
 
-  // Tu red Lymbika: la farmacia primero para el general; hospitales primero para el especialista.
-  const red: Fila[] = [
-    { t: "Farmacia", d: "Receta con existencias y precio; se surte en la farmacia de la red", icono: Pill, ir: { paso: "receta" as Paso } },
-    { t: "Laboratorio e imagen", d: "Solicitud de estudios con tu membrete", icono: FlaskConical, ir: { paso: "documentos" as Paso } },
-    { t: "Especialistas", d: "Referencia o valoración; el equipo agenda y te informa", icono: Stethoscope, ir: { coordinar: true } },
-    { t: "Hospitales y procedimientos", d: "Cotización, materiales, aseguradora y programación", icono: Hospital, ir: { coordinar: true } },
-  ];
-  const redOrden = porCita ? [red[3], red[2], red[1], red[0]] : red;
 
   return (
     <div className="mx-auto max-w-3xl space-y-7 sm:pt-4">
-      <section aria-labelledby="pregunta">
-        <p className="text-sm font-semibold text-slate-500">{saludo}, {corto}</p>
+      <section aria-labelledby="pregunta" className="relative isolate -mx-3 overflow-hidden rounded-b-[2rem] bg-gradient-to-b from-[#2459E8]/[0.07] via-[#00B7AD]/[0.04] to-transparent px-3 pb-2 pt-4 sm:mx-0 sm:rounded-[2rem] sm:px-6 sm:pt-6">
+        <span aria-hidden className="pointer-events-none absolute -right-16 -top-20 -z-10 h-56 w-56 rounded-full bg-[#00B7AD]/10 blur-3xl" />
+        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-500">
+          {saludo}, {corto}
+          <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${porCita ? "bg-[#102443] text-white" : "bg-[#00B7AD]/15 text-[#007f78]"}`}>
+            {porCita ? `${especialidad ?? "Especialista"} · por cita` : `${especialidad ?? "Consulta"} · al momento`}
+          </span>
+        </p>
         <h1 id="pregunta" className="mt-1 text-[1.75rem] font-extrabold leading-tight tracking-tight sm:text-4xl" style={{ color: COLOR.profundo }}>
           ¿Qué necesitas resolver hoy?
         </h1>
@@ -176,8 +182,8 @@ export default function InicioMedico({
 
         <div className="mt-4 flex flex-wrap gap-2">
           {rapidas.map((a) => (
-            <button key={a.t} type="button" onClick={() => ir(a.ir)} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-[#102443] transition hover:border-[#2459E8]/40 hover:text-[#2459E8]">
-              <a.icono className="h-4 w-4" /> {a.t}
+            <button key={a.t} type="button" onClick={() => ir(a.ir)} className="inline-flex h-10 items-center gap-2 rounded-full border border-slate-200 bg-white pl-1.5 pr-4 text-sm font-semibold text-[#102443] shadow-[0_1px_2px_rgba(16,36,67,0.05)] transition hover:-translate-y-px hover:border-[#2459E8]/40 hover:text-[#2459E8]">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#2459E8]/10 text-[#2459E8]"><a.icono className="h-4 w-4" /></span> {a.t}
             </button>
           ))}
         </div>
@@ -234,28 +240,7 @@ export default function InicioMedico({
 
       <ResuelveLymbika casos={casos} error={errorCasos} />
 
-      <section aria-labelledby="red">
-        <h2 id="red" className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Tu red Lymbika</h2>
-        <ul className="grid gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 sm:grid-cols-2">
-          {redOrden.map((f) => (
-            <li key={f.t} className="bg-white">
-              <button type="button" onClick={() => ir(f.ir)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2459E8]/8 text-[#2459E8]" style={{ background: "#2459E814" }}>
-                  <f.icono className="h-[18px] w-[18px]" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <b className="block text-sm text-[#102443]">{f.t}</b>
-                  <span className="block truncate text-xs text-slate-500">{f.d}</span>
-                </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 flex items-center gap-1.5 px-1 text-xs text-slate-500">
-          <FileText className="h-3.5 w-3.5" /> Cada servicio se pide dentro de la consulta del paciente, con sus datos ya puestos.
-        </p>
-      </section>
+      <RedLymbika especialistas={red.especialistas} hospitales={red.hospitales} farmacia={farmacia} porCita={porCita} onIr={(p) => ir(p)} />
     </div>
   );
 }

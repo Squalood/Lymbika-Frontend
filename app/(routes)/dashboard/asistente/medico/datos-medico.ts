@@ -1,5 +1,7 @@
 import { getDoctorBySlug } from "@/lib/strapi/doctors";
-import { urlImagen } from "@/lib/media";
+import { imgUrl, urlImagen } from "@/lib/media";
+import { strapiLista } from "@/lib/strapi/client";
+import { getEspecialistasRed, type DoctorUnidad } from "@/lib/strapi/catalogo-cirugias";
 import { FARMACIAS } from "@/lib/unidades/farmacias";
 import { datosConsultorio, miPractica } from "../consulta/acciones";
 import { perfilDe } from "../consulta/especialidades";
@@ -37,4 +39,32 @@ export async function datosDelMedico() {
 export function saludo(): string {
   const h = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Ciudad_Juarez" }).format(new Date()));
   return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
+}
+
+// ── Tu red Lymbika (22-dic-2026) ─────────────────────────────────────────────
+// Lo que el médico consulta sin salir de Inicio: especialistas de la red (la misma lista curada
+// de las sedes) y hospitales del catálogo público. Solo lectura, con caché de Strapi.
+
+export type HospitalRed = { nombre: string; foto: string | null; nivel: string | null; descripcion: string | null };
+
+export async function redLymbika(): Promise<{ especialistas: DoctorUnidad[]; hospitales: HospitalRed[] }> {
+  const [especialistas, hospitales] = await Promise.all([
+    getEspecialistasRed().catch(() => [] as DoctorUnidad[]),
+    strapiLista<{ hospitalName: string; precio?: string | null; descripcion?: string | null; imagen?: { url: string } | null }>(
+      "hospitals?fields[0]=hospitalName&fields[1]=precio&fields[2]=descripcion&populate[imagen][fields][0]=url&sort=hospitalName:asc&pagination[pageSize]=60",
+      "red-hospitales",
+    ),
+  ]);
+  const NIVEL: Record<string, string> = { economico: "Económico", estandar: "Estándar", premium: "Premium" };
+  return {
+    especialistas,
+    hospitales: hospitales
+      .filter((h) => h.hospitalName?.trim())
+      .map((h) => ({
+        nombre: h.hospitalName.trim(),
+        foto: h.imagen?.url ? urlImagen(imgUrl(h.imagen.url), { width: 384 }) : null,
+        nivel: h.precio ? (NIVEL[h.precio] ?? null) : null,
+        descripcion: h.descripcion?.trim() || null,
+      })),
+  };
 }
