@@ -1,4 +1,6 @@
 import { MedicalServiceType } from "@/types/medical-service";
+import Link from "next/link";
+import { MoveRight } from "lucide-react";
 import HospitalCardSimple from "@/components/features/hospitals/hospital-card-simple";
 
 export default function Hospitals({ service }: { service: MedicalServiceType }) {
@@ -28,7 +30,16 @@ export default function Hospitals({ service }: { service: MedicalServiceType }) 
         }`}
       >
         {hospitals.map((hospital) => (
-          <HospitalCardSimple key={hospital.id} hospital={hospital} />
+          <div key={hospital.id} className="flex flex-col gap-2">
+            <HospitalCardSimple hospital={hospital} />
+            {/* Cotizar la cirugía en este hospital, sin salir de Lymbika. */}
+            <Link
+              href={`/case/start?servicio=${encodeURIComponent(service.slug)}&hospital=${encodeURIComponent(hospital.hospitalName)}`}
+              className="flex items-center justify-center gap-1 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110"
+            >
+              Cotizar aquí <MoveRight className="h-4 w-4" />
+            </Link>
+          </div>
         ))}
       </div>
     </section>
