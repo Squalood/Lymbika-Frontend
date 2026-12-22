@@ -33,6 +33,8 @@ import { useCart } from "@/hooks/use-cart";
 import { UseLovedProducts } from "@/hooks/use-loved-products";
 import { LoggedInUser } from "./custom/user-login";
 import { useGetClinics } from "@/hooks/use-clinics";
+import { useGetHospitals } from "@/hooks/use-hospitals";
+import { HospitalesMenuMovil } from "@/components/hospitales-menu";
 import { useGetFeaturedSurgeries, FeaturedSurgeryType } from "@/hooks/use-featured-surgeries";
 import { ClinicType } from "@/types/clinic";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -52,7 +54,8 @@ interface NavbarProps {
 
 const ItemsMenuMobile = ({ user, navContent }: NavbarProps) => {
   const { loading, result } = useGetCategories();
-  const { clinics } = useGetClinics();
+  const { clinics, loading: cargandoClinicas } = useGetClinics();
+  const { hospitals } = useGetHospitals({ enabled: !cargandoClinicas && clinics.length === 0 });
   const { surgeries, loading: loadingSurgeries } = useGetFeaturedSurgeries();
   const cart = useCart();
   const { lovedItems } = UseLovedProducts();
@@ -136,7 +139,8 @@ const ItemsMenuMobile = ({ user, navContent }: NavbarProps) => {
                   </AccordionTrigger>
                   <AccordionContent className="pb-0">
                     <div className="space-y-1 pl-2 mt-1">
-                      {(() => {
+                      {clinics.length === 0 && <HospitalesMenuMovil hospitals={hospitals} className={subItemClass} />}
+                      {clinics.length > 0 && (() => {
                         const sorted = [...(clinics ?? [])].sort((a, b) =>
                           a.title.localeCompare(b.title, "es")
                         );

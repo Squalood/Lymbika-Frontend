@@ -16,6 +16,8 @@ import { Skeleton } from "./ui/skeleton"
 import Image from "next/image"
 import { usePathname, useRouter } from "next/navigation"
 import { useGetClinics } from "@/hooks/use-clinics"
+import { useGetHospitals } from "@/hooks/use-hospitals"
+import { HospitalesMenu } from "@/components/hospitales-menu"
 import { useGetFeaturedSurgeries } from "@/hooks/use-featured-surgeries"
 import ClinicsList from "./clinics-list"
 import SurgeriesList from "./surgeries-list"
@@ -30,7 +32,8 @@ type MenuListProps = {
 const MenuList = ({ navContent }: MenuListProps) => {
   const { membershipName } = useSiteConfig();
   const { loading, result,} = useGetCategories();
-  const { clinics } = useGetClinics();
+  const { clinics, loading: cargandoClinicas } = useGetClinics();
+  const { hospitals } = useGetHospitals({ enabled: !cargandoClinicas && clinics.length === 0 });
   const { surgeries } = useGetFeaturedSurgeries();
   const pathname = usePathname();
   const router = useRouter();
@@ -114,11 +117,16 @@ const MenuList = ({ navContent }: MenuListProps) => {
             {navContent?.clinics_trigger ?? "Clínicas"}
           </NavigationMenuTrigger>
           <NavigationMenuContent>
-            <ClinicsList
-              clinics={clinics}
-              featuredTitle={navContent?.clinics_featured_title}
-              othersTitle={navContent?.clinics_others_title}
-            />
+            {/* Sin clínicas publicadas, el menú muestra los hospitales de la red. */}
+            {clinics.length > 0 ? (
+              <ClinicsList
+                clinics={clinics}
+                featuredTitle={navContent?.clinics_featured_title}
+                othersTitle={navContent?.clinics_others_title}
+              />
+            ) : (
+              <HospitalesMenu hospitals={hospitals} />
+            )}
           </NavigationMenuContent>
         </NavigationMenuItem>
 
