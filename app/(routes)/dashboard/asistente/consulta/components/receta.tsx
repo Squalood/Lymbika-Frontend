@@ -39,12 +39,15 @@ export default function Receta({
   farmacia,
   frecuentes = [],
   porDiagnostico = [],
+  especialidad = null,
   onCambiar,
 }: {
   consulta: Consulta;
   farmacia: string | null;
   frecuentes?: Array<LineaReceta & { veces: number }>;
   porDiagnostico?: RecetasDeDiagnostico[];
+  /** La del membrete: el especialista ve primero los habituales de su especialidad. */
+  especialidad?: string | null;
   onCambiar: (cambios: Partial<Consulta>) => void;
 }) {
   const lineas = consulta.receta ?? [];
@@ -128,7 +131,7 @@ export default function Receta({
   // recetó para ese diagnóstico, con su pauta; si no hay, los habituales, que solo buscan.
   const dx = consulta.diagnostico?.trim() ?? "";
   const propias = [...new Map(propiasPara(dx, porDiagnostico).flatMap((g) => g.lineas).map((l) => [l.nombre.trim().toLowerCase(), l])).values()].filter((l) => !yaEsta(l.nombre)).slice(0, 8);
-  const habituales = habitualesPara(dx).filter((n) => !lineas.some((l) => l.nombre.toLowerCase().includes(n.toLowerCase())) && !propias.some((l) => l.nombre.toLowerCase().includes(n.toLowerCase())));
+  const habituales = habitualesPara(dx, especialidad).filter((n) => !lineas.some((l) => l.nombre.toLowerCase().includes(n.toLowerCase())) && !propias.some((l) => l.nombre.toLowerCase().includes(n.toLowerCase())));
   const sinAgregar = frecuentes.filter((f) => !yaEsta(f.nombre) && !propias.some((p) => p.nombre === f.nombre));
   const alergia = (nombre: string) => chocaConAlergia(consulta.alergias, nombre);
   const buscarHabitual = (n: string) => {

@@ -7,6 +7,7 @@
  */
 
 import { sinAcentos } from "@/lib/utils";
+import { perfilDe } from "./especialidades";
 import type { Signos } from "./tipos";
 
 /** Valores frecuentes por signo, en el orden en que se toman. */
@@ -84,8 +85,21 @@ export function contextos(texto: string): Contexto[] {
 
 const unicos = (xs: string[]) => [...new Set(xs)];
 
-/** Las opciones de un campo según lo que ya va en la consulta. */
-export function opcionesCampo(campo: CampoNota, c: { motivo?: string | null; diagnostico?: string | null }): string[] {
+/**
+ * Las opciones de un campo según lo que ya va en la consulta y la especialidad
+ * del doctor: el especialista ve las de su especialidad (especialidades.ts) y,
+ * al final, unas pocas generales; sin especialidad reconocida, las de medicina general.
+ */
+export function opcionesCampo(campo: CampoNota, c: { motivo?: string | null; diagnostico?: string | null }, especialidad?: string | null): string[] {
+  const perfil = perfilDe(especialidad);
+  if (perfil) {
+    const sinTiempo = c.motivo && !/evoluci[oó]n|desde|hace \d/i.test(c.motivo);
+    if (campo === "motivo") return sinTiempo ? [...EVOLUCION, ...perfil.motivo] : perfil.motivo;
+    if (campo === "antecedentes") return unicos([...perfil.antecedentes, "Niega enfermedades crónicas", "Sin medicamentos actuales"]);
+    if (campo === "exploracion") return unicos([...perfil.exploracion, "Resto de la exploración sin alteraciones"]);
+    if (campo === "diagnostico") return perfil.diagnostico;
+    return unicos([...perfil.plan, "Datos de alarma explicados", "Cita de control en 1 mes"]);
+  }
   const ctx = contextos(`${c.motivo ?? ""} ${c.diagnostico ?? ""}`);
   // Con un síntoma ya escrito y sin tiempo, primero «de N días de evolución».
   if (campo === "motivo") return c.motivo && !/evoluci[oó]n|desde|hace \d/i.test(c.motivo) ? [...EVOLUCION, ...MOTIVO] : MOTIVO;
@@ -160,10 +174,12 @@ const HABITUALES: Array<[RegExp, string[]]> = [
   [/herida/, ["Mupirocina", "Paracetamol"]],
 ];
 
-export function habitualesPara(diagnostico: string | null | undefined): string[] {
+export function habitualesPara(diagnostico: string | null | undefined, especialidad?: string | null): string[] {
   const dx = sinAcentos(diagnostico);
   if (!dx.trim()) return [];
-  return unicos(HABITUALES.filter(([r]) => r.test(dx)).flatMap(([, xs]) => xs)).slice(0, 8);
+  // Primero los de su especialidad; luego los generales que apliquen.
+  const propios = (perfilDe(especialidad)?.habituales ?? []).filter(([r]) => r.test(dx)).flatMap(([, xs]) => xs);
+  return unicos([...propios, ...HABITUALES.filter(([r]) => r.test(dx)).flatMap(([, xs]) => xs)]).slice(0, 8);
 }
 
 /** Los diagnósticos escritos en la consulta, por separado («IVU, fiebre» → dos). */

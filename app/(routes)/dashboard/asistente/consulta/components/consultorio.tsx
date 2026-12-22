@@ -401,7 +401,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
                   <Textarea value={consulta[c.campo] ?? ""} onChange={(e) => cambiar({ [c.campo]: e.target.value })} rows={c.filas} placeholder={c.ayuda} />
                   <OpcionesRapidas
                     titulo={c.titulo}
-                    opciones={opcionesCampo(c.campo, consulta)}
+                    opciones={opcionesCampo(c.campo, consulta, consulta.membrete?.especialidad ?? membreteBase.especialidad)}
                     marcada={(o) => contiene(consulta[c.campo], o)}
                     onElegir={(o) => cambiar({ [c.campo]: alternar(c.campo, consulta[c.campo], o) })}
                   />
@@ -412,7 +412,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
 
           {pestana === "receta" && (
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
-              <Receta consulta={consulta} farmacia={farmacia} frecuentes={datos.frecuentes} porDiagnostico={datos.porDiagnostico} onCambiar={cambiar} />
+              <Receta consulta={consulta} farmacia={farmacia} frecuentes={datos.frecuentes} porDiagnostico={datos.porDiagnostico} especialidad={consulta.membrete?.especialidad ?? membreteBase.especialidad} onCambiar={cambiar} />
               <div className="hidden xl:block">
                 <div className="sticky top-4">
                   <VistaHoja consulta={consulta} contenido={{ tipo: "receta" }} />
