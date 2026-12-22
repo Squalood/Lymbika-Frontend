@@ -822,9 +822,11 @@ export async function paginaFarmacia(clave: keyof typeof FARMACIAS, request?: Re
     : f.precioConsulta
     ? `${f.nombre}: consulta médica ${f.consultaDesde ? "desde" : "a"} ${pesos(f.precioConsulta)}, farmacia y estudios en ${f.ciudad}`
     : `${f.nombre}, farmacia y consultorio en ${f.ciudad} | ${f.lema}`;
+  // "Chih." o "p. m." ya traen punto: sin esto la descripción de Google salía con "..".
+  const sinPuntoFinal = (t: string) => t.replace(/\.\s*$/, "");
   const descripcion = f.centro
-    ? `${f.nombre} en ${f.ciudadCompleta}: ${f.centro.subtitulo ? f.centro.subtitulo.replace(/ en Ciudad Juárez\.$/, "") : `${f.precioConsulta ? `consulta $${f.precioConsulta}` : "consulta"}, especialistas, estudios, farmacia y cirugía`}. ${f.direccion}. ${f.horario}.`
-    : `${f.nombre} en ${f.ciudadCompleta}: farmacia y consultorio. Consulta médica, estudios y laboratorios, medicamentos a buen precio, enfermería y especialistas de la red Lymbika. ${f.horario}.`;
+    ? `${f.nombre} en ${f.ciudadCompleta}: ${f.centro.subtitulo ? f.centro.subtitulo.replace(/ en Ciudad Juárez\.$/, "") : `${f.precioConsulta ? `consulta $${f.precioConsulta}` : "consulta"}, especialistas, estudios, farmacia y cirugía`}. ${sinPuntoFinal(f.direccion)}. ${sinPuntoFinal(f.horario)}.`
+    : `${f.nombre} en ${f.ciudadCompleta}: farmacia y consultorio. Consulta médica, estudios y laboratorios, medicamentos a buen precio, enfermería y especialistas de la red Lymbika. ${sinPuntoFinal(f.horario)}.`;
   const asesor = whatsapp(f, "Hola, quiero platicar con un asistente.");
   const pedirConsulta = whatsapp(f, "Quiero pedir una consulta médica.");
   const desde = visibles.length ? Math.min(...visibles.map(precioNodo)) : null;

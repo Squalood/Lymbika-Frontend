@@ -270,8 +270,9 @@ export const FARMACIAS: Record<string, Farmacia> = {
     colores: { marca: "#021e59", acento: "#fd5704" },
     whatsapp: "526391889070",
     telefonoVisible: "639 188 9070",
-    // Ficha de Google Maps de R+C Farma (enlace del Dr. Parra, 8-dic-2026).
-    direccion: "Plaza Comercial Campanario, Av. del Parque Pte. Oriente, local 12, col. Tierra y Libertad, C.\u00a0P.\u00a033089, Cd. Delicias, Chih.",
+    // Ficha de Google Maps de R+C Farma (enlace del Dr. Parra, 8-dic-2026). Cruce y "Oriente" (no
+    // poniente) corregidos por el Dr. Parra el 21-dic-2026: Av. del Parque y Fernando Baeza.
+    direccion: "Av. del Parque Oriente y Fernando Baeza, dentro de Plaza Campanario, local 12, col. Tierra y Libertad, C.\u00a0P.\u00a033089, Cd. Delicias, Chih.",
     codigoPostal: "33089",
     direccionConfirmada: true,
     mapa: "R+C Farma, Delicias, Chihuahua",
