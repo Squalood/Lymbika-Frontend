@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { esSoloDoctor } from "@/app/data/services/case-admin-service";
+import { vistaMedico } from "./medico/vista";
 import {
   cargarBandeja,
   cargarMiTrabajo,
@@ -34,7 +34,7 @@ export default async function AsistentePage({
       ? q.caso
       : null;
   // El doctor de la red no trabaja en el asistente: a su Consultorio, o a su paciente si el enlace trae uno.
-  if (await esSoloDoctor()) redirect(caso ? `/dashboard/asistente/pacientes?caso=${caso}${q.coordinar === "1" ? "&coordinar=1" : ""}` : "/dashboard/asistente/inicio");
+  if ((await vistaMedico()).activa) redirect(caso ? `/dashboard/asistente/pacientes?caso=${caso}${q.coordinar === "1" ? "&coordinar=1" : ""}` : "/dashboard/asistente/inicio");
   const [panel, bandeja, yo, trabajo] = await Promise.all([
     cargarPanelHoy(),
     cargarBandeja().catch(() => null),

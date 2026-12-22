@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { esSoloDoctor } from "@/app/data/services/case-admin-service";
+import { vistaMedico } from "../medico/vista";
 import { cargarMiTrabajo } from "@/app/data/services/operacion-service";
 import MiTrabajoVista from "../components/mi-trabajo";
 
@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 export default async function PacientesPage({ searchParams }: { searchParams: Promise<{ caso?: string; coordinar?: string }> }) {
   const q = await searchParams;
   const caso = typeof q.caso === "string" && /^[a-z0-9]{20,32}$/.test(q.caso) ? q.caso : null;
-  if (!(await esSoloDoctor())) redirect(caso ? `/dashboard/asistente?caso=${caso}` : "/dashboard/asistente");
+  if (!(await vistaMedico()).activa) redirect(caso ? `/dashboard/asistente?caso=${caso}` : "/dashboard/asistente");
   const trabajo = await cargarMiTrabajo();
   return <MiTrabajoVista key={caso ?? "todos"} inicial={trabajo} casoInicial={caso} coordinarInicial={Boolean(caso && q.coordinar === "1")} onVerBandeja={null} />;
 }

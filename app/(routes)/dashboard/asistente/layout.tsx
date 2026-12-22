@@ -8,6 +8,8 @@ import SugerirMejora from "./components/sugerir-mejora";
 import TamanoTexto from "./components/tamano-texto";
 import IsotipoLymbika from "./components/isotipo-lymbika";
 import EntornoMedico from "./medico/entorno-medico";
+import { vistaMedico } from "./medico/vista";
+import { atenderComoMedico } from "./medico/vista-acciones";
 
 /**
  * Tipografía propia del asistente (dic-2026, Dr. Parra: «la tipografía está muy
@@ -53,7 +55,7 @@ async function usuarioYPracticas(): Promise<{ conPracticas: boolean; doctor: { n
  * backend ya le filtra los casos a los suyos (también dentro del asistente).
  */
 export default async function AsistenteLayout({ children }: { children: React.ReactNode }) {
-  const [acceso, usuario, soloDoctor] = await Promise.all([verificarAcceso(), usuarioYPracticas(), esSoloDoctor()]);
+  const [acceso, usuario, soloDoctor, vista] = await Promise.all([verificarAcceso(), usuarioYPracticas(), esSoloDoctor(), vistaMedico()]);
   const conPracticas = usuario.conPracticas;
 
   if (acceso === "sin-sesion") redirect("/signin?callbackUrl=/dashboard/asistente");
@@ -76,10 +78,10 @@ export default async function AsistenteLayout({ children }: { children: React.Re
 
   // El médico de la red tiene su propio entorno profesional (Lymbika OS): Inicio, Pacientes,
   // Agenda y Mi práctica, sin la barra del equipo.
-  if (soloDoctor) {
+  if (vista.activa) {
     return (
       <div className={`${cuerpo.variable} ${titulo.variable} ${cuerpo.className} ${TITULOS}`}>
-        <EntornoMedico nombre={usuario.doctor?.nombre ?? "Doctor"} slug={usuario.doctor?.slug ?? null}>
+        <EntornoMedico nombre={usuario.doctor?.nombre ?? "Doctor"} slug={usuario.doctor?.slug ?? null} puedeVolver={vista.puedeCambiar}>
           {children}
         </EntornoMedico>
       </div>
@@ -107,6 +109,13 @@ export default async function AsistenteLayout({ children }: { children: React.Re
             >
               {soloDoctor ? "Mis pacientes" : "Consultorio"}
             </Link>
+            {vista.puedeCambiar && (
+              <form action={atenderComoMedico}>
+                <button type="submit" className="whitespace-nowrap rounded-full bg-[#102443] px-3 py-1.5 text-xs font-bold text-white hover:brightness-110">
+                  Atender como médico
+                </button>
+              </form>
+            )}
             {conPracticas && !soloDoctor && (
               <Link
                 href="/dashboard/asistente/practicas"
