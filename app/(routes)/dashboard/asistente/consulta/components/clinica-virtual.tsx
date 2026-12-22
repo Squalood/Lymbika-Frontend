@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight, Calculator, CalendarHeart, ClipboardList, Compass, FileText, FlaskConical, Globe, Loader2, MessageCircle, Pill, Plus, Stethoscope, Users } from "lucide-react";
-import type { CifrasMes, ResumenPractica } from "../tipos";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Calculator, CalendarHeart, ClipboardList, Compass, FileText, FlaskConical, Globe, Loader2, MessageCircle, Pill, Plus, Stethoscope, Users } from "lucide-react";
+import { propuestasDelDia } from "../propuestas";
+import AvatarAsistente from "./avatar-asistente";
+import type { CifrasMes, ResumenConsulta, ResumenPractica } from "../tipos";
 
 /**
  * «Tu clínica virtual» (Dr. Parra, 21-dic-2026, entrando como doctor recién registrado: el
@@ -43,18 +45,23 @@ const CIFRAS: { k: keyof CifrasMes; t: string; sufijo?: string }[] = [
 export default function ClinicaVirtual({
   nombre,
   resumen,
+  lista = [],
   paginaPublica,
   creando,
   onNueva,
+  onAbrir,
   onRecorrido,
 }: {
   nombre: string | null;
   resumen: ResumenPractica | null;
+  lista?: ResumenConsulta[];
   paginaPublica: string | null;
   creando: boolean;
   onNueva: (destino?: Destino) => void;
+  onAbrir: (id: string) => void;
   onRecorrido: () => void;
 }) {
+  const propuestas = propuestasDelDia(resumen, lista, paginaPublica);
   const a = resumen?.actual;
   const b = resumen?.anterior;
   const max = Math.max(1, ...(resumen?.semanas ?? []).map((s) => s.consultas));
@@ -85,7 +92,7 @@ export default function ClinicaVirtual({
               <img src="/logos/isotipo-lymbika.svg" alt="Lymbika" className="h-7 w-7" />
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-[#c8f031]">Tu clínica virtual Lymbika</p>
+              <p className="text-xs font-bold text-[#c8f031]">Tu clínica virtual · asistente operativo y comercial</p>
               <h1 className="truncate text-2xl font-extrabold leading-tight sm:text-3xl">{nombre ? `Hola, ${nombre.split(" ").slice(0, 2).join(" ")}` : "Tu clínica"}</h1>
             </div>
           </div>
@@ -98,6 +105,40 @@ export default function ClinicaVirtual({
             </button>
           </div>
         </div>
+
+        {propuestas.length > 0 && (
+          <div id="hoy-te-propongo" className="scroll-mt-4 border-b border-[#DCE6FA] bg-[#F6F9FF] px-5 py-4 sm:px-6">
+            <div className="flex items-center gap-2.5">
+              <AvatarAsistente tam={36} hablando />
+              <p className="text-sm leading-tight text-[#021e59]">
+                <b className="font-extrabold">Hoy te propongo</b>
+                <span className="block text-xs text-slate-500">Tu asistente Lymbika</span>
+              </p>
+            </div>
+            <ul className="mt-2 grid gap-2 md:grid-cols-3">
+              {propuestas.map((p) => {
+                const ir = () => {
+                  if (p.accion.tipo === "nueva") onNueva();
+                  else if (p.accion.tipo === "abrir") onAbrir(p.accion.id);
+                  else if (p.accion.tipo === "ancla") document.getElementById(p.accion.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                };
+                const boton = "mt-2 inline-flex h-9 items-center gap-1 rounded-full bg-[#021e59] px-3.5 text-xs font-bold text-white";
+                return (
+                  <li key={p.titulo} className="flex flex-col rounded-2xl bg-white p-3.5 ring-1 ring-[#DCE6FA]">
+                    <span className={`self-start rounded-full px-2 py-0.5 text-[11px] font-bold ${p.clase === "comercial" ? "bg-[#c8f031] text-[#021e59]" : "bg-[#EEF3FF] text-[#2F6BFF]"}`}>{p.clase === "comercial" ? "Crecer" : "Operar"}</span>
+                    <b className="mt-1.5 leading-tight text-[#021e59]">{p.titulo}</b>
+                    <span className="mt-0.5 flex-1 text-sm leading-snug text-slate-600">{p.detalle}</span>
+                    {p.accion.tipo === "enlace" ? (
+                      <Link href={p.accion.href} className={`${boton} self-start`}>{p.boton} <ArrowRight className="h-3.5 w-3.5" /></Link>
+                    ) : (
+                      <button type="button" onClick={ir} disabled={creando} className={`${boton} self-start`}>{p.boton} <ArrowRight className="h-3.5 w-3.5" /></button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
 
         <div className="grid gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
           <div>
