@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, ExternalLink, FlaskConical, Hospital, Loader2, Pill, Search, Send, Stethoscope } from "lucide-react";
+import { ExternalLink, FlaskConical, Hospital, Loader2, Pill, Search, Send, Stethoscope } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { sinAcentos } from "@/lib/utils";
+import { IconoCapsula, IconoEstetoscopio, IconoLampara, IconoMatraz } from "./iconos-red";
 import { ESTUDIOS_DELICIAS } from "@/lib/unidades/estudios-imagen";
 import type { DoctorUnidad } from "@/lib/strapi/catalogo-cirugias";
 import { buscarProductos } from "../consulta/acciones";
@@ -23,11 +24,12 @@ type Seccion = "farmacia" | "estudios" | "especialistas" | "hospitales";
 const pesos = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
 const oracion = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 
-const SECCIONES: { id: Seccion; t: string; icono: typeof Pill; tono: string }[] = [
-  { id: "farmacia", t: "Farmacia", icono: Pill, tono: "from-[#2459E8] to-[#4F7BF0]" },
-  { id: "estudios", t: "Laboratorio e imagen", icono: FlaskConical, tono: "from-[#00B7AD] to-[#3CCFC6]" },
-  { id: "especialistas", t: "Especialistas", icono: Stethoscope, tono: "from-[#102443] to-[#2459E8]" },
-  { id: "hospitales", t: "Hospitales y procedimientos", icono: Hospital, tono: "from-[#0F766E] to-[#00B7AD]" },
+// Etiqueta corta en la fila (sin textos truncados) y la de la pestaña de la ventana.
+const SECCIONES: { id: Seccion; t: string; pestana: string; icono: typeof Pill; grafico: (p: { tam?: number; className?: string }) => React.ReactElement }[] = [
+  { id: "farmacia", t: "Farmacia", pestana: "Farmacia", icono: Pill, grafico: IconoCapsula },
+  { id: "estudios", t: "Estudios", pestana: "Estudios", icono: FlaskConical, grafico: IconoMatraz },
+  { id: "especialistas", t: "Especialistas", pestana: "Especialistas", icono: Stethoscope, grafico: IconoEstetoscopio },
+  { id: "hospitales", t: "Cirugías", pestana: "Cirugías", icono: Hospital, grafico: IconoLampara },
 ];
 
 export default function RedLymbika({
@@ -51,29 +53,36 @@ export default function RedLymbika({
     especialistas: especialistas.length ? `${especialistas.length} especialistas de la red` : "Referencia con el equipo",
     hospitales: hospitales.length ? `${hospitales.length} hospitales` : "Cotización y programación",
   };
+  // Una frase de dos o tres palabras, solo en escritorio ancho; el detalle va en el título.
+  const resumenCorto: Record<Seccion, string> = {
+    farmacia: "Precio y existencia",
+    estudios: "Imagen con precio",
+    especialistas: especialistas.length ? `${especialistas.length} en la red` : "Referencias",
+    hospitales: "Hospitales y paquetes",
+  };
   const orden = porCita ? ["hospitales", "especialistas", "estudios", "farmacia"] : ["farmacia", "estudios", "especialistas", "hospitales"];
   const lista = orden.map((id) => SECCIONES.find((s) => s.id === id)!);
 
   return (
     <section aria-labelledby="red">
-      <h2 id="red" className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Tu red Lymbika</h2>
-      <ul className="grid grid-cols-2 gap-2.5 sm:gap-3">
-        {lista.map((s) => (
-          <li key={s.id}>
+      <h2 id="red" className="mb-3 px-1 text-[13px] font-semibold text-slate-500">Tu red Lymbika</h2>
+      {/* Una sola línea con divisores discretos; en celular, cuatro columnas compactas. */}
+      <ul className="grid grid-cols-4 rounded-[1.75rem] bg-white/70 py-2 shadow-[0_1px_0_rgba(16,36,67,0.04),0_18px_40px_-28px_rgba(36,89,232,0.35)] ring-1 ring-slate-200/60 backdrop-blur sm:py-3">
+        {lista.map((s, i) => (
+          <li key={s.id} className={i ? "border-l border-slate-200/70" : ""}>
             <button
               type="button"
               onClick={() => setAbierta(s.id)}
-              className="group flex h-full w-full flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-[0_1px_2px_rgba(16,36,67,0.04)] transition hover:-translate-y-0.5 hover:border-[#2459E8]/30 hover:shadow-[0_10px_24px_-14px_rgba(36,89,232,0.45)] sm:p-4"
+              title={resumen[s.id]}
+              className="group flex w-full flex-col items-center gap-1.5 rounded-2xl px-1 py-2 text-center outline-none transition focus-visible:ring-4 focus-visible:ring-[#2459E8]/15 sm:flex-row sm:justify-center sm:gap-4 sm:px-4 sm:py-3 sm:text-left"
             >
-              <span className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${s.tono} text-white shadow-sm`}>
-                <s.icono className="h-5 w-5" />
+              <span className="relative grid place-items-center">
+                <span aria-hidden className="absolute inset-2 rounded-full bg-[#00B7AD]/0 blur-xl transition duration-500 group-hover:bg-[#00B7AD]/25" />
+                <s.grafico tam={56} className="relative h-12 w-12 transition duration-500 ease-out group-hover:-translate-y-1 group-hover:rotate-[-4deg] group-hover:scale-105 sm:h-16 sm:w-16" />
               </span>
               <span className="min-w-0">
-                <b className="block text-[15px] leading-tight text-[#102443]">{s.t}</b>
-                <span className="mt-0.5 block text-xs leading-snug text-slate-500">{resumen[s.id]}</span>
-              </span>
-              <span className="mt-auto inline-flex items-center gap-0.5 text-xs font-semibold text-[#2459E8]">
-                Abrir <ChevronRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+                <b className="block text-[13px] font-semibold leading-tight text-[#102443] sm:text-[15px]">{s.t}</b>
+                <span className="mt-0.5 hidden text-xs leading-snug text-slate-500 lg:block">{resumenCorto[s.id]}</span>
               </span>
             </button>
           </li>
@@ -95,7 +104,7 @@ export default function RedLymbika({
                   onClick={() => setAbierta(s.id)}
                   className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition ${abierta === s.id ? "bg-[#102443] text-white" : "text-slate-600 hover:bg-slate-100"}`}
                 >
-                  <s.icono className="h-4 w-4" /> {s.t.split(" ")[0]}
+                  <s.icono className="h-4 w-4" /> {s.pestana}
                 </button>
               ))}
             </div>

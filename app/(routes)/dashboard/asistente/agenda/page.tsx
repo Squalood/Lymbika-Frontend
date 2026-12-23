@@ -26,7 +26,7 @@ export default async function AgendaPage() {
   const lugar = m.datos.farmacias.find((f) => f.documentId === m.datos!.farmaciaPorOmision)?.nombre ?? (m.especialidad || "Tu consultorio");
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="px-1 text-2xl font-extrabold tracking-tight text-[#102443]">Agenda</h1>
+      <h1 className="px-1 text-[1.6rem] font-semibold tracking-tight text-[#102443] sm:text-[1.9rem]">Agenda</h1>
       {m.porCita && m.practica?.porCita ? (
         <ConsultaPorCita
           nombre={m.nombre}
