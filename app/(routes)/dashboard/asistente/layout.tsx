@@ -6,6 +6,7 @@ import { esSoloDoctor, verificarAcceso } from "@/app/data/services/case-admin-se
 import { getAuthToken } from "@/app/data/services/get-token";
 import SugerirMejora from "./components/sugerir-mejora";
 import TamanoTexto from "./components/tamano-texto";
+import MenuEquipo from "./components/menu-equipo";
 import IsotipoLymbika from "./components/isotipo-lymbika";
 import EntornoMedico from "./medico/entorno-medico";
 import { vistaMedico } from "./medico/vista";
@@ -29,23 +30,25 @@ const LIDERES = ["direccion", "direccion_medica", "control"];
  * consultorio y Strapi le niega `/practicas/equipo`. Si no se puede saber, se
  * muestra el enlace, como antes.
  */
-async function usuarioYPracticas(): Promise<{ conPracticas: boolean; doctor: { nombre: string; slug: string | null } | null }> {
+async function usuarioYPracticas(): Promise<{ conPracticas: boolean; doctor: { nombre: string; slug: string | null } | null; nombre: string; nivel: string | null }> {
   const token = await getAuthToken();
-  if (!token) return { conPracticas: true, doctor: null };
+  if (!token) return { conPracticas: true, doctor: null, nombre: "", nivel: null };
   try {
     const url = new URL("/api/users/me", process.env.NEXT_PUBLIC_BACKEND_URL);
     url.searchParams.set("populate[doctor][fields][0]", "documentId");
     url.searchParams.set("populate[doctor][fields][1]", "doctorName");
     url.searchParams.set("populate[doctor][fields][2]", "slug");
     const r = await fetch(url.href, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-    if (!r.ok) return { conPracticas: true, doctor: null };
-    const u = (await r.json()) as { username?: string; doctor?: { documentId?: string; doctorName?: string | null; slug?: string | null } | null; nivelEquipo?: string | null };
+    if (!r.ok) return { conPracticas: true, doctor: null, nombre: "", nivel: null };
+    const u = (await r.json()) as { username?: string; firstName?: string | null; lastName?: string | null; doctor?: { documentId?: string; doctorName?: string | null; slug?: string | null } | null; nivelEquipo?: string | null };
     return {
       conPracticas: !u?.doctor?.documentId || LIDERES.includes(u.nivelEquipo ?? ""),
       doctor: u?.doctor?.documentId ? { nombre: u.doctor.doctorName?.trim() || u.username || "Doctor", slug: u.doctor.slug ?? null } : null,
+      nombre: [u?.firstName, u?.lastName].filter(Boolean).join(" ").trim() || u?.doctor?.doctorName?.trim() || u?.username || "",
+      nivel: u?.nivelEquipo ?? null,
     };
   } catch {
-    return { conPracticas: true, doctor: null };
+    return { conPracticas: true, doctor: null, nombre: "", nivel: null };
   }
 }
 
@@ -93,9 +96,6 @@ export default async function AsistenteLayout({ children }: { children: React.Re
       <div className="border-b bg-background">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <Link href="/dashboard" className="shrink-0 text-sm text-primary underline-offset-4 hover:underline" aria-label="Volver al panel">
-              ← Panel
-            </Link>
             <Link href={soloDoctor ? "/dashboard/asistente/consulta" : "/dashboard/asistente"} className="flex min-w-0 items-center gap-1.5 truncate font-semibold">
               <IsotipoLymbika className="h-5 w-5 shrink-0 text-primary" />
               {soloDoctor ? "Consultorio" : "Mi trabajo"} <span className="hidden font-normal text-muted-foreground sm:inline">Lymbika</span>
@@ -142,6 +142,7 @@ export default async function AsistenteLayout({ children }: { children: React.Re
               </>
             )}
             <TamanoTexto />
+            <MenuEquipo nombre={usuario.nombre || "Mi cuenta"} puedeConfigurar={usuario.nivel === "direccion" || usuario.nivel === "direccion_medica"} />
           </div>
         </div>
       </div>
