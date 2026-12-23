@@ -18,6 +18,8 @@ import Doctors from "./sections/doctors";
 import Hospitals from "./sections/hospitals";
 import Faq from "./sections/faq";
 import Cta from "./sections/cta";
+import { MedirVistaProcedimiento } from "@/components/features/caso/medir-embudo";
+import { getPackageItems } from "@/lib/package-items";
 
 type Props = {
   params: Promise<{ specialtySlug: string; medicalServiceSlug: string }>;
@@ -60,8 +62,13 @@ export default async function Page({ params, searchParams }: Props) {
 
   // Landing: cada sección decide si se muestra según los datos del servicio.
   if (medicalService.has_landing_page) {
+    // Precio del paquete más barato (el mismo «desde» del hero), para la medición del embudo.
+    const precios = (medicalService.service_rates ?? []).filter((r) => getPackageItems(r).length > 0 && r.price > 0).map((r) => r.price);
     return (
       <div className="min-h-screen bg-background">
+        <MedirVistaProcedimiento
+          item={{ slug: medicalService.slug, nombre: medicalService.name.trim(), precio: precios.length ? Math.min(...precios) : null }}
+        />
         <Hero service={medicalService} />
         <StatsBar service={medicalService} />
 

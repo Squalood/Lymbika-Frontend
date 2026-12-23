@@ -3,6 +3,8 @@ import { CheckCircle2, Circle, FileText } from "lucide-react";
 import { CompartirPase } from "@/components/features/caso/compartir-pase";
 import { SubirEstudios } from "@/components/features/caso/subir-estudios";
 import { BotonPrimerPago } from "@/components/features/caso/boton-primer-pago";
+import { EsperaConfirmacion } from "@/components/features/caso/espera-confirmacion";
+import { MedirPagoConfirmado } from "@/components/features/caso/medir-embudo";
 import { FONDO_RED } from "@/components/features/home-v3/contenido";
 import type { CaseEstado, PatientCaseType } from "@/types/case";
 import { ESTADO_PACIENTE, ETAPA_DE_ESTADO, ETAPAS_PACIENTE, siguientePasoPaciente } from "@/lib/case/labels";
@@ -86,11 +88,13 @@ export default async function MiCasoPage({ params, searchParams }: Props) {
           <p className="flex items-center gap-3 rounded-3xl bg-white p-5 font-semibold text-navy shadow-sm">
             <CheckCircle2 className="h-6 w-6 shrink-0 text-green-600" aria-hidden />
             Primer pago recibido{caso.pago.monto ? `: ${formatPrice(caso.pago.monto, 0)}` : ""}. Te confirmamos la fecha de tu valoración por WhatsApp.
+            {/* Solo al volver de Stripe: quien abre su caso días después no cuenta otra compra. */}
+            {vueltaDePago === "ok" && (
+              <MedirPagoConfirmado folio={caso.caseNumber} monto={caso.pago.monto ?? 0} servicio={caso.medicalService?.slug ?? null} />
+            )}
           </p>
         ) : vueltaDePago === "ok" ? (
-          <p className="rounded-3xl bg-white p-5 font-semibold text-navy shadow-sm">
-            Estamos confirmando tu pago con el banco. En unos minutos se verá aquí.
-          </p>
+          <EsperaConfirmacion />
         ) : (
           caso.medicalService &&
           caso.pago?.estado !== "reembolsado" &&

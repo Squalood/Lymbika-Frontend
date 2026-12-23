@@ -14,6 +14,7 @@ import { detectarEmergencia } from "@/lib/case/emergency-detection";
 import { sinAcentos, type OpcionCaso, type ProcedimientoCaso } from "@/lib/case/opciones";
 import { formatPrice } from "@/lib/format-price";
 import { whatsappLink } from "@/lib/site-config";
+import { medir, type ItemEmbudo } from "@/lib/embudo";
 import { cn } from "@/lib/utils";
 import type { CaseIntent, YesNoUnsure } from "@/types/case";
 import { BuscadorProcedimiento } from "./buscador-procedimiento";
@@ -117,6 +118,32 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
     window.addEventListener("popstate", volver);
     return () => window.removeEventListener("popstate", volver);
   }, []);
+  // Medición del embudo (lib/embudo.ts): solo procedimiento, hospital y precio; nunca datos del paciente.
+  const NOMBRE_PASO = ["elige", "cotizamos", "revisa", "datos"];
+  useEffect(() => {
+    medir({ tipo: "cotizador_abierto", servicio: inicial?.slug ?? null, origen: paginaDeOrigen() ?? null, directoAPaquete: !!opcionInicial });
+    // Solo al abrir.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    medir({ tipo: "cotizador_paso", paso: NOMBRE_PASO[paso] ?? String(paso) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paso]);
+  function itemEmbudo(o: OpcionCaso | null = opcion): ItemEmbudo | null {
+    return procedimiento ? { slug: procedimiento.slug, nombre: procedimiento.nombre, precio: o?.precio ?? null, hospital: o?.lugar ?? null } : null;
+  }
+  function elegirOpcion(o: OpcionCaso | null) {
+    setOpcion(o);
+    const item = itemEmbudo(o);
+    if (item) medir({ tipo: "elige_paquete", item });
+    ir(2);
+  }
+  function elegirAccion(a: Accion) {
+    setAccion(a);
+    medir({ tipo: "accion", accion: a, item: itemEmbudo() });
+    ir(3);
+  }
+
   function ir(destino: number) {
     window.history.pushState({ ...window.history.state, pasoCaso: destino }, "");
     setPaso(destino);
@@ -187,6 +214,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
       website,
     });
     if (!respuesta.ok) {
+      medir({ tipo: "error", donde: "caso", motivo: respuesta.error });
       setErrorEnvio(respuesta.error);
       setEnviando(false);
       return;
@@ -194,12 +222,15 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
     // Si recarga o vuelve después, cae en su caso y no en un formulario vacío que lo duplique.
     window.history.replaceState(window.history.state, "", `/case/${respuesta.token}`);
     // Valoración: directo al pago, sin otro clic. Si no abre, el pase muestra el botón de pago.
+    medir({ tipo: "lead", accion, item: itemEmbudo() });
     if (accion === "valoracion" && procedimiento) {
+      medir({ tipo: "inicia_pago", monto: MONTO_PRIMER_PAGO, item: itemEmbudo() });
       const pago = await iniciarPrimerPago(respuesta.token);
       if (pago.ok) {
         window.location.href = pago.url;
         return;
       }
+      medir({ tipo: "error", donde: "pago", motivo: pago.error });
     }
     setResultado({ caseNumber: respuesta.caseNumber, token: respuesta.token });
     setEnviando(false);
@@ -293,6 +324,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
                     onElegir={(p) => {
                       setProcedimiento(p);
                       setOpcion(null);
+                      if (p) medir({ tipo: "elige_procedimiento", item: { slug: p.slug, nombre: p.nombre } });
                     }}
                     onNoSe={() => {
                       setProcedimiento(null);
@@ -320,10 +352,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
             <ListaOpciones
               opciones={opciones}
               pedido={hospital}
-              onElegir={(o) => {
-                setOpcion(o);
-                ir(2);
-              }}
+              onElegir={elegirOpcion}
             />
             <p className="mt-4 text-center text-xs text-muted-foreground">Precios en pesos. El definitivo se confirma en la valoración.</p>
           </section>
@@ -334,10 +363,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
             <ListaOpciones
               opciones={opciones}
               pedido={hospital}
-              onElegir={(o) => {
-                setOpcion(o);
-                ir(2);
-              }}
+              onElegir={elegirOpcion}
             />
             {opciones.length > 0 && (
               <p className="mt-4 text-center text-xs text-muted-foreground">Precios en pesos. El definitivo se confirma en la valoración.</p>
@@ -358,7 +384,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
               <h2 className="font-bold text-navy">¿Cómo quieres seguir?</h2>
               {/* Con un procedimiento elegido, la valoración es el paso natural y va primero. */}
               {procedimiento && (
-                <Principal onClick={() => { setAccion("valoracion"); ir(3); }} disabled={false}>
+                <Principal onClick={() => elegirAccion("valoracion")} disabled={false}>
                   <CalendarCheck className="h-5 w-5" aria-hidden /> Agendar mi valoración
                 </Principal>
               )}
@@ -374,6 +400,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => medir({ tipo: "accion", accion: "dudas", item: itemEmbudo() })}
                 className={cn(
                   "flex min-h-14 w-full items-center justify-center gap-2 rounded-full px-6 text-lg font-bold transition",
                   procedimiento ? "border-2 border-primary text-primary hover:bg-primary/5" : "bg-[#c8f031] text-navy hover:brightness-95"
@@ -383,7 +410,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
               </a>
               <button
                 type="button"
-                onClick={() => { setAccion("guardar"); ir(3); }}
+                onClick={() => elegirAccion("guardar")}
                 className="flex min-h-12 w-full items-center justify-center gap-2 text-base font-semibold text-primary"
               >
                 <Bookmark className="h-5 w-5" aria-hidden /> Guardar mi cotización
