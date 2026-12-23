@@ -154,6 +154,17 @@ export const schemaActivarDoctor = z.object({
   rol: z.string().regex(/^\d+$/, "Elige el rol.").transform(Number),
 });
 
+/** «Asiste a»: correo de la cuenta, el doctor al que asiste y, si hace falta, un rol del equipo. */
+export const schemaAsisteA = z.object({
+  email: correo,
+  doctor: z.string().regex(/^[a-z0-9]{20,32}$/, "Elige al doctor."),
+  rol: z
+    .string()
+    .regex(/^\d*$/, "Elige el rol.")
+    .transform((v) => (v ? Number(v) : null)),
+});
+export type FormAsisteA = z.input<typeof schemaAsisteA>;
+
 export const schemaEdicionPersona = z
   .object({ ...camposPersona, email: correo })
   .superRefine((v, ctx) => revisarBloque(v.bloqueInicio, v.bloqueFin, ctx, "bloqueInicio", "bloqueFin"))

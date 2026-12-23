@@ -37,6 +37,16 @@ export type CuentaDoctor = {
   doctor: { documentId: string; nombre: string };
 };
 
+/** Cuenta que asiste a un doctor (p. ej. la enfermera de la farmacia): ve y captura solo lo de ese doctor. */
+export type CuentaAsistente = {
+  documentId: string;
+  email: string | null;
+  nombre: string;
+  activo: boolean;
+  rol: string | null;
+  asisteA: { documentId: string; nombre: string };
+};
+
 export type TipoAgenda = "google" | "doctoralia" | "whatsapp";
 
 export type AgendaMedico = {
@@ -138,6 +148,7 @@ export type CorreoHoy = {
 export type ConfiguracionOperacion = {
   /** Cuentas de doctor ya activas (no viene si Strapi es anterior a dic-2026). */
   cuentasDoctor?: CuentaDoctor[];
+  asistentes?: CuentaAsistente[];
   /** Rol que usan los doctores ya activos; se propone al activar uno nuevo. */
   rolDoctor?: number | null;
   equipo: PersonaEquipo[];
