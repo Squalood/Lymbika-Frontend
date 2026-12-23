@@ -2,6 +2,7 @@ import { getUserMeLoader } from "@/app/data/services/get-user-me-loader";
 import { redirect } from "next/navigation";
 import { esSoloDoctor, verificarAcceso } from "@/app/data/services/case-admin-service";
 import Navs from "./components/navs";
+import { vistaMedico } from "./asistente/medico/vista";
 
 export default async function DashboardLayout({ searchParams }: { searchParams: Promise<{ entrada?: string }> }) {
   // Strapi decide quién opera casos: los roles con permiso para leerlos.
@@ -10,15 +11,14 @@ export default async function DashboardLayout({ searchParams }: { searchParams: 
   // consumidor (membresía, tarjeta de cerrar sesión) ya no es para él.
   void q;
   if (soloDoctor) redirect("/dashboard/asistente/inicio");
+  // El equipo entra directo a su trabajo (23-dic-2026, Dr. Parra): configuración, cuenta,
+  // membresía y cerrar sesión están en el menú de su barra (asistente/components/menu-equipo.tsx).
+  if (acceso === "ok") redirect((await vistaMedico()).activa ? "/dashboard/asistente/inicio" : "/dashboard/asistente");
 
-  // Configuración del equipo: solo dirección (Dr. Parra y Dra. Calleros). Strapi
-  // lo vuelve a verificar en cada lectura y escritura.
-  const nivel = (user.data as { nivelEquipo?: string | null } | null)?.nivelEquipo;
-  const puedeConfigurar = acceso === "ok" && (nivel === "direccion" || nivel === "direccion_medica");
-
+  // Aquí ya solo llega quien no opera casos (cliente): su panel de cuenta y membresía.
   return (
     <div className="flex flex-col w-full h-full items-center justify-center bg-gray-100 dark:bg-gray-900">
-      <Navs userData={user.data} puedeOperar={acceso === "ok" && !soloDoctor} esDoctor={soloDoctor} puedeConfigurar={puedeConfigurar} />
+      <Navs userData={user.data} puedeOperar={false} esDoctor={false} puedeConfigurar={false} />
     </div>
   );
 }
