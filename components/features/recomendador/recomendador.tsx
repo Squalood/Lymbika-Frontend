@@ -160,8 +160,9 @@ export default function Recomendador() {
       onClick={() => setAbierto(true)}
       aria-label="Abrir asistente de farmacia"
       // Encima del botón de WhatsApp (bottom 24 px, ~48 px de alto).
+      // `booking-open`: con el agendador u otra ventana abierta quedaba encima del formulario.
       style={{ position: "fixed", bottom: "84px", right: "12px", zIndex: 9999 }}
-      className={`${esperaEnCelular ? "hidden md:flex" : "flex"} items-center gap-2 rounded-full bg-primary p-3 text-sm font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 md:px-4`}
+      className={`${esperaEnCelular ? "hidden md:flex" : "flex"} [body.booking-open_&]:hidden items-center gap-2 rounded-full bg-primary p-3 text-sm font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 md:px-4`}
     >
       <MessageCircleHeart className="h-5 w-5 shrink-0" />
       <span className="hidden md:inline">Asistente de farmacia</span>

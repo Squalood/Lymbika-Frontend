@@ -3,18 +3,18 @@ import type { Metadata } from "next";
 import { getUserMeLoader } from "@/app/data/services/get-user-me-loader";
 import ClinicFaq from "@/components/features/clinics/clinic-faq";
 import { Separator } from "@/components/ui/separator";
-import { accionDeCaso, fotosDoctor, historiasDoctor, serviciosDoctor } from "@/lib/doctor-perfil";
+import { casosDoctor, fotosDoctor, historiasDoctor, serviciosDoctor, whatsappDoctor } from "@/lib/doctor-perfil";
 import { formatPrice } from "@/lib/format-price";
 import { SITE_URL } from "@/lib/seo";
-import { getDoctorReviews, getPerfilDoctor } from "@/lib/strapi/doctors";
-import { getSchedulesPage } from "@/lib/strapi/pages";
+import { getDoctorReviews, getPerfilDoctor, tieneAgendaEnLinea } from "@/lib/strapi/doctors";
+import { getSchedulesPage, getSiteConfig } from "@/lib/strapi/pages";
 import { clean } from "@/lib/utils";
 import type { DoctorPerfilType } from "@/types/doctor";
 import type { DatosCita } from "./components/boton-cita";
 import DoctorAbout from "./components/doctor-about";
 import DoctorBarra from "./components/doctor-barra";
 import DoctorBeneficios from "./components/doctor-beneficios";
-import DoctorCasos, { type CasoPerfil } from "./components/doctor-casos";
+import DoctorCasos from "./components/doctor-casos";
 import DoctorCierre from "./components/doctor-cierre";
 import DoctorConsulta from "./components/doctor-consulta";
 import DoctorGallery from "./components/doctor-gallery";
@@ -58,49 +58,28 @@ function datosMedico(d: DoctorPerfilType) {
   };
 }
 
-function casosDoctor(d: DoctorPerfilType): CasoPerfil[] {
-  const consulta = Number(d.priceCon) > 0 ? formatPrice(Number(d.priceCon), 0) : undefined;
-  return (d.landingCasos ?? [])
-    .filter((c) => clean(c.chip))
-    .map((c) => {
-      const principal = accionDeCaso(c.destino, d.service_rates);
-      const secundario = accionDeCaso(c.destinoSecundario, d.service_rates);
-      const repetido = principal.tipo === "pagina" && secundario.tipo === "pagina" && principal.href === secundario.href;
-      return {
-        id: c.id,
-        chip: c.chip.trim(),
-        titulo: clean(c.titulo) ?? c.chip.trim(),
-        frase: clean(c.frase)?.replace(/^[“"]+|[”"]+$/g, ""),
-        oferta: clean(c.oferta),
-        incluye: (c.incluye ?? []).map((i) => clean(i.text)).filter((t): t is string => !!t),
-        // Sin precio propio, el de la consulta solo si el caso se resuelve agendando una consulta.
-        precio: clean(c.precioTexto) ?? (principal.tipo === "cita" ? consulta : undefined),
-        nota: clean(c.nota),
-        motivo: clean(c.motivo),
-        principal: { texto: clean(c.boton) ?? "Solicitar cita", accion: principal },
-        secundario:
-          clean(c.botonSecundario) && !repetido ? { texto: c.botonSecundario!.trim(), accion: secundario } : undefined,
-      };
-    });
-}
-
 export default async function Page({ params }: Props) {
   const { doctorSlug } = await params;
-  const [doctor, reviews, user, schedules] = await Promise.all([
+  const [doctor, reviews, user, schedules, sitio, agenda] = await Promise.all([
     getPerfilDoctor(doctorSlug),
     getDoctorReviews(doctorSlug),
     getUserMeLoader(),
     getSchedulesPage(),
+    getSiteConfig(),
+    tieneAgendaEnLinea(doctorSlug),
   ]);
 
   if (!doctor) notFound();
 
   const cita: DatosCita = {
+    slug: doctorSlug,
     nombre: doctor.doctorName.trim(),
-    contactButton: doctor.contactButton,
-    // Si consulta en la sucursal (ligado en schedules-page), "Solicitar cita"
-    // lleva a su variante de la landing en lugar del calendario/WhatsApp propio.
-    agendaHref: schedules?.doctors?.some((d) => d.slug === doctorSlug)
+    foto: doctor.image?.[0]?.url,
+    precio: Number(doctor.priceCon) > 0 ? formatPrice(Number(doctor.priceCon), 0) : undefined,
+    mapsUrl: clean(doctor.landing?.mapsUrl),
+    whatsapp: whatsappDoctor(doctor.contactButton, sitio.whatsappNumber),
+    agenda,
+    schedulesHref: schedules?.doctors?.some((d) => d.slug === doctorSlug)
       ? `/schedules/${encodeURIComponent(doctorSlug)}`
       : undefined,
   };
@@ -116,7 +95,7 @@ export default async function Page({ params }: Props) {
       <DoctorBarra
         nombre={cita.nombre}
         detalle={clean(doctor.landing?.especialidad) ?? (especialidades(doctor) || undefined)}
-        foto={doctor.image?.[0]?.url}
+        foto={cita.foto}
         cita={cita}
       >
         <DoctorTop doctor={doctor} cita={cita} />

@@ -10,6 +10,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { clean } from "@/lib/utils";
 import BotonCita, { type DatosCita } from "./boton-cita";
+import { BOTON_LIMA } from "./estilos";
 
 type Props = {
   doctor: DoctorPerfilType;
@@ -33,7 +34,7 @@ const DoctorTop = ({ doctor, cita }: Props) => {
             alt={doctor.doctorName}
             width={100}
             height={100}
-            className="w-24 h-24 rounded-full object-cover"
+            className="h-24 w-24 shrink-0 rounded-full border-[3px] border-[#c8f031] object-cover"
           />
           {/* Información del doctor */}
           <div>
@@ -79,8 +80,8 @@ const DoctorTop = ({ doctor, cita }: Props) => {
 
         <div className="flex flex-col items-center justify-center mb-6 md:mb-0 sm:w-48">
           {/* En celular no sale: ya está en la barra fija de abajo (doctor-cierre). */}
-          <BotonCita cita={cita} className="hidden w-full sm:inline-flex">
-            <CalendarCheck className="mr-2" />
+          <BotonCita cita={cita} className={`${BOTON_LIMA} hidden w-full sm:inline-flex`}>
+            <CalendarCheck aria-hidden />
             Solicitar cita
           </BotonCita>
 

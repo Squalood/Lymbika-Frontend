@@ -1,6 +1,6 @@
 import { DoctorPerfilType, DoctorType } from "@/types/doctor";
 import { ReviewType } from "@/types/review";
-import { strapiLista, strapiPrimero } from "./client";
+import { strapiGet, strapiLista, strapiPrimero } from "./client";
 
 // Sin caché: reseñas y datos del doctor deben verse en cuanto se publican.
 
@@ -49,4 +49,15 @@ export function getDoctorReviews(doctorSlug: string) {
     "doctor-reviews",
     { revalidate: false }
   );
+}
+
+/**
+ * ¿El doctor tiene "Agenda de citas" activa en Strapi? Decide si el perfil abre el agendador. Las
+ * horas libres las pide el navegador al abrirlo; aquí basta con 5 min de caché.
+ */
+export async function tieneAgendaEnLinea(slug: string): Promise<boolean> {
+  const res = (await strapiGet<unknown>(`citas/disponibilidad?doctor=${encodeURIComponent(slug)}&dias=1`, "agenda del doctor", {
+    revalidate: 300,
+  })) as { enLinea?: boolean } | null;
+  return res?.enLinea === true;
 }

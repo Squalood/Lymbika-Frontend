@@ -1,5 +1,6 @@
 import type { DestinoCaso, DoctorHistoriaType, DoctorPerfilType, DoctorType } from "@/types/doctor";
 import type { ServiceRateType } from "@/types/medical-service";
+import { formatPrice } from "@/lib/format-price";
 import { clean } from "@/lib/utils";
 
 /**
@@ -10,20 +11,15 @@ import { clean } from "@/lib/utils";
 
 // ─── Cita ────────────────────────────────────────────────────────────────────
 
-export type ContactoDoctor = { tipo: "calendario"; url: string } | { tipo: "whatsapp"; numero: string };
-
 /**
- * `contactButton` guarda un teléfono o un enlace. Los enlaces de WhatsApp (wa.me, api.whatsapp.com)
- * se tratan como WhatsApp: dentro del iframe del calendario no cargan.
+ * WhatsApp para pedir cita. `contactButton` guarda un teléfono o un enlace; de los enlaces solo
+ * sirven los de WhatsApp. Los de Alyus ya no se usan (dic-2026) y caen al número del sitio.
  */
-export function contactoDoctor(contactButton: string | null | undefined, whatsappSitio: string): ContactoDoctor {
+export function whatsappDoctor(contactButton: string | null | undefined, whatsappSitio: string): string {
   const valor = clean(contactButton);
-  if (!valor) return { tipo: "whatsapp", numero: whatsappSitio };
-  if (!valor.startsWith("http")) return { tipo: "whatsapp", numero: valor.replace(/\D/g, "") || whatsappSitio };
-  if (/wa\.me|whatsapp\.com/i.test(valor)) {
-    return { tipo: "whatsapp", numero: valor.match(/(?:wa\.me\/|phone=)\+?(\d+)/i)?.[1] ?? whatsappSitio };
-  }
-  return { tipo: "calendario", url: `${valor}${valor.includes("?") ? "&" : "?"}embed=1` };
+  if (!valor) return whatsappSitio;
+  if (!valor.startsWith("http")) return valor.replace(/\D/g, "") || whatsappSitio;
+  return valor.match(/(?:wa\.me\/|whatsapp\.com\/.*phone=)\+?(\d+)/i)?.[1] ?? whatsappSitio;
 }
 
 export function mensajeCita(nombre: string, motivo?: string | null) {
@@ -34,8 +30,8 @@ export function mensajeCita(nombre: string, motivo?: string | null) {
 export const sinBarras = (texto?: string | null) =>
   clean(texto?.split("|").map((t) => t.trim()).filter(Boolean).join(", "));
 
-/** "15:00:00" → "3:00 p. m."; null si no es una hora. */
-function hora12(hora?: string | null) {
+/** "15:00" o "15:00:00" → "3:00 p. m."; null si no es una hora. */
+export function hora12(hora?: string | null) {
   const m = hora?.match(/^(\d{1,2}):(\d{2})/);
   if (!m) return null;
   const h = Number(m[1]);
@@ -128,6 +124,46 @@ export function accionDeCaso(destino: DestinoCaso | null | undefined, tarifas: S
   const servicio = slug ? tarifas?.find((t) => t.medical_service?.slug === slug)?.medical_service : null;
   const href = servicio ? rutaServicio(servicio) : undefined;
   return href ? { tipo: "pagina", href } : { tipo: "whatsapp" };
+}
+
+export type CasoPerfil = {
+  id: number;
+  chip: string;
+  titulo: string;
+  frase?: string;
+  oferta?: string;
+  incluye: string[];
+  precio?: string;
+  nota?: string;
+  motivo?: string;
+  principal: { texto: string; accion: AccionCaso };
+  secundario?: { texto: string; accion: AccionCaso };
+};
+
+export function casosDoctor(d: DoctorPerfilType): CasoPerfil[] {
+  const consulta = Number(d.priceCon) > 0 ? formatPrice(Number(d.priceCon), 0) : undefined;
+  return (d.landingCasos ?? [])
+    .filter((c) => clean(c.chip))
+    .map((c) => {
+      const principal = accionDeCaso(c.destino, d.service_rates);
+      const secundario = accionDeCaso(c.destinoSecundario, d.service_rates);
+      const repetido = principal.tipo === "pagina" && secundario.tipo === "pagina" && principal.href === secundario.href;
+      return {
+        id: c.id,
+        chip: c.chip.trim(),
+        titulo: clean(c.titulo) ?? c.chip.trim(),
+        frase: clean(c.frase)?.replace(/^[“"]+|[”"]+$/g, ""),
+        oferta: clean(c.oferta),
+        incluye: (c.incluye ?? []).map((i) => clean(i.text)).filter((t): t is string => !!t),
+        // Sin precio propio, el de la consulta solo si el caso se resuelve agendando una consulta.
+        precio: clean(c.precioTexto) ?? (principal.tipo === "cita" ? consulta : undefined),
+        nota: clean(c.nota),
+        motivo: clean(c.motivo),
+        principal: { texto: clean(c.boton) ?? "Solicitar cita", accion: principal },
+        secundario:
+          clean(c.botonSecundario) && !repetido ? { texto: c.botonSecundario!.trim(), accion: secundario } : undefined,
+      };
+    });
 }
 
 // ─── Fotos e historias ───────────────────────────────────────────────────────

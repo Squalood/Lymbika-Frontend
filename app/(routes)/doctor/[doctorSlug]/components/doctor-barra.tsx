@@ -5,6 +5,7 @@ import Image from "next/image";
 import { CalendarCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import BotonCita, { type DatosCita } from "./boton-cita";
+import { BOTON_LIMA } from "./estilos";
 
 type Props = {
   nombre: string;
@@ -57,7 +58,7 @@ export default function DoctorBarra({ nombre, detalle, foto, cita, children }: P
             <p className="truncate font-bold text-navy">{nombre}</p>
             {detalle && <p className="truncate text-sm text-muted-foreground">{detalle}</p>}
           </div>
-          <BotonCita cita={cita} className="hidden rounded-full px-5 sm:inline-flex">
+          <BotonCita cita={cita} className={`${BOTON_LIMA} hidden min-h-10 px-5 py-2 text-sm sm:inline-flex`}>
             <CalendarCheck aria-hidden /> Solicitar cita
           </BotonCita>
         </div>

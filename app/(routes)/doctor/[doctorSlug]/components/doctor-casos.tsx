@@ -4,25 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { AccionCaso } from "@/lib/doctor-perfil";
+import type { AccionCaso, CasoPerfil } from "@/lib/doctor-perfil";
 import { cn } from "@/lib/utils";
 import BotonCita, { type DatosCita } from "./boton-cita";
 import { BOTON_BORDE, BOTON_LIMA } from "./estilos";
 import Seccion from "./seccion";
-
-export type CasoPerfil = {
-  id: number;
-  chip: string;
-  titulo: string;
-  frase?: string;
-  oferta?: string;
-  incluye: string[];
-  precio?: string;
-  nota?: string;
-  motivo?: string;
-  principal: { texto: string; accion: AccionCaso };
-  secundario?: { texto: string; accion: AccionCaso };
-};
 
 /** "¿Qué te está pasando?": el paciente elige su caso y ve qué incluye y cómo seguir. */
 export default function DoctorCasos({ casos, cita }: { casos: CasoPerfil[]; cita: DatosCita }) {
