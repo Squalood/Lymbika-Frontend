@@ -5,6 +5,7 @@ import { mutateData } from "@/app/data/services/mutate-data";
 import {
   erroresPorCampo,
   schemaActivarDoctor,
+  schemaAsisteA,
   schemaAgenda,
   schemaAltaPersona,
   schemaDocumentId,
@@ -17,6 +18,7 @@ import {
   type GuardarRutinasEntrada,
   type FormAgenda,
   type FormDoctor,
+  type FormAsisteA,
   type FormPersona,
   type FormTriage,
 } from "@/app/(routes)/dashboard/configuracion/esquemas";
@@ -96,6 +98,21 @@ export async function activarDoctor(form: FormDoctor): Promise<Resultado> {
   const v = schemaActivarDoctor.safeParse(form);
   if (!v.success) return invalido(v.error);
   const r = await llamar("POST", "/doctores", v.data, "No se pudo activar al doctor.");
+  return r.ok ? { ok: true } : r;
+}
+
+/** Liga una cuenta a un doctor como su asistente; `aviso` dice si a su rol le falta acceso a casos. */
+export async function asignarAsistente(form: FormAsisteA): Promise<Resultado<{ aviso: string | null }>> {
+  const v = schemaAsisteA.safeParse(form);
+  if (!v.success) return invalido(v.error);
+  const { rol, ...resto } = v.data;
+  const r = await llamar("POST", "/asistentes", { ...resto, ...(rol ? { rol } : {}) }, "No se pudo guardar.");
+  return r.ok ? { ok: true, aviso: typeof r.data.aviso === "string" ? r.data.aviso : null } : r;
+}
+
+export async function quitarAsistente(email: string): Promise<Resultado> {
+  if (!schemaAsisteA.shape.email.safeParse(email).success) return { ok: false, error: "Correo inválido." };
+  const r = await llamar("POST", "/asistentes", { email, doctor: null }, "No se pudo quitar.");
   return r.ok ? { ok: true } : r;
 }
 

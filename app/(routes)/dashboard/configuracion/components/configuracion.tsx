@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import type { ConfiguracionOperacion, CorreoRutinas, DatosAprendizajes, DatosContexto, DatosSemana, RutinasCargadas } from "@/types/configuracion";
 import SeccionAgendas from "./seccion-agendas";
 import SeccionDoctores from "./seccion-doctores";
+import SeccionAsistentes from "./seccion-asistentes";
 import SeccionEquipo from "./seccion-equipo";
 import SeccionFunciones from "./seccion-funciones";
 import SeccionRutinas from "./seccion-rutinas";
@@ -105,7 +106,10 @@ export default function Configuracion({
       <section role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`tab-${pestana}`} className="rounded-2xl border bg-background p-3 sm:p-5">
         {pestana === "equipo" && <SeccionEquipo equipo={datos.equipo} roles={datos.roles} />}
         {pestana === "doctores" && (
-          <SeccionDoctores cuentas={datos.cuentasDoctor ?? []} doctores={datos.doctores} roles={datos.roles} rolDoctor={datos.rolDoctor ?? null} />
+          <div className="space-y-8">
+            <SeccionDoctores cuentas={datos.cuentasDoctor ?? []} doctores={datos.doctores} roles={datos.roles} rolDoctor={datos.rolDoctor ?? null} />
+            <SeccionAsistentes asistentes={datos.asistentes ?? []} doctores={datos.doctores} roles={datos.roles} />
+          </div>
         )}
         {pestana === "funciones" && <SeccionFunciones cargado={documentoCargado(datos)} tiposRegistro={datos.tiposRegistro ?? []} equipo={datos.equipo} />}
         {pestana === "agendas" && <SeccionAgendas agendas={datos.agendas} doctores={datos.doctores} />}
