@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, Globe, Home, LogOut, Plus, Search, Settings, Stethoscope, UserRound, Users, X, ArrowLeftRight } from "lucide-react";
+import { CalendarDays, Globe, Home, LogOut, Plus, Search, Stethoscope, UserRound, Users, X, ArrowLeftRight } from "lucide-react";
 import { logoutAction } from "@/app/data/actions/auth-actions";
 import { volverADireccion } from "./vista-acciones";
 import { limpiarDatosLocales } from "@/lib/datos-locales";
@@ -117,17 +117,14 @@ function MenuUsuario({ nombre, slug, puedeVolver }: { nombre: string; slug: stri
       {abierto && (
         <div className="absolute right-0 top-12 z-50 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1 shadow-lg" role="menu">
           <p className="truncate px-4 pb-1.5 pt-2.5 text-sm font-bold" style={{ color: COLOR.profundo }}>{nombre}</p>
-          <Link href="/dashboard/asistente/consulta?membrete=1" className={fila} role="menuitem" onClick={() => setAbierto(false)}>
-            <UserRound className="h-4 w-4 text-slate-500" /> Datos para recetas y documentos
+          <Link href="/dashboard/asistente/mis-datos" className={fila} role="menuitem" onClick={() => setAbierto(false)}>
+            <UserRound className="h-4 w-4 text-slate-500" /> Mis datos y cuenta
           </Link>
           {slug && (
             <Link href={`/doctor/${slug}`} className={fila} role="menuitem" onClick={() => setAbierto(false)}>
               <Globe className="h-4 w-4 text-slate-500" /> Ver mi perfil público
             </Link>
           )}
-          <Link href="/dashboard/account" className={fila} role="menuitem" onClick={() => setAbierto(false)}>
-            <Settings className="h-4 w-4 text-slate-500" /> Cuenta y contraseña
-          </Link>
           <Link href="/" className={fila} role="menuitem" onClick={() => setAbierto(false)}>
             <Globe className="h-4 w-4 text-slate-500" /> Ir a lymbika.com
           </Link>
