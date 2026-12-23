@@ -60,9 +60,9 @@ function Buscador({ onCerrar }: { onCerrar?: () => void }) {
           setAbierto(true);
         }}
         onFocus={() => setAbierto(true)}
-        placeholder="Buscar paciente, folio o teléfono"
+        placeholder="Buscar paciente"
         aria-label="Buscar paciente"
-        className="h-10 w-full rounded-full border border-slate-200 bg-white pl-9 pr-9 text-sm outline-none transition focus:border-[#2459E8] focus:ring-2 focus:ring-[#2459E8]/15"
+        className="h-10 w-full rounded-xl border border-transparent bg-slate-100/70 pl-9 pr-9 text-sm text-[#102443] outline-none transition placeholder:text-slate-400 focus:border-[#2459E8]/30 focus:bg-white focus:ring-4 focus:ring-[#2459E8]/10"
       />
       {onCerrar && (
         <button type="button" onClick={onCerrar} aria-label="Cerrar búsqueda" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400">
@@ -111,7 +111,7 @@ function MenuUsuario({ nombre, slug, puedeVolver }: { nombre: string; slug: stri
   const fila = "flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm hover:bg-slate-50";
   return (
     <div ref={caja} className="relative">
-      <button type="button" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto} aria-label="Menú de tu cuenta" className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: COLOR.profundo }}>
+      <button type="button" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto} aria-label="Menú de tu cuenta" className="flex h-9 w-9 items-center justify-center rounded-full text-[13px] font-semibold text-white ring-2 ring-white shadow-[0_0_0_1px_rgba(16,36,67,0.08)] sm:h-10 sm:w-10" style={{ background: `linear-gradient(135deg, ${COLOR.profundo}, ${COLOR.azul})` }}>
         {iniciales}
       </button>
       {abierto && (
@@ -155,9 +155,14 @@ export default function EntornoMedico({ nombre, slug, puedeVolver = false, child
   const nueva = () => router.push(rutaNuevaConsulta());
 
   return (
-    <div className="min-h-screen pb-24 sm:pb-0" style={{ background: COLOR.fondo }}>
-      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-3 sm:px-5">
+    <div className="relative isolate min-h-screen overflow-x-clip pb-24 sm:pb-0" style={{ background: COLOR.fondo }}>
+      {/* Luz ambiental muy sutil: azul arriba a la izquierda, turquesa a la derecha. */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div className="absolute -left-40 -top-40 h-[34rem] w-[34rem] rounded-full bg-[#2459E8]/[0.07] blur-3xl" />
+        <div className="absolute -right-32 top-24 h-[28rem] w-[28rem] rounded-full bg-[#00B7AD]/[0.06] blur-3xl" />
+      </div>
+      <header className="sticky top-0 z-40 border-b border-slate-200/60 bg-white/80 backdrop-blur-xl">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-3 sm:h-16 sm:px-5">
           {buscar ? (
             <Buscador onCerrar={() => setBuscar(false)} />
           ) : (
@@ -166,26 +171,26 @@ export default function EntornoMedico({ nombre, slug, puedeVolver = false, child
                 <span className="hidden sm:inline"><MarcaLymbika /></span>
                 <span className="sm:hidden"><MarcaLymbika compacta /></span>
               </Link>
-              <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Espacios">
+              <nav className="ml-6 hidden h-full items-stretch gap-6 md:flex" aria-label="Espacios">
                 {ESPACIOS.map((e) => (
                   <Link
                     key={e.href}
                     href={e.href}
                     aria-current={activo(e.href) ? "page" : undefined}
-                    className={`rounded-full px-3.5 py-2 text-sm font-semibold transition ${activo(e.href) ? "bg-[#2459E8]/10 text-[#2459E8]" : "text-slate-600 hover:text-[#102443]"}`}
+                    className={`relative flex items-center text-sm font-medium transition after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:rounded-full after:transition ${activo(e.href) ? "text-[#102443] after:bg-[#2459E8]" : "text-slate-500 after:bg-transparent hover:text-[#102443]"}`}
                   >
                     {e.t}
                   </Link>
                 ))}
               </nav>
-              <div className="ml-auto hidden w-72 lg:block">
+              <div className="ml-auto hidden w-64 lg:block">
                 <Buscador />
               </div>
               <button type="button" onClick={() => setBuscar(true)} aria-label="Buscar paciente" className="ml-auto flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 lg:hidden">
                 <Search className="h-5 w-5" />
               </button>
               {!enConsulta && (
-                <button type="button" onClick={nueva} className="hidden h-10 items-center gap-1.5 rounded-full px-4 text-sm font-bold text-white sm:inline-flex" style={{ background: COLOR.azul }}>
+                <button type="button" onClick={nueva} className="hidden h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-white shadow-[0_8px_20px_-10px_rgba(36,89,232,0.8)] transition hover:brightness-110 sm:inline-flex" style={{ background: COLOR.azul }}>
                   <Plus className="h-4 w-4" /> Nueva consulta
                 </button>
               )}
@@ -198,7 +203,7 @@ export default function EntornoMedico({ nombre, slug, puedeVolver = false, child
       <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">{children}</main>
 
       {/* Celular: los cuatro espacios y la consulta al centro, al alcance del pulgar. */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden" aria-label="Espacios">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/60 bg-white/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden" aria-label="Espacios">
         <div className="grid grid-cols-5 items-end">
           {ESPACIOS.slice(0, 2).map((e) => (
             <Link key={e.href} href={e.href} aria-current={activo(e.href) ? "page" : undefined} className={`flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${activo(e.href) ? "text-[#2459E8]" : "text-slate-500"}`}>
@@ -206,7 +211,7 @@ export default function EntornoMedico({ nombre, slug, puedeVolver = false, child
             </Link>
           ))}
           <button type="button" onClick={nueva} aria-label="Nueva consulta" className="flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-bold" style={{ color: COLOR.azul }}>
-            <span className="flex h-11 w-11 items-center justify-center rounded-full text-white shadow-md" style={{ background: COLOR.azul }}>
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl text-white shadow-[0_10px_22px_-10px_rgba(36,89,232,0.9)]" style={{ background: `linear-gradient(135deg, ${COLOR.azul}, #1E4FD0)` }}>
               <Plus className="h-6 w-6" />
             </span>
           </button>

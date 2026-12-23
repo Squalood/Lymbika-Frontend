@@ -58,10 +58,10 @@ export function Situacion({ s, abierta = false }: { s: SituacionCaso; abierta?: 
   const [ver, setVer] = useState(abierta);
   return (
     <div>
-      <button type="button" onClick={() => setVer((v) => !v)} aria-expanded={ver} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50">
+      <button type="button" onClick={() => setVer((v) => !v)} aria-expanded={ver} className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50/80 sm:px-5">
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: s.atencion ? "#dc2626" : COLOR.turquesa }} aria-hidden />
         <span className="min-w-0 flex-1">
-          <b className="block truncate text-sm text-[#102443]">{s.paciente}</b>
+          <span className="block truncate text-[15px] text-[#102443]">{s.paciente}</span>
           <span className={`block text-xs ${s.atencion ? "font-semibold text-red-600" : "text-slate-500"}`}>{s.resumen}</span>
         </span>
         {ver ? <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" /> : <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />}
@@ -118,19 +118,19 @@ export default function ResuelveLymbika({ casos, error }: { casos: SituacionCaso
   if (error)
     return (
       <section aria-labelledby="resuelve">
-        <h2 id="resuelve" className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Lo que Lymbika resuelve por ti</h2>
-        <p className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">No pude leer tus casos ahora ({error}). Lo demás funciona; vuelve a abrir Inicio en un momento.</p>
+        <h2 id="resuelve" className="mb-3 px-1 text-[13px] font-semibold text-slate-500">Lo que Lymbika resuelve por ti</h2>
+        <p className="rounded-[1.4rem] bg-white px-4 py-3 text-sm text-slate-500 ring-1 ring-slate-200/70">No pude leer tus casos ahora ({error}). Lo demás funciona; vuelve a abrir Inicio en un momento.</p>
       </section>
     );
   if (!casos.length) return null;
   const visibles = todos ? casos : casos.slice(0, 5);
   return (
     <section aria-labelledby="resuelve">
-      <div className="mb-2 flex items-baseline justify-between px-1">
-        <h2 id="resuelve" className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Lo que Lymbika resuelve por ti</h2>
-        <Link href="/dashboard/asistente/pacientes" className="text-sm font-semibold text-[#2459E8]">Mis pacientes</Link>
+      <div className="mb-3 flex items-baseline justify-between px-1">
+        <h2 id="resuelve" className="text-[13px] font-semibold text-slate-500">Lo que Lymbika resuelve por ti</h2>
+        <Link href="/dashboard/asistente/pacientes" className="text-[13px] font-medium text-[#2459E8]">Mis pacientes</Link>
       </div>
-      <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <ul className="divide-y divide-slate-100 overflow-hidden rounded-[1.4rem] bg-white shadow-[0_18px_40px_-30px_rgba(16,36,67,0.35)] ring-1 ring-slate-200/70">
         {visibles.map((s) => (
           <li key={s.caso}>
             <Situacion s={s} />
@@ -138,7 +138,7 @@ export default function ResuelveLymbika({ casos, error }: { casos: SituacionCaso
         ))}
       </ul>
       {casos.length > 5 && (
-        <button type="button" onClick={() => setTodos((v) => !v)} className="mt-2 px-1 text-sm font-semibold text-[#2459E8]">
+        <button type="button" onClick={() => setTodos((v) => !v)} className="mt-2 px-1 text-[13px] font-medium text-[#2459E8]">
           {todos ? "Ver menos" : `Ver los ${casos.length}`}
         </button>
       )}

@@ -33,19 +33,19 @@ export default async function MiPracticaPage() {
           <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#102443] text-xl font-bold text-white">{iniciales}</span>
         )}
         <div className="min-w-0">
-          <h1 className="truncate text-2xl font-extrabold tracking-tight text-[#102443]">{m.nombre}</h1>
+          <h1 className="truncate text-[1.6rem] font-semibold tracking-tight text-[#102443] sm:text-[1.9rem]">{m.nombre}</h1>
           <p className="truncate text-sm text-slate-500">{[m.especialidad, m.porCita ? "Consulta por cita" : null].filter(Boolean).join(" · ") || "Médico de la red Lymbika"}</p>
         </div>
       </header>
 
       <section aria-labelledby="como-vas">
-        <h2 id="como-vas" className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Cómo va tu práctica</h2>
+        <h2 id="como-vas" className="mb-2 px-1 text-[13px] font-semibold text-slate-500">Cómo va tu práctica</h2>
         <ResumenPracticaVista resumen={r} />
       </section>
 
       {crecer.length > 0 && (
         <section aria-labelledby="crecer">
-          <h2 id="crecer" className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Para crecer</h2>
+          <h2 id="crecer" className="mb-2 px-1 text-[13px] font-semibold text-slate-500">Para crecer</h2>
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
             {crecer.map((p) => (
               <li key={p.titulo}>
@@ -63,7 +63,7 @@ export default async function MiPracticaPage() {
       )}
 
       <section aria-labelledby="clinica">
-        <h2 id="clinica" className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Tu clínica digital</h2>
+        <h2 id="clinica" className="mb-2 px-1 text-[13px] font-semibold text-slate-500">Tu clínica digital</h2>
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
           {pagina && (
             <li>

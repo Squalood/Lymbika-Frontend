@@ -69,7 +69,7 @@ export default function MisDatos({
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header className="px-1">
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#102443]">Mis datos</h1>
+        <h1 className="text-[1.6rem] font-semibold tracking-tight text-[#102443] sm:text-[1.9rem]">Mis datos</h1>
         <p className="text-sm text-slate-500">Lo que sale en tus recetas, tu cuenta y cómo te ven tus pacientes.</p>
       </header>
       <BloqueMembrete inicial={membrete} error={errorMembrete} />
