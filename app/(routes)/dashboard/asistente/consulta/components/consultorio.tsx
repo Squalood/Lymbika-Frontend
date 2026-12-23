@@ -1,5 +1,6 @@
 "use client";
 
+import { guardarMembrete } from "../../medico/mis-datos-acciones";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "framer-motion";
@@ -511,7 +512,8 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
           setMembreteBase(m);
           if (consulta) cambiar({ membrete: m });
           setEditarMembrete(false);
-          toast.success("Tus datos quedan en esta y en tus siguientes consultas.");
+          // Se guardan también en su usuario: valen aunque no haya consulta abierta (antes se perdían al recargar).
+          void guardarMembrete(m).then((r) => (r.ok ? toast.success("Tus datos quedan en esta y en tus siguientes consultas.") : toast.error(r.error)));
         }}
       />
     </div>

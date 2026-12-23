@@ -78,7 +78,7 @@ export default async function MiPracticaPage() {
             </li>
           )}
           <li>
-            <Link href="/dashboard/asistente/consulta?membrete=1" className={fila}>
+            <Link href="/dashboard/asistente/mis-datos" className={fila}>
               <FileSignature className="h-5 w-5 shrink-0 text-[#2459E8]" />
               <span className="min-w-0 flex-1">
                 <b className="block text-sm text-[#102443]">Datos para recetas y documentos</b>
