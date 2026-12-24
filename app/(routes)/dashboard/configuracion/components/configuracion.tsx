@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, CalendarCheck, CalendarDays, ClipboardList, Compass, GraduationCap, History, PhoneForwarded, Stethoscope, Timer, UserCheck, Users, type LucideIcon } from "lucide-react";
+import { Archive, CalendarCheck, CalendarDays, ClipboardList, Compass, GraduationCap, HandCoins, History, PhoneForwarded, Stethoscope, Timer, UserCheck, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ConfiguracionOperacion, CorreoRutinas, DatosAprendizajes, DatosContexto, DatosSemana, RutinasCargadas } from "@/types/configuracion";
 import SeccionAgendas from "./seccion-agendas";
@@ -16,9 +16,10 @@ import SeccionAprendizajes from "./seccion-aprendizajes";
 import SeccionContexto from "./seccion-contexto";
 import SeccionSemana from "./seccion-semana";
 import SeccionArchivar from "./seccion-archivar";
+import SeccionAcuerdos from "./seccion-acuerdos";
 import { fechaHoraJuarez } from "./campos";
 
-type Pestana = "contexto" | "semana" | "equipo" | "doctores" | "funciones" | "agendas" | "citas" | "triage" | "rutinas" | "aprendizajes" | "archivar" | "bitacora";
+type Pestana = "contexto" | "semana" | "equipo" | "doctores" | "funciones" | "agendas" | "citas" | "triage" | "rutinas" | "aprendizajes" | "archivar" | "bitacora" | "acuerdos";
 
 const PESTANAS: Array<{ id: Pestana; etiqueta: string; icono: LucideIcon }> = [
   // Qué construye la empresa y por qué: lo leen el asistente y el planeador.
@@ -28,6 +29,8 @@ const PESTANAS: Array<{ id: Pestana; etiqueta: string; icono: LucideIcon }> = [
   { id: "equipo", etiqueta: "Equipo", icono: Users },
   // Liga la cuenta del doctor a su ficha: sin eso el sistema no lo reconoce como doctor.
   { id: "doctores", etiqueta: "Doctores", icono: UserCheck },
+  // Cuota de Lymbika por consulta/procedimiento de cada médico administrado (utilidad y liquidación).
+  { id: "acuerdos", etiqueta: "Acuerdos con médicos", icono: HandCoins },
   // Documento de rutinas individuales; "Rutinas" (abajo) es el correo de las rutinas automáticas.
   { id: "funciones", etiqueta: "Funciones y horarios", icono: ClipboardList },
   { id: "agendas", etiqueta: "Agenda de médicos", icono: CalendarDays },
@@ -122,6 +125,7 @@ export default function Configuracion({
         {pestana === "semana" && <SeccionSemana datos={semana} />}
         {pestana === "aprendizajes" && <SeccionAprendizajes datos={aprendizajes} />}
         {pestana === "archivar" && <SeccionArchivar />}
+        {pestana === "acuerdos" && <SeccionAcuerdos />}
         {pestana === "bitacora" && (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">Últimos cambios de configuración, con quién los hizo. Se guardan en la bitácora de Strapi.</p>
