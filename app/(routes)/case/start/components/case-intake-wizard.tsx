@@ -35,6 +35,16 @@ type Ciudad = "juarez" | "delicias";
 type Accion = "valoracion" | "guardar";
 type Horario = "manana" | "tarde" | "sabado" | "cualquiera";
 type Indicacion = "indicada" | "revisado" | "no";
+/**
+ * De dónde viene el paciente (23-dic-2026), distinto de la ciudad donde se atiende: solo operamos
+ * en Juárez y Delicias, así que aquí no se agregan sedes. Va en el relato del caso (campo existente).
+ */
+type Procedencia = "aqui" | "el_paso" | "otra";
+const PROCEDENCIAS: { value: Procedencia; label: string }[] = [
+  { value: "aqui", label: "Vivo aquí" },
+  { value: "el_paso", label: "El Paso / EE. UU." },
+  { value: "otra", label: "Otra ciudad" },
+];
 
 const CIUDADES: { value: Ciudad; label: string }[] = [
   { value: "juarez", label: "Ciudad Juárez" },
@@ -89,6 +99,8 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
   const [ciudad, setCiudad] = useState<Ciudad>("juarez");
   const [opcion, setOpcion] = useState<OpcionCaso | null>(opcionInicial);
   const [pago, setPago] = useState<Pago | null>(null);
+  const [procedencia, setProcedencia] = useState<Procedencia | null>(null);
+  const [otraCiudad, setOtraCiudad] = useState("");
   const [accion, setAccion] = useState<Accion>("valoracion");
   const [horario, setHorario] = useState<Horario | null>(null);
   const { whatsappNumber } = useSiteConfig();
@@ -191,6 +203,8 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
       narrative: [
         `Procedimiento: ${nombreProcedimiento}`,
         `Dónde se quiere atender: ${nombreCiudad}. Opción elegida: ${lugar}`,
+        procedencia === "el_paso" && "Viene de: El Paso / Estados Unidos (paciente foráneo)",
+        procedencia === "otra" && `Viene de: ${otraCiudad.trim() || "otra ciudad"} (paciente foráneo)`,
         hospital && `Llegó desde el hospital: ${hospital}`,
         `Siguiente paso que eligió: ${ACCION_TEXTO[accion]}`,
         !!opcion?.doctores?.length && `Médico del paquete: ${opcion.doctores.join(" o ")}`,
@@ -378,7 +392,10 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
               opcion={opcion}
               ciudad={nombreCiudad}
               pago={pago}
-              onPago={setPago}
+              onPago={(p) => {
+                setPago(p);
+                medir({ tipo: "elige_pago", forma: p, servicio: procedimiento?.slug ?? null });
+              }}
             />
             <section className="space-y-3 rounded-3xl bg-white p-5 shadow-xl" aria-label="Siguiente paso">
               <h2 className="font-bold text-navy">¿Cómo quieres seguir?</h2>
@@ -445,6 +462,17 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
                 <Input id="caso-telefono" type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} autoComplete="tel" maxLength={30} aria-invalid={intentado && !!falta.telefono} className="mt-1.5 h-12 rounded-xl text-base" />
                 {intentado && <Falta texto={falta.telefono} />}
               </div>
+            </div>
+            <div>
+              <Pastillas titulo="¿Desde dónde vienes? (opcional)" opciones={PROCEDENCIAS} value={procedencia} onChange={setProcedencia} />
+              {procedencia === "otra" && (
+                <Input value={otraCiudad} onChange={(e) => setOtraCiudad(e.target.value)} placeholder="Ej. Casas Grandes" aria-label="¿De qué ciudad?" maxLength={60} className="mt-2 h-12 rounded-xl text-base" />
+              )}
+              {procedencia && procedencia !== "aqui" && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Un coordinador te ayuda a organizar tu valoración y tu cirugía antes de viajar.{procedencia === "el_paso" && " We speak English."}
+                </p>
+              )}
             </div>
             {accion === "valoracion" && (
               <div>

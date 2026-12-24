@@ -48,6 +48,30 @@ export function esPreguntaDeCaso(texto: string) {
   return /^¿?\s*(qu[eé] pas[oó]|c[oó]mo va|ya (agendaron|cotizaron|llamaron|le|lo|la|hay|tienen|est[aá])|en qu[eé] va|estado de|d[oó]nde va|cu[aá]ndo (es|le|lo|la))/.test(t);
 }
 
+export type SolicitudOperativa = "cotizacion" | "referencia" | "estudios" | "procedimiento";
+export const NOMBRE_SOLICITUD: Record<SolicitudOperativa, string> = {
+  cotizacion: "una cotización",
+  referencia: "una referencia",
+  estudios: "estudios",
+  procedimiento: "coordinar un procedimiento",
+};
+// Cortesía o arranque con que suele empezar un encargo («necesito…», «por favor…»).
+const ARRANQUE = String.raw`^¿?\s*(por favor,?\s*)?((necesito|quiero|me ayudas? a|ay[uú]dame a|favor de|hay que|puedes|podr[ií]as)\s+)?((una?|la|el)\s+)?`;
+const ESTUDIOS = /(estudios?|laboratorio|labs?\b|ultrasonido|usg\b|tomograf|resonancia|rayos|rx\b|mastograf|endoscop)/;
+/**
+ * Encargo administrativo u operativo escrito en Inicio (23-dic-2026): no es nota clínica, así que
+ * no abre una consulta con ese texto. Reglas fijas, como `esPreguntaDeCaso`; una nota que empieza
+ * con el paciente («Masculino de 45…», «Paciente con…») no entra aquí.
+ */
+export function solicitudOperativa(texto: string): SolicitudOperativa | null {
+  const t = texto.trim().toLowerCase();
+  if (/cotiz|presupuesto/.test(t)) return ESTUDIOS.test(t) ? "estudios" : "cotizacion";
+  if (new RegExp(ARRANQUE + String.raw`(refi[eé]re|referir|refiero|referencia|interconsulta|env[ií]a(lo|la|r)?\s+(con|a)|manda(lo|la|r)?\s+(con|a))`).test(t)) return "referencia";
+  if (new RegExp(ARRANQUE + String.raw`(solicita|solicitar|pide|pedir|agenda|agendar|programa|programar)\b`).test(t) && ESTUDIOS.test(t)) return "estudios";
+  if (new RegExp(ARRANQUE + String.raw`(coordina|coordinar|programa|programar|agenda|agendar)\b`).test(t) && /(cirug|procedimiento|operaci|quir[oó]fano|hospital)/.test(t)) return "procedimiento";
+  return null;
+}
+
 /** Casos cuyo paciente o folio aparecen en el texto (palabras de 3+ letras del nombre). */
 export function casosMencionados(texto: string, casos: SituacionCaso[]) {
   const t = sinAcentos(texto).toLowerCase();

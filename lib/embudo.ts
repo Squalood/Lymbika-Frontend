@@ -22,7 +22,11 @@ type EventoEmbudo =
   | { tipo: "lead"; accion: "valoracion" | "guardar"; item: Item | null }
   | { tipo: "inicia_pago"; monto: number; item: Item | null }
   | { tipo: "error"; donde: "caso" | "pago"; motivo: string }
-  | { tipo: "pago_confirmado"; folio: string; monto: number; servicio: string | null };
+  | { tipo: "pago_confirmado"; folio: string; monto: number; servicio: string | null }
+  /** Accesos de la home (23-dic-2026): a dónde fue, sin texto del paciente. */
+  | { tipo: "acceso"; destino: "cirugias" | "especialistas" | "estudios" | "farmacia" | "orientacion"; resultado?: string }
+  /** Forma de pago elegida en «Revisa tu paquete» (contado, meses o seguro). */
+  | { tipo: "elige_pago"; forma: string; servicio: string | null };
 
 type Fbq = (accion: "track" | "trackCustom", evento: string, datos?: Record<string, unknown>, opciones?: { eventID?: string }) => void;
 
@@ -81,6 +85,10 @@ function traducir(e: EventoEmbudo): { ga?: [string, Record<string, unknown>]; me
         ga: ["begin_checkout", { currency: MONEDA, value: e.monto, items: e.item ? [{ ...itemGA(e.item), price: e.monto }] : [] }],
         meta: ["InitiateCheckout", datosMeta(e.item, e.monto)],
       };
+    case "acceso":
+      return { ga: ["acceso_inicio", { destino: e.destino, ...(e.resultado && { resultado: e.resultado }) }] };
+    case "elige_pago":
+      return { ga: ["elige_forma_pago", { forma: e.forma, servicio: e.servicio ?? "ninguno" }] };
     case "error":
       return { ga: ["cotizador_error", { donde: e.donde, motivo: e.motivo.slice(0, 90) }] };
     case "pago_confirmado":
