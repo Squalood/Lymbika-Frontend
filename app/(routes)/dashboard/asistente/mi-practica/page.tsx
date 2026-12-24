@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, FileSignature, Globe, Stethoscope } from "lucide-react";
+import { ChevronRight, FileSignature, Globe, Stethoscope, Tags } from "lucide-react";
 import { listarConsultas, resumenPractica } from "../consulta/acciones";
 import { propuestasDelDia } from "../consulta/propuestas";
 import ResumenPracticaVista from "../consulta/components/resumen-practica";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 /**
  * Mi práctica (Lymbika OS): sustituye la membresía de pacientes que veía el médico. Cómo va su
  * práctica con cifras reales, ideas para crecer sacadas de sus datos y su clínica digital
- * (perfil público, datos de recetas y documentos). Lo que aún no se puede editar aquí lo dice.
+ * (perfil público, datos de recetas, servicios, horario y tarifas).
  */
 export default async function MiPracticaPage() {
   const [m, resumen, lista] = await Promise.all([datosDelMedico(), resumenPractica(), listarConsultas()]);
@@ -97,9 +97,15 @@ export default async function MiPracticaPage() {
               <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
             </Link>
           </li>
-          <li className="px-4 py-3.5">
-            <b className="block text-sm text-[#102443]">Servicios, procedimientos y tarifas</b>
-            <span className="block text-xs text-slate-500">Hoy los publica tu coordinador de Lymbika en tu perfil y en las páginas de la red. Editarlos desde aquí es lo siguiente que conectamos.</span>
+          <li>
+            <Link href="/dashboard/asistente/mi-practica/servicios" className={fila}>
+              <Tags className="h-5 w-5 shrink-0 text-[#2459E8]" />
+              <span className="min-w-0 flex-1">
+                <b className="block text-sm text-[#102443]">Servicios, horario y tarifas</b>
+                <span className="block truncate text-xs text-slate-500">Lo que ven tus pacientes: sobre ti, días, servicios y precios</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+            </Link>
           </li>
         </ul>
       </section>

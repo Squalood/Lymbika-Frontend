@@ -257,7 +257,8 @@ function BloquePerfil({ perfil }: { perfil: { slug: string; foto: string | null;
             </a>
           </div>
           <p className="mt-3 text-xs text-slate-500">
-            Foto, horario, servicios y tarifas los publica tu coordinador de Lymbika. Editarlos desde aquí es lo siguiente que conectamos.
+            Horario, servicios y tarifas los cambias en{" "}
+            <a href="/dashboard/asistente/mi-practica/servicios" className="font-semibold text-[#2459E8] hover:underline">Servicios y tarifas</a>. La foto la sube tu coordinador de Lymbika.
           </p>
         </>
       ) : (
