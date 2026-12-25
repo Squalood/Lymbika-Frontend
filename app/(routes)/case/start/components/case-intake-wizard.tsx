@@ -372,6 +372,24 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
           </section>
         )}
 
+        {/* Quien ya guardó su cotización y perdió el enlace: por WhatsApp, porque escribir desde su
+            número comprueba que es él. La página nunca busca casos por teléfono (cualquiera vería
+            la cotización de otro); el equipo la encuentra y le manda su enlace. */}
+        {paso === 0 && (
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            ¿Ya tienes una cotización?{" "}
+            <a
+              href={whatsappLink(whatsappNumber, "Hola, ya tengo una cotización con Lymbika y quiero recuperarla.")}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => medir({ tipo: "accion", accion: "recuperar", item: null })}
+              className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline"
+            >
+              Pídela por WhatsApp
+            </a>
+          </p>
+        )}
+
         {paso === 1 && (
           <>
             <ListaOpciones
