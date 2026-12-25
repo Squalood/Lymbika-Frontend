@@ -24,7 +24,7 @@ type EventoEmbudo =
   | { tipo: "error"; donde: "caso" | "pago"; motivo: string }
   | { tipo: "pago_confirmado"; folio: string; monto: number; servicio: string | null }
   /** Accesos de la home (23-dic-2026): a dónde fue, sin texto del paciente. */
-  | { tipo: "acceso"; destino: "cirugias" | "especialistas" | "estudios" | "farmacia" | "orientacion"; resultado?: string }
+  | { tipo: "acceso"; destino: "cirugias" | "especialistas" | "estudios" | "farmacia" | "receta" | "orientacion"; resultado?: string }
   /** Forma de pago elegida en «Revisa tu paquete» (contado, meses o seguro). */
   | { tipo: "elige_pago"; forma: string; servicio: string | null };
 
