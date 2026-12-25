@@ -11,6 +11,7 @@ import { COLOR } from "./marca";
 import EsferaLymbika, { type EstadoEsfera } from "./esfera-lymbika";
 import { rutaNuevaConsulta, type PedidoConsulta } from "./nueva-consulta";
 import RedLymbika from "./red-lymbika";
+import CoordinarLymbika from "../consulta/components/coordinar-lymbika";
 import type { HospitalRed } from "./datos-medico";
 import type { DoctorUnidad } from "@/lib/strapi/catalogo-cirugias";
 import ResuelveLymbika, { NOMBRE_SOLICITUD, solicitudOperativa, type SolicitudOperativa, casosMencionados, esPreguntaDeCaso, Situacion, type SituacionCaso } from "./resuelve-lymbika";
@@ -60,6 +61,8 @@ export default function InicioMedico({
   const dictado = useDictado((t) => setTexto((v) => (v ? `${v} ${t}` : t)));
   // Estado visual de la esfera, solo con lo que esta pantalla ya sabe (no toca la IA ni el micrófono).
   const [procesando, setProcesando] = useState(false);
+  // Paciente nuevo al equipo sin abrir consulta (25-dic-2026): el mismo cuadro de la consulta.
+  const [coordinar, setCoordinar] = useState(false);
   const [terminado, setTerminado] = useState(false);
   const ir = (destino: PedidoConsulta | string) => {
     if (typeof destino !== "string" && destino.texto) setProcesando(true);
@@ -113,9 +116,9 @@ export default function InicioMedico({
   const nuevo = consultas.length === 0;
 
   // Accesos rápidos de siempre, como texto discreto bajo la caja (la consulta y Pacientes también están en la barra).
-  const rapidas: { t: string; icono: typeof Pill; ir: PedidoConsulta | string }[] = [
+  const rapidas: { t: string; icono: typeof Pill; ir: PedidoConsulta | string | (() => void) }[] = [
     { t: porCita ? "Nueva valoración" : "Nueva consulta", icono: Plus, ir: {} },
-    { t: "Coordinar con Lymbika", icono: Send, ir: { coordinar: true } },
+    { t: "Coordinar con Lymbika", icono: Send, ir: () => setCoordinar(true) },
     { t: "Solicitar estudios", icono: FlaskConical, ir: { paso: "documentos" } },
     { t: "Mis pacientes", icono: Users, ir: "/dashboard/asistente/pacientes" },
   ];
@@ -223,14 +226,14 @@ export default function InicioMedico({
                   {respuesta.solicitud
                     ? respuesta.casos.length
                       ? `Lo paso al equipo como ${NOMBRE_SOLICITUD[respuesta.solicitud]}, sin abrir consulta. Elige el caso:`
-                      : `Lo tomo como ${NOMBRE_SOLICITUD[respuesta.solicitud]} para el equipo. Si el paciente ya tiene caso, escribe su nombre; si es nuevo, se registra desde una consulta con su consentimiento.`
+                      : `Lo tomo como ${NOMBRE_SOLICITUD[respuesta.solicitud]} para el equipo. Si el paciente ya tiene caso, escribe su nombre; si es nuevo, pásalo al equipo con su nombre, WhatsApp y consentimiento.`
                     : errorCasos
                     ? `No pude leer tus casos ahora (${errorCasos}).`
                     : respuesta.casos.length
                       ? "Esto es lo que hay en tu caso, tal como lo tiene el equipo:"
                       : casos.length
                         ? "No encontré ese paciente entre tus casos. Abajo están todos los que el equipo lleva por ti."
-                        : "Aún no tienes casos con el equipo. Desde una consulta, «Coordinar con Lymbika» les pasa lo que necesites."}
+                        : "Aún no tienes casos con el equipo. Con «Coordinar con Lymbika» les pasas lo que necesites, aunque el paciente sea nuevo."}
                 </p>
                 <button type="button" onClick={() => setRespuesta(null)} className="text-xs font-semibold text-slate-400 hover:text-[#102443]">Cerrar</button>
               </div>
@@ -247,7 +250,7 @@ export default function InicioMedico({
                   ))}
                   {!respuesta.casos.length && (
                     <div className="flex flex-wrap gap-2 px-4 py-3 sm:px-5">
-                      <button type="button" onClick={() => ir({ coordinar: true })} className="h-9 rounded-xl px-4 text-[13px] font-semibold text-white" style={{ background: COLOR.azul }}>
+                      <button type="button" onClick={() => setCoordinar(true)} className="h-9 rounded-xl px-4 text-[13px] font-semibold text-white" style={{ background: COLOR.azul }}>
                         Paciente nuevo: coordinar con Lymbika
                       </button>
                       <Link href="/dashboard/asistente/pacientes" className="inline-flex h-9 items-center rounded-xl px-3 text-[13px] font-semibold text-[#2459E8] hover:bg-[#2459E8]/[0.08]">
@@ -269,7 +272,7 @@ export default function InicioMedico({
 
           <div className="-mx-3 mt-4 flex gap-x-5 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:gap-y-2 sm:overflow-visible sm:px-2">
             {rapidas.map((a) => (
-              <button key={a.t} type="button" onClick={() => ir(a.ir)} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-slate-500 transition hover:text-[#2459E8]">
+              <button key={a.t} type="button" onClick={() => (typeof a.ir === "function" ? a.ir() : ir(a.ir))} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-slate-500 transition hover:text-[#2459E8]">
                 <a.icono className="h-3.5 w-3.5" /> {a.t}
               </button>
             ))}
@@ -329,6 +332,16 @@ export default function InicioMedico({
       )}
 
       <ResuelveLymbika casos={casos} error={errorCasos} />
+
+      <CoordinarLymbika
+        abierto={coordinar}
+        consulta={null}
+        especialidad={especialidad}
+        onCerrar={() => {
+          setCoordinar(false);
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

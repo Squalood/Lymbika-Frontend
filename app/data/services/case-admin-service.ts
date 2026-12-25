@@ -293,6 +293,7 @@ export async function obtenerCaso(documentId: string): Promise<AdminCaseType | n
   const params = new URLSearchParams({
     "populate[medical_service][fields][0]": "name",
     "populate[selected_doctor][fields][0]": "doctorName",
+    "populate[doctorReferente][fields][0]": "doctorName",
     "populate[hospital][fields][0]": "hospitalName",
     "populate[documents]": "true",
     "populate[followUpTasks]": "true",

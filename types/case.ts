@@ -152,6 +152,12 @@ export type AdminCaseType = {
   quotePresented?: boolean | null;
   surgeryDate: string | null;
   surgeryDateConfirmed: boolean | null;
+  /** Día en que la cirugía se hizo de verdad (aparte de la programada). */
+  cirugiaRealizadaEn?: string | null;
+  /** Monto total de la cirugía. Lo de Lymbika y el cobro son privados en Strapi: no llegan aquí. */
+  montoTotal?: number | string | null;
+  /** Médico que refirió al paciente (no cambia si se reasigna el cirujano). */
+  doctorReferente?: { id: number; documentId: string; doctorName: string } | null;
   estadoContacto?: CaseEstadoContacto | null;
   /** ISO: consulta agendada desde el triage de WhatsApp. */
   citaConsulta?: string | null;
