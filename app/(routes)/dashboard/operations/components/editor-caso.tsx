@@ -310,7 +310,7 @@ export function EditorCaso({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Campo label="Cirugía realizada el" htmlFor="realizada" ayuda="Solo cuando ya se operó; cuenta en el reporte de cirugías. El estado del caso se cambia arriba.">
+          <Campo label="Cirugía realizada el" htmlFor="realizada" ayuda="Solo cuando ya se operó. Al guardar, el caso pasa a seguimiento y se cancelan los recordatorios de la cotización.">
             <Input
               id="realizada"
               type="date"
