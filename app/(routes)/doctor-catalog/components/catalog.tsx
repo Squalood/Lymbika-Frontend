@@ -33,12 +33,27 @@ const FONDO_CLARO = {
 
 const MENSAJE = "Hola, vengo del directorio de especialistas de lymbika.com y quiero que me orienten.";
 
+/**
+ * Quién sale en el directorio (25-dic-2026, Dr. Parra): solo médicos con foto propia. Fuera las
+ * licenciadas, nutrición, psicología y afines, y los que mandaron otra cosa por foto.
+ */
+const OCULTOS = new Set(["dr-hiram-guerrero", "dr-eduardo-caballero-martinez"]);
+const NO_MEDICO = /^(lic|licda|licenciad|psic|nutri|mtr[oa])\b/;
+const AREA_NO_MEDICA = /(nutri|psicolog|tanatolog|coach)/;
+
+function enDirectorio(d: DoctorType) {
+  if (!d.slug || OCULTOS.has(d.slug) || !d.image?.[0]?.url) return false;
+  if (NO_MEDICO.test(normal(d.doctorName).replace(/\./g, ""))) return false;
+  return !(d.services ?? []).some((s) => AREA_NO_MEDICA.test(normal(s.serviceName)));
+}
+
 function foto(d: DoctorType) {
   return d.image?.[0]?.url || d.mainImage?.url || "/placeholder-image.webp";
 }
 
 export default function Catalog() {
-  const { doctors, loading, error } = useGetDoctors();
+  const { doctors: todos, loading, error } = useGetDoctors();
+  const doctors = useMemo(() => todos.filter(enDirectorio), [todos]);
   const { whatsappNumber } = useSiteConfig();
   const [especialidad, setEspecialidad] = useState("");
   const [nombre, setNombre] = useState("");
