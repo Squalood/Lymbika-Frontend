@@ -5,7 +5,7 @@ import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Check, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { coordinarConsulta } from "../acciones";
+import { coordinarConsulta, coordinarSinConsulta } from "../acciones";
 import { perfilDe } from "../especialidades";
 import type { Consulta } from "../tipos";
 
@@ -15,6 +15,9 @@ import type { Consulta } from "../tipos";
  * lo que falta. Cada cosa elegida es una tarea real del equipo ligada al caso del paciente
  * (POST /consultas/:id/coordinar); si no había caso, se crea con el consentimiento que
  * confirma el médico. La pantalla dice «enviado al equipo», no «resuelto».
+ * Sin consulta (`consulta` null, desde Inicio, 25-dic-2026) es para un paciente nuevo: pide
+ * nombre, WhatsApp y consentimiento y va a POST /consultas/doctor/coordinar, que crea o reusa
+ * su caso con este médico como referente.
  */
 
 type Opcion = { tipo: string; t: string; ayuda: string };
@@ -65,11 +68,11 @@ export default function CoordinarLymbika({
   onLigada,
 }: {
   abierto: boolean;
-  consulta: Consulta;
+  consulta: Consulta | null;
   especialidad: string | null;
-  antes: () => Promise<boolean>;
+  antes?: () => Promise<boolean>;
   onCerrar: () => void;
-  onLigada: (caso: { documentId: string; caseNumber: string | null }, paciente: { nombre: string; telefono: string }) => void;
+  onLigada?: (caso: { documentId: string; caseNumber: string | null }, paciente: { nombre: string; telefono: string }) => void;
 }) {
   const [elegidas, setElegidas] = useState<Record<string, string>>({});
   const [nota, setNota] = useState("");
@@ -80,9 +83,9 @@ export default function CoordinarLymbika({
   const [hecho, setHecho] = useState<{ caso: string; folio: string | null; pendientes: number; creado: boolean } | null>(null);
   const [enviando, iniciar] = useTransition();
 
-  const conCaso = Boolean(consulta.caso?.documentId);
-  const faltaNombre = !conCaso && !consulta.pacienteNombre?.trim();
-  const telConsulta = (consulta.pacienteTelefono ?? "").replace(/\D/g, "");
+  const conCaso = Boolean(consulta?.caso?.documentId);
+  const faltaNombre = !conCaso && !consulta?.pacienteNombre?.trim();
+  const telConsulta = (consulta?.pacienteTelefono ?? "").replace(/\D/g, "");
   const faltaTel = !conCaso && telConsulta.length < 10;
   const grupos = useMemo(() => (perfilDe(especialidad) ? [...GRUPOS].sort((a, b) => Number(!!b.quirurgico) - Number(!!a.quirurgico)) : GRUPOS), [especialidad]);
   const n = Object.keys(elegidas).length;
@@ -103,6 +106,9 @@ export default function CoordinarLymbika({
       setNota("");
       setHecho(null);
       setClave(nuevaClave());
+      setNombre("");
+      setTelefono("");
+      setConsiente(false);
     }
     onCerrar();
   }
@@ -113,16 +119,20 @@ export default function CoordinarLymbika({
     if (faltaTel && telefono.replace(/\D/g, "").length < 10) return toast.error("Escribe el WhatsApp del paciente (10 dígitos).");
     if (!conCaso && !consiente) return toast.error("Confirma que el paciente autoriza que Lymbika lo contacte.");
     iniciar(async () => {
-      if (!(await antes())) return;
-      const r = await coordinarConsulta(consulta.documentId, {
-        opKey: clave,
-        necesidades: Object.entries(elegidas).map(([tipo, detalle]) => ({ tipo, detalle: detalle.trim() })),
-        nota: nota.trim(),
-        ...(conCaso ? {} : { pacienteNombre: nombre.trim() || consulta.pacienteNombre || "", pacienteTelefono: telefono.replace(/\D/g, "") || telConsulta, consentimiento: consiente }),
-      });
+      if (antes && !(await antes())) return;
+      const necesidades = Object.entries(elegidas).map(([tipo, detalle]) => ({ tipo, detalle: detalle.trim() }));
+      const paciente = { nombre: nombre.trim() || consulta?.pacienteNombre || "", telefono: telefono.replace(/\D/g, "") || telConsulta };
+      const r = consulta
+        ? await coordinarConsulta(consulta.documentId, {
+            opKey: clave,
+            necesidades,
+            nota: nota.trim(),
+            ...(conCaso ? {} : { pacienteNombre: paciente.nombre, pacienteTelefono: paciente.telefono, consentimiento: consiente }),
+          })
+        : await coordinarSinConsulta({ opKey: clave, necesidades, nota: nota.trim(), pacienteNombre: paciente.nombre, pacienteTelefono: paciente.telefono, consentimiento: consiente });
       if (!r.ok) return void toast.error(r.error);
       setHecho(r.data);
-      if (r.data.creado) onLigada({ documentId: r.data.caso, caseNumber: r.data.folio }, { nombre: nombre.trim() || consulta.pacienteNombre || "", telefono: telefono.replace(/\D/g, "") || telConsulta });
+      if (r.data.creado) onLigada?.({ documentId: r.data.caso, caseNumber: r.data.folio }, paciente);
     });
   }
 
@@ -132,8 +142,7 @@ export default function CoordinarLymbika({
         <DialogHeader className="border-b border-slate-100 px-5 pb-3 pt-5">
           <DialogTitle className="text-xl font-extrabold text-[#102443]">Coordinar con Lymbika</DialogTitle>
           <p className="text-sm text-slate-500">
-            {consulta.pacienteNombre?.trim() || "Paciente sin nombre"}
-            {consulta.diagnostico ? ` · ${consulta.diagnostico}` : ""}
+            {consulta ? (consulta.pacienteNombre?.trim() || "Paciente sin nombre") + (consulta.diagnostico ? ` · ${consulta.diagnostico}` : "") : "Paciente nuevo, sin abrir consulta"}
           </p>
         </DialogHeader>
 
@@ -144,11 +153,11 @@ export default function CoordinarLymbika({
               Enviado al equipo
             </p>
             <p className="text-sm text-slate-600">
-              {hecho.pendientes} {hecho.pendientes === 1 ? "solicitud quedó" : "solicitudes quedaron"} con el equipo de coordinación{hecho.folio ? `, en el caso ${hecho.folio}` : ""}. {hecho.creado ? "Se abrió el caso del paciente con los datos de esta consulta." : ""} Te avisamos aquí cuando haya avance.
+              {hecho.pendientes} {hecho.pendientes === 1 ? "solicitud quedó" : "solicitudes quedaron"} con el equipo de coordinación{hecho.folio ? `, en el caso ${hecho.folio}` : ""}. {hecho.creado ? (consulta ? "Se abrió el caso del paciente con los datos de esta consulta." : "Se abrió el caso del paciente a tu nombre.") : consulta ? "" : "Ya tenías un caso abierto con este paciente; se agregó ahí."} Te avisamos aquí cuando haya avance.
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
               <Link href={`/dashboard/asistente/pacientes?caso=${hecho.caso}`} className="inline-flex h-11 items-center rounded-full bg-[#102443] px-5 text-sm font-bold text-white">Ver el caso</Link>
-              <button type="button" onClick={cerrar} className="h-11 rounded-full px-5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Seguir con la consulta</button>
+              <button type="button" onClick={cerrar} className="h-11 rounded-full px-5 text-sm font-semibold text-slate-600 hover:bg-slate-100">{consulta ? "Seguir con la consulta" : "Listo"}</button>
             </div>
           </div>
         ) : (

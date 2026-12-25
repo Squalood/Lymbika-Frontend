@@ -88,6 +88,12 @@ export async function coordinarConsulta(
   return pedir<{ caso: string; folio: string | null; creado: boolean; pendientes: number }>("POST", `/consultas/${id}/coordinar`, datos);
 }
 
+/** Paciente nuevo desde Inicio: el médico pide al equipo sin abrir consulta (crea o reusa su caso). */
+export async function coordinarSinConsulta(datos: { opKey: string; necesidades: Array<{ tipo: string; detalle: string }>; nota: string; pacienteNombre: string; pacienteTelefono: string; consentimiento: boolean }) {
+  if (!datos.necesidades.length || datos.necesidades.length > 6) return { ok: false as const, error: "Elige de 1 a 6 cosas." };
+  return pedir<{ caso: string; folio: string | null; creado: boolean; pendientes: number }>("POST", "/consultas/doctor/coordinar", datos);
+}
+
 export async function dictarConsulta(texto: string) {
   return pedir<Dictado>("POST", "/consultas/doctor/dictado", { texto });
 }

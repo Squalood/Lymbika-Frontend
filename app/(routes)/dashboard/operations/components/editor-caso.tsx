@@ -56,6 +56,12 @@ export function EditorCaso({
     quotePresented: Boolean(caso.quotePresented),
     surgeryDate: isoAInputLocal(caso.surgeryDate),
     surgeryDateConfirmed: Boolean(caso.surgeryDateConfirmed),
+    cirugiaRealizadaEn: caso.cirugiaRealizadaEn ?? "",
+    montoTotal: caso.montoTotal != null ? String(caso.montoTotal) : "",
+    // Cobro: privado en Strapi, así que siempre arranca vacío (vacío = no cambiar).
+    ingresoLymbika: "",
+    montoCobrado: "",
+    fechaCobro: "",
     followUpTasks: (caso.followUpTasks ?? []).map((t) => ({ title: t.title, done: Boolean(t.done) })),
     originType: (caso.originType ?? "") as Procedencia["originType"],
     originDetail: caso.originDetail ?? "",
@@ -73,6 +79,14 @@ export function EditorCaso({
     const monto = f.quoteAmount.trim() === "" ? null : Number(f.quoteAmount);
     if (monto !== null && (Number.isNaN(monto) || monto < 0)) {
       toast.error("La cotización debe ser un número.");
+      return;
+    }
+    const numero = (v: string) => (v.trim() === "" ? null : Number(v.replace(/[$,\s]/g, "")));
+    const total = numero(f.montoTotal);
+    const ingreso = numero(f.ingresoLymbika);
+    const cobrado = numero(f.montoCobrado);
+    if ([total, ingreso, cobrado].some((n) => n !== null && (Number.isNaN(n) || n < 0))) {
+      toast.error("Los montos deben ser números.");
       return;
     }
     if (f.quotePresented && monto === null) {
@@ -95,6 +109,13 @@ export function EditorCaso({
       quotePresented: f.quotePresented,
       surgeryDate: inputLocalAIso(f.surgeryDate),
       surgeryDateConfirmed: f.surgeryDateConfirmed,
+      cirugiaRealizadaEn: f.cirugiaRealizadaEn || null,
+      montoTotal: total,
+      cobro: {
+        ...(ingreso !== null ? { ingresoLymbika: ingreso } : {}),
+        ...(cobrado !== null ? { montoCobrado: cobrado } : {}),
+        ...(f.fechaCobro ? { fechaCobro: f.fechaCobro } : {}),
+      },
       followUpTasks: f.followUpTasks.filter((t) => t.title.trim()),
       originType: f.originType || null,
       originDetail: f.originDetail,
@@ -107,6 +128,7 @@ export function EditorCaso({
       const resultado = await guardarCaso(caso.documentId, datos);
       if (resultado.ok) {
         toast.success("Caso guardado. El paciente ya ve los cambios en Mi caso.");
+        setF((prev) => ({ ...prev, ingresoLymbika: "", montoCobrado: "", fechaCobro: "" }));
         setCambios(false);
         router.refresh();
       } else {
@@ -286,6 +308,53 @@ export function EditorCaso({
             </Casilla>
           </div>
         </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Campo label="Cirugía realizada el" htmlFor="realizada" ayuda="Solo cuando ya se operó; cuenta en el reporte de cirugías. El estado del caso se cambia arriba.">
+            <Input
+              id="realizada"
+              type="date"
+              value={f.cirugiaRealizadaEn}
+              onChange={(e) => set("cirugiaRealizadaEn", e.target.value)}
+            />
+          </Campo>
+          {caso.doctorReferente && (
+            <Campo label="Lo refirió" htmlFor="referente" ayuda="Sigue viendo el caso aunque cambie el cirujano.">
+              <Input id="referente" value={caso.doctorReferente.doctorName} readOnly disabled />
+            </Campo>
+          )}
+        </div>
+
+        {puedeVerFinanzas && (
+          <div className="space-y-4 rounded-xl border border-dashed p-4">
+            <Campo label="Monto total de la cirugía (MXN)" htmlFor="monto-total">
+              <Input
+                id="monto-total"
+                inputMode="decimal"
+                value={f.montoTotal}
+                placeholder="Sin registrar"
+                onChange={(e) => set("montoTotal", e.target.value)}
+              />
+            </Campo>
+            <div>
+              <p className="text-sm font-medium">Cobro</p>
+              <p className="text-xs text-muted-foreground">
+                Se guarda oculto: no lo ve el médico ni se vuelve a mostrar aquí. Deja vacío lo que no quieras cambiar.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Campo label="Ingreso de Lymbika (MXN)" htmlFor="ingreso">
+                <Input id="ingreso" inputMode="decimal" value={f.ingresoLymbika} placeholder="Sin cambios" onChange={(e) => set("ingresoLymbika", e.target.value)} />
+              </Campo>
+              <Campo label="Monto cobrado (MXN)" htmlFor="cobrado">
+                <Input id="cobrado" inputMode="decimal" value={f.montoCobrado} placeholder="Sin cambios" onChange={(e) => set("montoCobrado", e.target.value)} />
+              </Campo>
+              <Campo label="Fecha de cobro" htmlFor="fecha-cobro">
+                <Input id="fecha-cobro" type="date" value={f.fechaCobro} onChange={(e) => set("fechaCobro", e.target.value)} />
+              </Campo>
+            </div>
+          </div>
+        )}
       </Seccion>
 
       <Seccion titulo="Tareas de seguimiento">

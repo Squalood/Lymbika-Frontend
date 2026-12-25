@@ -47,6 +47,19 @@ const schemaCaso = z.object({
   quotePresented: z.boolean(),
   surgeryDate: fechaOpcional,
   surgeryDateConfirmed: z.boolean(),
+  cirugiaRealizadaEn: dia,
+  montoTotal: z.number().nonnegative().nullable(),
+  /**
+   * Cobro (privado en Strapi: no se lee de vuelta). Solo se manda lo que se escribió;
+   * lo que viene vacío no se toca para no borrar lo ya registrado.
+   */
+  cobro: z
+    .object({
+      ingresoLymbika: z.number().nonnegative().optional(),
+      montoCobrado: z.number().nonnegative().optional(),
+      fechaCobro: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    })
+    .optional(),
   followUpTasks: z
     .array(z.object({ title: z.string().trim().min(1).max(200), done: z.boolean() }))
     .max(50),
@@ -96,6 +109,9 @@ export async function guardarCaso(
         quotePresented: d.quotePresented,
         surgeryDate: d.surgeryDate || null,
         surgeryDateConfirmed: d.surgeryDateConfirmed,
+        cirugiaRealizadaEn: d.cirugiaRealizadaEn || null,
+        montoTotal: d.montoTotal,
+        ...(d.cobro ?? {}),
         followUpTasks: d.followUpTasks,
         ...datosDeProcedencia(d),
         isTest: d.isTest,
