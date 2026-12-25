@@ -81,7 +81,7 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
             {PORTADA.kicker}
           </p>
           <h1 className="mt-4 text-4xl font-extrabold leading-[1.02] tracking-tight text-navy sm:text-5xl lg:text-[3.75rem]">
-            Tu cirugía, <span className="text-primary">coordinada</span> de principio a fin.
+            Tu cirugía, <span className="bg-gradient-to-r from-primary to-[#00B7AD] bg-clip-text text-transparent">coordinada</span> de principio a fin.
           </h1>
           <p className="mt-4 max-w-xl text-base text-slate-600 sm:text-lg">{PORTADA.descripcion}</p>
           <div className="mt-6 max-w-xl">

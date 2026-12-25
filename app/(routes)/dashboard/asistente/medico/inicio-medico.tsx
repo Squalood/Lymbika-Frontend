@@ -13,7 +13,7 @@ import { rutaNuevaConsulta, type PedidoConsulta } from "./nueva-consulta";
 import RedLymbika from "./red-lymbika";
 import type { HospitalRed } from "./datos-medico";
 import type { DoctorUnidad } from "@/lib/strapi/catalogo-cirugias";
-import ResuelveLymbika, { casosMencionados, esPreguntaDeCaso, Situacion, type SituacionCaso } from "./resuelve-lymbika";
+import ResuelveLymbika, { NOMBRE_SOLICITUD, solicitudOperativa, type SolicitudOperativa, casosMencionados, esPreguntaDeCaso, Situacion, type SituacionCaso } from "./resuelve-lymbika";
 
 /**
  * Inicio del médico (visión Lymbika OS, dic-2026): un espacio de trabajo, no un tablero.
@@ -67,7 +67,7 @@ export default function InicioMedico({
   };
   // «¿Qué pasó con la cotización de Juan?»: se contesta aquí con lo que hay en sus casos, sin
   // abrir una consulta. Lo demás abre la consulta y lo ordena el asistente clínico.
-  const [respuesta, setRespuesta] = useState<{ pregunta: string; casos: SituacionCaso[] } | null>(null);
+  const [respuesta, setRespuesta] = useState<{ pregunta: string; casos: SituacionCaso[]; solicitud?: SolicitudOperativa } | null>(null);
   useEffect(() => {
     if (!respuesta) return;
     setTerminado(false);
@@ -96,6 +96,13 @@ export default function InicioMedico({
     if (!t) return caja.current?.focus();
     if (esPreguntaDeCaso(t)) {
       setRespuesta({ pregunta: t, casos: casosMencionados(t, casos) });
+      setTexto("");
+      return;
+    }
+    // Un encargo para el equipo no es nota clínica: no abre consulta con ese texto (23-dic-2026).
+    const solicitud = solicitudOperativa(t);
+    if (solicitud) {
+      setRespuesta({ pregunta: t, casos: casosMencionados(t, casos), solicitud });
       setTexto("");
       return;
     }
@@ -213,7 +220,11 @@ export default function InicioMedico({
                 <AvatarAsistente tam={26} />
                 <p className="min-w-0 flex-1 text-sm text-[#102443]">
                   <span className="block text-xs text-slate-400">«{respuesta.pregunta}»</span>
-                  {errorCasos
+                  {respuesta.solicitud
+                    ? respuesta.casos.length
+                      ? `Lo paso al equipo como ${NOMBRE_SOLICITUD[respuesta.solicitud]}, sin abrir consulta. Elige el caso:`
+                      : `Lo tomo como ${NOMBRE_SOLICITUD[respuesta.solicitud]} para el equipo. Si el paciente ya tiene caso, escribe su nombre; si es nuevo, se registra desde una consulta con su consentimiento.`
+                    : errorCasos
                     ? `No pude leer tus casos ahora (${errorCasos}).`
                     : respuesta.casos.length
                       ? "Esto es lo que hay en tu caso, tal como lo tiene el equipo:"
@@ -223,14 +234,36 @@ export default function InicioMedico({
                 </p>
                 <button type="button" onClick={() => setRespuesta(null)} className="text-xs font-semibold text-slate-400 hover:text-[#102443]">Cerrar</button>
               </div>
-              {respuesta.casos.length > 0 && (
+              {respuesta.solicitud ? (
+                <div className="mt-2 border-t border-slate-100">
+                  {respuesta.casos.slice(0, 3).map((s) => (
+                    <Link key={s.caso} href={`/dashboard/asistente/pacientes?caso=${s.caso}&coordinar=1`} className="flex items-center gap-3 px-4 py-3 text-sm transition hover:bg-slate-50 sm:px-5">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] text-[#102443]">{s.paciente}</span>
+                        <span className="block text-xs text-slate-400">{s.etapa}{s.folio ? ` · ${s.folio}` : ""}</span>
+                      </span>
+                      <span className="shrink-0 text-[13px] font-semibold text-[#2459E8]">Pedir al equipo</span>
+                    </Link>
+                  ))}
+                  {!respuesta.casos.length && (
+                    <div className="flex flex-wrap gap-2 px-4 py-3 sm:px-5">
+                      <button type="button" onClick={() => ir({ coordinar: true })} className="h-9 rounded-xl px-4 text-[13px] font-semibold text-white" style={{ background: COLOR.azul }}>
+                        Paciente nuevo: coordinar con Lymbika
+                      </button>
+                      <Link href="/dashboard/asistente/pacientes" className="inline-flex h-9 items-center rounded-xl px-3 text-[13px] font-semibold text-[#2459E8] hover:bg-[#2459E8]/[0.08]">
+                        Ver mis pacientes
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              ) : respuesta.casos.length > 0 && (
                 <ul className="mt-1 divide-y divide-slate-100">
                   {respuesta.casos.slice(0, 3).map((s) => (
                     <li key={s.caso}><Situacion s={s} abierta /></li>
                   ))}
                 </ul>
               )}
-              {!respuesta.casos.length && <div className="h-3" />}
+              {!respuesta.casos.length && !respuesta.solicitud && <div className="h-3" />}
             </div>
           )}
 

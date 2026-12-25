@@ -10,6 +10,7 @@ import { SITE_URL } from "@/lib/seo";
 import { AVISO_COFEPRIS, esProduccion, html, jsonEnScript } from "./pagina";
 import { FARMACIAS, type DoctorAgenda, type Especialista, type Farmacia } from "./farmacias";
 import type { Estudio } from "./estudios-imagen";
+import { especialidadDe, motivosDe, normal } from "@/lib/especialidades";
 
 /**
  * Landing de un nodo de farmacia (R+C Farma, después Farmacia Lymbika Juárez). Mismo esquema
@@ -51,41 +52,7 @@ const rutaDesde = (origen: string, f: Farmacia) =>
   "https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=" + encodeURIComponent(origen) + "&destination=" + encodeURIComponent(f.mapa);
 
 // ── Lymbika Centro de Atención (centro) ────────────────────────────────────────
-/**
- * Para qué se consulta cada especialidad: se muestra en la tarjeta del especialista y sirve para
- * buscar por necesidad. Es el alcance general de la especialidad, no un diagnóstico ni lo que
- * dice cada médico. Clave = especialidad en minúsculas y sin acentos, como la trae Strapi.
- */
-const MOTIVOS: Record<string, string> = {
-  neurocirugia: "Hernia de disco, dolor de columna, ciática",
-  "traumatologia y ortopedia": "Rodilla, hombro, cadera, fracturas y lesiones",
-  "cirugia pediatrica": "Hernias, apéndice y cirugía en niños",
-  cardiologia: "Presión alta, dolor de pecho, chequeo del corazón",
-  "cardiologia · cateterismo": "Presión alta, dolor de pecho, chequeo del corazón",
-  urologia: "Próstata, cálculos renales, vías urinarias",
-  "cirugia general": "Vesícula, hernias, apéndice",
-  "medicina interna": "Diabetes, presión alta, chequeo integral",
-  "cirugia oncologica": "Tumores y cáncer: valoración y cirugía",
-  nefrologia: "Riñón, diálisis y enfermedad renal",
-  "gineco - obstetricia": "Embarazo, control ginecológico, Papanicolaou",
-  otorrinolaringologia: "Oído, nariz, garganta, sinusitis, amígdalas",
-  "cirugia plastica": "Cirugía estética y reconstructiva",
-  "cirugia bariatrica": "Obesidad: manga y bypass gástrico",
-  "medicina del trabajo": "Salud laboral y exámenes médicos para empresas",
-};
-/** Nombre con acentos de las especialidades que Strapi trae sin ellos. */
-const ESPECIALIDAD_LEGIBLE: Record<string, string> = {
-  "cirugia pediatrica": "Cirugía pediátrica",
-  "cirugia oncologica": "Cirugía oncológica",
-  "cirugia plastica": "Cirugía plástica",
-  "cirugia general": "Cirugía general",
-  "cirugia bariatrica": "Cirugía bariátrica",
-  "medicina del trabajo": "Medicina del trabajo",
-  "gineco - obstetricia": "Ginecología y obstetricia",
-};
-const especialidadDe = (esp: string | null | undefined) => (esp ? ESPECIALIDAD_LEGIBLE[normal(esp)] ?? esp.trim() : null);
-const normal = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-const motivosDe = (esp: string | null) => (esp ? MOTIVOS[normal(esp)] ?? null : null);
+// MOTIVOS, ESPECIALIDAD_LEGIBLE y sus ayudas viven en lib/especialidades.ts (las usa también la home).
 
 /** Especialidades quirúrgicas: van primero en el centro (Dr. Parra: «prioricemos cirugías»). */
 const QUIRURGICA = /cirug|neuroc|traumat|ortop|urolog|otorrino|gineco|bariat/i;
