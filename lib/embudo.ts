@@ -18,7 +18,7 @@ type EventoEmbudo =
   | { tipo: "elige_procedimiento"; item: Item }
   | { tipo: "cotizador_paso"; paso: string }
   | { tipo: "elige_paquete"; item: Item }
-  | { tipo: "accion"; accion: "valoracion" | "guardar" | "dudas"; item: Item | null }
+  | { tipo: "accion"; accion: "valoracion" | "guardar" | "dudas" | "recuperar"; item: Item | null }
   | { tipo: "lead"; accion: "valoracion" | "guardar"; item: Item | null }
   | { tipo: "inicia_pago"; monto: number; item: Item | null }
   | { tipo: "error"; donde: "caso" | "pago"; motivo: string }
