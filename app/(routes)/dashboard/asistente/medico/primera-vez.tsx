@@ -1,52 +1,70 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { Check, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { Check, Loader2, X } from "lucide-react";
+import { toast } from "sonner";
 import { COLOR } from "./marca";
+import { abrirEjemplo, guardarPrimeraVez } from "../consulta/acciones";
 
 /**
  * La primera vez del médico (26-dic-2026, Dr. Parra): qué es Lymbika en una frase y tres pasos.
- * Los pasos 1 y 2 se dan por hechos con datos de su cuenta en Strapi (cédula en sus datos de
- * receta; precio de consulta, tarifas o un cambio de precio en revisión), así que el avance es
- * por cuenta y se ve igual en cualquier teléfono. El paso 3 (paciente de EJEMPLO) y «Saltar»
- * esperan dos campos nuevos en Strapi que se pidieron al Dr. Parra antes de crearlos; mientras,
- * «Saltar» se recuerda solo en este navegador (`CLAVE`).
+ * Todo el avance es por cuenta (Strapi), igual en cualquier teléfono: pasos 1 y 2 salen de sus
+ * datos (cédula; precio de consulta, tarifas o un cambio de precio en revisión), el 3 de su
+ * consulta de EJEMPLO (`consulta.esEjemplo`: no cuenta en reportes ni avisa al equipo) y
+ * «Saltar» de `user.primeraVezMedico` (`/consultas/doctor/primera-vez`).
  */
 
-export type PasosPrimeraVez = { datos: boolean; servicios: boolean; ejemplo: boolean | null };
+export type PasosPrimeraVez = { datos: boolean; servicios: boolean; ejemplo: boolean };
 
-const CLAVE = (cuenta: string) => `lymbika:primera-vez:saltada:${cuenta}`;
+export default function PrimeraVez({
+  pasos,
+  saltada: saltadaCuenta,
+  nuevo,
+  abrir,
+  onCerrar,
+}: {
+  pasos: PasosPrimeraVez;
+  /** Lo guardado en su cuenta. */
+  saltada: boolean;
+  /** Aún no tiene consultas (sin contar la de ejemplo): es su primera vez. */
+  nuevo: boolean;
+  abrir: boolean;
+  onCerrar: () => void;
+}) {
+  const router = useRouter();
+  const [saltada, setSaltada] = useState(saltadaCuenta);
+  const [abriendo, empezar] = useTransition();
 
-export default function PrimeraVez({ pasos, cuenta, nuevo, abrir, onCerrar }: { pasos: PasosPrimeraVez; cuenta: string; /** Aún no tiene consultas: es su primera vez. */ nuevo: boolean; abrir: boolean; onCerrar: () => void }) {
-  const [saltada, setSaltada] = useState<boolean | null>(null);
-  useEffect(() => {
-    try {
-      setSaltada(window.localStorage.getItem(CLAVE(cuenta)) === "1");
-    } catch {
-      setSaltada(false);
-    }
-  }, [cuenta]);
+  const probarEjemplo = () =>
+    empezar(async () => {
+      const r = await abrirEjemplo();
+      if (!r.ok) {
+        toast.error(r.error);
+        return;
+      }
+      router.push(`/dashboard/asistente/consulta?id=${r.data.documentId}`);
+    });
 
   const lista = [
     { t: "Revisa tus datos y tu cédula", d: "Salen en tus recetas y documentos.", hecho: pasos.datos, ir: "/dashboard/asistente/mis-datos", accion: pasos.datos ? "Ver" : "Revisar" },
     { t: "Pon tus servicios y honorarios", d: "Los precios los confirma el equipo antes de publicarlos.", hecho: pasos.servicios, ir: "/dashboard/asistente/mi-practica/servicios", accion: pasos.servicios ? "Ver" : "Poner" },
-    { t: "Prueba con un paciente de ejemplo", d: "Marcado como EJEMPLO: no cuenta en reportes ni avisa al equipo.", hecho: pasos.ejemplo === true, ir: null, accion: "Muy pronto" },
+    { t: "Prueba con un paciente de ejemplo", d: "Marcado como EJEMPLO: no cuenta en reportes ni avisa al equipo.", hecho: pasos.ejemplo, ir: null, accion: pasos.ejemplo ? "Ver" : "Probar" },
   ];
   const hechos = lista.filter((p) => p.hecho).length;
   const completa = hechos === lista.length;
   // Sola, solo la primera vez (sin consultas, sin saltarla y con algo pendiente); «¿Cómo funciona?» la abre siempre.
-  const visible = abrir || (nuevo && saltada === false && !completa);
+  const visible = abrir || (nuevo && !saltada && !completa);
   if (!visible) return null;
 
   const saltar = () => {
-    try {
-      window.localStorage.setItem(CLAVE(cuenta), "1");
-    } catch {
-      /* sin almacenamiento: solo se cierra */
-    }
     setSaltada(true);
     onCerrar();
+    // Se guarda en su cuenta; si falla, solo se cierra por ahora y se avisa.
+    void guardarPrimeraVez(true).then((r) => {
+      if (!r.ok) toast.error("No se guardó «Saltar»: puede volver a salir. " + r.error);
+    });
   };
 
   return (
@@ -83,7 +101,15 @@ export default function PrimeraVez({ pasos, cuenta, nuevo, abrir, onCerrar }: { 
                 {p.accion}
               </Link>
             ) : (
-              <span className="shrink-0 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-500">{p.accion}</span>
+              <button
+                type="button"
+                onClick={probarEjemplo}
+                disabled={abriendo}
+                className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 ${p.hecho ? "text-[#2459E8] hover:bg-[#2459E8]/[0.08]" : "text-white"}`}
+                style={p.hecho ? undefined : { background: COLOR.azul }}
+              >
+                {abriendo && <Loader2 className="h-4 w-4 animate-spin" />} {p.accion}
+              </button>
             )}
           </li>
         ))}

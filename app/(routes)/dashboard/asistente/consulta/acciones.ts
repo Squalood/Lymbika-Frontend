@@ -8,7 +8,7 @@
 
 import { getAuthToken } from "@/app/data/services/get-token";
 import type { SituacionCaso } from "../medico/resuelve-lymbika";
-import type { Consulta, ResumenPractica, DatosConsultorio, DiaDoctor, PorCita, Dictado, PlanAgente, Practica, ProductoReceta, ResumenConsulta } from "./tipos";
+import type { Consulta, ResumenPractica, DatosConsultorio, DiaDoctor, PorCita, Dictado, PlanAgente, Practica, PrimeraVezCuenta, ProductoReceta, ResumenConsulta } from "./tipos";
 
 type Resultado<T> = { ok: true; data: T; extra?: Record<string, unknown> } | { ok: false; error: string };
 
@@ -51,6 +51,20 @@ export async function datosConsultorio() {
 /** «Lo que Lymbika resuelve por ti»: casos del médico con encargos, cotización, cita y cirugía. */
 export async function casosDelMedico() {
   return pedir<SituacionCaso[]>("GET", "/consultas/doctor/casos");
+}
+
+/** Primera vez del médico: si la saltó y su paciente de EJEMPLO (se guarda en su cuenta, no en el navegador). */
+export async function leerPrimeraVez() {
+  return pedir<PrimeraVezCuenta>("GET", "/consultas/doctor/primera-vez");
+}
+
+export async function guardarPrimeraVez(saltada: boolean) {
+  return pedir<{ saltada: boolean; saltadaEn: string | null }>("PUT", "/consultas/doctor/primera-vez", { saltada });
+}
+
+/** Abre (o crea, uno por cuenta) la consulta de EJEMPLO. */
+export async function abrirEjemplo() {
+  return pedir<Consulta>("POST", "/consultas", { esEjemplo: true });
 }
 
 export async function resumenPractica() {

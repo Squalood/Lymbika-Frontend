@@ -21,7 +21,7 @@ export default async function PendientesPage() {
         </Link>
         <h1 className="text-[1.6rem] font-semibold tracking-tight text-[#102443] sm:text-[1.9rem]">Lo que sigue</h1>
       </header>
-      <ListaQueSigue hoy={hoyEnJuarez()} porCita={m.porCita} consultas={lista.ok ? lista.data : []} dia={m.practica?.dia ?? null} citasPorCita={m.practica?.porCita ?? null} />
+      <ListaQueSigue hoy={hoyEnJuarez()} porCita={m.porCita} consultas={lista.ok ? lista.data.filter((x) => !x.esEjemplo) : []} dia={m.practica?.dia ?? null} citasPorCita={m.practica?.porCita ?? null} />
       <ResuelveLymbika casos={casos.ok ? casos.data : []} error={casos.ok ? null : casos.error} />
     </div>
   );

@@ -314,7 +314,10 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
               onClick={() => abrir(c.documentId)}
               className={`w-full rounded-lg px-3 py-2 text-left text-sm transition hover:bg-background ${consulta?.documentId === c.documentId ? "bg-background shadow-sm ring-1 ring-primary/30" : ""}`}
             >
-              <span className="block truncate font-medium">{c.pacienteNombre || "Sin nombre"}</span>
+              <span className="flex items-center gap-1.5 truncate font-medium">
+                {c.esEjemplo && <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-amber-800">EJEMPLO</span>}
+                <span className="truncate">{(c.esEjemplo ? c.pacienteNombre?.replace(/^EJEMPLO\s*·\s*/i, "") : c.pacienteNombre) || "Sin nombre"}</span>
+              </span>
               <span className="block truncate text-xs text-muted-foreground">
                 {fechaLarga(c.fecha)} · {c.diagnostico || c.folio}
                 {c.pedidoEstado === "pendiente" ? " · en farmacia" : c.pedidoEstado === "surtido" ? " · surtida" : ""}
@@ -352,10 +355,18 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
                   {etiquetaGuardado}
                 </span>
               </p>
-              <button type="button" onClick={() => setCoordinar(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#102443] px-4 text-xs font-bold text-white hover:brightness-110">
-                Coordinar con Lymbika
-              </button>
+              {!consulta.esEjemplo && (
+                <button type="button" onClick={() => setCoordinar(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#102443] px-4 text-xs font-bold text-white hover:brightness-110">
+                  Coordinar con Lymbika
+                </button>
+              )}
             </div>
+            {consulta.esEjemplo && (
+              <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
+                <span className="mr-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold tracking-wide">EJEMPLO</span>
+                Practica aquí: escribe, dicta, receta e imprime. No cuenta en reportes, no va a la farmacia ni avisa al equipo.
+              </p>
+            )}
             <div className="mt-3 grid items-center gap-2 sm:grid-cols-[auto_2fr_1fr_auto_1.2fr]">
               <span className="hidden h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary sm:flex">{iniciales(consulta.pacienteNombre)}</span>
               <Input value={consulta.pacienteNombre ?? ""} onChange={(e) => cambiar({ pacienteNombre: e.target.value })} placeholder="Nombre del paciente" className="h-11 text-base font-semibold" />
@@ -367,7 +378,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
                   </button>
                 ))}
               </div>
-              <Input value={consulta.pacienteTelefono ?? ""} onChange={(e) => cambiar({ pacienteTelefono: e.target.value })} placeholder="WhatsApp (10 dígitos)" inputMode="tel" />
+              <Input value={consulta.pacienteTelefono ?? ""} onChange={(e) => cambiar({ pacienteTelefono: e.target.value })} placeholder={consulta.esEjemplo ? "Sin WhatsApp (ejemplo)" : "WhatsApp (10 dígitos)"} inputMode="tel" disabled={Boolean(consulta.esEjemplo)} />
             </div>
             <Input value={consulta.alergias ?? ""} onChange={(e) => cambiar({ alergias: e.target.value })} placeholder="Alergias" className="mt-2 border-red-200 placeholder:text-red-300" />
           </div>
@@ -525,7 +536,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
         </section>
       )}
 
-      {consulta && (
+      {consulta && !consulta.esEjemplo && (
         <CoordinarLymbika
           abierto={coordinar}
           consulta={consulta}

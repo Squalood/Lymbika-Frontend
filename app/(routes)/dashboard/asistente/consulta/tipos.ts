@@ -48,9 +48,14 @@ export type Consulta = {
   /** Caso del paciente en coordinación (si se coordinó con Lymbika o vino de una cita). */
   caso?: { documentId: string; caseNumber: string | null } | null;
   cobroConsulta: { documentId: string; price: number | null } | null;
+  /** Paciente de EJEMPLO de la primera vez: no cuenta en reportes, no va a la farmacia ni al equipo. */
+  esEjemplo?: boolean | null;
 };
 
-export type ResumenConsulta = Pick<Consulta, "documentId" | "folio" | "fecha" | "estado" | "pacienteNombre" | "pacienteEdad" | "diagnostico" | "pedidoEstado">;
+export type ResumenConsulta = Pick<Consulta, "documentId" | "folio" | "fecha" | "estado" | "pacienteNombre" | "pacienteEdad" | "diagnostico" | "pedidoEstado" | "esEjemplo">;
+
+/** Primera vez del médico, guardada en su cuenta (`GET /consultas/doctor/primera-vez`). */
+export type PrimeraVezCuenta = { saltada: boolean; saltadaEn: string | null; ejemplo: { documentId: string; probado: boolean } | null };
 
 export type DatosConsultorio = {
   membrete: Membrete;

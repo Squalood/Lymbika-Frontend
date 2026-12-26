@@ -36,7 +36,7 @@ export default function InicioMedico({
   errorCasos,
   especialidad,
   pasos,
-  cuenta,
+  primeraVezSaltada,
   comoFunciona,
 }: {
   saludo: string;
@@ -50,7 +50,8 @@ export default function InicioMedico({
   errorCasos: string | null;
   especialidad: string | null;
   pasos: PasosPrimeraVez;
-  cuenta: string;
+  /** «Saltar» guardado en su cuenta. */
+  primeraVezSaltada: boolean;
   /** Llega con `?como=1` (enlace «¿Cómo funciona?» de la barra). */
   comoFunciona: boolean;
 }) {
@@ -161,7 +162,7 @@ export default function InicioMedico({
 
       <PrimeraVez
         pasos={pasos}
-        cuenta={cuenta}
+        saltada={primeraVezSaltada}
         nuevo={consultas.length === 0}
         abrir={verComo}
         onCerrar={() => {
