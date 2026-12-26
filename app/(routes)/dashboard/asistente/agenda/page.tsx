@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import ConsultaPorCita from "../consulta/components/consulta-por-cita";
 import ModoPractica from "../consulta/components/modo-practica";
+import { listarCitas } from "../citas/acciones";
+import ListaCitas from "../citas/lista-citas";
 import { datosDelMedico } from "../medico/datos-medico";
 
 export const metadata: Metadata = { title: "Agenda | Lymbika", robots: { index: false, follow: false } };
@@ -13,7 +15,7 @@ export const dynamic = "force-dynamic";
  * valoraciones y su camino a la cirugía. El consultorio queda solo para atender.
  */
 export default async function AgendaPage() {
-  const m = await datosDelMedico();
+  const [m, citas] = await Promise.all([datosDelMedico(), listarCitas({ vista: "agenda" })]);
   if (!m.practicaOk || !m.datos) {
     return (
       <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center">
@@ -39,6 +41,18 @@ export default async function AgendaPage() {
       ) : (
         <ModoPractica inicial={m.practica} nombre={m.nombre} foto={m.foto} enPagina={m.enPagina} lugar={lugar} />
       )}
+      {/* Las del agendador de su perfil público; solo si tiene agenda en línea o alguna cita. */}
+      {citas.ok && (citas.citas.length > 0 || citas.meta.doctores.length > 0) && (
+        <section aria-labelledby="citas-pagina" className="space-y-3 pt-2">
+          <h2 id="citas-pagina" className="px-1 text-xl font-semibold text-[#102443]">Citas de tu página</h2>
+          {citas.citas.length ? (
+            <ListaCitas iniciales={citas.citas} medico />
+          ) : (
+            <p className="rounded-2xl bg-white p-5 text-sm text-slate-600 ring-1 ring-[#DCE6FA]">Sin citas próximas. Aquí salen cuando un paciente aparta en tu perfil.</p>
+          )}
+        </section>
+      )}
+      {!citas.ok && <p role="alert" className="px-1 text-sm text-slate-600">No pudimos cargar las citas de tu página. {citas.error}</p>}
     </div>
   );
 }

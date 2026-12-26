@@ -12,6 +12,7 @@ import EntornoMedico from "./medico/entorno-medico";
 import { TransicionDeFormulario } from "@/components/features/marca/pantalla-transicion";
 import { vistaMedico } from "./medico/vista";
 import { atenderComoMedico } from "./medico/vista-acciones";
+import { listarCitas } from "./citas/acciones";
 
 /**
  * Tipografía propia del asistente (dic-2026, Dr. Parra: «la tipografía está muy
@@ -92,6 +93,9 @@ export default async function AsistenteLayout({ children }: { children: React.Re
     );
   }
 
+  const citas = await listarCitas({ vista: "por_confirmar" });
+  const porConfirmar = citas.ok ? citas.meta.porConfirmar : 0;
+
   return (
     <div className={`min-h-screen bg-slate-50 ${cuerpo.variable} ${titulo.variable} ${cuerpo.className} ${TITULOS}`}>
       <div className="border-b bg-background">
@@ -109,6 +113,14 @@ export default async function AsistenteLayout({ children }: { children: React.Re
               className="whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline"
             >
               {soloDoctor ? "Mis pacientes" : "Consultorio"}
+            </Link>
+            <Link href="/dashboard/asistente/citas" className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline">
+              Citas
+              {porConfirmar > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white" aria-label={`${porConfirmar} por confirmar`}>
+                  {porConfirmar}
+                </span>
+              )}
             </Link>
             {vista.puedeCambiar && (
               <form action={atenderComoMedico}>
