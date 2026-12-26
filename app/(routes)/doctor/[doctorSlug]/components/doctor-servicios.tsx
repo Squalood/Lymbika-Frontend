@@ -50,7 +50,7 @@ export default function DoctorServicios({ servicios, doctorSlug }: { servicios: 
                   </span>
                 )}
                 {cirugia && s.sedes.length > 0 && <span className="mt-1 block text-sm text-slate-600">{s.sedes.join(" · ")}</span>}
-                {cirugia && destino && <span className="mt-1 block text-sm font-bold text-primary">Ver sedes y opciones</span>}
+                {cirugia && destino && s.sedes.length > 0 && <span className="mt-1 block text-sm font-bold text-primary">Ver sedes y opciones</span>}
               </span>
               {s.href && <ArrowRight className="h-4 w-4 shrink-0 text-primary transition group-hover:translate-x-0.5" aria-hidden />}
             </>

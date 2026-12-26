@@ -20,10 +20,10 @@ export default async function SedesCirugia({ service, medico }: { service: Medic
       <div id="hospitales" className="scroll-mt-24">
         <p className="text-xs font-bold uppercase tracking-widest text-primary">{service.name}</p>
         <h2 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
-          {sedes.some(s => s.nombre) ? "¿Dónde quieres operarte?" : "Consulta tus opciones"}
+          {sedes.some(s => s.nombre) ? "¿En qué hospital?" : "Consulta tus opciones"}
         </h2>
         {origen && <p className="mt-2 text-sm">Primero ves las opciones de <Link href={"/doctor/" + encodeURIComponent(origen.slug)} className="font-bold text-primary underline">{origen.doctorName}</Link>.</p>}
-        <p className="mt-2 max-w-2xl text-sm text-slate-600">Los precios son de referencia. El equipo confirma hospital, cirujano, disponibilidad y presupuesto antes de programar.</p>
+        <p className="mt-2 max-w-2xl text-sm text-slate-600">Los precios son de referencia. El equipo confirma hospital, especialista, disponibilidad y presupuesto antes de programar.</p>
       </div>
       <div className="mt-5 space-y-3">
         {sedes.map((s,i) => (
@@ -70,7 +70,7 @@ export default async function SedesCirugia({ service, medico }: { service: Medic
                 );
               })}
               <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-                <p className="max-w-md text-sm text-slate-600">{s.nombre ? "Solicita la cotización de esta sede. Indica al equipo si prefieres un cirujano." : "Te ayudamos a confirmar la sede con el especialista."}</p>
+                <p className="max-w-md text-sm text-slate-600">{s.nombre ? "Solicita la cotización de esta sede. Indica al equipo si prefieres a un especialista." : "Te ayudamos a confirmar la sede con el especialista."}</p>
                 <Link href={url + (s.nombre ? "&hospital=" + encodeURIComponent(s.nombre) : "")} className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#c8f031] px-5 font-bold">
                   {s.nombre ? "Cotizar aquí" : "Consultar hospital"} <MoveRight size={18} />
                 </Link>

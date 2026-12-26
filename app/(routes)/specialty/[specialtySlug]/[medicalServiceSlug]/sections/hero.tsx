@@ -12,8 +12,9 @@ import { formatPrice } from "@/lib/format-price";
  * la izquierda, botón principal lima y sin el indicador «Scroll». Los textos siguen saliendo de
  * Strapi (`landingHero`, `landingTexts`).
  */
-export default function Hero({ service }: { service: MedicalServiceType }) {
-  const cirugia = ["procedure", "surgery"].includes(service.type);
+/** `conSedes`: la página va por hospital (`tieneSedes`); el botón lleva a esa sección. */
+export default function Hero({ service, conSedes = false }: { service: MedicalServiceType; conSedes?: boolean }) {
+  const cirugia = conSedes;
   const hero = service.landingHero;
   const t = service.landingTexts;
   // Mensualidad del paquete más barato, igual que «Desde $X/mes» de Financiamiento.

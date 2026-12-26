@@ -107,7 +107,7 @@ export default async function Page({ params }: Props) {
         foto={cita.foto}
         cita={cita}
       >
-        <DoctorTop doctor={doctor} cita={cita} conServicios={!!servicios.length} />
+        <DoctorTop doctor={doctor} cita={cita} />
       </DoctorBarra>
       <Separator />
       <DoctorServicios servicios={servicios} doctorSlug={doctorSlug} />

@@ -9,6 +9,7 @@ import { paquetesDelProcedimiento, usaPaginaNueva } from "@/lib/clinic-catalog";
 import { imgUrl } from "@/lib/media";
 import PaginaProcedimiento from "./sections/procedimiento/pagina";
 import SedesCirugia from "./sections/sedes-cirugia";
+import { tieneSedes } from "./sections/sedes";
 import Hero from "./sections/hero";
 import StatsBar from "./sections/stats-bar";
 import Benefits from "./sections/benefits";
@@ -61,7 +62,8 @@ export default async function Page({ params, searchParams }: Props) {
 
   if (!medicalService) notFound();
   const { medico, paquete } = await searchParams;
-  const cirugia = ["surgery", "procedure"].includes(medicalService.type);
+  // Por hospital solo si Strapi trae hospitales del servicio (`tieneSedes`); si no, la vista de siempre.
+  const cirugia = tieneSedes(medicalService);
   const preferencia = typeof medico === "string" ? medico : undefined;
   const sedes = cirugia ? <SedesCirugia service={medicalService} medico={preferencia} /> : null;
 
@@ -74,7 +76,7 @@ export default async function Page({ params, searchParams }: Props) {
         <MedirVistaProcedimiento
           item={{ slug: medicalService.slug, nombre: medicalService.name.trim(), precio: precios.length ? Math.min(...precios) : null }}
         />
-        <Hero service={medicalService} />
+        <Hero service={medicalService} conSedes={cirugia} />
         {sedes}
         <StatsBar service={medicalService} />
 
@@ -122,7 +124,7 @@ export default async function Page({ params, searchParams }: Props) {
         servicio={procedimiento}
         paquetes={paquetes}
         specialtySlug={specialtySlug}
-        paqueteInicial={paquete || (cirugia && preferencia ? paquetes.find(p => p.doctor?.slug === preferencia)?.id.toString() : undefined)}
+        paqueteInicial={paquete || (preferencia ? paquetes.find(p => p.doctor?.slug === preferencia)?.id.toString() : undefined)}
         whatsappGlobal={site.whatsappNumber}
       />
     );

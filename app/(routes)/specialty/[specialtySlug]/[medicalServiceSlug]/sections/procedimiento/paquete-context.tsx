@@ -1,8 +1,6 @@
 "use client";
 
 import { createContext, useContext, useState } from "react";
-import { hospitalDeConceptos } from "@/lib/case/opciones";
-import { getPackageItems } from "@/lib/package-items";
 import type { PaqueteType } from "@/types/clinic";
 
 /**
@@ -17,7 +15,6 @@ type Estado = {
   setIndice: (i: number) => void;
   /** Nombre del hospital elegido, o null si el procedimiento no ofrece elegir. */
   hospital: string | null;
-  sedeFija: boolean;
   setHospital: (h: string) => void;
 };
 
@@ -36,16 +33,11 @@ export function PaqueteProvider({
   children: React.ReactNode;
 }) {
   const [indice, setIndice] = useState(inicial);
-  const paquete = paquetes[indice] ?? paquetes[0];
-  const esCirugia = paquete.medical_service?.type === "procedure";
-  const [preferencia, setHospital] = useState<string | null>(esCirugia ? null : hospitales[0] ?? null);
-  const fija = esCirugia ? hospitalDeConceptos(getPackageItems(paquete)) : null;
-  const sedeFija = typeof fija === "string";
-  const hospital = sedeFija ? fija : preferencia;
+  const [hospital, setHospital] = useState<string | null>(hospitales[0] ?? null);
 
   return (
     <Contexto.Provider
-      value={{ paquetes, paquete, indice, setIndice, hospital, sedeFija, setHospital }}
+      value={{ paquetes, paquete: paquetes[indice] ?? paquetes[0], indice, setIndice, hospital, setHospital }}
     >
       {children}
     </Contexto.Provider>

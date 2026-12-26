@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Consulta, Documento } from "../tipos";
 import { textoDocumento } from "../plantillas";
 import { guias, resumen, type Formato } from "../guias-cirugia";
+import { ESTUDIOS_PREOPERATORIOS } from "../especialidades";
 
 type Props = {
   consulta: Consulta;
@@ -18,7 +19,8 @@ type Props = {
   seguimiento: () => void;
 };
 
-const ESTUDIOS = ["Valoración preoperatoria", "Resonancia magnética", "Radiografías dinámicas lumbares"];
+// Solo lo común a toda cirugía: lo de cada región (resonancia, radiografías…) lo escribe el médico.
+const ESTUDIOS = ESTUDIOS_PREOPERATORIOS;
 
 // Se monta con la clave de la consulta. Los borradores nunca pasan a otro paciente.
 export default function Cirugia({ consulta, hoy, guardar, imprimir, coordinar, seguimiento }: Props) {

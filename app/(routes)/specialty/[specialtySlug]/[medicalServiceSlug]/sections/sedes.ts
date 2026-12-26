@@ -13,6 +13,17 @@ type Sede = {
   opciones: Opcion[];
 };
 
+/**
+ * Si el servicio trae hospitales en Strapi (relación `hospitals` o una tarifa con «Paciente <hospital>»).
+ * Solo entonces la página se arma por hospital: hemodiálisis, quimioterapia o infiltraciones sin
+ * hospital capturado siguen con «Doctores disponibles» o el paquete, como antes. Dato, no lista de nombres.
+ */
+export function tieneSedes(servicio: MedicalServiceType) {
+  return servicio.type === "procedure" && (
+    (servicio.hospitals ?? []).some((h) => !!h.hospitalName?.trim()) ||
+    (servicio.service_rates ?? []).some((t) => !!hospitalDeConceptos(getPackageItems(t))));
+}
+
 // Una relación del servicio con un hospital no vincula a todos sus cirujanos.
 export function sedesDelServicio(servicio: MedicalServiceType, medico?: string) {
   const mapa = new Map<string, Sede>();
