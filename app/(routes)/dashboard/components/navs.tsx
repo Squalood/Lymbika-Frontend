@@ -2,6 +2,7 @@
 
 import { logoutAction } from "@/app/data/actions/auth-actions";
 import { limpiarDatosLocales } from "@/lib/datos-locales";
+import { TransicionDeFormulario } from "@/components/features/marca/pantalla-transicion";
 import { UserType } from "@/types/user";
 import { Bot, ChevronRight, ClipboardList, LogOut, LucideIcon, Settings, SlidersHorizontal, SquareUserRound, Stethoscope, Users } from "lucide-react";
 import Link from "next/link";
@@ -127,6 +128,7 @@ const Card = ({ title, description, icon:Icon, link, image, isBackgroundCard, an
         )}
         style={{ backgroundImage: `url(${image})` }}
         >
+        <TransicionDeFormulario texto="Cerrando sesión…" />
         <button type="submit" className="flex flex-col justify-between h-full w-full text-left p-6 hover:bg-black/40 transition text-white">
             <div className="flex-1" />
                 <div className="flex items-center justify-between">

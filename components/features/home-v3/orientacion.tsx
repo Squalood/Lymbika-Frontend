@@ -19,7 +19,18 @@ const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
  * Cada especialidad abre su página (`/specialty/<slug>`, el catálogo de Strapi); si no hay
  * coincidencia, busca el texto en el buscador de siempre (`/search`).
  */
-export default function Orientacion({ placeholder, boton, sugerencias }: { placeholder?: string; boton?: string; sugerencias?: string[] | null }) {
+export default function Orientacion({
+  placeholder,
+  boton,
+  sugerencias,
+  enDirectorio = false,
+}: {
+  placeholder?: string;
+  boton?: string;
+  sugerencias?: string[] | null;
+  /** En /doctor-catalog el enlace «Ver todo el directorio» llevaría a la misma página. */
+  enDirectorio?: boolean;
+}) {
   // Lo editable en Strapi (`buscador` de la portada) sigue mandando: texto de ayuda y sugerencias.
   const ejemplos = sugerencias?.length ? sugerencias.slice(0, 4) : EJEMPLOS;
   const [texto, setTexto] = useState("");
@@ -129,9 +140,11 @@ export default function Orientacion({ placeholder, boton, sugerencias }: { place
       {enviado && (
         <p className="mt-3 text-xs text-muted-foreground">Es una guía para elegir especialidad, no un diagnóstico. El médico te valora en la consulta.</p>
       )}
-      <Link href="/doctor-catalog" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-        Ver todo el directorio <ArrowRight className="h-4 w-4" aria-hidden />
-      </Link>
+      {!enDirectorio && (
+        <Link href="/doctor-catalog" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+          Ver todo el directorio <ArrowRight className="h-4 w-4" aria-hidden />
+        </Link>
+      )}
     </div>
   );
 }

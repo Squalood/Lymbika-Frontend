@@ -4,6 +4,8 @@ import { getUserMeLoader } from "@/app/data/services/get-user-me-loader";
 import ClinicFaq from "@/components/features/clinics/clinic-faq";
 import { Separator } from "@/components/ui/separator";
 import { casosDoctor, fotosDoctor, historiasDoctor, serviciosDoctor, whatsappDoctor } from "@/lib/doctor-perfil";
+import { hospitalDeConceptos } from "@/lib/case/opciones";
+import { getPackageItems } from "@/lib/package-items";
 import { formatPrice } from "@/lib/format-price";
 import { SITE_URL } from "@/lib/seo";
 import { getDoctorReviews, getPerfilDoctor, tieneAgendaEnLinea } from "@/lib/strapi/doctors";
@@ -83,6 +85,13 @@ export default async function Page({ params }: Props) {
       ? `/schedules/${encodeURIComponent(doctorSlug)}`
       : undefined,
   };
+  const servicios = serviciosDoctor(doctor).map(servicio => {
+    const sedes = (doctor.service_rates ?? [])
+      .filter(t => t.medical_service?.id === servicio.id)
+      .map(t => hospitalDeConceptos(getPackageItems(t)))
+      .filter((nombre): nombre is string => typeof nombre === "string" && !!nombre);
+    return { ...servicio, sedes: [...new Set(sedes)] };
+  });
   const comentarios = reviews.map((r) => clean(r.comment)).filter((t): t is string => !!t);
   const preguntas = (doctor.landingFaq?.faq ?? []).filter((f) => clean(f.question) && clean(f.answer));
 
@@ -101,10 +110,10 @@ export default async function Page({ params }: Props) {
         <DoctorTop doctor={doctor} cita={cita} />
       </DoctorBarra>
       <Separator />
-      <DoctorHistorias historias={historiasDoctor(doctor, comentarios)} cita={cita} />
+      <DoctorServicios servicios={servicios} doctorSlug={doctorSlug} />
       <DoctorConsulta doctor={doctor} cita={cita} />
+      <DoctorHistorias historias={historiasDoctor(doctor, comentarios)} cita={cita} />
       <DoctorCasos casos={casosDoctor(doctor)} cita={cita} />
-      <DoctorServicios servicios={serviciosDoctor(doctor)} />
       <DoctorBeneficios beneficios={doctor.landing?.beneficios} />
       <DoctorAbout doctor={doctor} />
       <DoctorGallery nombre={cita.nombre} fotos={fotosDoctor(doctor)} videos={(doctor.videos ?? []).filter((v) => v.videoID)} />

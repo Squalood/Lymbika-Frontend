@@ -34,6 +34,7 @@ export default function MiTrabajoVista({
   coordinarInicial,
   onPedirAyuda,
   onPorHacer,
+  onPendientes,
   onVerBandeja,
   onAtenderMensaje,
 }: {
@@ -43,6 +44,7 @@ export default function MiTrabajoVista({
   /** Abre el asistente con el pendiente. Sin él (página «Mis pacientes» del doctor) no se ofrece. */
   onPedirAyuda?: (caso: { documentId: string; paciente: string } | null, pendiente: PendienteTrabajo | null) => void;
   /** Cuántos pendientes quedan por hacer (para el número de la pestaña «Mi trabajo»). */
+  onPendientes?: (pendientes: PendienteTrabajo[]) => void;
   onPorHacer?: (n: number) => void;
   onVerBandeja: (() => void) | null;
   /** Abre «Atender mensaje de WhatsApp» del asistente (desde Registrar contacto). */
@@ -76,8 +78,9 @@ export default function MiTrabajoVista({
   }
 
   useEffect(() => {
+    if (datos) onPendientes?.(datos.pendientes);
     if (datos) onPorHacer?.(perfil === "medico" ? datos.pendientes.length : datos.pendientes.filter((p) => p.estado !== "en_espera").length);
-  }, [datos, perfil, onPorHacer]);
+  }, [datos, perfil, onPorHacer, onPendientes]);
 
   const pestanas = useMemo(() => {
     if (!datos) return [];

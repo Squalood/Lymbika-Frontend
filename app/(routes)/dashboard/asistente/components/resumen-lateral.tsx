@@ -26,6 +26,7 @@ function Cifra({ titulo, valor, alerta }: { titulo: string; valor: string; alert
 
 export default function ResumenLateral({
   pendientes,
+  destacado,
   porHacer,
   deshabilitado,
   onAyuda,
@@ -34,6 +35,7 @@ export default function ResumenLateral({
   className,
 }: {
   pendientes: PendienteTrabajo[];
+  destacado?: boolean;
   porHacer: number;
   deshabilitado: boolean;
   onAyuda: (p: PendienteTrabajo) => void;
@@ -63,13 +65,13 @@ export default function ResumenLateral({
       <section className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200/80">
         <div className="flex items-center justify-between gap-2">
           <p className="flex items-center gap-2 text-sm font-bold text-navy">
-            <Inbox className="h-4 w-4 text-[#2F6BFF]" aria-hidden /> Lo que te toca
+            <Inbox className="h-4 w-4 text-[#2F6BFF]" aria-hidden /> {destacado ? "Otros pendientes" : "Lo que te toca"}
           </p>
-          {porHacer > 0 && <span className="min-w-6 rounded-full bg-[#c8d630] px-1.5 text-center text-xs font-bold leading-6 text-navy">{porHacer}</span>}
+          {!destacado && porHacer > 0 && <span className="min-w-6 rounded-full bg-[#c8d630] px-1.5 text-center text-xs font-bold leading-6 text-navy">{porHacer}</span>}
         </div>
         {primeros.length === 0 ? (
           <p className="mt-3 flex items-center gap-2 text-sm text-slate-600">
-            <CheckCircle2 className="h-4 w-4 text-[#0E9AA7]" aria-hidden /> Nada pendiente por ahora.
+            <CheckCircle2 className="h-4 w-4 text-[#0E9AA7]" aria-hidden /> {destacado ? "Sin otros pendientes." : "Nada pendiente por ahora."}
           </p>
         ) : (
           <ul className="mt-3 space-y-2">

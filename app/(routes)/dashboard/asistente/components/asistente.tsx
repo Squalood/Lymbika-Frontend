@@ -175,6 +175,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   const [vista, setVista] = useState<"ia" | "trabajo" | "bandeja">(!miTrabajo ? "bandeja" : (casoInicial || trabajoInicial) && !iaInicial ? "trabajo" : "ia");
   const enTrabajo = vista === "trabajo";
   const enIA = vista === "ia";
+  const [pendientesTrabajo, actualizarPendientes] = useState(miTrabajo?.pendientes ?? []);
   const [porHacer, setPorHacer] = useState<number | null>(null);
   // C11: por id del usuario autenticado, nunca por nombre ni "yo". Sin id, nada se guarda.
   const sufijo = sufijoUsuario(usuarioId);
@@ -643,7 +644,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   function pedirAyuda(caso: { documentId: string; paciente: string } | null, pendiente: PendienteTrabajo | null) {
     pendienteChat.current = pendiente?.accion ?? null;
     if (caso) setCasoChat({ documentId: caso.documentId, folio: caso.documentId, nombre: caso.paciente });
-    if (pendiente && !texto.trim()) setTexto(`Ayúdame con esto: ${pendiente.accion}. ¿Qué falta y qué hago primero?`);
+    if (pendiente && !texto.trim()) setTexto(`Ayúdame con esto: ${pendiente.accion || pendiente.titulo}. ¿Qué falta y qué hago primero?`);
     cambiarVista("ia");
     // Al cambiar de cara, se ve lo último de la conversación y la caja lista para escribir.
     requestAnimationFrame(() => {
@@ -675,6 +676,13 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     }
   }
 
+  const visibles = miTrabajo?.perfil === "medico" ? pendientesTrabajo : pendientesTrabajo.filter(p => p.estado !== "en_espera");
+  const siguiente = enIA && !mensajes.length && !casoChat && !texto.trim()
+    ? visibles.find(p => p.caso && p.estado !== "en_espera") ?? visibles.find(p => p.estado !== "en_espera")
+    : undefined;
+  const otros = siguiente ? visibles.filter(p => p.id !== siguiente.id) : visibles;
+  const ayudarCon = (p: PendienteTrabajo) =>
+    pedirAyuda(p.caso ? { documentId: p.caso.documentId, paciente: p.paciente ?? "" } : null, p);
   const acciones = accionesRapidas(hoy, administracion);
   const nombre = hoyInicial?.persona ? primerNombre(hoyInicial.persona.nombre) : null;
   // Los botones de "Opciones:" solo valen en la última respuesta del asistente.
@@ -683,7 +691,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
   return (
     <TooltipProvider delayDuration={200}>
       {miTrabajo && vista !== "bandeja" && (
-        <PestanasPrincipales vista={vista} porHacer={porHacer ?? (miTrabajo.perfil === "medico" ? miTrabajo.pendientes.length : miTrabajo.pendientes.filter((p) => p.estado !== "en_espera").length)} pensando={pensando} onCambiar={cambiarVista} />
+        <PestanasPrincipales vista={vista} porHacer={porHacer ?? visibles.length} pensando={pensando} onCambiar={cambiarVista} />
       )}
       {miTrabajo && (
         // Siempre montado (oculto en Lymbika IA): al volver, sigue en el mismo caso.
@@ -700,6 +708,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
               setAtendiendo(true);
               mostrarHerramienta();
             }}
+            onPendientes={actualizarPendientes}
             onVerBandeja={
               miTrabajo?.perfil === "medico"
                 ? null
@@ -847,6 +856,17 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
             {mensajes.length === 0 && (
               <div className="space-y-4">
                 <BienvenidaChat
+                  prioridad={siguiente && (
+                    <article className="mt-3 rounded-3xl border border-blue-100 bg-white p-5 shadow-sm">
+                      <p className="text-xs font-bold uppercase tracking-wider text-primary">Tu siguiente pendiente</p>
+                      <h3 className="mt-2 text-xl font-bold leading-tight text-navy">{siguiente.accion || siguiente.titulo}</h3>
+                      <p className="mt-1 text-sm text-slate-600">{[siguiente.paciente, siguiente.motivoHoy].filter(Boolean).join(" · ")}</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button type="button" className="rounded-full" disabled={pensando} onClick={() => ayudarCon(siguiente)}>Preparar con Lymbika IA</Button>
+                        <Button type="button" variant="ghost" disabled={pensando} onClick={() => cambiarVista("trabajo")}>Ver mi trabajo</Button>
+                      </div>
+                    </article>
+                  )}
                   nombre={nombre}
                   opciones={opcionesInicio(hoy, ["direccion", "direccion_medica", "control"].includes(hoyInicial?.persona?.nivel ?? ""))}
                   deshabilitado={pensando}
@@ -1057,10 +1077,11 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
           {enIA && !completo && miTrabajo && (
             <ResumenLateral
               className="hidden xl:sticky xl:top-[4.5rem] xl:flex"
-              pendientes={miTrabajo.perfil === "medico" ? miTrabajo.pendientes : miTrabajo.pendientes.filter((p) => p.estado !== "en_espera")}
-              porHacer={porHacer ?? (miTrabajo.perfil === "medico" ? miTrabajo.pendientes.length : miTrabajo.pendientes.filter((p) => p.estado !== "en_espera").length)}
+              pendientes={otros}
+              destacado={!!siguiente}
+              porHacer={porHacer ?? visibles.length}
               deshabilitado={pensando}
-              onAyuda={(p) => pedirAyuda(p.caso ? { documentId: p.caso.documentId, paciente: p.paciente ?? "" } : null, p)}
+              onAyuda={ayudarCon}
               onVerTrabajo={() => cambiarVista("trabajo")}
               onPanorama={() => accion({ panorama: true, mensaje: "¿Cómo vamos?" })}
             />
