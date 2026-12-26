@@ -694,6 +694,12 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
             coordinarInicial={coordinarInicial}
             onPedirAyuda={pedirAyuda}
             onPorHacer={setPorHacer}
+            onAtenderMensaje={() => {
+              cambiarVista("ia");
+              setImportando(false);
+              setAtendiendo(true);
+              mostrarHerramienta();
+            }}
             onVerBandeja={
               miTrabajo?.perfil === "medico"
                 ? null
