@@ -35,16 +35,44 @@ const MENSAJE = "Hola, vengo del directorio de especialistas de lymbika.com y qu
 
 /**
  * Quién sale en el directorio (25-dic-2026, Dr. Parra): solo médicos con foto propia. Fuera las
- * licenciadas, nutrición, psicología y afines, y los que mandaron otra cosa por foto.
+ * licenciadas, nutrición, psicología y afines. Sin listas de nombres en código (26-dic-2026): a un
+ * médico que no debe salir se le quita la publicación en Strapi.
  */
-const OCULTOS = new Set(["dr-hiram-guerrero", "dr-eduardo-caballero-martinez"]);
 const NO_MEDICO = /^(lic|licda|licenciad|psic|nutri|mtr[oa])\b/;
 const AREA_NO_MEDICA = /(nutri|psicolog|tanatolog|coach)/;
 
 function enDirectorio(d: DoctorType) {
-  if (!d.slug || OCULTOS.has(d.slug) || !d.image?.[0]?.url) return false;
+  if (!d.slug || !d.image?.[0]?.url) return false;
   if (NO_MEDICO.test(normal(d.doctorName).replace(/\./g, ""))) return false;
   return !(d.services ?? []).some((s) => AREA_NO_MEDICA.test(normal(s.serviceName)));
+}
+
+/**
+ * Fichas repetidas del mismo médico (26-dic-2026: «Dr Mario Loui Soltero Chavira» tenía dos fichas
+ * publicadas, una con slug «-1» sin servicios). Mismo nombre sin títulos ni acentos = misma persona;
+ * se queda la ficha con más datos (servicios, reseñas) y, si empatan, la de slug sin sufijo «-N».
+ * Solo afecta a la vista: las dos fichas siguen en Strapi para que coordinación las una.
+ */
+function claveNombre(d: DoctorType) {
+  return normal(d.doctorName)
+    .replace(/\./g, " ")
+    .split(/\s+/)
+    .filter((p) => p && !/^dra?$/.test(p))
+    .sort()
+    .join(" ");
+}
+function riqueza(d: DoctorType) {
+  return (d.services?.length ?? 0) * 10 + (d.reviews?.length ?? 0) + (/-\d+$/.test(d.slug) ? 0 : 0.5);
+}
+function sinRepetidos(lista: DoctorType[]) {
+  const mejor = new Map<string, DoctorType>();
+  for (const d of lista) {
+    const k = claveNombre(d);
+    const actual = mejor.get(k);
+    if (!actual || riqueza(d) > riqueza(actual)) mejor.set(k, d);
+  }
+  const quedan = new Set(mejor.values());
+  return lista.filter((d) => quedan.has(d));
 }
 
 function foto(d: DoctorType) {
@@ -53,7 +81,7 @@ function foto(d: DoctorType) {
 
 export default function Catalog() {
   const { doctors: todos, loading, error } = useGetDoctors();
-  const doctors = useMemo(() => todos.filter(enDirectorio), [todos]);
+  const doctors = useMemo(() => sinRepetidos(todos.filter(enDirectorio)), [todos]);
   const { whatsappNumber } = useSiteConfig();
   const [especialidad, setEspecialidad] = useState("");
   const [nombre, setNombre] = useState("");
@@ -162,8 +190,8 @@ export default function Catalog() {
                     href={`/doctor/${d.slug}`}
                     className="group flex h-full flex-col overflow-hidden rounded-[1.5rem] bg-white ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-[0_24px_50px_-30px_rgba(36,89,232,0.6)] hover:ring-primary/30"
                   >
-                    <div className="relative h-44 overflow-hidden bg-gradient-to-br from-[#eef3ff] to-[#e6f7f5]">
-                      <Image src={foto(d)} alt={d.doctorName} fill sizes="(min-width:1024px) 33vw, (min-width:640px) 50vw, 100vw" className="object-cover object-top transition duration-500 group-hover:scale-[1.03]" />
+                    <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-[#eef3ff] to-[#e6f7f5]">
+                      <Image src={foto(d)} alt={d.doctorName} fill sizes="(min-width:1024px) 33vw, (min-width:640px) 50vw, 100vw" className="object-cover object-[50%_18%] transition duration-500 group-hover:scale-[1.03]" />
                       {d.priceCon ? (
                         <span className="absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-navy shadow">
                           Consulta {formatPrice(d.priceCon, 0)}

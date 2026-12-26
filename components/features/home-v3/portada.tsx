@@ -85,7 +85,9 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
           </h1>
           <p className="mt-4 max-w-xl text-base text-slate-600 sm:text-lg">{PORTADA.descripcion}</p>
           <div className="mt-6 max-w-xl">
-            <CotizadorRapido cirugias={cirugias} buscador={buscador} />
+            <div id="cotizador-inicio">
+              <CotizadorRapido cirugias={cirugias} buscador={buscador} />
+            </div>
           </div>
           <p className="mt-4 text-sm text-slate-600">
             ¿Eres empresa o institución?{" "}

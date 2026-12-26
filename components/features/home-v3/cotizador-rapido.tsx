@@ -40,6 +40,10 @@ const PESTANAS: { clave: Pestana; texto: string; icono: typeof IconoLampara }[] 
  * Farmacia (25-dic-2026, Dr. Parra: «arriba dice lo mismo, fusiónalo»): el cotizador es la única
  * entrada a los cuatro servicios; ya no hay una fila de tarjetas debajo que repita lo mismo.
  * Empresa salió de las pestañas: tiene su enlace justo debajo del cotizador.
+ *
+ * Analítica: `acceso_inicio` sale una sola vez por clic en la acción que lleva al servicio (no al
+ * cambiar de pestaña), con `destino` y, si hace falta, `resultado`. Recupera los destinos que
+ * medían las tarjetas que se quitaron (cirugías y especialistas: ver `necesidades.tsx`).
  */
 export const MENSAJE_RECETA = "Hola, vengo de lymbika.com (inicio) y quiero cotizar los medicamentos de mi receta.";
 export const MENSAJE_ESTUDIOS = "Hola, vengo de lymbika.com (inicio) y quiero cotizar unos estudios.";
@@ -105,12 +109,13 @@ export default function CotizadorRapido({
                   </p>
                 )}
               </div>
-              <Link href={elegida.href} className="text-sm font-semibold text-primary hover:underline">
+              <Link href={elegida.href} onClick={() => medir({ tipo: "acceso", destino: "cirugias", resultado: "paquete" })} className="text-sm font-semibold text-primary hover:underline">
                 Qué incluye
               </Link>
             </div>
             <Link
               href={`/case/start?servicio=${encodeURIComponent(elegida.slug)}`}
+              onClick={() => medir({ tipo: "acceso", destino: "cirugias", resultado: "cotizacion" })}
               className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-3.5 font-semibold text-white shadow-[0_12px_26px_-12px_rgba(36,89,232,0.9)] transition hover:brightness-110"
             >
               Quiero esta cotización <ArrowRight className="h-4 w-4" aria-hidden />
