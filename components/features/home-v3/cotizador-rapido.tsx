@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Building2, FlaskConical, HeartPulse, Stethoscope } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { IconoCapsula, IconoEstetoscopio, IconoLampara, IconoMatraz } from "@/components/features/marca/iconos-red";
 import { useSiteConfig } from "@/components/site-config-provider";
 import { whatsappLink } from "@/lib/site-config";
 import { formatPrice } from "@/lib/format-price";
@@ -19,13 +20,14 @@ export type CirugiaRapida = {
   mensual: { monto: number; meses: number } | null;
 };
 
-type Pestana = "cirugia" | "especialista" | "estudios" | "empresa";
+type Pestana = "cirugia" | "especialista" | "estudios" | "farmacia";
 
-const PESTANAS: { clave: Pestana; texto: string; icono: typeof HeartPulse }[] = [
-  { clave: "cirugia", texto: "Cirugía", icono: HeartPulse },
-  { clave: "especialista", texto: "Especialista", icono: Stethoscope },
-  { clave: "estudios", texto: "Estudios", icono: FlaskConical },
-  { clave: "empresa", texto: "Empresa", icono: Building2 },
+// Los íconos 3D de la marca que antes iban en la fila de tarjetas de abajo (ya fusionada aquí).
+const PESTANAS: { clave: Pestana; texto: string; icono: typeof IconoLampara }[] = [
+  { clave: "cirugia", texto: "Cirugía", icono: IconoLampara },
+  { clave: "especialista", texto: "Especialista", icono: IconoEstetoscopio },
+  { clave: "estudios", texto: "Estudios", icono: IconoMatraz },
+  { clave: "farmacia", texto: "Farmacia", icono: IconoCapsula },
 ];
 
 /**
@@ -35,7 +37,15 @@ const PESTANAS: { clave: Pestana; texto: string; icono: typeof HeartPulse }[] = 
  * que ya entiende /case/start. Especialista (23-dic-2026): orientación por necesidad
  * (`orientacion.tsx`), con el buscador de siempre como respaldo. Estudios: /case/start solo cotiza
  * procedimientos, así que sigue por WhatsApp, con un mensaje que dice de dónde viene y nada clínico.
+ * Farmacia (25-dic-2026, Dr. Parra: «arriba dice lo mismo, fusiónalo»): el cotizador es la única
+ * entrada a los cuatro servicios; ya no hay una fila de tarjetas debajo que repita lo mismo.
+ * Empresa salió de las pestañas: tiene su enlace justo debajo del cotizador.
+ *
+ * Analítica: `acceso_inicio` sale una sola vez por clic en la acción que lleva al servicio (no al
+ * cambiar de pestaña), con `destino` y, si hace falta, `resultado`. Recupera los destinos que
+ * medían las tarjetas que se quitaron (cirugías y especialistas: ver `necesidades.tsx`).
  */
+export const MENSAJE_RECETA = "Hola, vengo de lymbika.com (inicio) y quiero cotizar los medicamentos de mi receta.";
 export const MENSAJE_ESTUDIOS = "Hola, vengo de lymbika.com (inicio) y quiero cotizar unos estudios.";
 export default function CotizadorRapido({
   cirugias,
@@ -65,7 +75,7 @@ export default function CotizadorRapido({
               pestana === clave ? "bg-white text-primary shadow-[0_6px_16px_-8px_rgba(36,89,232,0.5)]" : "text-navy/60 hover:text-navy"
             )}
           >
-            <Icono className="h-4 w-4" aria-hidden />
+            <Icono tam={32} className="h-7 w-7 sm:h-8 sm:w-8" />
             {texto}
           </button>
         ))}
@@ -99,12 +109,13 @@ export default function CotizadorRapido({
                   </p>
                 )}
               </div>
-              <Link href={elegida.href} className="text-sm font-semibold text-primary hover:underline">
+              <Link href={elegida.href} onClick={() => medir({ tipo: "acceso", destino: "cirugias", resultado: "paquete" })} className="text-sm font-semibold text-primary hover:underline">
                 Qué incluye
               </Link>
             </div>
             <Link
               href={`/case/start?servicio=${encodeURIComponent(elegida.slug)}`}
+              onClick={() => medir({ tipo: "acceso", destino: "cirugias", resultado: "cotizacion" })}
               className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-3.5 font-semibold text-white shadow-[0_12px_26px_-12px_rgba(36,89,232,0.9)] transition hover:brightness-110"
             >
               Quiero esta cotización <ArrowRight className="h-4 w-4" aria-hidden />
@@ -131,17 +142,25 @@ export default function CotizadorRapido({
           </>
         )}
 
-        {pestana === "empresa" && (
+        {pestana === "farmacia" && (
           <>
-            <p className="text-sm font-semibold">Salud para tus colaboradores o afiliados</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Empresas, maquiladoras, gobierno, aseguradoras y hospitales: consulta, farmacia, estudios y cirugía con un solo coordinador.
-            </p>
-            <a
-              href="#organizaciones"
-              className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-navy px-5 py-3.5 font-semibold text-white transition hover:brightness-110"
+            <p className="text-sm font-semibold">Medicamentos con precio de miembro</p>
+            <p className="mt-1 text-sm text-muted-foreground">Compra en línea o mándanos foto de tu receta y te decimos precio y dónde recogerla.</p>
+            <Link
+              href="/shop"
+              onClick={() => medir({ tipo: "acceso", destino: "farmacia" })}
+              className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-3.5 font-semibold text-white transition hover:brightness-110"
             >
-              Solicitar propuesta <ArrowRight className="h-4 w-4" aria-hidden />
+              Ir a la farmacia en línea <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <a
+              href={whatsappLink(whatsappNumber, MENSAJE_RECETA)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => medir({ tipo: "acceso", destino: "receta" })}
+              className="mt-2 flex items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-semibold text-primary ring-1 ring-primary/25 transition hover:bg-primary/5"
+            >
+              Cotizar mi receta por WhatsApp
             </a>
           </>
         )}

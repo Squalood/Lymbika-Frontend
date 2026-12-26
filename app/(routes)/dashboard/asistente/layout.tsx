@@ -9,6 +9,7 @@ import TamanoTexto from "./components/tamano-texto";
 import MenuEquipo from "./components/menu-equipo";
 import IsotipoLymbika from "./components/isotipo-lymbika";
 import EntornoMedico from "./medico/entorno-medico";
+import { TransicionDeFormulario } from "@/components/features/marca/pantalla-transicion";
 import { vistaMedico } from "./medico/vista";
 import { atenderComoMedico } from "./medico/vista-acciones";
 
@@ -111,6 +112,7 @@ export default async function AsistenteLayout({ children }: { children: React.Re
             </Link>
             {vista.puedeCambiar && (
               <form action={atenderComoMedico}>
+                <TransicionDeFormulario texto="Cambiando de espacio…" />
                 <button type="submit" className="whitespace-nowrap rounded-full bg-[#102443] px-3 py-1.5 text-xs font-bold text-white hover:brightness-110">
                   Atender como médico
                 </button>
