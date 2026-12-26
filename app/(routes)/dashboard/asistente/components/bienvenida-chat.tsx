@@ -32,6 +32,7 @@ export default function BienvenidaChat({
   onAccion,
   onDocumento,
   amplio = false,
+  prioridad,
 }: {
   nombre: string | null;
   /** Las seis opciones grandes (`opcionesInicio`). */
@@ -42,15 +43,18 @@ export default function BienvenidaChat({
   onDocumento: () => void;
   /** Pantalla completa (Lymbika IA): más aire y opciones en tres columnas. */
   amplio?: boolean;
+  prioridad?: React.ReactNode;
 }) {
   return (
-    <div className={cn("mx-auto w-full max-w-3xl px-1 pb-2", amplio ? "pt-[5vh]" : "pt-2", "motion-safe:animate-in motion-safe:fade-in-0")}>
+    <div className={cn("mx-auto w-full max-w-3xl px-1 pb-2", amplio && !prioridad ? "pt-[5vh]" : "pt-2", "motion-safe:animate-in motion-safe:fade-in-0")}>
       <span className="inline-flex rounded-full bg-[#E6EEFF] px-3 py-1 text-[13px] font-bold text-[#1F4FD1]">
         {saludo()}
         {nombre ? `, ${nombre}` : ""}
       </span>
+      {prioridad ?? <>
       <h3 className={cn("mt-2 font-extrabold tracking-tight text-navy", amplio ? "text-3xl sm:text-4xl" : "text-[28px] leading-tight")}>¿Cómo te asisto hoy?</h3>
       <p className="mt-1 max-w-xl text-[15px] leading-snug text-slate-600">Elige una opción o escríbeme como a un compañero. Nada se guarda hasta que tú lo apruebas.</p>
+      </>}
 
       <div className={cn("mt-5 grid grid-cols-2 gap-2.5", amplio && "sm:grid-cols-3")}>
         {opciones.slice(0, 6).map((a, i) => (
@@ -60,7 +64,7 @@ export default function BienvenidaChat({
             onClick={() => onAccion(a)}
             disabled={deshabilitado && !a.plantilla}
             style={{ animationDelay: `${80 + i * 50}ms` }}
-            className="flex min-h-[96px] flex-col items-start gap-2 rounded-[18px] bg-white p-3 text-left shadow-sm ring-1 ring-[#E3EAF7] transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF] active:scale-[0.98] disabled:opacity-50 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:fill-mode-both"
+            className="flex min-h-[84px] flex-col items-start gap-2 rounded-[18px] bg-white p-3 text-left shadow-sm ring-1 ring-[#E3EAF7] transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF] active:scale-[0.98] disabled:opacity-50 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:fill-mode-both"
           >
             <span className={cn("grid h-9 w-9 place-items-center rounded-xl", FICHAS[i % FICHAS.length])} aria-hidden>
               <a.icono className="h-[19px] w-[19px]" />

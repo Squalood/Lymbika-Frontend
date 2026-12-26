@@ -81,7 +81,7 @@ function Accion({
   if (accion.tipo === "pagina") {
     return (
       <Button asChild className={className}>
-        <Link href={accion.href}>{texto}</Link>
+        <Link href={accion.href + "?medico=" + encodeURIComponent(cita.slug)}>{texto}</Link>
       </Button>
     );
   }

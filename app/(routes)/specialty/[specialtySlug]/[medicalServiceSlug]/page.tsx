@@ -8,6 +8,7 @@ import { getSiteConfig } from "@/lib/strapi/pages";
 import { paquetesDelProcedimiento, usaPaginaNueva } from "@/lib/clinic-catalog";
 import { imgUrl } from "@/lib/media";
 import PaginaProcedimiento from "./sections/procedimiento/pagina";
+import SedesCirugia from "./sections/sedes-cirugia";
 import Hero from "./sections/hero";
 import StatsBar from "./sections/stats-bar";
 import Benefits from "./sections/benefits";
@@ -24,7 +25,7 @@ import { getPackageItems } from "@/lib/package-items";
 type Props = {
   params: Promise<{ specialtySlug: string; medicalServiceSlug: string }>;
   /** `paquete`: lo manda la tarjeta del catálogo de la clínica (página nueva). */
-  searchParams: Promise<{ paquete?: string }>;
+  searchParams: Promise<{ paquete?: string; medico?: string }>;
 };
 
 /*
@@ -59,6 +60,10 @@ export default async function Page({ params, searchParams }: Props) {
   const medicalService = await getMedicalServiceBySlug(medicalServiceSlug);
 
   if (!medicalService) notFound();
+  const { medico, paquete } = await searchParams;
+  const cirugia = ["surgery", "procedure"].includes(medicalService.type);
+  const preferencia = typeof medico === "string" ? medico : undefined;
+  const sedes = cirugia ? <SedesCirugia service={medicalService} medico={preferencia} /> : null;
 
   // Landing: cada sección decide si se muestra según los datos del servicio.
   if (medicalService.has_landing_page) {
@@ -70,6 +75,7 @@ export default async function Page({ params, searchParams }: Props) {
           item={{ slug: medicalService.slug, nombre: medicalService.name.trim(), precio: precios.length ? Math.min(...precios) : null }}
         />
         <Hero service={medicalService} />
+        {sedes}
         <StatsBar service={medicalService} />
 
         {/* ─── VIDEO TESTIMONIAL (desactivado) ──────────────────────── */}
@@ -96,11 +102,11 @@ export default async function Page({ params, searchParams }: Props) {
         )} */}
 
         <Benefits service={medicalService} />
-        <Package service={medicalService} />
+        {!cirugia && <Package service={medicalService} />}
         <Financing service={medicalService} />
         <Gallery service={medicalService} />
-        <Doctors service={medicalService} />
-        <Hospitals service={medicalService} />
+        {!cirugia && <Doctors service={medicalService} />}
+        {!cirugia && <Hospitals service={medicalService} />}
         <Faq service={medicalService} />
         <Cta service={medicalService} />
       </div>
@@ -110,13 +116,13 @@ export default async function Page({ params, searchParams }: Props) {
   const procedimiento = await getProcedimiento(medicalServiceSlug);
   const paquetes = procedimiento ? paquetesDelProcedimiento(procedimiento) : [];
   if (procedimiento && usaPaginaNueva(procedimiento, paquetes)) {
-    const [{ paquete }, site] = await Promise.all([searchParams, getSiteConfig()]);
+    const site = await getSiteConfig();
     return (
       <PaginaProcedimiento
         servicio={procedimiento}
         paquetes={paquetes}
         specialtySlug={specialtySlug}
-        paqueteInicial={paquete}
+        paqueteInicial={paquete || (cirugia && preferencia ? paquetes.find(p => p.doctor?.slug === preferencia)?.id.toString() : undefined)}
         whatsappGlobal={site.whatsappNumber}
       />
     );
@@ -131,7 +137,10 @@ export default async function Page({ params, searchParams }: Props) {
         <ChevronLeft className="w-4 h-4" />
         Volver a la especialidad
       </Link>
-      <MedicalServiceDoctors />
+      {cirugia ? <>
+        <h1 className="mt-4 text-3xl font-bold text-navy">{medicalService.name}</h1>
+        {sedes}
+      </> : <MedicalServiceDoctors />}
 
     </div>
   );

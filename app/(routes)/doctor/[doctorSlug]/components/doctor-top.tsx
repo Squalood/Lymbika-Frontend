@@ -4,7 +4,7 @@ import {
   CalendarCheck,
   CheckCircle,
   Globe,
-  Stethoscope,
+
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -15,78 +15,27 @@ import { BOTON_LIMA } from "./estilos";
 type Props = {
   doctor: DoctorPerfilType;
   cita: DatosCita;
+  conServicios: boolean;
 };
 
-/** Encabezado del perfil: el de siempre, sin el banner (Adrián, 22-dic-2026). `bannerImage` sigue en Strapi. */
-const DoctorTop = ({ doctor, cita }: Props) => {
-  const imageUrl =
-    doctor.image && doctor.image.length > 0
-      ? doctor.image[0].url
-      : "/placeholder-image.webp";
+import { FONDO_RED } from "@/components/features/home-v3/contenido";
 
+export default function DoctorTop({ doctor, cita, conServicios }: Props) {
+  const especialidades = doctor.services?.map(s => s.serviceName.trim()).filter(Boolean) ?? [];
+  const especialidad = clean(doctor.landing?.especialidad) || especialidades.join(" · ");
   return (
-    <div className="flex flex-col">
-      <div className="flex flex-col md:flex-row md:justify-between">
-        <div className="flex items-start gap-4 p-6">
-          {/* Imagen del doctor */}
-          <Image
-            src={imageUrl}
-            alt={doctor.doctorName}
-            width={100}
-            height={100}
-            className="h-24 w-24 shrink-0 rounded-full border-[3px] border-[#c8f031] object-cover"
-          />
-          {/* Información del doctor */}
-          <div>
-            <div className="flex flex-col lg:flex-row">
-              <h1 className="text-xl font-semibold text-black">
-                {doctor.doctorName}
-              </h1>
-              {/* Mostrar "Agente Médico" solo si tiene Medicina General */}
-              {doctor.services?.some(
-                (s) => s.serviceName === "Medicina General ",
-              ) && (
-                <p className="ml-3 mx-auto w-40 flex justify-center gap-2 text-xs lg:text-sm font-semibold text-primary bg-blue-100 py-2 px-2 rounded-full">
-                  <CheckCircle size={16} className="text-primary" />
-                  Agente Médico
-                </p>
-              )}
-            </div>
-
-            {/* Especialidades y cirujias */}
-            <div className="flex flex-col gap-1 text-sm text-gray-500 mt-2">
-              {doctor.services?.length > 0 && (
-                <div className="flex flex-col gap-1">
-                  {doctor.services.map((s) => (
-                    <div
-                      key={s.id}
-                      className="flex items-center gap-1 text-gray-500 text-sm"
-                    >
-                      <Stethoscope className="w-4 h-4" />
-                      <span>{s.serviceName}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {clean(doctor.credentials) && (
-                <div className="flex items-center gap-1 text-gray-500 text-sm">
-                  <BadgeCheck className="w-4 h-4 shrink-0" />
-                  <span>{clean(doctor.credentials)}</span>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-col items-center justify-center mb-6 md:mb-0 sm:w-48">
-          {/* En celular no sale: ya está en la barra fija de abajo (doctor-cierre). */}
-          <BotonCita cita={cita} className={`${BOTON_LIMA} hidden w-full sm:inline-flex`}>
-            <CalendarCheck aria-hidden />
-            Solicitar cita
-          </BotonCita>
-
-          <div className="flex justify-between sm:pt-6">
-            <ul className="flex space-x-6">
+    <header className="mx-3 my-4 grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-4 rounded-3xl p-5 text-white sm:mx-0 sm:grid-cols-[8rem_1fr] sm:gap-6 sm:p-8 lg:grid-cols-[9rem_1fr_auto]" style={FONDO_RED}>
+      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-white/10 ring-2 ring-white/30">
+        {cita.foto ? (
+          <Image src={cita.foto} alt={cita.nombre} fill priority sizes="(min-width:640px) 144px, 80px" className="object-cover object-top" />
+        ) : <span className="grid h-full place-items-center text-3xl font-bold">{cita.nombre.replace(/^Dra?\.\s*/i, "").slice(0,1)}</span>}
+      </div>
+      <div className="min-w-0 space-y-2">
+        {especialidad && <p className="text-sm font-bold text-[#c8f031]">{especialidad}</p>}
+        <h1 className="break-words text-2xl font-bold leading-tight tracking-tight md:text-3xl">{cita.nombre}</h1>
+        {clean(doctor.credentials) && <p className="flex items-start gap-2 text-sm text-blue-50"><BadgeCheck className="size-4 shrink-0" />{clean(doctor.credentials)}</p>}
+        {especialidades.includes("Medicina General") && <p className="flex items-center gap-2 text-xs"><CheckCircle size={15} /> Agente Médico</p>}
+        <ul className="flex gap-5 empty:hidden">
               {doctor.instagram && (
                 <li>
                   <div className="flex items-center">
@@ -96,7 +45,7 @@ const DoctorTop = ({ doctor, cita }: Props) => {
                       rel="noopener noreferrer"
                     >
                       <svg
-                        className="w-5 h-5 fill-black"
+                        className="w-5 h-5 fill-white"
                         role="img"
                         viewBox="0 0 24 24"
                         xmlns="http://www.w3.org/2000/svg"
@@ -117,7 +66,7 @@ const DoctorTop = ({ doctor, cita }: Props) => {
                       rel="noopener noreferrer"
                     >
                       <svg
-                        className="w-5 h-5 fill-black"
+                        className="w-5 h-5 fill-white"
                         role="img"
                         viewBox="0 0 24 24"
                         xmlns="http://www.w3.org/2000/svg"
@@ -138,7 +87,7 @@ const DoctorTop = ({ doctor, cita }: Props) => {
                       rel="noopener noreferrer"
                     >
                       <svg
-                        className="w-5 h-5 fill-black"
+                        className="w-5 h-5 fill-white"
                         role="img"
                         viewBox="0 0 24 24"
                         xmlns="http://www.w3.org/2000/svg"
@@ -164,11 +113,14 @@ const DoctorTop = ({ doctor, cita }: Props) => {
                 </li>
               )}
             </ul>
-          </div>
-        </div>
       </div>
-    </div>
+      <div className="col-span-2 flex flex-wrap items-center gap-3 lg:col-span-1 lg:flex-col lg:items-stretch lg:text-center">
+        {cita.precio && <p className="text-sm text-white">Consulta <strong className="text-lg">{cita.precio}</strong> MXN</p>}
+        <BotonCita cita={cita} className={`${BOTON_LIMA} hidden sm:inline-flex`}>
+          <CalendarCheck aria-hidden />Solicitar cita
+        </BotonCita>
+        {conServicios && <a href="#servicios" className="text-sm font-semibold text-white underline underline-offset-4">Ver servicios</a>}
+      </div>
+    </header>
   );
-};
-
-export default DoctorTop;
+}

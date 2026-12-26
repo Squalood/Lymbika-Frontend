@@ -16,6 +16,7 @@ import { alternar, contiene, opcionesCampo, SIGUIENTE_SIGNO, VALORES_SIGNO } fro
 import { fechaLarga } from "../plantillas";
 import type { Consulta, DatosConsultorio, Membrete, ResumenConsulta, Signos } from "../tipos";
 import { tomarPedido } from "../../medico/nueva-consulta";
+import Cirugia from "./cirugia";
 import Agente from "./agente";
 import CoordinarLymbika from "./coordinar-lymbika";
 import Calculadoras from "./calculadoras";
@@ -350,6 +351,16 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
             </div>
             <Input value={consulta.alergias ?? ""} onChange={(e) => cambiar({ alergias: e.target.value })} placeholder="Alergias" className="mt-2 border-red-200 placeholder:text-red-300" />
           </div>
+
+          <Cirugia
+            key={`cirugia-${consulta.documentId}`}
+            consulta={consulta}
+            hoy={hoy}
+            guardar={(documentos) => cambiar({ documentos })}
+            imprimir={(d) => imprimir({ tipo: "documento", ...d })}
+            coordinar={() => setCoordinar(true)}
+            seguimiento={() => setPestana("farmacia")}
+          />
 
           <Agente
             key={consulta.documentId}

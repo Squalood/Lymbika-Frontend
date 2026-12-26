@@ -175,6 +175,13 @@ export default function CoordinarLymbika({
                     );
                   })}
                 </div>
+                {g.quirurgico && "cotizacion" in elegidas && (
+                  <details className="mt-2 rounded-xl bg-blue-50 p-3 text-sm text-navy">
+                    <summary className="cursor-pointer font-semibold">Referencia de honorarios y equipo</summary>
+                    <p className="mt-2">Sobre los honorarios del cirujano, considera 30 % para anestesiología, 20 % para el primer ayudante y 10 % para el segundo si participa.</p>
+                    <p className="mt-2">Especifica en la nota lo que aplique, el equipo que aporta el hospital y el material que falta cotizar. No se agregan importes automáticamente.</p>
+                  </details>
+                )}
                 {g.opciones.filter((o) => o.tipo in elegidas).map((o) => (
                   <input
                     key={o.tipo}
