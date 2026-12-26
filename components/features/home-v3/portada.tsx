@@ -124,7 +124,7 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
           {/* El mismo recorte del Dr. Parra que en Juárez y R+C. */}
           <Image
             src="/images/home-v3/dr-parra-juarez-limpio.webp"
-            alt="Dr. Gabriel Omar Parra Pizarro, fundador de Lymbika"
+            alt="Dr. Gabriel Omar Parra Pizarro, co-fundador de Lymbika"
             width={750}
             height={968}
             priority
@@ -161,7 +161,7 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
             <path d="M0 85 C140 77 270 92 400 81 V90 H0Z" fill="#0e1840" />
           </svg>
           <figcaption className="absolute bottom-4 left-0 right-0 z-20 text-center text-[11px] font-semibold text-navy sm:bottom-12 sm:left-auto sm:right-0 sm:rounded-xl sm:bg-white sm:px-3 sm:py-1.5 sm:text-xs sm:shadow-[0_10px_26px_rgba(14,24,64,0.15)]">
-            Dr. Gabriel Omar Parra Pizarro · Fundador
+            Dr. Gabriel Omar Parra Pizarro · Co-fundador
             <span className="hidden font-normal text-navy/60 sm:inline"> · {centros} espacios en el estado de Chihuahua</span>
           </figcaption>
         </figure>

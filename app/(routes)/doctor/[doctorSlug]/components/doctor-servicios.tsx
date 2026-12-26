@@ -12,12 +12,14 @@ const TIPOS: Record<string, string> = {
   study: "Estudio",
 };
 
-export default function DoctorServicios({ servicios }: { servicios: ServicioPerfil[] }) {
+export default function DoctorServicios({ servicios, doctorSlug }: { servicios: (ServicioPerfil & { sedes: string[] })[]; doctorSlug: string }) {
   if (servicios.length === 0) return null;
   return (
     <Seccion id="servicios" kicker="Servicios" titulo={servicios.some((s) => s.precio != null) ? "Qué atiende y cuánto cuesta" : "Qué atiende"}>
       <ul className="grid gap-3 md:grid-cols-2">
         {servicios.map((s) => {
+          const cirugia = ["procedure", "surgery"].includes(s.tipo);
+          const destino = cirugia && s.href ? s.href + "?medico=" + encodeURIComponent(doctorSlug) : s.href;
           const contenido = (
             <>
               <span className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-blue-50 text-primary">
@@ -47,6 +49,8 @@ export default function DoctorServicios({ servicios }: { servicios: ServicioPerf
                     )}
                   </span>
                 )}
+                {cirugia && s.sedes.length > 0 && <span className="mt-1 block text-sm text-slate-600">{s.sedes.join(" · ")}</span>}
+                {cirugia && destino && s.sedes.length > 0 && <span className="mt-1 block text-sm font-bold text-primary">Ver sedes y opciones</span>}
               </span>
               {s.href && <ArrowRight className="h-4 w-4 shrink-0 text-primary transition group-hover:translate-x-0.5" aria-hidden />}
             </>
@@ -54,8 +58,8 @@ export default function DoctorServicios({ servicios }: { servicios: ServicioPerf
           const clase = "flex h-full items-center gap-4 rounded-3xl border bg-white p-3 pr-4";
           return (
             <li key={s.id}>
-              {s.href ? (
-                <Link href={s.href} className={`group transition hover:shadow-lg ${clase}`}>
+              {destino ? (
+                <Link href={destino} className={`group transition hover:shadow-lg ${clase}`}>
                   {contenido}
                 </Link>
               ) : (

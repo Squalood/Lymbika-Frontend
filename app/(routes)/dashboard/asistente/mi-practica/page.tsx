@@ -65,6 +65,13 @@ export default async function MiPracticaPage() {
       <section aria-labelledby="clinica">
         <h2 id="clinica" className="mb-2 px-1 text-[13px] font-semibold text-slate-500">Tu clínica digital</h2>
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <li>
+            <Link href="/for-doctors" className={fila}>
+              <Tags className="size-5 text-primary" aria-hidden />
+              <span className="flex-1 font-semibold">Membresías para médicos</span>
+              <ChevronRight className="size-4 text-slate-400" aria-hidden />
+            </Link>
+          </li>
           {pagina && (
             <li>
               <Link href={pagina} className={fila}>

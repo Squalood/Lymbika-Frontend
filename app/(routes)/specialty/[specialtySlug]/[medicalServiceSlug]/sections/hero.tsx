@@ -12,7 +12,9 @@ import { formatPrice } from "@/lib/format-price";
  * la izquierda, botón principal lima y sin el indicador «Scroll». Los textos siguen saliendo de
  * Strapi (`landingHero`, `landingTexts`).
  */
-export default function Hero({ service }: { service: MedicalServiceType }) {
+/** `conSedes`: la página va por hospital (`tieneSedes`); el botón lleva a esa sección. */
+export default function Hero({ service, conSedes = false }: { service: MedicalServiceType; conSedes?: boolean }) {
+  const cirugia = conSedes;
   const hero = service.landingHero;
   const t = service.landingTexts;
   // Mensualidad del paquete más barato, igual que «Desde $X/mes» de Financiamiento.
@@ -47,7 +49,7 @@ export default function Hero({ service }: { service: MedicalServiceType }) {
         }}
       />
 
-      <div className="mx-auto flex min-h-[600px] max-w-6xl flex-col justify-end px-5 pb-12 pt-16 sm:min-h-[680px] sm:px-8 sm:pb-16">
+      <div className={`mx-auto flex max-w-6xl flex-col justify-end px-5 pb-12 pt-16 sm:px-8 sm:pb-16 ${cirugia ? "min-h-[400px] sm:min-h-[460px]" : "min-h-[600px] sm:min-h-[680px]"}`}>
         {hero?.eyebrow && (
           <p className="mb-5 inline-flex w-fit items-center gap-2 rounded-full bg-white/12 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-white/90 backdrop-blur">
             <span className="h-2 w-2 shrink-0 rounded-full bg-[#c8f031]" aria-hidden />
@@ -77,7 +79,7 @@ export default function Hero({ service }: { service: MedicalServiceType }) {
             href="#package"
             className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-[#c8f031] px-8 text-lg font-bold text-navy transition hover:brightness-95"
           >
-            {t?.hero_primary_button ?? "Ver los paquetes"} <MoveRight className="h-5 w-5" aria-hidden />
+            {cirugia ? "Ver opciones de hospital" : t?.hero_primary_button ?? "Ver los paquetes"} <MoveRight className="h-5 w-5" aria-hidden />
           </a>
           <a
             href="#beneficios"
