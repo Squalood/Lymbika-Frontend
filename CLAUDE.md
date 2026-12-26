@@ -221,5 +221,6 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - Quién es cada cuenta lo dice Strapi: `/cases` y `miAcceso()` → `GET /operacion/mi-acceso`.
 - Liga para médicos: `/signup?medico=1` (correo y Google, por `volver_a`) → `/dashboard/solicitud-medico`, que pide el alta (`POST /operacion/solicitud-medico`, una tarea para dirección) sin dar rol ni acceso a casos.
 - Configuración › Doctores (orden pedido por el Dr. Parra el 26-dic): arriba «Todavía no pueden entrar» (nombre, qué falta según el servidor y un solo botón «Activar»), luego «Pueden entrar» y abajo, cerrado, «Activar a otro doctor» (correo y ficha; el campo Rol solo sale si aún no existe el de los doctores). «Listo, ya puede entrar» solo si el servidor lo comprobó.
+- Correo sin confirmar (26-dic-2026, rama `feat/confirmar-correo-doctor`, sin revisión de Adrián): si Strapi responde `requiereConfirmarCorreo`, «Activar» abre un diálogo con «¿Confirmas que este correo es del doctor?» y «Sí, es del doctor» vuelve a llamar con `confirmarCorreo: true` (queda en la bitácora). Nada se escribe antes de esa respuesta.
 - Archivos de login tocados (con cuidado): `auth-actions.ts` (el registro respeta `callbackUrl` interno) y `signup-form.tsx`/`signup/page.tsx`.
 
