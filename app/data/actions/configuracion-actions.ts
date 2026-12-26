@@ -23,7 +23,7 @@ import {
   type FormPersona,
   type FormTriage,
 } from "@/app/(routes)/dashboard/configuracion/esquemas";
-import type { DatosContexto, PersonaEquipo, PersonaRutina, SeccionContexto, VistaPreviaRutinas } from "@/types/configuracion";
+import type { DatosContexto, FaltanteAcceso, PersonaEquipo, PersonaRutina, SeccionContexto, VistaPreviaRutinas } from "@/types/configuracion";
 import { cargarContexto } from "@/app/data/services/configuracion-service";
 
 /**
@@ -95,11 +95,14 @@ export async function cambiarActivo(documentId: string, activo: boolean): Promis
 }
 
 /** Activa a un doctor: Strapi liga su cuenta a su ficha y le da el rol en una sola escritura. */
-export async function activarDoctor(form: FormDoctor): Promise<Resultado> {
+/** `listo` solo si Strapi comprobó que ya puede entrar; si no, `faltan` dice qué y cómo resolverlo. */
+export async function activarDoctor(form: FormDoctor): Promise<Resultado<{ listo: boolean; faltan: FaltanteAcceso[] }>> {
   const v = schemaActivarDoctor.safeParse(form);
   if (!v.success) return invalido(v.error);
   const r = await llamar("POST", "/doctores", v.data, "No se pudo activar al doctor.");
-  return r.ok ? { ok: true } : r;
+  if (!r.ok) return r;
+  const faltan: FaltanteAcceso[] = Array.isArray(r.data.faltan) ? r.data.faltan : [];
+  return { ok: true, listo: r.data.listo === true && faltan.length === 0, faltan };
 }
 
 /** Liga una cuenta a un doctor como su asistente; `aviso` dice si a su rol le falta acceso a casos. */
