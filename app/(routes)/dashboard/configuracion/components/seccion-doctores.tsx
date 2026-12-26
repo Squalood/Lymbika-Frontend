@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { CheckCircle2, Loader2, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { activarDoctor } from "@/app/data/actions/configuracion-actions";
 import type { CuentaDoctor, FaltanteAcceso } from "@/types/configuracion";
 import { erroresPorCampo, schemaActivarDoctor, type FormDoctor } from "../esquemas";
@@ -32,6 +33,8 @@ export default function SeccionDoctores({ cuentas, doctores, roles, rolDoctor }:
   const [guardando, startTransition] = useTransition();
   /** Lo que respondió el servidor al último «Activar»: «Listo» o qué falta (no se da por hecho). */
   const [resultado, setResultado] = useState<{ email: string; listo: boolean; faltan: FaltanteAcceso[] } | null>(null);
+  /** Cuenta sin correo confirmado: dirección decide si el correo es del doctor antes de ligarla. */
+  const [porConfirmar, setPorConfirmar] = useState<{ datos: FormDoctor; texto: string; email: string; doctor: string } | null>(null);
   const cambiar = (k: keyof FormDoctor, v: string) => setF((x) => ({ ...x, [k]: v }));
 
   const conCuenta = new Set(cuentas.map((c) => c.doctor.documentId));
@@ -46,16 +49,19 @@ export default function SeccionDoctores({ cuentas, doctores, roles, rolDoctor }:
       // El backend nombra el botón anterior («Terminar de activar»); aquí el botón es «Activar».
       .map((x) => ({ ...x, texto: x.texto.replace("«Terminar de activar»", "«Activar»") }));
 
-  function activar(datos: FormDoctor) {
+  function activar(datos: FormDoctor, confirmarCorreo = false) {
     const v = schemaActivarDoctor.safeParse(datos);
     if (!v.success) return setErrores(erroresPorCampo(v.error));
     setErrores({});
     startTransition(async () => {
-      const r = await activarDoctor(datos).catch(() => ({ ok: false as const, error: "No se pudo activar. Intenta de nuevo." }));
+      const r = await activarDoctor(datos, confirmarCorreo).catch(() => ({ ok: false as const, error: "No se pudo activar. Intenta de nuevo." }));
+      setPorConfirmar(null);
       if (!r.ok) {
         if ("campos" in r && r.campos) setErrores(r.campos);
         return void toast.error(r.error);
       }
+      // No se escribió nada: falta que dirección confirme que el correo es del doctor.
+      if (r.pregunta) return setPorConfirmar({ datos, ...r.pregunta });
       setResultado({ email: datos.email.trim().toLowerCase(), listo: r.listo, faltan: r.faltan });
       if (r.listo) toast.success("Listo, ya puede entrar. Pídele que recargue la página.");
       else toast.warning("Quedó ligado, pero todavía no puede entrar: revisa lo que falta.");
@@ -197,6 +203,32 @@ export default function SeccionDoctores({ cuentas, doctores, roles, rolDoctor }:
           </div>
         </form>
       </details>
+
+      <Dialog open={porConfirmar !== null} onOpenChange={(abierto) => !abierto && !guardando && setPorConfirmar(null)}>
+        <DialogContent className="max-w-[calc(100vw-2rem)] rounded-xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{porConfirmar?.texto}</DialogTitle>
+            <DialogDescription asChild>
+              <div className="space-y-2 text-left text-sm text-muted-foreground">
+                <p>
+                  <span className="font-semibold text-foreground [overflow-wrap:anywhere]">{porConfirmar?.email}</span> todavía no confirma su correo.
+                  {porConfirmar?.doctor && <> Si es de {porConfirmar.doctor}, al activarlo verá sus pacientes.</>}
+                </p>
+                <p>Queda en la bitácora que tú lo confirmaste.</p>
+              </div>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button type="button" variant="outline" disabled={guardando} onClick={() => setPorConfirmar(null)}>
+              Cancelar
+            </Button>
+            <Button type="button" disabled={guardando} onClick={() => porConfirmar && activar(porConfirmar.datos, true)}>
+              {guardando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : <UserCheck className="mr-1 h-4 w-4" aria-hidden />}
+              Sí, es del doctor
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

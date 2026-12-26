@@ -96,13 +96,25 @@ export async function cambiarActivo(documentId: string, activo: boolean): Promis
 
 /** Activa a un doctor: Strapi liga su cuenta a su ficha y le da el rol en una sola escritura. */
 /** `listo` solo si Strapi comprobó que ya puede entrar; si no, `faltan` dice qué y cómo resolverlo. */
-export async function activarDoctor(form: FormDoctor): Promise<Resultado<{ listo: boolean; faltan: FaltanteAcceso[] }>> {
+/**
+ * Activa a un doctor. Si su cuenta no ha confirmado el correo, el servidor no escribe nada y
+ * devuelve `pregunta`; la pantalla se la hace a dirección y, si dice que sí, vuelve a llamar con
+ * `confirmarCorreo` (queda en la bitácora con quién lo confirmó).
+ */
+export async function activarDoctor(
+  form: FormDoctor,
+  confirmarCorreo = false,
+): Promise<Resultado<{ listo: boolean; faltan: FaltanteAcceso[]; pregunta: { texto: string; email: string; doctor: string } | null }>> {
   const v = schemaActivarDoctor.safeParse(form);
   if (!v.success) return invalido(v.error);
-  const r = await llamar("POST", "/doctores", v.data, "No se pudo activar al doctor.");
+  const r = await llamar("POST", "/doctores", { ...v.data, ...(confirmarCorreo ? { confirmarCorreo: true } : {}) }, "No se pudo activar al doctor.");
   if (!r.ok) return r;
   const faltan: FaltanteAcceso[] = Array.isArray(r.data.faltan) ? r.data.faltan : [];
-  return { ok: true, listo: r.data.listo === true && faltan.length === 0, faltan };
+  const pregunta =
+    r.data.requiereConfirmarCorreo === true
+      ? { texto: String(r.data.pregunta ?? "¿Confirmas que este correo es del doctor?"), email: String(r.data.email ?? v.data.email), doctor: String((r.data.doctor as { nombre?: string } | undefined)?.nombre ?? "").trim() }
+      : null;
+  return { ok: true, listo: !pregunta && r.data.listo === true && faltan.length === 0, faltan, pregunta };
 }
 
 /** Liga una cuenta a un doctor como su asistente; `aviso` dice si a su rol le falta acceso a casos. */
