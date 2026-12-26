@@ -17,6 +17,26 @@ export const guias = {
   "Indicaciones de egreso": ["Medicamentos, dosis, vía, frecuencia y duración según indicación", "Herida, alimentación, actividad y restricciones", "Estudios, signos de alarma explicados y próxima revisión"],
 };
 export type Formato = keyof typeof guias;
+
+/**
+ * La cirugía en dos momentos (26-dic-2026, Dr. Parra): qué se prepara antes de operar y qué
+ * después. Solo ordena los documentos que ya existían; el contenido de cada uno lo definen
+ * los formatos del Dr. Parra (pendientes): aquí no se inventa texto.
+ */
+export const MOMENTOS: { titulo: string; formatos: Formato[] }[] = [
+  { titulo: "Antes de operar", formatos: ["Estudios", "Resumen clínico", "Consentimiento", "Indicaciones hospitalarias"] },
+  { titulo: "Después de operar", formatos: ["Nota postoperatoria", "Indicaciones de egreso"] },
+];
+
+/** Título con el que se guarda cada documento en la consulta. */
+export const tituloDe = (f: Formato) => (f === "Estudios" ? "Solicitud de estudios" : f === "Consentimiento" ? "Consentimiento · Borrador para revisión" : f);
+
+export type EstadoDocumento = "Falta" | "Borrador" | "Listo";
+/** Listo = guardado en la consulta; Borrador = escrito aquí sin guardar (se pierde al salir); Falta = nada. */
+export function estadoDe(f: Formato, guardados: { titulo: string }[], borrador: string | undefined): EstadoDocumento {
+  if (guardados.some((d) => d.titulo === tituloDe(f))) return "Listo";
+  return borrador?.trim() ? "Borrador" : "Falta";
+}
 export function resumen(c: Consulta) {
   const datos = { Motivo: c.motivo, Antecedentes: c.antecedentes, Alergias: c.alergias, Exploración: c.exploracion, Diagnóstico: c.diagnostico, Plan: c.plan };
   return Object.entries(datos).filter(([, valor]) => valor?.trim()).map(([k,v]) => k + "\n" + v).join("\n\n");

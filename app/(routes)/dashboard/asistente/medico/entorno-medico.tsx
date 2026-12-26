@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, Globe, Home, LogOut, Plus, Search, Stethoscope, UserRound, Users, X, ArrowLeftRight } from "lucide-react";
+import { CalendarDays, CircleHelp, Globe, Home, LogOut, Network, Plus, Search, Stethoscope, UserRound, Users, X, ArrowLeftRight } from "lucide-react";
 import { logoutAction } from "@/app/data/actions/auth-actions";
 import { volverADireccion } from "./vista-acciones";
 import { limpiarDatosLocales } from "@/lib/datos-locales";
@@ -27,6 +27,10 @@ const ESPACIOS = [
   { href: "/dashboard/asistente/agenda", t: "Agenda", icono: CalendarDays },
   { href: "/dashboard/asistente/mi-practica", t: "Mi práctica", icono: Stethoscope },
 ];
+/** Tu red (26-dic-2026): salió de Inicio a su sección. En escritorio va en la barra; en celular, en Inicio y en el menú. */
+const RED = { href: "/dashboard/asistente/red", t: "Red", icono: Network };
+/** «¿Cómo funciona?» siempre visible: abre la primera vez en Inicio. */
+const COMO_FUNCIONA = "/dashboard/asistente/inicio?como=1";
 
 function Buscador({ onCerrar }: { onCerrar?: () => void }) {
   const router = useRouter();
@@ -121,6 +125,12 @@ function MenuUsuario({ nombre, slug, puedeVolver }: { nombre: string; slug: stri
           <Link href="/dashboard/asistente/mis-datos" className={fila} role="menuitem" onClick={() => setAbierto(false)}>
             <UserRound className="h-4 w-4 text-slate-500" /> Mis datos y cuenta
           </Link>
+          <Link href={RED.href} className={fila} role="menuitem" onClick={() => setAbierto(false)}>
+            <Network className="h-4 w-4 text-slate-500" /> Tu red Lymbika
+          </Link>
+          <Link href={COMO_FUNCIONA} className={fila} role="menuitem" onClick={() => setAbierto(false)}>
+            <CircleHelp className="h-4 w-4 text-slate-500" /> ¿Cómo funciona?
+          </Link>
           {slug && (
             <Link href={`/doctor/${slug}`} className={fila} role="menuitem" onClick={() => setAbierto(false)}>
               <Globe className="h-4 w-4 text-slate-500" /> Ver mi perfil público
@@ -175,7 +185,7 @@ export default function EntornoMedico({ nombre, slug, puedeVolver = false, child
                 <span className="sm:hidden"><MarcaLymbika compacta /></span>
               </Link>
               <nav className="ml-6 hidden h-full items-stretch gap-6 md:flex" aria-label="Espacios">
-                {ESPACIOS.map((e) => (
+                {[...ESPACIOS, RED].map((e) => (
                   <Link
                     key={e.href}
                     href={e.href}
@@ -192,6 +202,9 @@ export default function EntornoMedico({ nombre, slug, puedeVolver = false, child
               <button type="button" onClick={() => setBuscar(true)} aria-label="Buscar paciente" className="ml-auto flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 lg:hidden">
                 <Search className="h-5 w-5" />
               </button>
+              <Link href={COMO_FUNCIONA} aria-label="¿Cómo funciona?" className="flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-[#102443]">
+                <CircleHelp className="h-5 w-5" aria-hidden /> <span className="hidden xl:inline">¿Cómo funciona?</span>
+              </Link>
               {!enConsulta && (
                 <button type="button" onClick={nueva} className="hidden h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-white shadow-[0_8px_20px_-10px_rgba(36,89,232,0.8)] transition hover:brightness-110 sm:inline-flex" style={{ background: COLOR.azul }}>
                   <Plus className="h-4 w-4" /> Nueva consulta

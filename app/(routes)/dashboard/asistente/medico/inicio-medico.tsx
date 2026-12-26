@@ -3,31 +3,27 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, ChevronRight, FlaskConical, Mic, Paperclip, Pill, Plus, Send, Users } from "lucide-react";
+import { ArrowUp, ChevronRight, CircleHelp, FlaskConical, Mic, Network, Paperclip, Scissors, Send, Stethoscope, Users } from "lucide-react";
 import { useDictado } from "../components/use-dictado";
 import AvatarAsistente from "../consulta/components/avatar-asistente";
 import type { DiaDoctor, PorCita, ResumenConsulta } from "../consulta/tipos";
 import { COLOR } from "./marca";
 import EsferaLymbika, { type EstadoEsfera } from "./esfera-lymbika";
 import { rutaNuevaConsulta, type PedidoConsulta } from "./nueva-consulta";
-import RedLymbika from "./red-lymbika";
+import ElegirPaciente, { type Elegido } from "./elegir-paciente";
+import PrimeraVez, { type PasosPrimeraVez } from "./primera-vez";
+import { loQueSigue } from "./lo-que-sigue";
+import ListaQueSigue from "./lista-que-sigue";
 import CoordinarLymbika from "../consulta/components/coordinar-lymbika";
-import type { HospitalRed } from "./datos-medico";
-import type { DoctorUnidad } from "@/lib/strapi/catalogo-cirugias";
-import ResuelveLymbika, { NOMBRE_SOLICITUD, solicitudOperativa, type SolicitudOperativa, casosMencionados, esPreguntaDeCaso, Situacion, type SituacionCaso } from "./resuelve-lymbika";
+import { NOMBRE_SOLICITUD, solicitudOperativa, type SolicitudOperativa, casosMencionados, esPreguntaDeCaso, Situacion, type SituacionCaso } from "./resuelve-lymbika";
 
 /**
- * Inicio del médico (visión Lymbika OS, dic-2026): un espacio de trabajo, no un tablero.
- * Arriba la pregunta y la caja para escribir o dictar (abre la consulta y el asistente clínico
- * la ordena, o contesta aquí «¿qué pasó con…?»); luego acciones rápidas según el perfil; y solo
- * si hay datos reales: Tu día, Requieren tu atención, Lo que Lymbika resuelve por ti y Tu red. Sin métricas ni actividad simulada.
+ * Inicio del médico (26-dic-2026, Dr. Parra: «que el doctor entienda en 5 segundos qué hacer»).
+ * Tres acciones grandes (atender, cirugía, pedir a Lymbika) y «Lo que sigue» (máximo 3 y «Ver
+ * todo»). La caja de escribir o dictar sigue igual pero abajo, como opción secundaria. La red
+ * vive en `/dashboard/asistente/red` y «Lo que Lymbika resuelve por ti» en «Ver todo»
+ * (`/dashboard/asistente/pendientes`). La primera vez: `primera-vez.tsx`.
  */
-
-const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit", timeZone: "America/Ciudad_Juarez" });
-const dia = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "America/Ciudad_Juarez" });
-const diaLocal = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Ciudad_Juarez" }).format(new Date(iso));
-
-
 export default function InicioMedico({
   saludo,
   nombre,
@@ -38,9 +34,10 @@ export default function InicioMedico({
   citasPorCita,
   casos,
   errorCasos,
-  red,
-  farmacia,
   especialidad,
+  pasos,
+  cuenta,
+  comoFunciona,
 }: {
   saludo: string;
   nombre: string;
@@ -51,9 +48,11 @@ export default function InicioMedico({
   citasPorCita: PorCita | null;
   casos: SituacionCaso[];
   errorCasos: string | null;
-  red: { especialistas: DoctorUnidad[]; hospitales: HospitalRed[] };
-  farmacia: { id: string; nombre: string } | null;
   especialidad: string | null;
+  pasos: PasosPrimeraVez;
+  cuenta: string;
+  /** Llega con `?como=1` (enlace «¿Cómo funciona?» de la barra). */
+  comoFunciona: boolean;
 }) {
   const router = useRouter();
   const [texto, setTexto] = useState("");
@@ -64,6 +63,8 @@ export default function InicioMedico({
   // Paciente nuevo al equipo sin abrir consulta (25-dic-2026): el mismo cuadro de la consulta.
   const [coordinar, setCoordinar] = useState(false);
   const [terminado, setTerminado] = useState(false);
+  const [elegir, setElegir] = useState<"cirugia" | "pedir" | null>(null);
+  const [verComo, setVerComo] = useState(comoFunciona);
   const ir = (destino: PedidoConsulta | string) => {
     if (typeof destino !== "string" && destino.texto) setProcesando(true);
     router.push(typeof destino === "string" ? destino : rutaNuevaConsulta(destino));
@@ -113,61 +114,94 @@ export default function InicioMedico({
   };
 
   const corto = nombre.split(/\s+/).slice(0, 2).join(" ");
-  const nuevo = consultas.length === 0;
 
-  // Accesos rápidos de siempre, como texto discreto bajo la caja (la consulta y Pacientes también están en la barra).
-  const rapidas: { t: string; icono: typeof Pill; ir: PedidoConsulta | string | (() => void) }[] = [
-    { t: porCita ? "Nueva valoración" : "Nueva consulta", icono: Plus, ir: {} },
-    { t: "Coordinar con Lymbika", icono: Send, ir: () => setCoordinar(true) },
-    { t: "Solicitar estudios", icono: FlaskConical, ir: { paso: "documentos" } },
-    { t: "Mis pacientes", icono: Users, ir: "/dashboard/asistente/pacientes" },
-  ];
+  // «Tengo una cirugía»: a sus documentos (la cirugía abierta) y a coordinar.
+  // «Pedir algo a Lymbika»: al caso con «Coordinar» abierto; paciente nuevo, el mismo cuadro aquí.
+  const alElegir = (e: Elegido) => {
+    const modo = elegir;
+    setElegir(null);
+    if (modo === "cirugia") {
+      if (e.tipo === "consulta" || (e.tipo === "caso" && e.consulta)) return ir(`/dashboard/asistente/consulta?id=${e.tipo === "consulta" ? e.consulta : e.consulta}&cirugia=1`);
+      return ir({ paso: "documentos", cirugia: true, ...(e.tipo === "caso" ? { paciente: { nombre: e.nombre, caso: e.caso } } : {}) });
+    }
+    if (e.tipo === "caso") return ir(`/dashboard/asistente/pacientes?caso=${e.caso}&coordinar=1`);
+    if (e.tipo === "consulta") return ir(`/dashboard/asistente/consulta?id=${e.consulta}&coordinar=1`);
+    setCoordinar(true);
+  };
 
-  // Tu día: citas de hoy y, para el especialista, sus próximas valoraciones.
-  const hoyCitas = diaDoc?.citas ?? [];
-  const proximas = porCita ? (citasPorCita?.proximas ?? []).filter((c) => diaLocal(c.inicio) !== hoy).slice(0, 3) : [];
-
-  // Requieren tu atención: solo lo que el sistema sabe de verdad.
-  const enFarmacia = consultas.filter((c) => c.pedidoEstado === "pendiente");
-  const sinTerminar = consultas.filter((c) => c.estado === "borrador" && c.fecha.slice(0, 10) < hoy && (c.pacienteNombre?.trim() || c.diagnostico?.trim()));
-  const decidiendo = citasPorCita?.embudo.decidiendo ?? 0;
-  const atencion: { t: string; d: string; ir: string }[] = [
-    ...(enFarmacia.length ? [{ t: enFarmacia.length === 1 ? `Receta de ${enFarmacia[0].pacienteNombre?.trim() || "tu paciente"} sin surtir` : `${enFarmacia.length} recetas sin surtir en farmacia`, d: "La farmacia la tiene; el paciente aún no pasa.", ir: `/dashboard/asistente/consulta?id=${enFarmacia[0].documentId}` }] : []),
-    ...(sinTerminar.length ? [{ t: sinTerminar.length === 1 ? `Consulta de ${sinTerminar[0].pacienteNombre?.trim() || "un paciente"} sin terminar` : `${sinTerminar.length} consultas sin terminar`, d: "Quedaron como borrador en días anteriores.", ir: `/dashboard/asistente/consulta?id=${sinTerminar[0].documentId}` }] : []),
-    ...(porCita && decidiendo ? [{ t: `${decidiendo} ${decidiendo === 1 ? "paciente decide" : "pacientes deciden"} su cirugía`, d: "El equipo tiene su cotización; ve qué sigue con cada uno.", ir: "/dashboard/asistente/pacientes" }] : []),
-  ];
-
-
-  // Resumen del día solo con lo que ya está en pantalla: citas de hoy, cotizaciones presentadas y pendientes.
-  const cotizaciones = casos.filter((c) => c.cotizacion?.estado === "presentada").length;
+  const sigue = loQueSigue({ hoy, porCita, consultas, dia: diaDoc, citasPorCita });
+  const hoyCitas = diaDoc?.citas.length ?? 0;
+  const pendientes = sigue.filter((x) => x.tipo === "pendiente").length;
   const partes = [
-    hoyCitas.length ? `${hoyCitas.length} ${hoyCitas.length === 1 ? "cita" : "citas"}` : null,
-    cotizaciones ? `${cotizaciones === 1 ? "una cotización presentada" : `${cotizaciones} cotizaciones presentadas`}` : null,
-    atencion.length ? `${atencion.length === 1 ? "un pendiente" : `${atencion.length} pendientes`} por revisar` : null,
+    hoyCitas ? `${hoyCitas} ${hoyCitas === 1 ? "cita" : "citas"}` : null,
+    pendientes ? `${pendientes === 1 ? "un pendiente" : `${pendientes} pendientes`}` : null,
   ].filter(Boolean) as string[];
-  const resumenDia = partes.length ? `Hoy tienes ${partes.length > 1 ? `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}` : partes[0]}.` : "¿En qué puedo ayudarte hoy?";
-  const agenda = [...hoyCitas.map((c) => ({ c, cuando: hora(c.inicio) })), ...proximas.map((c) => ({ c, cuando: `${dia(c.inicio)} · ${hora(c.inicio)}` }))];
-  const hayActividad = agenda.length > 0 || atencion.length > 0;
+  const resumenDia = partes.length ? `Hoy tienes ${partes.join(" y ")}.` : "¿Qué hacemos hoy?";
+
+  const acciones = [
+    { t: "Atender a un paciente", d: "Abre la consulta: nota, receta y documentos.", icono: Stethoscope, alHacer: () => ir({}), principal: true },
+    { t: "Tengo una cirugía", d: "Elige o agrega al paciente: sus documentos y coordinar.", icono: Scissors, alHacer: () => setElegir("cirugia"), principal: false },
+    { t: "Pedir algo a Lymbika", d: "Cotización, hospital, estudios, equipo o seguimiento.", icono: Send, alHacer: () => setElegir("pedir"), principal: false },
+  ];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 sm:space-y-10 sm:pt-4">
-      <section aria-labelledby="saludo" className="grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-10">
-        <div className="min-w-0">
-          <div className="flex items-center gap-4">
-            <div className="min-w-0 flex-1">
-              <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-slate-400">
-                {porCita ? `${especialidad ?? "Especialista"} · por cita` : `${especialidad ?? "Consulta"} · al momento`}
-              </p>
-              <h1 id="saludo" className="mt-1.5 text-[1.6rem] font-semibold leading-[1.15] tracking-tight sm:text-[2.1rem]" style={{ color: COLOR.profundo }}>
-                {saludo}, {corto}
-              </h1>
-              <p className="mt-1.5 text-[15px] text-slate-500 sm:text-base">{resumenDia}</p>
-            </div>
-            {/* Celular: la esfera acompaña al saludo, chica. */}
-            <EsferaLymbika estado={estadoEsfera} tam={92} className="shrink-0 lg:hidden" />
-          </div>
+    <div className="mx-auto max-w-5xl space-y-7 sm:space-y-9 sm:pt-4">
+      <section aria-labelledby="saludo" className="flex items-start gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-slate-400">
+            {porCita ? `${especialidad ?? "Especialista"} · por cita` : `${especialidad ?? "Consulta"} · al momento`}
+          </p>
+          <h1 id="saludo" className="mt-1.5 text-[1.6rem] font-semibold leading-[1.15] tracking-tight sm:text-[2.1rem]" style={{ color: COLOR.profundo }}>
+            {saludo}, {corto}
+          </h1>
+          <p className="mt-1 text-[15px] text-slate-500 sm:text-base">{resumenDia}</p>
+        </div>
+        <EsferaLymbika estado={estadoEsfera} tam={76} className="shrink-0" />
+      </section>
 
-          <div className="mt-6 rounded-[1.6rem] bg-white p-2 shadow-[0_1px_0_rgba(16,36,67,0.04),0_22px_48px_-26px_rgba(36,89,232,0.45)] ring-1 ring-slate-200/70 transition focus-within:ring-[#2459E8]/40 focus-within:shadow-[0_1px_0_rgba(16,36,67,0.04),0_24px_56px_-24px_rgba(36,89,232,0.6)]">
+      <PrimeraVez
+        pasos={pasos}
+        cuenta={cuenta}
+        nuevo={consultas.length === 0}
+        abrir={verComo}
+        onCerrar={() => {
+          setVerComo(false);
+          if (comoFunciona) router.replace("/dashboard/asistente/inicio");
+        }}
+      />
+
+      <section aria-label="¿Qué quieres hacer?" className="grid gap-3 sm:grid-cols-3">
+        {acciones.map((a) => (
+          <button
+            key={a.t}
+            type="button"
+            onClick={a.alHacer}
+            className={`group flex min-h-[88px] items-center gap-4 rounded-[1.4rem] p-4 text-left transition sm:min-h-[168px] sm:flex-col sm:items-start sm:justify-between sm:p-5 ${a.principal ? "text-white shadow-[0_18px_36px_-18px_rgba(36,89,232,0.85)] hover:brightness-110" : "bg-white text-[#102443] shadow-[0_18px_40px_-32px_rgba(16,36,67,0.45)] ring-1 ring-slate-200/80 hover:ring-[#2459E8]/40"}`}
+            style={a.principal ? { background: `linear-gradient(135deg, ${COLOR.azul}, #1E4FD0)` } : undefined}
+          >
+            <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${a.principal ? "bg-white/15" : "bg-[#2459E8]/[0.08] text-[#2459E8]"}`}>
+              <a.icono className="h-6 w-6" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1 sm:flex-none">
+              <span className="block text-[17px] font-semibold leading-tight sm:text-lg">{a.t}</span>
+              <span className={`mt-1 block text-[13px] leading-snug ${a.principal ? "text-white/80" : "text-slate-500"}`}>{a.d}</span>
+            </span>
+            <ChevronRight className={`h-5 w-5 shrink-0 sm:hidden ${a.principal ? "text-white/70" : "text-slate-300"}`} aria-hidden />
+          </button>
+        ))}
+      </section>
+
+      <section aria-labelledby="sigue">
+        <div className="mb-3 flex items-baseline justify-between px-1">
+          <h2 id="sigue" className="text-[15px] font-semibold text-[#102443]">Lo que sigue</h2>
+          <Link href="/dashboard/asistente/pendientes" className="text-[14px] font-semibold text-[#2459E8]">Ver todo</Link>
+        </div>
+        <ListaQueSigue hoy={hoy} porCita={porCita} consultas={consultas} dia={diaDoc} citasPorCita={citasPorCita} max={3} />
+      </section>
+
+      <section aria-labelledby="escribir" className="space-y-2">
+        <h2 id="escribir" className="px-1 text-[13px] font-semibold text-slate-500">¿Prefieres escribir o dictar?</h2>
+          <div className="rounded-[1.4rem] bg-white p-1.5 ring-1 ring-slate-200/80 transition focus-within:ring-[#2459E8]/40">
             <div className="flex items-end gap-1">
               <button type="button" onClick={() => ir({ texto: texto.trim() || undefined })} aria-label="Adjuntar fotos o PDF del paciente" title="Fotos o PDF del paciente: se adjuntan dentro de la consulta" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-[#102443]">
                 <Paperclip className="h-[18px] w-[18px]" />
@@ -183,7 +217,7 @@ export default function InicioMedico({
                   }
                 }}
                 rows={1}
-                placeholder="¿Qué necesitas resolver?"
+                placeholder="Escribe o dicta"
                 aria-label="Escribe o dicta lo que necesitas"
                 className="max-h-[168px] min-h-[44px] w-full resize-none bg-transparent py-[11px] text-[16px] leading-[22px] text-[#102443] outline-none placeholder:text-slate-400"
               />
@@ -270,68 +304,32 @@ export default function InicioMedico({
             </div>
           )}
 
-          <div className="-mx-3 mt-4 flex gap-x-5 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:gap-y-2 sm:overflow-visible sm:px-2">
-            {rapidas.map((a) => (
-              <button key={a.t} type="button" onClick={() => (typeof a.ir === "function" ? a.ir() : ir(a.ir))} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-slate-500 transition hover:text-[#2459E8]">
-                <a.icono className="h-3.5 w-3.5" /> {a.t}
-              </button>
-            ))}
-          </div>
-        </div>
 
-        {/* Escritorio: la esfera a la derecha, protagonista y tranquila. */}
-        <div className="hidden justify-center lg:flex">
-          <EsferaLymbika estado={estadoEsfera} tam={300} />
+        <div className="flex flex-wrap gap-x-5 gap-y-2 px-2 pt-1">
+          <Link href="/dashboard/asistente/red" className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-[#2459E8]">
+            <Network className="h-3.5 w-3.5" aria-hidden /> Tu red: especialistas, hospitales, estudios y farmacia
+          </Link>
+          <button type="button" onClick={() => ir({ paso: "documentos" })} className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-[#2459E8]">
+            <FlaskConical className="h-3.5 w-3.5" aria-hidden /> Solicitar estudios
+          </button>
+          <Link href="/dashboard/asistente/pacientes" className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-[#2459E8]">
+            <Users className="h-3.5 w-3.5" aria-hidden /> Mis pacientes
+          </Link>
+          <button type="button" onClick={() => setVerComo(true)} className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-[#2459E8]">
+            <CircleHelp className="h-3.5 w-3.5" aria-hidden /> ¿Cómo funciona?
+          </button>
         </div>
       </section>
 
-      <RedLymbika especialistas={red.especialistas} hospitales={red.hospitales} farmacia={farmacia} porCita={porCita} onIr={(p) => ir(p)} />
-
-      {nuevo && !hayActividad && (
-        <p className="px-1 text-sm text-slate-500">
-          Para empezar, escribe o dicta arriba tu primera consulta, o revisa tus datos de receta en <Link href="/dashboard/asistente/mis-datos" className="font-medium text-[#2459E8]">Mis datos</Link>.
-        </p>
-      )}
-
-      {hayActividad && (
-        <section aria-labelledby="actividad">
-          <div className="mb-3 flex items-baseline justify-between px-1">
-            <h2 id="actividad" className="text-[13px] font-semibold text-slate-500">Para hoy</h2>
-            {agenda.length > 0 && <Link href="/dashboard/asistente/agenda" className="text-[13px] font-medium text-[#2459E8]">Ver agenda</Link>}
-          </div>
-          <ul className="overflow-hidden rounded-[1.4rem] bg-white shadow-[0_18px_40px_-30px_rgba(16,36,67,0.35)] ring-1 ring-slate-200/70">
-            {agenda.map(({ c, cuando }, i) => (
-              <li key={c.caso} className={`group relative flex items-center gap-4 px-4 py-3.5 sm:px-5 ${i ? "border-t border-slate-100" : ""}`}>
-                {i === 0 && <span aria-hidden className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-gradient-to-b from-[#2459E8] to-[#00B7AD]" />}
-                <span className="w-24 shrink-0 text-sm font-semibold tabular-nums text-[#102443] first-letter:uppercase sm:w-32">{cuando}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] text-[#102443]">{c.paciente ?? c.folio ?? "Paciente"}</span>
-                  <span className="block text-xs text-slate-400">{i === 0 ? "Próxima consulta" : "Consulta"}{c.confirmada ? " · confirmó" : ""}</span>
-                </span>
-                <button type="button" onClick={() => ir({ paciente: { nombre: c.paciente, telefono: c.telefono, caso: c.caso } })} className={`h-9 shrink-0 rounded-xl px-4 text-[13px] font-semibold transition ${i === 0 ? "text-white shadow-[0_8px_18px_-10px_rgba(36,89,232,0.9)] hover:brightness-110" : "text-[#2459E8] hover:bg-[#2459E8]/[0.08]"}`} style={i === 0 ? { background: COLOR.azul } : undefined}>
-                  Empezar
-                </button>
-              </li>
-            ))}
-            {atencion.map((a, i) => (
-              <li key={a.t} className={agenda.length || i ? "border-t border-slate-100" : ""}>
-                <Link href={a.ir} className="flex items-center gap-4 px-4 py-3.5 transition hover:bg-slate-50/80 sm:px-5">
-                  <span className="flex w-24 shrink-0 items-center gap-2 text-xs font-medium text-amber-700 sm:w-32">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden /> Pendiente
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] text-[#102443]">{a.t}</span>
-                    <span className="block text-xs text-slate-400">{a.d}</span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <ResuelveLymbika casos={casos} error={errorCasos} />
+      <ElegirPaciente
+        abierto={elegir !== null}
+        titulo={elegir === "cirugia" ? "¿De quién es la cirugía?" : "¿Para qué paciente?"}
+        descripcion={elegir === "cirugia" ? "Te llevo a sus documentos de antes y después de operar, y a coordinar con el equipo." : "Pídele al equipo cotización, hospital, estudios, equipo o seguimiento."}
+        casos={casos}
+        consultas={consultas}
+        onElegir={alElegir}
+        onCerrar={() => setElegir(null)}
+      />
 
       <CoordinarLymbika
         abierto={coordinar}

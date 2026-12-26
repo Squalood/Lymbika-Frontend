@@ -95,8 +95,16 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
   // Lo que el doctor escribió o dictó en Inicio: el asistente de la consulta lo ordena al abrir.
   const [textoInicial, setTextoInicial] = useState<string | null>(null);
   const [coordinar, setCoordinar] = useState(false);
+  /** Viene de «Tengo una cirugía»: la cirugía abierta (si su especialidad no opera, «Coordinar»). */
+  const [abrirCirugia, setAbrirCirugia] = useState(false);
   // Los datos de la hoja que se usan para cada consulta nueva (el último que guardó el doctor).
   const [membreteBase, setMembreteBase] = useState<Membrete>(datos.membrete);
+  // «Tengo una cirugía» con una especialidad que no opera: lo que sigue es pasarlo al equipo.
+  useEffect(() => {
+    if (!abrirCirugia || !consulta || esQuirurgica(consulta.membrete?.especialidad ?? membreteBase.especialidad)) return;
+    setAbrirCirugia(false);
+    setCoordinar(true);
+  }, [abrirCirugia, consulta, membreteBase.especialidad]);
   // Signo cuyas opciones se ofrecen (al elegir una pasa solo al siguiente): «que me dé las opciones».
   const [signoActivo, setSignoActivo] = useState<keyof Signos | null>("ta");
 
@@ -226,11 +234,22 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
       setEditarMembrete(true);
       window.history.replaceState(null, "", "/dashboard/asistente/consulta");
     }
+    // «Tengo una cirugía» y «Pedir algo a Lymbika» de Inicio con un paciente que ya tiene consulta.
+    const id = q.get("id");
+    if (id && (q.get("cirugia") === "1" || q.get("coordinar") === "1")) {
+      if (q.get("cirugia") === "1") setAbrirCirugia(true);
+      else setCoordinar(true);
+      window.history.replaceState(null, "", `/dashboard/asistente/consulta?id=${encodeURIComponent(id)}`);
+    }
     if (q.get("nueva") !== "1") return;
     window.history.replaceState(null, "", "/dashboard/asistente/consulta");
     const pedido = tomarPedido();
     if (pedido?.texto) setTextoInicial(pedido.texto);
-    void nuevaRef.current(pedido?.paciente, pedido?.paso ?? "nota").then(() => { if (pedido?.coordinar && idActual.current) setCoordinar(true); });
+    void nuevaRef.current(pedido?.paciente, pedido?.paso ?? "nota").then(() => {
+      if (!idActual.current) return;
+      if (pedido?.coordinar) setCoordinar(true);
+      if (pedido?.cirugia) setAbrirCirugia(true);
+    });
   }, []);
   useEffect(() => {
     const alPedir = (e: Event) => {
@@ -354,7 +373,8 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
           </div>
 
           {esQuirurgica(consulta.membrete?.especialidad ?? membreteBase.especialidad) && <Cirugia
-            key={`cirugia-${consulta.documentId}`}
+            key={`cirugia-${consulta.documentId}-${abrirCirugia ? "abierta" : "cerrada"}`}
+            abiertoInicial={abrirCirugia}
             consulta={consulta}
             hoy={hoy}
             guardar={(documentos) => cambiar({ documentos })}
