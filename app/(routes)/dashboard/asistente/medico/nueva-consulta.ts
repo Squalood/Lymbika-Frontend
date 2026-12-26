@@ -5,7 +5,7 @@
  * El consultorio lo lee una vez al abrir con `?nueva=1` y lo borra.
  */
 export type Paso = "nota" | "receta" | "documentos" | "farmacia" | "calculadoras";
-export type PedidoConsulta = { paciente?: { nombre?: string | null; telefono?: string | null; caso?: string | null }; paso?: Paso; texto?: string; /** Abre «Coordinar con Lymbika» al entrar. */ coordinar?: boolean };
+export type PedidoConsulta = { paciente?: { nombre?: string | null; telefono?: string | null; caso?: string | null }; paso?: Paso; texto?: string; /** Abre «Coordinar con Lymbika» al entrar. */ coordinar?: boolean; /** Abre la cirugía (o «Coordinar», si su especialidad no opera). */ cirugia?: boolean };
 
 export const CLAVE_NUEVA = "consultorio:nueva";
 export const RUTA_CONSULTA = "/dashboard/asistente/consulta";

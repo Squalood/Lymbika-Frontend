@@ -18,7 +18,7 @@ export default async function MiPracticaPage() {
   const [m, resumen, lista] = await Promise.all([datosDelMedico(), resumenPractica(), listarConsultas()]);
   const r = resumen.ok ? resumen.data : null;
   const pagina = m.slug ? `/doctor/${m.slug}` : null;
-  const crecer = propuestasDelDia(r, lista.ok ? lista.data : [], pagina).filter((p) => p.clase === "comercial");
+  const crecer = propuestasDelDia(r, lista.ok ? lista.data.filter((x) => !x.esEjemplo) : [], pagina).filter((p) => p.clase === "comercial");
   const mb = m.datos?.membrete ?? {};
   const iniciales = m.nombre.replace(/^Dra?\.\s*/i, "").split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
   const fila = "flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50";

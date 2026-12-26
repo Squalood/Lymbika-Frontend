@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ClipboardList, Mic, Square, Printer } from "lucide-react";
 import { useDictado } from "../../components/use-dictado";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { Consulta, Documento } from "../tipos";
 import { textoDocumento } from "../plantillas";
-import { guias, resumen, type Formato } from "../guias-cirugia";
+import { estadoDe, guias, MOMENTOS, resumen, tituloDe, type EstadoDocumento, type Formato } from "../guias-cirugia";
 import { ESTUDIOS_PREOPERATORIOS } from "../especialidades";
 
 type Props = {
@@ -17,15 +17,28 @@ type Props = {
   imprimir: (d: Pick<Documento, "titulo" | "texto">) => void;
   coordinar: () => void;
   seguimiento: () => void;
+  /** Llega de «Tengo una cirugía» en Inicio: se abre sola. */
+  abiertoInicial?: boolean;
+};
+
+const ESTILO_ESTADO: Record<EstadoDocumento, string> = {
+  Falta: "bg-slate-100 text-slate-600",
+  Borrador: "bg-amber-100 text-amber-900",
+  Listo: "bg-emerald-100 text-emerald-900",
 };
 
 // Solo lo común a toda cirugía: lo de cada región (resonancia, radiografías…) lo escribe el médico.
 const ESTUDIOS = ESTUDIOS_PREOPERATORIOS;
 
 // Se monta con la clave de la consulta. Los borradores nunca pasan a otro paciente.
-export default function Cirugia({ consulta, hoy, guardar, imprimir, coordinar, seguimiento }: Props) {
-  const [abierto, abrir] = useState(false);
-  const [formato, elegir] = useState<Formato>("Nota postoperatoria");
+export default function Cirugia({ consulta, hoy, guardar, imprimir, coordinar, seguimiento, abiertoInicial = false }: Props) {
+  const [abierto, abrir] = useState(abiertoInicial);
+  const caja = useRef<HTMLElement | null>(null);
+  // Llega de «Tengo una cirugía»: que el médico la vea sin buscarla.
+  useEffect(() => {
+    if (abiertoInicial) caja.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [abiertoInicial]);
+  const [formato, elegir] = useState<Formato>("Estudios");
   const [borradores, editar] = useState<Partial<Record<Formato, string>>>({});
   const [vista, revisar] = useState(false);
   const [identidad, identificar] = useState("");
@@ -34,7 +47,7 @@ export default function Cirugia({ consulta, hoy, guardar, imprimir, coordinar, s
   const paciente = consulta.pacienteNombre?.trim() ?? "";
   const estudios = formato === "Estudios";
   const consentimiento = formato === "Consentimiento";
-  const titulo = estudios ? "Solicitud de estudios" : consentimiento ? "Consentimiento · Borrador para revisión" : formato;
+  const titulo = tituloDe(formato);
   const valor = borradores[formato] ?? "";
   const texto = estudios ? textoDocumento("estudios", consulta, hoy, { estudios: valor }) : valor.trim();
   const yaExiste = documentos.some(d => d.titulo === titulo && d.texto === texto);
@@ -54,7 +67,7 @@ export default function Cirugia({ consulta, hoy, guardar, imprimir, coordinar, s
     guardar([...documentos, { tipo: estudios ? "estudios" : "nota", titulo, texto, creadoEn: new Date().toISOString() }]);
   }
   return (
-    <section className="rounded-2xl border border-teal-200 bg-white text-navy">
+    <section ref={caja} className="scroll-mt-20 rounded-2xl border border-teal-200 bg-white text-navy">
       <button type="button" className="flex w-full items-center gap-3 p-3 text-left" aria-expanded={abierto}
         disabled={voz.escuchando} onClick={() => {
           if (!abierto && tieneNota && !tieneEgreso && !Object.keys(borradores).length) cambiarFormato("Indicaciones de egreso");
@@ -65,10 +78,22 @@ export default function Cirugia({ consulta, hoy, guardar, imprimir, coordinar, s
         <ChevronDown className={abierto ? "rotate-180" : ""} aria-hidden />
       </button>
       {abierto && <div className="space-y-3 border-t p-4">
-        <div className="flex flex-wrap gap-2">
-          {(Object.keys(guias) as Formato[]).map(f => <button type="button" key={f} disabled={voz.escuchando}
-            aria-pressed={f === formato} onClick={() => cambiarFormato(f)}
-            className={`rounded-full border px-3 py-2 text-sm font-semibold ${f === formato ? "border-primary bg-primary text-white" : "bg-white hover:bg-slate-50"}`}>{f}</button>)}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {MOMENTOS.map(m => <div key={m.titulo}>
+            <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">{m.titulo}</h3>
+            <ul className="divide-y overflow-hidden rounded-xl border">
+              {m.formatos.map(f => {
+                const estado = estadoDe(f, documentos, borradores[f]);
+                return <li key={f}>
+                  <button type="button" disabled={voz.escuchando} aria-pressed={f === formato} onClick={() => cambiarFormato(f)}
+                    className={`flex min-h-12 w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-semibold ${f === formato ? "bg-primary/[0.07] text-primary" : "bg-white hover:bg-slate-50"}`}>
+                    <span>{f}</span>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${ESTILO_ESTADO[estado]}`}>{estado}</span>
+                  </button>
+                </li>;
+              })}
+            </ul>
+          </div>)}
         </div>
         <p className="text-sm font-bold">{paciente || "Escribe el nombre del paciente en la consulta"} · {consulta.folio}</p>
         {estudios && <div className="flex flex-wrap gap-2">
