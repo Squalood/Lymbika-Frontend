@@ -42,9 +42,9 @@ export default function SeccionDoctores({ cuentas, doctores, roles, rolDoctor }:
 
   /** Lo que le falta según el servidor; respaldo para un backend anterior que aún no lo manda. */
   const faltanDe = (c: CuentaDoctor): FaltanteAcceso[] =>
-    c.faltan ?? (c.activo && c.email && !roles.some((r) => r.nombre === c.rol) ? [{ clave: "rol", texto: "Falta darle el rol: todavía no puede entrar." }] : []);
-  /** Lo que se arregla desde aquí volviendo a activar (rol del equipo). Lo demás se hace en el admin. */
-  const seArreglaAqui = (f: FaltanteAcceso[]) => f.some((x) => x.clave === "rol" || x.clave === "ficha");
+    (c.faltan ?? (c.activo && c.email && !roles.some((r) => r.nombre === c.rol) ? [{ clave: "rol" as const, texto: "Falta darle el rol de los doctores." }] : []))
+      // El backend nombra el botón anterior («Terminar de activar»); aquí el botón es «Activar».
+      .map((x) => ({ ...x, texto: x.texto.replace("«Terminar de activar»", "«Activar»") }));
 
   function activar(datos: FormDoctor) {
     const v = schemaActivarDoctor.safeParse(datos);
@@ -64,61 +64,21 @@ export default function SeccionDoctores({ cuentas, doctores, roles, rolDoctor }:
     });
   }
 
+  const pendientes = cuentas.filter((c) => !(c.puedeEntrar ?? faltanDe(c).length === 0));
+  const listos = cuentas.filter((c) => !pendientes.includes(c));
+  /** El rol de los doctores ya existe: no se pregunta (26-dic-2026, Dr. Parra). */
+  const mostrarRol = !rolInicial || Boolean(errores.rol);
+  const rolNombre = roles.find((r) => r.id === rolInicial)?.nombre;
+
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        El doctor se registra en lymbika.com y aquí ligas su cuenta a su ficha. Entra a su Consultorio y ve solo sus casos.
-      </p>
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          activar(f);
-        }}
-        noValidate
-        className="space-y-4 rounded-xl border bg-muted/30 p-3 sm:p-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Campo id="doc-email" etiqueta="Correo con el que se registró" error={errores.email}>
-            <Input id="doc-email" type="email" autoComplete="off" autoCapitalize="none" value={f.email} onChange={(e) => cambiar("email", e.target.value)} maxLength={120} />
-          </Campo>
-          <Campo id="doc-ficha" etiqueta="Su ficha de doctor" error={errores.doctor} ayuda="Solo salen las publicadas que aún no tienen cuenta.">
-            <SelectNativo id="doc-ficha" value={f.doctor} onChange={(e) => cambiar("doctor", e.target.value)}>
-              <option value="">Elige…</option>
-              {libres.map((d) => (
-                <option key={d.documentId} value={d.documentId}>
-                  {d.nombre}
-                </option>
-              ))}
-            </SelectNativo>
-          </Campo>
-          {(roles.length !== 1 || errores.rol) && (
-            <Campo id="doc-rol" etiqueta="Rol" error={errores.rol} ayuda={rolDoctor ? "Ya está elegido el que usan los demás doctores." : undefined}>
-              <SelectNativo id="doc-rol" value={f.rol} onChange={(e) => cambiar("rol", e.target.value)}>
-                <option value="">Elige…</option>
-                {roles.map((r) => (
-                  <option key={r.id} value={String(r.id)}>
-                    {r.nombre}
-                  </option>
-                ))}
-              </SelectNativo>
-            </Campo>
-          )}
-        </div>
-        <div className="flex justify-end">
-          <Button type="submit" disabled={guardando}>
-            {guardando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : <UserCheck className="mr-1 h-4 w-4" aria-hidden />}
-            Activar doctor
-          </Button>
-        </div>
-      </form>
-
+    <div className="space-y-5">
       {resultado && (
         <div
           role="status"
           className={`rounded-xl border p-3 text-sm ${resultado.listo ? "border-emerald-200 bg-emerald-50 text-emerald-950" : "border-amber-200 bg-amber-50 text-amber-950"}`}>
           {resultado.listo ? (
             <p className="flex items-center gap-2 font-semibold">
-              <CheckCircle2 className="h-4 w-4" aria-hidden /> Listo, ya puede entrar ({resultado.email}).
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden /> Listo, ya puede entrar ({resultado.email}).
             </p>
           ) : (
             <>
@@ -131,46 +91,112 @@ export default function SeccionDoctores({ cuentas, doctores, roles, rolDoctor }:
         </div>
       )}
 
-      <h2 className="text-sm font-semibold">Doctores con cuenta ({cuentas.length})</h2>
-      {cuentas.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Todavía no hay ninguno.</p>
-      ) : (
-        <ul className="divide-y rounded-xl border">
-          {cuentas.map((c) => {
-            const faltan = faltanDe(c);
-            const puede = c.puedeEntrar ?? faltan.length === 0;
-            return (
-            <li key={c.documentId} className="p-3 text-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-semibold">{c.doctor.nombre}</p>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${puede ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-900"}`}>
-                  {puede ? "Puede entrar" : "No puede entrar"}
-                </span>
-              </div>
-              <p className="break-all text-muted-foreground">
-                {c.email ?? "sin correo"}
-                {c.rol && ` · ${c.rol}`}
-                {!c.activo && " · cuenta desactivada"}
-              </p>
-              {!puede && faltan.length > 0 && (
-                <div className="mt-2 space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-950">
-                  <p className="font-semibold">Falta:</p>
-                  <ul className="list-disc space-y-1 pl-5">
-                    {faltan.map((x) => <li key={x.clave}>{x.texto}</li>)}
-                  </ul>
-                  {c.email && seArreglaAqui(faltan) && (
-                    <Button type="button" size="sm" disabled={guardando} onClick={() => activar({ email: c.email ?? "", doctor: c.doctor.documentId, rol: f.rol })}>
+      {/* Lo que pide acción va primero: doctores ligados que todavía no pueden entrar. */}
+      {pendientes.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold">Todavía no pueden entrar ({pendientes.length})</h2>
+          <ul className="space-y-2">
+            {pendientes.map((c) => (
+              <li key={c.documentId} className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-base font-semibold">{c.doctor.nombre}</p>
+                    <p className="text-xs text-amber-900/80 [overflow-wrap:anywhere]">{c.email ?? "sin correo"}</p>
+                    <ul className="list-disc space-y-1 pl-5">
+                      {faltanDe(c).map((x) => <li key={x.clave}>{x.texto}</li>)}
+                    </ul>
+                  </div>
+                  {c.email && (
+                    <Button
+                      type="button"
+                      className="w-full shrink-0 sm:w-auto"
+                      disabled={guardando}
+                      onClick={() => activar({ email: c.email ?? "", doctor: c.doctor.documentId, rol: rolInicial ? String(rolInicial) : f.rol })}>
                       {guardando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : <UserCheck className="mr-1 h-4 w-4" aria-hidden />}
-                      Terminar de activar
+                      Activar
                     </Button>
                   )}
                 </div>
-              )}
-            </li>
-            );
-          })}
-        </ul>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold">Pueden entrar ({listos.length})</h2>
+        {listos.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Todavía no hay ninguno.</p>
+        ) : (
+          <ul className="divide-y rounded-xl border">
+            {listos.map((c) => (
+              <li key={c.documentId} className="p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold">{c.doctor.nombre}</p>
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-900">Puede entrar</span>
+                </div>
+                <p className="break-words text-muted-foreground [overflow-wrap:anywhere]">
+                  {c.email ?? "sin correo"}
+                  {c.rol && ` · ${c.rol}`}
+                  {!c.activo && " · cuenta desactivada"}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <details className="group rounded-xl border bg-muted/30" open={Object.keys(errores).length > 0 || undefined}>
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold sm:px-4">
+          Activar a otro doctor
+          <span aria-hidden className="text-muted-foreground transition group-open:rotate-180">⌄</span>
+        </summary>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            activar(f);
+          }}
+          noValidate
+          className="space-y-4 border-t p-3 sm:p-4">
+          <p className="text-sm text-muted-foreground">
+            El doctor se registra en lymbika.com y aquí ligas su cuenta a su ficha. Entra a su espacio y ve solo sus casos.
+            {!mostrarRol && rolNombre && ` Recibe el rol de los demás doctores (${rolNombre}).`}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Campo id="doc-email" etiqueta="Correo con el que se registró" error={errores.email}>
+              <Input id="doc-email" type="email" autoComplete="off" autoCapitalize="none" value={f.email} onChange={(e) => cambiar("email", e.target.value)} maxLength={120} />
+            </Campo>
+            <Campo id="doc-ficha" etiqueta="Su ficha de doctor" error={errores.doctor} ayuda="Solo salen las publicadas que aún no tienen cuenta.">
+              <SelectNativo id="doc-ficha" value={f.doctor} onChange={(e) => cambiar("doctor", e.target.value)}>
+                <option value="">Elige…</option>
+                {libres.map((d) => (
+                  <option key={d.documentId} value={d.documentId}>
+                    {d.nombre}
+                  </option>
+                ))}
+              </SelectNativo>
+            </Campo>
+            {mostrarRol && (
+              <Campo id="doc-rol" etiqueta="Rol" error={errores.rol}>
+                <SelectNativo id="doc-rol" value={f.rol} onChange={(e) => cambiar("rol", e.target.value)}>
+                  <option value="">Elige…</option>
+                  {roles.map((r) => (
+                    <option key={r.id} value={String(r.id)}>
+                      {r.nombre}
+                    </option>
+                  ))}
+                </SelectNativo>
+              </Campo>
+            )}
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={guardando} className="w-full sm:w-auto">
+              {guardando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : <UserCheck className="mr-1 h-4 w-4" aria-hidden />}
+              Activar
+            </Button>
+          </div>
+        </form>
+      </details>
     </div>
   );
 }
