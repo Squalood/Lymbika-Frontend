@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CuentaNoCargo } from "@/components/features/cuenta/pantallas-entrada";
 import { redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
@@ -64,6 +65,8 @@ export default async function AsistenteLayout({ children }: { children: React.Re
   const conPracticas = usuario.conPracticas;
 
   if (acceso === "sin-sesion") redirect("/signin?callbackUrl=/dashboard/asistente");
+  // Strapi falló: «No pudimos cargar tu cuenta», no «no tienes acceso».
+  if (acceso === "error") return <CuentaNoCargo />;
 
   if (acceso === "sin-permiso") {
     return (

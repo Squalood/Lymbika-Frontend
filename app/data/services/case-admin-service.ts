@@ -20,10 +20,15 @@ export const CASOS_POR_PAGINA = 25;
 async function getStrapi(path: string) {
   const token = await getAuthToken();
   if (!token) return { status: 401, json: null };
+  // Sin respuesta (Strapi caído o dormido) = status 0: es un error, no «sin permiso».
   const res = await fetch(`${BASE}${path}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
+  }).catch((e) => {
+    console.error(`[case-admin] sin respuesta de Strapi en ${path.split("?")[0]}:`, e);
+    return null;
   });
+  if (!res) return { status: 0, json: null };
   const json = await res.json().catch(() => null);
   return { status: res.status, json };
 }
@@ -34,7 +39,7 @@ export async function estadoContactoDe(documentId: string): Promise<string | nul
   return status === 200 ? (json?.data?.estadoContacto ?? null) : null;
 }
 
-export type Acceso = "ok" | "sin-sesion" | "sin-permiso";
+export type Acceso = "ok" | "sin-sesion" | "sin-permiso" | "error";
 
 export type DoctorAsignado = { documentId: string; doctorName: string };
 
@@ -43,13 +48,34 @@ const consultarAcceso = cache(() =>
   getStrapi("/api/cases?pagination[pageSize]=1&fields[0]=caseNumber")
 );
 
-/** 200 = equipo (coordinación o especialista), 401 = sesión vencida, 403 = usuario sin el rol. */
+/**
+ * 200 = equipo (coordinación o especialista), 401 = sesión vencida, 403 = usuario sin el rol.
+ * Lo demás (500, Strapi sin responder) es «error»: antes caía en «sin permiso» y un médico o
+ * alguien del equipo veía el panel de paciente cuando Strapi fallaba (26-dic-2026).
+ */
 export async function verificarAcceso(): Promise<Acceso> {
   const { status } = await consultarAcceso();
   if (status === 200) return "ok";
   if (status === 401) return "sin-sesion";
-  return "sin-permiso";
+  if (status === 403) return "sin-permiso";
+  return "error";
 }
+
+/** A dónde entra una cuenta que `/cases` no deja pasar (`GET /operacion/mi-acceso` del backend). */
+export type EstadoCuenta =
+  | { estado: "medico_activo" | "equipo" | "cliente" | "en_revision" }
+  | { estado: "medico_pendiente"; pendientes: string[] }
+  | { estado: "sin-sesion" | "error" };
+
+export const miAcceso = cache(async (): Promise<EstadoCuenta> => {
+  const { status, json } = await getStrapi("/api/operacion/mi-acceso");
+  if (status === 401) return { estado: "sin-sesion" };
+  const e = json?.data?.estado;
+  if (status !== 200 || typeof e !== "string") return { estado: "error" };
+  if (e === "medico_pendiente") return { estado: e, pendientes: Array.isArray(json.data.pendientes) ? json.data.pendientes : [] };
+  if (["medico_activo", "equipo", "cliente", "en_revision"].includes(e)) return { estado: e as "cliente" };
+  return { estado: "error" };
+});
 
 /**
  * Doctor ligado al usuario (campo `doctor` del user en Strapi). Si existe,
@@ -398,4 +424,25 @@ export async function resumenContactos(): Promise<ResumenContactos | null> {
     paraHoy: ab.filter((c) => c.nextActionDue === hoy).length,
     incompleto: (abiertos.json?.meta?.pagination?.total ?? 0) > TOPE_ABIERTOS,
   };
+}
+
+/**
+ * El médico que se registró desde la liga para médicos pide su alta: el backend crea una tarea
+ * para dirección (una por cuenta, idempotente) y no le da rol ni acceso a casos.
+ */
+export async function solicitarAltaMedico(): Promise<EstadoCuenta> {
+  const token = await getAuthToken();
+  if (!token) return { estado: "sin-sesion" };
+  const res = await fetch(`${BASE}/api/operacion/solicitud-medico`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  }).catch(() => null);
+  if (!res) return { estado: "error" };
+  if (res.status === 401) return { estado: "sin-sesion" };
+  const json = await res.json().catch(() => null);
+  const e = json?.data?.estado;
+  if (res.status !== 200 || typeof e !== "string") return { estado: "error" };
+  if (e === "medico_pendiente") return { estado: e, pendientes: json.data.pendientes ?? [] };
+  return { estado: e as "en_revision" };
 }

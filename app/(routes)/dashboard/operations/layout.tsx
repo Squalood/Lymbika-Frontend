@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CuentaNoCargo } from "@/components/features/cuenta/pantallas-entrada";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bot, ShieldAlert } from "lucide-react";
@@ -17,6 +18,8 @@ export default async function OperacionLayout({ children }: { children: React.Re
   const [acceso, doctor, soloDoctor] = await Promise.all([verificarAcceso(), doctorAsignado(), esSoloDoctor()]);
 
   if (acceso === "sin-sesion") redirect("/signin?callbackUrl=/dashboard/operations");
+  // Strapi falló: «No pudimos cargar tu cuenta», no «no tienes acceso».
+  if (acceso === "error") return <CuentaNoCargo />;
 
   if (acceso === "sin-permiso") {
     return (

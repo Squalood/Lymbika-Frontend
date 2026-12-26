@@ -215,3 +215,11 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - Consultorio: «Asistente quirúrgico» (`consulta/components/cirugia.tsx`, guías en `guias-cirugia.ts`) solo para especialidades que operan (`esQuirurgica` en `especialidades.ts`). Borradores que el médico revisa antes de guardarlos en los documentos de la consulta; nada se genera solo.
 - Lymbika IA del equipo: «Tu siguiente pendiente» arriba del chat cuando no hay conversación.
 - `/for-doctors` sigue leyendo Strapi: los planes Red / Practice ($2,990 piloto) quedaron fuera hasta decidir cómo se publican precios.
+
+## Entrada del médico (26-dic-2026, rama `fix/doctor-entra-a-su-espacio`, sin revisión de Adrián)
+- Reporte: «activo a un doctor y al entrar ve el panel de paciente». `/dashboard` decide entre: médico activo → Inicio; equipo → su trabajo; médico en revisión o a medio activar → «Tu cuenta de médico está en revisión» (`components/features/cuenta/pantallas-entrada.tsx`, WhatsApp de site-config); Strapi con error → «No pudimos cargar tu cuenta» con Reintentar; paciente → su panel. **Un error nunca muestra el panel de paciente**: `verificarAcceso` da `"error"` con 5xx o sin respuesta (antes era «sin permiso»), y el asistente y Operación también lo muestran.
+- Quién es cada cuenta lo dice Strapi: `/cases` y `miAcceso()` → `GET /operacion/mi-acceso`.
+- Liga para médicos: `/signup?medico=1` (correo y Google, por `volver_a`) → `/dashboard/solicitud-medico`, que pide el alta (`POST /operacion/solicitud-medico`, una tarea para dirección) sin dar rol ni acceso a casos.
+- Configuración › Doctores (orden pedido por el Dr. Parra el 26-dic): arriba «Todavía no pueden entrar» (nombre, qué falta según el servidor y un solo botón «Activar»), luego «Pueden entrar» y abajo, cerrado, «Activar a otro doctor» (correo y ficha; el campo Rol solo sale si aún no existe el de los doctores). «Listo, ya puede entrar» solo si el servidor lo comprobó.
+- Archivos de login tocados (con cuidado): `auth-actions.ts` (el registro respeta `callbackUrl` interno) y `signup-form.tsx`/`signup/page.tsx`.
+
