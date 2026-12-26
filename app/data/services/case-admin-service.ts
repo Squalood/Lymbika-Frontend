@@ -336,3 +336,66 @@ export async function catalogosDelCaso() {
   ]);
   return { doctores, hospitales, procedimientos };
 }
+
+// ── Cierre de contactos del día (Fase 1, 25-dic-2026) ────────────────────────
+// Solo lectura de GET /api/cases (el alcance lo aplica Strapi: cada quien ve lo
+// que ya ve en la bandeja). Mensajes y conversaciones de WhatsApp no existen en
+// el sistema todavía: no se inventan, la tarjeta los marca como «sin captura».
+
+export type ResumenContactos = {
+  hoy: string;
+  nuevosHoy: number;
+  nuevosPorCanal: Record<string, number>;
+  abiertos: number;
+  sinResponsable: number;
+  sinSiguientePaso: number;
+  seguimientosVencidos: number;
+  /** Abiertos con la próxima acción para hoy. */
+  paraHoy: number;
+  /** true si la consulta de abiertos llegó al tope y las cifras pueden ser mayores. */
+  incompleto: boolean;
+};
+
+const TOPE_ABIERTOS = 500;
+
+export async function resumenContactos(): Promise<ResumenContactos | null> {
+  const hoy = hoyEnJuarez();
+  const base = (extra: Record<string, string>) =>
+    new URLSearchParams({
+      "pagination[pageSize]": String(TOPE_ABIERTOS),
+      "fields[0]": "estado",
+      "fields[1]": "channel",
+      "fields[2]": "nextAction",
+      "fields[3]": "nextActionDue",
+      "fields[4]": "createdAt",
+      "fields[5]": "isTest",
+      "populate[coordinator][fields][0]": "id",
+      "populate[nextActionOwner][fields][0]": "id",
+      ...extra,
+    });
+  // Hoy en Juárez empieza a las 06:00 o 07:00 UTC; con un día de margen y el filtro fino aquí.
+  const desde = `${sumarDias(hoy, -1)}T00:00:00.000Z`;
+  const [nuevos, abiertos] = await Promise.all([
+    getStrapi(`/api/cases?${base({ "filters[createdAt][$gte]": desde })}`),
+    getStrapi(`/api/cases?${base(Object.fromEntries(ESTADOS_CERRADOS.map((e, i) => [`filters[estado][$notIn][${i}]`, e])))}`),
+  ]);
+  if (nuevos.status !== 200 || abiertos.status !== 200) return null;
+  type Fila = { estado: string; channel: string | null; nextAction: string | null; nextActionDue: string | null; createdAt: string; isTest?: boolean; coordinator?: unknown; nextActionOwner?: unknown };
+  const diaJuarez = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Ciudad_Juarez" }).format(new Date(iso));
+  const reales = (l: Fila[]) => l.filter((c) => !c.isTest);
+  const deHoy = reales((nuevos.json?.data ?? []) as Fila[]).filter((c) => diaJuarez(c.createdAt) === hoy);
+  const ab = reales((abiertos.json?.data ?? []) as Fila[]);
+  const porCanal: Record<string, number> = {};
+  for (const c of deHoy) porCanal[c.channel ?? "sin_canal"] = (porCanal[c.channel ?? "sin_canal"] ?? 0) + 1;
+  return {
+    hoy,
+    nuevosHoy: deHoy.length,
+    nuevosPorCanal: porCanal,
+    abiertos: ab.length,
+    sinResponsable: ab.filter((c) => !c.coordinator && !c.nextActionOwner).length,
+    sinSiguientePaso: ab.filter((c) => !c.nextAction?.trim()).length,
+    seguimientosVencidos: ab.filter((c) => c.nextActionDue && c.nextActionDue < hoy).length,
+    paraHoy: ab.filter((c) => c.nextActionDue === hoy).length,
+    incompleto: (abiertos.json?.meta?.pagination?.total ?? 0) > TOPE_ABIERTOS,
+  };
+}
