@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import NoDisponible from "../../paquetes/components/no-disponible";
-import { verCaso } from "../../paquetes/acciones";
+import { misPaquetes, verCaso } from "../../paquetes/acciones";
+import { casosDelMedico, verConsulta } from "../../consulta/acciones";
 import CasoCirugia from "./caso-cirugia";
+import type { SituacionCaso } from "../../medico/resuelve-lymbika";
 
 export const metadata: Metadata = { title: "Preparar cirugía | Lymbika", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -11,5 +13,17 @@ export default async function CirugiaCasoPage({ params }: { params: Promise<{ ca
   const { caso } = await params;
   const v = await verCaso(caso);
   if (!v.ok) return <NoDisponible titulo="Preparar cirugía" error={v.error} />;
-  return <CasoCirugia key={v.data.caso.documentId} inicial={v.data} />;
+  // Asistente quirúrgico: solo para el cirujano del caso (quien puede dar la autorización clínica).
+  let asistente = null;
+  if (v.data.puedeConfirmar) {
+    const [consulta, fichas, casos] = await Promise.all([v.data.consulta ? verConsulta(v.data.consulta.documentId) : null, misPaquetes(), casosDelMedico()]);
+    const rate = v.data.paquete?.documentId;
+    asistente = {
+      consulta: consulta?.ok ? consulta.data : null,
+      ficha: fichas.ok ? (fichas.data.find((f) => !f.esPlantilla && (f.publicado?.documentId === rate || f.hospitales.some((h) => h.serviceRate === rate))) ?? null) : null,
+      situacion: casos.ok ? ((casos.data as SituacionCaso[]).find((c) => c.caso === v.data.caso.documentId) ?? null) : null,
+      hoy: new Date().toLocaleDateString("en-CA", { timeZone: "America/Ciudad_Juarez" }),
+    };
+  }
+  return <CasoCirugia key={v.data.caso.documentId} inicial={v.data} asistente={asistente} />;
 }
