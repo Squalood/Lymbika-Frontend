@@ -76,7 +76,8 @@ export async function registerUserAction(
   const cookieStore = await cookies();
   cookieStore.set("jwt", responseData.jwt, config);
 
-  redirect("/dashboard");
+  // La liga para médicos manda `callbackUrl` = /dashboard/solicitud-medico; solo rutas internas.
+  redirect(destinoInterno(payload.get("callbackUrl")));
 
   return {
     ...prevState,

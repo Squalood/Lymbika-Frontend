@@ -227,6 +227,14 @@ const PERFILES: Array<[RegExp, PerfilEspecialidad]> = [
   ],
 ];
 
+/** Especialidad que opera: su perfil trae los pasos de cirugía (`CIRUGIA`). Medicina general y no reconocidas, no. */
+export function esQuirurgica(especialidad: string | null | undefined) {
+  return perfilDe(especialidad)?.plan.includes("Programar cirugía") ?? false;
+}
+
+/** Estudios que valen para cualquier especialidad quirúrgica (los de cada región los escribe el médico). */
+export const ESTUDIOS_PREOPERATORIOS = CIRUGIA.filter((p) => !/cirug/i.test(p));
+
 /** El perfil de la especialidad escrita, o null si es medicina general u otra no reconocida. */
 export function perfilDe(especialidad: string | null | undefined): PerfilEspecialidad | null {
   const e = sinAcentos(especialidad);

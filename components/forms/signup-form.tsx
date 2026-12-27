@@ -27,7 +27,10 @@ const INITIAL_STATE: AuthState = {
   message: null,
 };
 
-export function SignupForm({ className, ...props }: React.ComponentProps<"div">) {
+/** Destino de la liga para médicos (`/signup?medico=1`): pide su alta y muestra «en revisión». */
+const SOLICITUD_MEDICO = "/dashboard/solicitud-medico";
+
+export function SignupForm({ className, medico = false, ...props }: React.ComponentProps<"div"> & { medico?: boolean }) {
   const [formState, formAction] = useActionState(registerUserAction, INITIAL_STATE);
 
   const [showPassword, setShowPassword] = useState(false);
@@ -61,11 +64,14 @@ export function SignupForm({ className, ...props }: React.ComponentProps<"div">)
           <form className="p-6 md:p-8" action={handleSubmit}>
             <div className="flex flex-col gap-6">
               <div className="flex flex-col items-center text-center">
-                <h1 className="text-2xl font-bold">Crear cuenta</h1>
+                <h1 className="text-2xl font-bold">{medico ? "Registro para médicos" : "Crear cuenta"}</h1>
                 <p className="text-balance text-muted-foreground">
-                  Regístrate para acceder a Lymbika.
+                  {medico
+                    ? "Crea tu cuenta. Verificamos tus datos profesionales y la activamos para tu práctica."
+                    : "Regístrate para acceder a Lymbika."}
                 </p>
               </div>
+              {medico && <input type="hidden" name="callbackUrl" value={SOLICITUD_MEDICO} />}
               <div className="grid gap-2">
                 <Label htmlFor="username">Usuario</Label>
                 <Input id="username" name="username" type="text" placeholder="username" required />
@@ -121,7 +127,7 @@ export function SignupForm({ className, ...props }: React.ComponentProps<"div">)
                 <div className="flex-1 border-t border-border" />
               </div>
               <a
-                href={`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/connect/google`}
+                href={medico ? `/api/auth/google/iniciar?volver=${encodeURIComponent(SOLICITUD_MEDICO)}` : `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/connect/google`}
                 className="flex w-full items-center justify-center gap-2 rounded-md border border-border bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-muted"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
@@ -138,7 +144,7 @@ export function SignupForm({ className, ...props }: React.ComponentProps<"div">)
                 contraseña.
               </p>
               <div className="text-center text-sm">
-                ¿Ya tienes una cuenta? <Link href="signin" className="underline">Inicia sesión</Link>
+                ¿Ya tienes una cuenta? <Link href={medico ? `/signin?callbackUrl=${encodeURIComponent(SOLICITUD_MEDICO)}` : "signin"} className="underline">Inicia sesión</Link>
               </div>
             </div>
           </form>

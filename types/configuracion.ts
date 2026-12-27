@@ -35,7 +35,13 @@ export type CuentaDoctor = {
   activo: boolean;
   rol: string | null;
   doctor: { documentId: string; nombre: string };
+  /** El servidor comprobó que ya entra a su espacio (rol con casos y `me`, confirmada, activa, ficha publicada). */
+  puedeEntrar?: boolean;
+  /** Lo que le falta para entrar, con cómo resolverlo (clave + texto para dirección). */
+  faltan?: FaltanteAcceso[];
 };
+
+export type FaltanteAcceso = { clave: "confirmar" | "bloqueada" | "ficha" | "ficha_sin_publicar" | "rol" | "rol_sin_me"; texto: string };
 
 /** Cuenta que asiste a un doctor (p. ej. la enfermera de la farmacia): ve y captura solo lo de ese doctor. */
 export type CuentaAsistente = {

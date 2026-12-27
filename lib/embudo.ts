@@ -18,13 +18,13 @@ type EventoEmbudo =
   | { tipo: "elige_procedimiento"; item: Item }
   | { tipo: "cotizador_paso"; paso: string }
   | { tipo: "elige_paquete"; item: Item }
-  | { tipo: "accion"; accion: "valoracion" | "guardar" | "dudas"; item: Item | null }
+  | { tipo: "accion"; accion: "valoracion" | "guardar" | "dudas" | "recuperar"; item: Item | null }
   | { tipo: "lead"; accion: "valoracion" | "guardar"; item: Item | null }
   | { tipo: "inicia_pago"; monto: number; item: Item | null }
   | { tipo: "error"; donde: "caso" | "pago"; motivo: string }
   | { tipo: "pago_confirmado"; folio: string; monto: number; servicio: string | null }
   /** Accesos de la home (23-dic-2026): a dónde fue, sin texto del paciente. */
-  | { tipo: "acceso"; destino: "cirugias" | "especialistas" | "estudios" | "farmacia" | "orientacion"; resultado?: string }
+  | { tipo: "acceso"; destino: "cirugias" | "especialistas" | "estudios" | "farmacia" | "receta" | "orientacion"; resultado?: string }
   /** Forma de pago elegida en «Revisa tu paquete» (contado, meses o seguro). */
   | { tipo: "elige_pago"; forma: string; servicio: string | null };
 

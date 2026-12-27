@@ -13,6 +13,7 @@ import { ZodErrors } from "@/app/data/actions/zod-errors";
 import { StrapiErrors } from "@/app/data/actions/strapi-errors";
 import { AuthState } from "@/types/auth";
 import { SubmitButton } from "../submit-button";
+import { TransicionDeFormulario } from "@/components/features/marca/pantalla-transicion";
 import Image from "next/image";
 
 const INITIAL_STATE: AuthState = {
@@ -40,6 +41,7 @@ export function SigninForm({ className, callbackUrl, ...props }: SigninFormProps
       <Card className="overflow-hidden">
         <CardContent className="grid p-0 md:grid-cols-2">
           <form className="p-6 md:p-8" action={formAction}>
+            <TransicionDeFormulario texto="Entrando…" />
             {/* Campo oculto para callback URL */}
             <input type="hidden" name="callbackUrl" value={callbackUrl || "/dashboard"} />
             <div className="flex flex-col gap-6">

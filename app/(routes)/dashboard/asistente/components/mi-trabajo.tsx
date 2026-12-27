@@ -1,12 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ClipboardList, Inbox, LayoutList, Stethoscope } from "lucide-react";
+import { ClipboardList, Inbox, LayoutList, Stethoscope, UserPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { recargarMiTrabajo } from "@/app/data/actions/agente-actions";
 import type { CasoMedico, MiTrabajo, PendienteTrabajo } from "@/types/agente";
 import { ESTADO } from "./estado-pendiente";
 import CasoTrabajoVista, { TareaSinCaso } from "./caso-trabajo";
+import RegistrarContacto from "./registrar-contacto";
+import CierreContactos from "./cierre-contactos";
+import { recargarResumenContactos } from "@/app/data/actions/contactos-actions";
+import type { ResumenContactos } from "@/app/data/services/case-admin-service";
 
 type Pestana = "trabajo" | "nuevos" | "escalados" | "casos";
 type Seleccion = { caso: string | null; pendiente: string | null } | null;
@@ -30,7 +34,10 @@ export default function MiTrabajoVista({
   coordinarInicial,
   onPedirAyuda,
   onPorHacer,
+  onPendientes,
   onVerBandeja,
+  onAtenderMensaje,
+  arriba,
 }: {
   inicial: MiTrabajo | null;
   casoInicial: string | null;
@@ -38,8 +45,13 @@ export default function MiTrabajoVista({
   /** Abre el asistente con el pendiente. Sin él (página «Mis pacientes» del doctor) no se ofrece. */
   onPedirAyuda?: (caso: { documentId: string; paciente: string } | null, pendiente: PendienteTrabajo | null) => void;
   /** Cuántos pendientes quedan por hacer (para el número de la pestaña «Mi trabajo»). */
+  onPendientes?: (pendientes: PendienteTrabajo[]) => void;
   onPorHacer?: (n: number) => void;
   onVerBandeja: (() => void) | null;
+  /** Abre «Atender mensaje de WhatsApp» del asistente (desde Registrar contacto). */
+  onAtenderMensaje?: () => void;
+  /** Contenido propio del médico bajo el encabezado (seguimiento y cirugías en «Mis pacientes»). */
+  arriba?: React.ReactNode;
 }) {
   const [datos, setDatos] = useState<MiTrabajo | null>(inicial);
   const perfil = datos?.perfil ?? "equipo";
@@ -53,14 +65,25 @@ export default function MiTrabajoVista({
     return c ? { caso: c.documentId, pendiente: null } : null;
   });
 
+  // Captura rápida y cierre de contactos (Fase 1): solo para el equipo, no en «Mis pacientes» del doctor.
+  const conCaptura = Boolean(onPedirAyuda) && perfil !== "medico";
+  const [capturando, setCapturando] = useState(false);
+  const [resumen, setResumen] = useState<ResumenContactos | null>(null);
+  const [versionResumen, setVersionResumen] = useState(0);
+  useEffect(() => {
+    if (!conCaptura) return;
+    recargarResumenContactos().then(setResumen).catch(() => null);
+  }, [conCaptura, versionResumen]);
+
   async function recargar() {
     const d = await recargarMiTrabajo().catch(() => null);
     if (d) setDatos(d);
   }
 
   useEffect(() => {
+    if (datos) onPendientes?.(datos.pendientes);
     if (datos) onPorHacer?.(perfil === "medico" ? datos.pendientes.length : datos.pendientes.filter((p) => p.estado !== "en_espera").length);
-  }, [datos, perfil, onPorHacer]);
+  }, [datos, perfil, onPorHacer, onPendientes]);
 
   const pestanas = useMemo(() => {
     if (!datos) return [];
@@ -110,6 +133,11 @@ export default function MiTrabajoVista({
           </p>
         </div>
         <div className="flex gap-2">
+          {conCaptura && !capturando && (
+            <button type="button" onClick={() => setCapturando(true)} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#1f4fd8] px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-14px_rgba(31,79,216,0.9)] hover:brightness-110">
+              <UserPlus className="h-4 w-4" aria-hidden /> Registrar contacto
+            </button>
+          )}
           {onVerBandeja && (
             <button type="button" onClick={onVerBandeja} className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-white">
               <LayoutList className="h-4 w-4" aria-hidden /> Bandeja del equipo
@@ -117,6 +145,29 @@ export default function MiTrabajoVista({
           )}
         </div>
       </header>
+      {arriba}
+
+      {conCaptura && capturando && (
+        <RegistrarContacto
+          onCerrar={() => setCapturando(false)}
+          onAbrirCaso={(documentId) => {
+            setCapturando(false);
+            elegir(documentId, null);
+          }}
+          onAtenderMensaje={
+            onAtenderMensaje &&
+            (() => {
+              setCapturando(false);
+              onAtenderMensaje();
+            })
+          }
+          onGuardado={() => {
+            setVersionResumen((v) => v + 1);
+            recargar();
+          }}
+        />
+      )}
+      {conCaptura && !capturando && resumen && <CierreContactos key={JSON.stringify(resumen)} inicial={resumen} onVerBandeja={onVerBandeja} />}
 
       {pestanas.length > 1 && (
         <nav aria-label="Listas" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">

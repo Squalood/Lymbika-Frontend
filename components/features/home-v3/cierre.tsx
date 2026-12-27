@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { whatsappLink } from "@/lib/site-config";
 import { FONDO_RED, PACIENTES_ATENDIDOS } from "./contenido";
+import BarraMovil from "./barra-movil";
 
-/** Llamado final, más la barra fija del celular (sin JS: solo enlaces). */
+/** Llamado final, más la barra fija del celular (se oculta mientras el cotizador está a la vista). */
 export default function Cierre({ whatsapp }: { whatsapp: string }) {
   const wa = whatsappLink(whatsapp, "Hola, quiero cotizar mi cirugía.");
   return (
@@ -32,16 +33,7 @@ export default function Cierre({ whatsapp }: { whatsapp: string }) {
         </div>
       </section>
 
-      {/* Celular: barra fija a la izquierda; a la derecha quedan libres los botones flotantes
-          globales (WhatsApp a 24 px y el recomendador a 84 px del borde inferior, 12 px a la derecha). */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-white/95 py-3 pl-4 pr-20 backdrop-blur sm:hidden">
-        <Link
-          href="/case/start"
-          className="flex w-full items-center justify-center rounded-full bg-navy py-3 text-sm font-semibold text-white"
-        >
-          Cotizar mi cirugía
-        </Link>
-      </div>
+      <BarraMovil />
     </>
   );
 }

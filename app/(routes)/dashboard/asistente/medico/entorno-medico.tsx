@@ -7,6 +7,7 @@ import { CalendarDays, Globe, Home, LogOut, Plus, Search, Stethoscope, UserRound
 import { logoutAction } from "@/app/data/actions/auth-actions";
 import { volverADireccion } from "./vista-acciones";
 import { limpiarDatosLocales } from "@/lib/datos-locales";
+import { TransicionDeFormulario } from "@/components/features/marca/pantalla-transicion";
 import { listarConsultas } from "../consulta/acciones";
 import type { ResumenConsulta } from "../consulta/tipos";
 import MarcaLymbika, { COLOR } from "./marca";
@@ -130,12 +131,14 @@ function MenuUsuario({ nombre, slug, puedeVolver }: { nombre: string; slug: stri
           </Link>
           {puedeVolver && (
             <form action={volverADireccion} className="border-t border-slate-100">
+              <TransicionDeFormulario texto="Cambiando de espacio…" />
               <button type="submit" className={`${fila} font-semibold text-[#2459E8]`} role="menuitem">
                 <ArrowLeftRight className="h-4 w-4" /> Volver a dirección
               </button>
             </form>
           )}
           <form action={logoutAction} onSubmit={() => limpiarDatosLocales()} className="border-t border-slate-100">
+            <TransicionDeFormulario texto="Cerrando sesión…" />
             <button type="submit" className={`${fila} text-slate-600`} role="menuitem">
               <LogOut className="h-4 w-4" /> Cerrar sesión
             </button>

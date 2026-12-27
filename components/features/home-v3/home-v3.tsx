@@ -93,7 +93,7 @@ export default async function HomeV3({ homePage }: { homePage: HomePageType | nu
         telefono={telefonoVisible(config.whatsappNumber)}
         satisfaccion={satisfaccion ? `+${satisfaccion}` : null}
       />
-      <Necesidades whatsapp={config.whatsappNumber} />
+      <Necesidades />
       <Aliados />
       <Cirugias cirugias={cirugias} />
       <ComoFunciona />

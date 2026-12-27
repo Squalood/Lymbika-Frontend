@@ -20,10 +20,15 @@ export const CASOS_POR_PAGINA = 25;
 async function getStrapi(path: string) {
   const token = await getAuthToken();
   if (!token) return { status: 401, json: null };
+  // Sin respuesta (Strapi caído o dormido) = status 0: es un error, no «sin permiso».
   const res = await fetch(`${BASE}${path}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
+  }).catch((e) => {
+    console.error(`[case-admin] sin respuesta de Strapi en ${path.split("?")[0]}:`, e);
+    return null;
   });
+  if (!res) return { status: 0, json: null };
   const json = await res.json().catch(() => null);
   return { status: res.status, json };
 }
@@ -34,7 +39,7 @@ export async function estadoContactoDe(documentId: string): Promise<string | nul
   return status === 200 ? (json?.data?.estadoContacto ?? null) : null;
 }
 
-export type Acceso = "ok" | "sin-sesion" | "sin-permiso";
+export type Acceso = "ok" | "sin-sesion" | "sin-permiso" | "error";
 
 export type DoctorAsignado = { documentId: string; doctorName: string };
 
@@ -43,13 +48,34 @@ const consultarAcceso = cache(() =>
   getStrapi("/api/cases?pagination[pageSize]=1&fields[0]=caseNumber")
 );
 
-/** 200 = equipo (coordinación o especialista), 401 = sesión vencida, 403 = usuario sin el rol. */
+/**
+ * 200 = equipo (coordinación o especialista), 401 = sesión vencida, 403 = usuario sin el rol.
+ * Lo demás (500, Strapi sin responder) es «error»: antes caía en «sin permiso» y un médico o
+ * alguien del equipo veía el panel de paciente cuando Strapi fallaba (26-dic-2026).
+ */
 export async function verificarAcceso(): Promise<Acceso> {
   const { status } = await consultarAcceso();
   if (status === 200) return "ok";
   if (status === 401) return "sin-sesion";
-  return "sin-permiso";
+  if (status === 403) return "sin-permiso";
+  return "error";
 }
+
+/** A dónde entra una cuenta que `/cases` no deja pasar (`GET /operacion/mi-acceso` del backend). */
+export type EstadoCuenta =
+  | { estado: "medico_activo" | "equipo" | "cliente" | "en_revision" }
+  | { estado: "medico_pendiente"; pendientes: string[] }
+  | { estado: "sin-sesion" | "error" };
+
+export const miAcceso = cache(async (): Promise<EstadoCuenta> => {
+  const { status, json } = await getStrapi("/api/operacion/mi-acceso");
+  if (status === 401) return { estado: "sin-sesion" };
+  const e = json?.data?.estado;
+  if (status !== 200 || typeof e !== "string") return { estado: "error" };
+  if (e === "medico_pendiente") return { estado: e, pendientes: Array.isArray(json.data.pendientes) ? json.data.pendientes : [] };
+  if (["medico_activo", "equipo", "cliente", "en_revision"].includes(e)) return { estado: e as "cliente" };
+  return { estado: "error" };
+});
 
 /**
  * Doctor ligado al usuario (campo `doctor` del user en Strapi). Si existe,
@@ -335,4 +361,88 @@ export async function catalogosDelCaso() {
     catalogo("/api/medical-services", "name"),
   ]);
   return { doctores, hospitales, procedimientos };
+}
+
+// ── Cierre de contactos del día (Fase 1, 25-dic-2026) ────────────────────────
+// Solo lectura de GET /api/cases (el alcance lo aplica Strapi: cada quien ve lo
+// que ya ve en la bandeja). Mensajes y conversaciones de WhatsApp no existen en
+// el sistema todavía: no se inventan, la tarjeta los marca como «sin captura».
+
+export type ResumenContactos = {
+  hoy: string;
+  nuevosHoy: number;
+  nuevosPorCanal: Record<string, number>;
+  abiertos: number;
+  sinResponsable: number;
+  sinSiguientePaso: number;
+  seguimientosVencidos: number;
+  /** Abiertos con la próxima acción para hoy. */
+  paraHoy: number;
+  /** true si la consulta de abiertos llegó al tope y las cifras pueden ser mayores. */
+  incompleto: boolean;
+};
+
+const TOPE_ABIERTOS = 500;
+
+export async function resumenContactos(): Promise<ResumenContactos | null> {
+  const hoy = hoyEnJuarez();
+  const base = (extra: Record<string, string>) =>
+    new URLSearchParams({
+      "pagination[pageSize]": String(TOPE_ABIERTOS),
+      "fields[0]": "estado",
+      "fields[1]": "channel",
+      "fields[2]": "nextAction",
+      "fields[3]": "nextActionDue",
+      "fields[4]": "createdAt",
+      "fields[5]": "isTest",
+      "populate[coordinator][fields][0]": "id",
+      "populate[nextActionOwner][fields][0]": "id",
+      ...extra,
+    });
+  // Hoy en Juárez empieza a las 06:00 o 07:00 UTC; con un día de margen y el filtro fino aquí.
+  const desde = `${sumarDias(hoy, -1)}T00:00:00.000Z`;
+  const [nuevos, abiertos] = await Promise.all([
+    getStrapi(`/api/cases?${base({ "filters[createdAt][$gte]": desde })}`),
+    getStrapi(`/api/cases?${base(Object.fromEntries(ESTADOS_CERRADOS.map((e, i) => [`filters[estado][$notIn][${i}]`, e])))}`),
+  ]);
+  if (nuevos.status !== 200 || abiertos.status !== 200) return null;
+  type Fila = { estado: string; channel: string | null; nextAction: string | null; nextActionDue: string | null; createdAt: string; isTest?: boolean; coordinator?: unknown; nextActionOwner?: unknown };
+  const diaJuarez = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Ciudad_Juarez" }).format(new Date(iso));
+  const reales = (l: Fila[]) => l.filter((c) => !c.isTest);
+  const deHoy = reales((nuevos.json?.data ?? []) as Fila[]).filter((c) => diaJuarez(c.createdAt) === hoy);
+  const ab = reales((abiertos.json?.data ?? []) as Fila[]);
+  const porCanal: Record<string, number> = {};
+  for (const c of deHoy) porCanal[c.channel ?? "sin_canal"] = (porCanal[c.channel ?? "sin_canal"] ?? 0) + 1;
+  return {
+    hoy,
+    nuevosHoy: deHoy.length,
+    nuevosPorCanal: porCanal,
+    abiertos: ab.length,
+    sinResponsable: ab.filter((c) => !c.coordinator && !c.nextActionOwner).length,
+    sinSiguientePaso: ab.filter((c) => !c.nextAction?.trim()).length,
+    seguimientosVencidos: ab.filter((c) => c.nextActionDue && c.nextActionDue < hoy).length,
+    paraHoy: ab.filter((c) => c.nextActionDue === hoy).length,
+    incompleto: (abiertos.json?.meta?.pagination?.total ?? 0) > TOPE_ABIERTOS,
+  };
+}
+
+/**
+ * El médico que se registró desde la liga para médicos pide su alta: el backend crea una tarea
+ * para dirección (una por cuenta, idempotente) y no le da rol ni acceso a casos.
+ */
+export async function solicitarAltaMedico(): Promise<EstadoCuenta> {
+  const token = await getAuthToken();
+  if (!token) return { estado: "sin-sesion" };
+  const res = await fetch(`${BASE}/api/operacion/solicitud-medico`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  }).catch(() => null);
+  if (!res) return { estado: "error" };
+  if (res.status === 401) return { estado: "sin-sesion" };
+  const json = await res.json().catch(() => null);
+  const e = json?.data?.estado;
+  if (res.status !== 200 || typeof e !== "string") return { estado: "error" };
+  if (e === "medico_pendiente") return { estado: e, pendientes: json.data.pendientes ?? [] };
+  return { estado: e as "en_revision" };
 }
