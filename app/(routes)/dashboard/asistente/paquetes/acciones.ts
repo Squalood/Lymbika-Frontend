@@ -1,0 +1,82 @@
+"use server";
+
+/**
+ * Paquetes de cirugía (26-dic-2026): llamadas a `/api/paquetes-cirugia/*` con la sesión del médico.
+ * Quién ve qué lo decide Strapi (los paquetes completos solo el cirujano; honorarios y costos nunca
+ * salen a la página). Nunca lanzan: devuelven `{ ok, data | error }`.
+ */
+
+import { getAuthToken } from "@/app/data/services/get-token";
+import type { EstadoRequisito, Ficha, Indicaciones, Opcion, Perfil, VistaCaso } from "./tipos";
+
+type Resultado<T> = { ok: true; data: T; extra?: Record<string, unknown> } | { ok: false; error: string };
+const ID = /^[a-z0-9]{20,32}$/;
+const CLAVE = /^[a-z0-9_]{2,60}$/;
+
+async function pedir<T>(metodo: "GET" | "POST" | "PUT", ruta: string, cuerpo?: unknown): Promise<Resultado<T>> {
+  const token = await getAuthToken();
+  if (!token) return { ok: false, error: "Tu sesión terminó. Vuelve a entrar." };
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/paquetes-cirugia${ruta}`, {
+      method: metodo,
+      headers: { Authorization: `Bearer ${token}`, ...(cuerpo !== undefined ? { "Content-Type": "application/json" } : {}) },
+      body: cuerpo !== undefined ? JSON.stringify({ data: cuerpo }) : undefined,
+      cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) return { ok: false, error: json?.error?.message ?? (res.status === 403 ? "No tienes acceso a esto." : `No se pudo (${res.status}).`) };
+    const { data, ...extra } = json ?? {};
+    return { ok: true, data: data as T, extra };
+  } catch {
+    return { ok: false, error: "Sin conexión con el servidor. Intenta de nuevo." };
+  }
+}
+
+const mal = (t: string) => ({ ok: false as const, error: t });
+
+export async function miPerfil() {
+  return pedir<{ perfil: Perfil | null; especialidad: string | null; corregido: boolean; equipo: boolean }>("GET", "/mi-perfil");
+}
+export async function opciones() {
+  return pedir<Opcion[]>("GET", "/opciones");
+}
+export async function misPaquetes() {
+  return pedir<Ficha[]>("GET", "");
+}
+export async function verPaquete(id: string) {
+  return ID.test(id) ? pedir<Ficha>("GET", `/${id}`) : mal("Paquete no válido.");
+}
+export async function verPlantilla(servicio: string) {
+  return CLAVE.test(servicio.replace(/-/g, "_")) || ID.test(servicio) ? pedir<Ficha>("GET", `/plantillas/${encodeURIComponent(servicio)}`) : mal("Cirugía no válida.");
+}
+export async function crearPaquete(datos: { cirugia: string; precio?: string | null; nombre?: string }) {
+  return pedir<Ficha>("POST", "", datos);
+}
+export async function guardarPaquete(id: string, datos: Record<string, unknown>) {
+  return ID.test(id) ? pedir<Ficha>("PUT", `/${id}`, datos) : mal("Paquete no válido.");
+}
+export async function enviarPaquete(id: string) {
+  return ID.test(id) ? pedir<{ estado: string; tarea: string | null }>("POST", `/${id}/enviar`) : mal("Paquete no válido.");
+}
+
+// ── Caso ─────────────────────────────────────────────────────────────────────────────────
+
+export async function verCaso(caso: string) {
+  return ID.test(caso) ? pedir<VistaCaso>("GET", `/caso/${caso}`) : mal("Caso no válido.");
+}
+export async function guardarCaso(caso: string, datos: { fechaNacimiento?: string | null }) {
+  return ID.test(caso) ? pedir<VistaCaso>("PUT", `/caso/${caso}`, datos) : mal("Caso no válido.");
+}
+export async function cambiarRequisito(caso: string, clave: string, datos: { estado?: EstadoRequisito; motivo?: string; pedir?: boolean; fecha?: string | null }) {
+  return ID.test(caso) && CLAVE.test(clave) ? pedir<VistaCaso>("PUT", `/caso/${caso}/requisito/${clave}`, datos) : mal("Requisito no válido.");
+}
+export async function conseguir(caso: string, clave: string) {
+  return ID.test(caso) && CLAVE.test(clave) ? pedir<VistaCaso>("POST", `/caso/${caso}/requisito/${clave}/conseguir`) : mal("Requisito no válido.");
+}
+export async function marcarListo(caso: string, confirmar: boolean) {
+  return ID.test(caso) ? pedir<VistaCaso>("POST", `/caso/${caso}/listo`, { confirmar }) : mal("Caso no válido.");
+}
+export async function guardarIndicaciones(caso: string, datos: { datos?: Indicaciones; firmar?: boolean }) {
+  return ID.test(caso) ? pedir<{ estado: string; avisos: Array<{ tipo: string; texto: string }>; firmadoEn: string | null; datos: Indicaciones }>("PUT", `/caso/${caso}/documento/indicaciones_medicas`, datos) : mal("Caso no válido.");
+}

@@ -1,0 +1,267 @@
+"use client";
+
+/**
+ * Preparar la cirugía de un caso (26-dic-2026, Dr. Parra): el paquete del caso (el mismo de la
+ * cotización y la página; el paciente solo ve el total), los requisitos con su estado, responsable
+ * y fecha, «Que Lymbika lo consiga», los documentos del hospital («Falta formato» si no hay uno
+ * autorizado), las indicaciones médicas con avisos que no cambian nada, y «Listo para operar», que
+ * solo confirma el cirujano y se quita solo si algo cambia después.
+ */
+
+import { useState, useTransition } from "react";
+import { AlertTriangle, Check, CircleDashed, FileText, Plus, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { cambiarRequisito, conseguir, guardarCaso, guardarIndicaciones, marcarListo } from "../../paquetes/acciones";
+import type { Aviso, EstadoRequisito, Indicaciones, Medicamento, RequisitoCaso, VistaCaso } from "../../paquetes/tipos";
+
+const ETIQUETA: Record<EstadoRequisito, string> = { falta: "Falta", pedido: "Pedido", recibido: "Recibido", revisado: "Revisado", no_aplica: "No aplica" };
+const COLOR_ESTADO: Record<EstadoRequisito, string> = {
+  falta: "bg-amber-50 text-amber-800",
+  pedido: "bg-[#E9F0FF] text-[#2459E8]",
+  recibido: "bg-[#E6F8F6] text-[#0b5f5a]",
+  revisado: "bg-[#0b5f5a] text-white",
+  no_aplica: "bg-slate-100 text-slate-600",
+};
+const POR_QUE: Record<RequisitoCaso["aplica"], string> = {
+  siempre: "Siempre",
+  por_edad: "Por edad",
+  pedido_por_medico: "Lo pediste tú",
+  falta_fecha: "Depende de la edad: falta fecha de nacimiento",
+  no: "No aplica por edad · puedes pedirlo",
+};
+const fechaCorta = (v: string | null) => (v ? new Date(`${v.slice(0, 10)}T12:00:00Z`).toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "UTC" }) : null);
+const pesos = (n: number | null) => (n == null ? "—" : n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }));
+
+const tarjeta = "rounded-2xl border border-slate-200 bg-white p-4";
+const boton = "inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition disabled:opacity-50";
+const primario = `${boton} bg-[#2459E8] text-white hover:bg-[#1d4ac4]`;
+const secundario = `${boton} border border-slate-200 bg-white text-[#102443] hover:bg-slate-50`;
+const VACIO: Indicaciones = { dieta: "", soluciones: [], cuidados: [], medicamentos: [] };
+const MED_VACIO: Medicamento = { nombre: "", dosis: "", via: "", frecuencia: "", duracion: "" };
+
+export default function CasoCirugia({ inicial }: { inicial: VistaCaso }) {
+  const [v, setV] = useState(inicial);
+  const [error, setError] = useState<string | null>(null);
+  const [ocupado, empezar] = useTransition();
+  const [noAplica, setNoAplica] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState("");
+  const [nacimiento, setNacimiento] = useState(v.fechaNacimiento ?? "");
+
+  const docIndicaciones = v.documentos.find((d) => d.clave === "indicaciones_medicas");
+  const [ind, setInd] = useState<Indicaciones>(docIndicaciones?.datos ?? VACIO);
+  const [avisos, setAvisos] = useState<Aviso[]>(docIndicaciones?.avisos ?? []);
+  const [estadoInd, setEstadoInd] = useState(docIndicaciones?.estado ?? "falta");
+
+  function correr(f: () => Promise<{ ok: true; data: VistaCaso } | { ok: false; error: string }>) {
+    setError(null);
+    empezar(async () => {
+      const r = await f();
+      if (!r.ok) return setError(r.error);
+      setV(r.data);
+    });
+  }
+
+  function guardarInd(firmar: boolean) {
+    setError(null);
+    empezar(async () => {
+      const r = await guardarIndicaciones(v.caso.documentId, firmar ? { datos: ind, firmar: true } : { datos: ind });
+      if (!r.ok) return setError(r.error);
+      setAvisos(r.data.avisos);
+      setEstadoInd(r.data.estado as "borrador" | "listo");
+    });
+  }
+
+  const lineas = (t: string) => t.split("\n").map((x) => x.trim()).filter(Boolean);
+  const aplican = v.requisitos.filter((r) => r.aplica !== "no");
+  const opcionales = v.requisitos.filter((r) => r.aplica === "no");
+
+  return (
+    <div className="mx-auto max-w-xl space-y-5 pb-24">
+      <header className="space-y-1 px-1">
+        <p className="text-[13px] font-semibold text-slate-500">Preparar cirugía · {v.caso.folio}</p>
+        <h1 className="text-[1.6rem] font-semibold leading-tight tracking-tight text-[#102443]">{v.caso.paciente}</h1>
+        <p className="text-sm text-slate-600">{[v.paquete?.cirugia, v.hospital?.nombre, v.edad != null ? `${v.edad} años` : null].filter(Boolean).join(" · ")}</p>
+      </header>
+
+      {v.avisoListo && (
+        <p className="flex gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800" role="status"><AlertTriangle className="h-4 w-4 shrink-0" /> {v.avisoListo.texto}</p>
+      )}
+
+      <section className={`${tarjeta} space-y-2`} aria-label="Paquete">
+        {v.paquete ? (
+          <>
+            <p className="text-sm font-semibold text-[#102443]">{v.paquete.nombre ?? v.paquete.cirugia}</p>
+            <p className="text-xs text-slate-500">Total que ve el paciente: <b className="text-[#102443]">{pesos(v.paquete.total)}</b>{v.paquete.medico ? ` · ${v.paquete.medico}` : ""}</p>
+          </>
+        ) : (
+          <p className="text-sm text-slate-600">Este caso aún no tiene paquete. Lo liga coordinación con el precio que eligió el paciente.</p>
+        )}
+        <div className="flex items-end gap-2 pt-1">
+          <label className="min-w-0 flex-1 text-xs text-slate-500">
+            Fecha de nacimiento
+            <input type="date" value={nacimiento} onChange={(e) => setNacimiento(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-[#102443]" />
+          </label>
+          <button type="button" className={secundario} disabled={ocupado || nacimiento === (v.fechaNacimiento ?? "")} onClick={() => correr(() => guardarCaso(v.caso.documentId, { fechaNacimiento: nacimiento || null }))}>Guardar</button>
+        </div>
+        {!v.fechaNacimiento && <p className="text-xs font-semibold text-amber-700">Falta fecha de nacimiento</p>}
+      </section>
+
+      <section aria-labelledby="requisitos" className="space-y-2">
+        <h2 id="requisitos" className="px-1 text-[13px] font-semibold text-slate-500">Antes de operar</h2>
+        <ul className="space-y-2">
+          {aplican.map((r) => (
+            <li key={r.clave} className={`${tarjeta} space-y-2`}>
+              <div className="flex items-start gap-3">
+                <span className="min-w-0 flex-1">
+                  <b className="block text-sm text-[#102443]">{r.nombre}</b>
+                  <span className="block text-xs text-slate-500">{POR_QUE[r.aplica]}</span>
+                  {r.pendienteDireccionMedica && <span className="mt-0.5 block text-xs text-amber-700">Contenido pendiente de dirección médica</span>}
+                  {r.contenido && r.contenido.length > 0 && <span className="mt-0.5 block text-xs text-slate-500">{r.contenido.join(" · ")}</span>}
+                </span>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${COLOR_ESTADO[r.estado]}`}>{ETIQUETA[r.estado]}</span>
+              </div>
+              {(r.responsable || r.fecha || r.motivo) && (
+                <p className="text-xs text-slate-500">
+                  {r.estado === "no_aplica" && r.motivo ? `${r.motivo}${r.noAplicaPor ? ` · ${r.noAplicaPor}` : ""}` : [r.responsable ? `Lo lleva ${r.responsable.nombre.split(" ")[0]}` : null, r.fecha ? `para el ${fechaCorta(r.fecha)}` : null].filter(Boolean).join(" ")}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {r.estado === "falta" && (
+                  <button type="button" className={primario} disabled={ocupado} onClick={() => correr(() => conseguir(v.caso.documentId, r.clave))}>
+                    <Sparkles className="h-4 w-4" /> Que Lymbika lo consiga
+                  </button>
+                )}
+                {(r.estado === "falta" || r.estado === "pedido") && (
+                  <button type="button" className={secundario} disabled={ocupado} onClick={() => correr(() => cambiarRequisito(v.caso.documentId, r.clave, { estado: "recibido" }))}>Ya lo tengo</button>
+                )}
+                {r.estado === "recibido" && v.puedeConfirmar && (
+                  <button type="button" className={primario} disabled={ocupado} onClick={() => correr(() => cambiarRequisito(v.caso.documentId, r.clave, { estado: "revisado" }))}>
+                    <Check className="h-4 w-4" /> Marcar revisado
+                  </button>
+                )}
+                {r.estado !== "no_aplica" && r.estado !== "revisado" && (
+                  <button type="button" className={`${boton} text-slate-500`} disabled={ocupado} onClick={() => { setNoAplica(r.clave); setMotivo(""); }}>No aplica</button>
+                )}
+              </div>
+              {noAplica === r.clave && (
+                <div className="flex gap-2">
+                  <input autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="¿Por qué no aplica?" className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 text-sm" />
+                  <button type="button" className={secundario} disabled={ocupado || !motivo.trim()} onClick={() => { setNoAplica(null); correr(() => cambiarRequisito(v.caso.documentId, r.clave, { estado: "no_aplica", motivo })); }}>Guardar</button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+        {opcionales.length > 0 && (
+          <ul className="space-y-2">
+            {opcionales.map((r) => (
+              <li key={r.clave} className="flex items-center gap-3 rounded-2xl border border-dashed border-slate-200 px-4 py-3">
+                <span className="min-w-0 flex-1">
+                  <b className="block text-sm text-slate-600">{r.nombre}</b>
+                  <span className="block text-xs text-slate-400">{POR_QUE.no}</span>
+                </span>
+                <button type="button" className={secundario} disabled={ocupado} onClick={() => correr(() => cambiarRequisito(v.caso.documentId, r.clave, { pedir: true }))}><Plus className="h-4 w-4" /> Pedir</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="documentos" className="space-y-2">
+        <h2 id="documentos" className="px-1 text-[13px] font-semibold text-slate-500">Documentos del hospital{v.hospital ? ` · ${v.hospital.nombre}` : ""}</h2>
+        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          {v.documentos.map((d) => (
+            <li key={d.clave} className="flex items-center gap-3 px-4 py-3">
+              <FileText className="h-4 w-4 shrink-0 text-slate-400" />
+              <span className="min-w-0 flex-1">
+                <b className="block text-sm text-[#102443]">{d.nombre}{d.codigo ? ` · ${d.codigo}` : ""}</b>
+                <span className="block text-xs text-slate-500">{d.clave === "indicaciones_medicas" ? (estadoInd === "listo" ? "Firmadas" : estadoInd === "borrador" ? "Borrador" : "Sin escribir") : "Se llena con el formato del hospital"}</span>
+              </span>
+              {d.formato !== "autorizado" && <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">{d.formato === "sin_hospital" ? "Falta hospital" : "Falta formato"}</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {docIndicaciones && (
+        <section aria-labelledby="indicaciones" className={`${tarjeta} space-y-3`}>
+          <h2 id="indicaciones" className="text-sm font-semibold text-[#102443]">Indicaciones médicas</h2>
+          <label className="block text-xs text-slate-500">
+            Dieta
+            <input value={ind.dieta} onChange={(e) => setInd({ ...ind, dieta: e.target.value })} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-[#102443]" />
+          </label>
+          <label className="block text-xs text-slate-500">
+            Soluciones (una por línea)
+            <textarea rows={2} defaultValue={ind.soluciones.join("\n")} onChange={(e) => setInd({ ...ind, soluciones: lineas(e.target.value) })} className="mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm text-[#102443]" />
+          </label>
+          <label className="block text-xs text-slate-500">
+            Cuidados (uno por línea)
+            <textarea rows={2} defaultValue={ind.cuidados.join("\n")} onChange={(e) => setInd({ ...ind, cuidados: lineas(e.target.value) })} className="mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm text-[#102443]" />
+          </label>
+          <div className="space-y-2">
+            <p className="text-xs text-slate-500">Medicamentos</p>
+            {ind.medicamentos.map((m, i) => (
+              <div key={i} className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-2">
+                {(["nombre", "dosis", "via", "frecuencia", "duracion"] as const).map((k) => (
+                  <input
+                    key={k}
+                    aria-label={k}
+                    placeholder={{ nombre: "Medicamento", dosis: "Dosis", via: "Vía", frecuencia: "Frecuencia", duracion: "Duración" }[k]}
+                    value={m[k]}
+                    onChange={(e) => setInd({ ...ind, medicamentos: ind.medicamentos.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)) })}
+                    className={`h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm text-[#102443] ${k === "nombre" ? "col-span-2" : ""}`}
+                  />
+                ))}
+                <button type="button" aria-label="Quitar medicamento" onClick={() => setInd({ ...ind, medicamentos: ind.medicamentos.filter((_, j) => j !== i) })} className="flex h-9 items-center justify-center text-slate-400"><Trash2 className="h-4 w-4" /></button>
+              </div>
+            ))}
+            <button type="button" className={secundario} onClick={() => setInd({ ...ind, medicamentos: [...ind.medicamentos, MED_VACIO] })}><Plus className="h-4 w-4" /> Medicamento</button>
+          </div>
+          {avisos.length > 0 && (
+            <ul className="space-y-1.5 rounded-xl bg-amber-50 p-3" aria-label="Avisos">
+              {avisos.map((a) => (
+                <li key={a.tipo + a.texto} className="flex gap-2 text-xs text-amber-900"><AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {a.texto}</li>
+              ))}
+              <li className="text-[11px] text-amber-700">Solo avisos: no se cambió nada de lo que escribiste.</li>
+            </ul>
+          )}
+          <div className="flex gap-2">
+            <button type="button" className={secundario} disabled={ocupado} onClick={() => guardarInd(false)}>Guardar borrador</button>
+            {v.puedeConfirmar && (
+              <button type="button" className={`${primario} flex-1`} disabled={ocupado} onClick={() => guardarInd(true)}>{estadoInd === "listo" ? "Firmadas · firmar otra vez" : "Firmar indicaciones"}</button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</p>}
+
+      <section className={`${tarjeta} space-y-2`} aria-labelledby="listo">
+        <h2 id="listo" className="flex items-center gap-2 text-sm font-semibold text-[#102443]">
+          {v.listo ? <ShieldCheck className="h-4 w-4 text-[#0b5f5a]" /> : <CircleDashed className="h-4 w-4 text-slate-400" />} Listo para operar
+        </h2>
+        {v.listo ? (
+          <p className="text-sm text-[#0b5f5a]">Confirmado{v.listo.por ? ` por ${v.listo.por}` : ""}. Si cambia un requisito, la marca se quita y te avisamos.</p>
+        ) : v.faltanParaListo.length ? (
+          <ul className="list-inside list-disc text-xs text-slate-600">
+            {v.faltanParaListo.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-slate-600">Todo está revisado o marcado «No aplica».</p>
+        )}
+        {v.puedeConfirmar ? (
+          v.listo ? (
+            <button type="button" className={secundario} disabled={ocupado} onClick={() => correr(() => marcarListo(v.caso.documentId, false))}>Quitar la marca</button>
+          ) : (
+            <button type="button" className={`${primario} w-full`} disabled={ocupado || v.faltanParaListo.length > 0} onClick={() => correr(() => marcarListo(v.caso.documentId, true))}>
+              <ShieldCheck className="h-4 w-4" /> Confirmar «Listo para operar»
+            </button>
+          )
+        ) : (
+          <p className="text-xs text-slate-500">Lo confirma el cirujano del caso{v.cirujano ? ` (${v.cirujano.nombre})` : ""}.</p>
+        )}
+      </section>
+    </div>
+  );
+}

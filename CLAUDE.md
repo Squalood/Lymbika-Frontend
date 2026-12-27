@@ -223,3 +223,8 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - Configuración › Doctores (orden pedido por el Dr. Parra el 26-dic): arriba «Todavía no pueden entrar» (nombre, qué falta según el servidor y un solo botón «Activar»), luego «Pueden entrar» y abajo, cerrado, «Activar a otro doctor» (correo y ficha; el campo Rol solo sale si aún no existe el de los doctores). «Listo, ya puede entrar» solo si el servidor lo comprobó.
 - Archivos de login tocados (con cuidado): `auth-actions.ts` (el registro respeta `callbackUrl` interno) y `signup-form.tsx`/`signup/page.tsx`.
 
+
+## Paquetes de cirugía (26-dic-2026, rama `feat/paquetes-cirugia`, sin revisión de Adrián)
+- Backend: PR #122 (`/api/paquetes-cirugia/*`, ver su CLAUDE.md). Acciones en `dashboard/asistente/paquetes/acciones.ts`, tipos en `paquetes/tipos.ts`.
+- `/dashboard/asistente/paquetes`: solo el perfil cirujano (`mi-perfil`; sale de la especialidad y dirección lo corrige). Arma el paquete en 5 pasos (`paquetes/components/armar-paquete.tsx`): cirugía (su precio publicado o la plantilla de Lymbika), hospitales (por confirmar), lo que siempre pide (solo diferencias con la plantilla), honorarios (no salen en la página) y equipo; «Enviar a Lymbika». Enlace en Mi práctica.
+- `/dashboard/asistente/cirugia/[caso]` (`caso-cirugia.tsx`): paquete y total del caso, fecha de nacimiento, requisitos con estado/responsable/fecha, «Que Lymbika lo consiga», «No aplica» con motivo, documentos del hospital («Falta formato»), indicaciones médicas con avisos que no cambian nada, y «Listo para operar» (solo el cirujano; se quita solo si algo cambia). Enlace «Preparar cirugía» en «Lo que Lymbika resuelve por ti» cuando el caso tiene cotización o cirugía.

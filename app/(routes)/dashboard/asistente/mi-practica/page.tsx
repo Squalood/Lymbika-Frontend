@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, FileSignature, Globe, Stethoscope, Tags } from "lucide-react";
+import { ChevronRight, ClipboardList, FileSignature, Globe, Stethoscope, Tags } from "lucide-react";
 import { listarConsultas, resumenPractica } from "../consulta/acciones";
 import { propuestasDelDia } from "../consulta/propuestas";
 import ResumenPracticaVista from "../consulta/components/resumen-practica";
 import { datosDelMedico } from "../medico/datos-medico";
+import { miPerfil } from "../paquetes/acciones";
 
 export const metadata: Metadata = { title: "Mi práctica | Lymbika", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -15,7 +16,9 @@ export const dynamic = "force-dynamic";
  * (perfil público, datos de recetas, servicios, horario y tarifas).
  */
 export default async function MiPracticaPage() {
-  const [m, resumen, lista] = await Promise.all([datosDelMedico(), resumenPractica(), listarConsultas()]);
+  const [m, resumen, lista, perfil] = await Promise.all([datosDelMedico(), resumenPractica(), listarConsultas(), miPerfil()]);
+  // Paquetes completos: solo el perfil cirujano (sale de su especialidad; dirección puede corregirlo).
+  const cirujano = perfil.ok && perfil.data.perfil === "cirujano";
   const r = resumen.ok ? resumen.data : null;
   const pagina = m.slug ? `/doctor/${m.slug}` : null;
   const crecer = propuestasDelDia(r, lista.ok ? lista.data : [], pagina).filter((p) => p.clase === "comercial");
@@ -114,6 +117,18 @@ export default async function MiPracticaPage() {
               <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
             </Link>
           </li>
+          {cirujano && (
+            <li>
+              <Link href="/dashboard/asistente/paquetes" className={fila}>
+                <ClipboardList className="h-5 w-5 shrink-0 text-[#2459E8]" />
+                <span className="min-w-0 flex-1">
+                  <b className="block text-sm text-[#102443]">Paquetes de cirugía</b>
+                  <span className="block truncate text-xs text-slate-500">Hospitales, lo que siempre pides, honorarios y equipo</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+              </Link>
+            </li>
+          )}
         </ul>
       </section>
     </div>
