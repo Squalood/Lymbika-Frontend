@@ -14,6 +14,31 @@ export type Requisito = {
 export type HospitalPaquete = { nombre: string; hospital: string | null; estado: "por_confirmar" | "confirmado"; fuente: string; serviceRate?: string | null; aprobadoEn?: string | null };
 
 export type Porcentajes = { primerAyudante: number | null; segundoAyudante: number | null; anestesiologo: number | null };
+export type FuentePorcentaje = "acuerdo" | "plantilla" | "referencia";
+export type PorcentajesConFuente = Porcentajes & { fuente?: Record<keyof Porcentajes, FuentePorcentaje | null> };
+export type MargenMinimo = { pesos: number | null; porcentaje: number | null };
+export type Rentabilidad = "costos_incompletos" | "costos_vencidos" | "perdida" | "margen_insuficiente" | "rentable";
+export const RENTABILIDAD_TEXTO: Record<Rentabilidad, string> = {
+  costos_incompletos: "Costos incompletos",
+  costos_vencidos: "Costos vencidos",
+  perdida: "Pérdida",
+  margen_insuficiente: "Margen insuficiente",
+  rentable: "Rentable",
+};
+/** Lo financiero, por separado. Lo decide Strapi; la pantalla solo esconde. */
+export type Permisos = { capturarCostos: boolean; verCostos: boolean; verMargen: boolean; autorizarPrecios: boolean; publicar: boolean };
+export type Proveedor = { nombre: string; concepto: string; monto: number };
+export type CostosHospital = {
+  hospital: number | null;
+  implantes: number | null;
+  insumos: number | null;
+  proveedores: Proveedor[];
+  otros: number | null;
+  precioPropuesto: number | null;
+  vigenteHasta: string | null;
+  actualizadoEn: string | null;
+  actualizadoPor: string | null;
+};
 
 /** Un renglón por hospital. Al cirujano solo le llegan nombre, estado, aprobado, total y precio actual. */
 export type Renglon = {
@@ -26,8 +51,12 @@ export type Renglon = {
   hospital?: string | null;
   precioPropuesto?: number | null;
   honorarios?: number | null;
-  costos?: { hospital: number | null; insumos: number | null; otros: number | null; precioPropuesto: number | null };
-  equipo?: Array<{ clave: keyof Porcentajes; rol: string; participa: boolean | null; aplica: boolean; porcentaje: number | null; monto: number | null }>;
+  costos?: CostosHospital;
+  equipo?: Array<{ clave: keyof Porcentajes; rol: string; participa: boolean | null; aplica: boolean; porcentaje: number | null; fuente?: FuentePorcentaje | null; monto: number | null }>;
+  rentabilidad?: Rentabilidad | null;
+  minimoExigido?: number | null;
+  vencidos?: boolean;
+  versionPrecio?: number | null;
   costo?: number;
   margen?: number | null;
   margenPct?: number | null;
@@ -55,8 +84,10 @@ export type Ficha = {
   seguimiento: string[];
   honorarios?: number | null;
   renglones?: Renglon[];
-  porcentajes?: Porcentajes | null;
+  porcentajes?: PorcentajesConFuente | null;
+  margenMinimo?: MargenMinimo;
   faltanCostos?: string[];
+  permisos?: Permisos | null;
   enviadoEn: string | null;
   aprobadoEn: string | null;
   motivoRechazo: string | null;
@@ -104,7 +135,17 @@ export type VistaCaso = {
   caso: { documentId: string; folio: string | null; paciente: string; estado: string };
   fechaNacimiento: string | null;
   edad: number | null;
-  paquete: { documentId: string; nombre: string | null; cirugia: string | null; medico: string | null; total: number | null; precioDe?: string | null; avisoPrecio?: string | null; fichaInterna: boolean } | null;
+  paquete: { documentId: string; nombre: string | null; cirugia: string | null; medico: string | null; total: number | null; precioDe?: string | null; precioVersion?: number | null; avisoPrecio?: string | null; fichaInterna: boolean } | null;
+  cotizacion?: Cotizacion | null;
+  cotizaciones?: Cotizacion[] | null;
+  avisoCotizacion?: string | null;
+  puedeCotizar?: boolean;
+  material?: ElementoCaso[];
+  equipoQuirurgico?: ElementoCaso[];
+  ajustes?: Record<TipoAjuste, Array<{ clave: string; nombre: string; por: string; en: string }>>;
+  puedeAjustar?: boolean;
+  preparacion?: { completa: boolean; pendientes: string[] };
+  autorizacionClinica?: { en: string; por: string | null } | null;
   hospital: { documentId: string; nombre: string } | null;
   cirujano: { documentId: string; nombre: string } | null;
   requisitos: RequisitoCaso[];
@@ -115,4 +156,22 @@ export type VistaCaso = {
   puedeConfirmar: boolean;
   avisoListo: { texto: string; en: string } | null;
   listaMedicamentosRevisada?: boolean;
+};
+
+export type TipoAjuste = "estudio" | "material" | "equipo";
+export type ElementoCaso = { nombre: string; delPaciente: boolean; clave: string | null };
+export type Cotizacion = {
+  version: number;
+  estado: "vigente" | "reemplazada";
+  emitidaEn: string;
+  emitidaPor: string;
+  hospital: string;
+  paquete: string | null;
+  conceptos: string[];
+  noIncluye: string[];
+  importe: number;
+  vigenteHasta: string;
+  precioVersion: number;
+  motivo: string | null;
+  vencida?: boolean;
 };

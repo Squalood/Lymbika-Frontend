@@ -7,7 +7,7 @@
  */
 
 import { getAuthToken } from "@/app/data/services/get-token";
-import type { EstadoRequisito, Ficha, Indicaciones, Opcion, Perfil, Porcentajes, VistaCaso } from "./tipos";
+import type { EstadoRequisito, Ficha, Indicaciones, MargenMinimo, Opcion, Perfil, Porcentajes, PorcentajesConFuente, TipoAjuste, VistaCaso } from "./tipos";
 
 type Resultado<T> = { ok: true; data: T; extra?: Record<string, unknown> } | { ok: false; error: string };
 const ID = /^[a-z0-9]{20,32}$/;
@@ -73,11 +73,25 @@ export async function pedirCambios(id: string, motivo: string) {
 }
 export async function cambiarPrecioPublicado(id: string, hospital: string, precio: number, motivoPerdida?: string) {
   return ID.test(id)
-    ? pedir<{ hospital: string; de: number | null; a: number; perdida: number | null; costosCompletos: boolean }>("POST", `/${id}/precio`, { hospital, precio, confirmar: true, ...(motivoPerdida ? { confirmarPerdida: true, motivoPerdida } : {}) })
+    ? pedir<{ hospital: string; de: number | null; a: number; version: number; perdida: number | null; rentabilidad: string; costosCompletos: boolean }>("POST", `/${id}/precio`, { hospital, precio, confirmar: true, ...(motivoPerdida ? { confirmarPerdida: true, motivoPerdida } : {}) })
     : mal("Paquete no válido.");
 }
-export async function guardarPorcentajes(servicio: string, datos: Partial<Porcentajes>) {
-  return /^[a-z0-9-]{2,80}$/.test(servicio) ? pedir<Porcentajes>("PUT", `/plantillas/${servicio}/porcentajes`, datos) : mal("Cirugía no válida.");
+/** Condiciones de la cirugía (solo dirección): % del equipo («referencia» = 30/20/10) y margen mínimo. */
+export async function guardarPorcentajes(
+  servicio: string,
+  datos: Partial<Record<keyof Porcentajes, number | null | "referencia">> & { margenMinimoPesos?: number | null; margenMinimoPorcentaje?: number | null },
+) {
+  return /^[a-z0-9-]{2,80}$/.test(servicio) ? pedir<PorcentajesConFuente & { margenMinimo: MargenMinimo }>("PUT", `/plantillas/${servicio}/porcentajes`, datos) : mal("Cirugía no válida.");
+}
+
+/** Quién captura y consulta costos además de dirección (solo dirección). */
+export async function verPermisosCostos() {
+  return pedir<Array<{ id: number; nombre: string; email: string; bloqueado: boolean }>>("GET", "/permisos");
+}
+export async function cambiarPermisoCostos(email: string, permitir: boolean) {
+  const limpio = email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(limpio)) return mal("Correo no válido.");
+  return pedir<{ id: number; nombre: string; email: string; verCostosPaquetes: boolean }>("PUT", "/permisos", { email: limpio, permitir });
 }
 
 // ── Caso ─────────────────────────────────────────────────────────────────────────────────
@@ -87,6 +101,14 @@ export async function verCaso(caso: string) {
 }
 export async function guardarCaso(caso: string, datos: { fechaNacimiento?: string | null; paquete?: string | null; hospital?: string | null }) {
   return ID.test(caso) ? pedir<VistaCaso>("PUT", `/caso/${caso}`, datos) : mal("Caso no válido.");
+}
+/** Emite una versión nueva y congelada de la cotización (solo el equipo). */
+export async function emitirCotizacion(caso: string, vigenteHasta: string, motivo?: string) {
+  return ID.test(caso) ? pedir<VistaCaso>("POST", `/caso/${caso}/cotizacion`, { vigenteHasta, ...(motivo ? { motivo } : {}) }) : mal("Caso no válido.");
+}
+/** Algo solo para este paciente (no cambia la plantilla ni el paquete). */
+export async function ajustarCaso(caso: string, datos: { tipo: TipoAjuste; nombre?: string; quitar?: string }) {
+  return ID.test(caso) ? pedir<VistaCaso>("POST", `/caso/${caso}/ajuste`, datos) : mal("Caso no válido.");
 }
 export async function cambiarRequisito(caso: string, clave: string, datos: { estado?: EstadoRequisito; motivo?: string; pedir?: boolean; fecha?: string | null }) {
   return ID.test(caso) && CLAVE.test(clave) ? pedir<VistaCaso>("PUT", `/caso/${caso}/requisito/${clave}`, datos) : mal("Requisito no válido.");

@@ -229,3 +229,16 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - `/dashboard/asistente/paquetes`: solo el perfil cirujano (`mi-perfil`; sale de la especialidad y dirección lo corrige). Arma el paquete en 5 pasos (`paquetes/components/armar-paquete.tsx`): cirugía (su precio publicado o la plantilla de Lymbika), hospitales (por confirmar), lo que siempre pide (solo diferencias con la plantilla), honorarios (no salen en la página) y equipo; «Enviar a Lymbika». Enlace en Mi práctica.
 - `/dashboard/asistente/cirugia/[caso]` (`caso-cirugia.tsx`): paquete y total del caso, fecha de nacimiento, requisitos con estado/responsable/fecha, «Que Lymbika lo consiga», «No aplica» con motivo, documentos del hospital («Falta formato»), indicaciones médicas con avisos que no cambian nada, y «Listo para operar» (solo el cirujano; se quita solo si algo cambia). Enlace «Preparar cirugía» en «Lo que Lymbika resuelve por ti» cuando el caso tiene cotización o cirugía.
 - Corrección del 26-dic-2026: seis pasos (el último, «Resumen», antes de «Enviar a Lymbika»); en Honorarios «Tú pones tus honorarios; Lymbika suma lo demás». Un precio por hospital. Pantalla del equipo y dirección `paquetes/revisar/[id]` (`components/revisar-paquete.tsx`): costos por hospital, % de ayudantes y anestesiólogo, costo, precio actual, propuesto y margen; «Aprobar», «Pedir cambios» y «Cambiar precio publicado» aparte, cada uno con confirmación. Se llega desde la tarea: `DetalleConEnlace` en `components/caso-trabajo.tsx` vuelve botón «Abrir: /dashboard/asistente/…» del motivo. En el caso, consentimiento y resumen clínico salen «Plantilla pendiente de aprobar» y las indicaciones dicen que la lista de marcas está pendiente de dirección médica.
+- **Fase 1 (27-dic-2026, sin revisión de Adrián):**
+  - `revisar-paquete.tsx` esconde según `ficha.permisos`, que decide Strapi:
+    - costos por categoría (hospital, implantes, insumos, proveedores, otros), con vigencia y quién los actualizó;
+    - los cinco estados de rentabilidad;
+    - condiciones de la cirugía: % del equipo (vacío = referencia 30/20/10) y margen mínimo;
+    - «Quién captura y consulta costos», solo para dirección.
+  - `caso-cirugia.tsx`:
+    - cotización vigente y aviso si el precio cambió;
+    - emitir y ver versiones, solo el equipo;
+    - «Agregar para este paciente», cerrado;
+    - «Preparación administrativa» separada de la «Autorización clínica», que da solo el cirujano.
+  - Al médico no se le muestran costos ni márgenes; su acción principal sigue siendo «Preparar cirugía».
+
