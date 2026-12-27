@@ -61,6 +61,12 @@ export async function crearConsulta(datos: Partial<Consulta>) {
   return pedir<Consulta>("POST", "/consultas", datos);
 }
 
+/** La consulta del caso, si aún no tiene (asistente quirúrgico): se liga al caso visible del médico. */
+export async function crearConsultaDelCaso(caso: string, pacienteNombre: string) {
+  if (!ID.test(caso)) return { ok: false as const, error: "Caso no válido." };
+  return pedir<Consulta>("POST", "/consultas", { caso, pacienteNombre });
+}
+
 export async function guardarConsulta(id: string, datos: Record<string, unknown>) {
   if (!ID.test(id)) return { ok: false as const, error: "Consulta no válida." };
   return pedir<Consulta>("PUT", `/consultas/${id}`, datos);

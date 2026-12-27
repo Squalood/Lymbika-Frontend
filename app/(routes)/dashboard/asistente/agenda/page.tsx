@@ -5,6 +5,10 @@ import ModoPractica from "../consulta/components/modo-practica";
 import { listarCitas } from "../citas/acciones";
 import ListaCitas from "../citas/lista-citas";
 import { datosDelMedico } from "../medico/datos-medico";
+import { hoyEnJuarez } from "@/lib/case/operations";
+import { casosDelMedico } from "../consulta/acciones";
+import { cirugiasDelMedico } from "../medico/cirugias-medico";
+import { LoQueViene } from "../medico/seguimiento-medico";
 
 export const metadata: Metadata = { title: "Agenda | Lymbika", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -15,7 +19,9 @@ export const dynamic = "force-dynamic";
  * valoraciones y su camino a la cirugía. El consultorio queda solo para atender.
  */
 export default async function AgendaPage() {
-  const [m, citas] = await Promise.all([datosDelMedico(), listarCitas({ vista: "agenda" })]);
+  const hoy = hoyEnJuarez();
+  const [m, citas, casos] = await Promise.all([datosDelMedico(), listarCitas({ vista: "agenda" }), casosDelMedico()]);
+  const cirugias = casos.ok ? await cirugiasDelMedico(casos.data, hoy) : [];
   if (!m.practicaOk || !m.datos) {
     return (
       <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center">
@@ -29,6 +35,8 @@ export default async function AgendaPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <h1 className="px-1 text-[1.6rem] font-semibold tracking-tight text-[#102443] sm:text-[1.9rem]">Agenda</h1>
+      {/* Lo que viene (27-dic-2026): citas, cirugías y revisiones juntas, de hoy en adelante. */}
+      <LoQueViene citas={[...(m.practica?.dia?.citas ?? []), ...(m.practica?.porCita?.proximas ?? [])]} cirugias={cirugias} casos={casos.ok ? casos.data : []} hoy={hoy} porCita={m.porCita} />
       {m.porCita && m.practica?.porCita ? (
         <ConsultaPorCita
           nombre={m.nombre}

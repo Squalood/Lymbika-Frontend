@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import NoDisponible from "../components/no-disponible";
 import Link from "next/link";
 import PrepararCirugia from "../components/preparar-cirugia";
-import { miPerfil, misPaquetes } from "../acciones";
+import { miPerfil, misPaquetes, verCaso } from "../acciones";
+import { redirect } from "next/navigation";
 import { casosDelMedico } from "../../consulta/acciones";
 
 export const metadata: Metadata = { title: "Preparar cirugía | Lymbika", robots: { index: false, follow: false } };
@@ -23,6 +24,11 @@ export default async function PrepararPage({ searchParams }: { searchParams: Pro
         <p className="text-sm text-slate-600">Es para cirujanos con paquetes. Si operas, pide a dirección que revise tu perfil.</p>
       </div>
     );
+  // Si el caso ya tiene su paquete, se va directo a su asistente quirúrgico (27-dic-2026).
+  if (q.caso && /^[a-z0-9]{20,32}$/.test(q.caso)) {
+    const v = await verCaso(q.caso);
+    if (v.ok && v.data.paquete) redirect(`/dashboard/asistente/cirugia/${q.caso}`);
+  }
   const [fichas, casos] = await Promise.all([misPaquetes(), casosDelMedico()]);
   const mias = fichas.ok ? fichas.data.filter((f) => !f.esPlantilla) : [];
   if (!mias.length)

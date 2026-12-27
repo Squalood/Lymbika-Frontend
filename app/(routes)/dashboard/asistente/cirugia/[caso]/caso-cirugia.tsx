@@ -17,7 +17,11 @@
 import { useState, useTransition } from "react";
 import { AlertTriangle, Check, CircleDashed, FileText, Plus, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { ajustarCaso, cambiarRequisito, conseguir, emitirCotizacion, guardarCaso, guardarIndicaciones, marcarListo } from "../../paquetes/acciones";
-import type { Aviso, EstadoRequisito, Indicaciones, Medicamento, RequisitoCaso, TipoAjuste, VistaCaso } from "../../paquetes/tipos";
+import type { Aviso, EstadoRequisito, Ficha, Indicaciones, Medicamento, RequisitoCaso, TipoAjuste, VistaCaso } from "../../paquetes/tipos";
+import type { Consulta } from "../../consulta/tipos";
+import type { SituacionCaso } from "../../medico/resuelve-lymbika";
+import AsistenteQuirurgico from "./asistente-quirurgico";
+import { momentoDe } from "./plan-quirurgico";
 
 const ETIQUETA: Record<EstadoRequisito, string> = { falta: "Falta", pedido: "Pedido", recibido: "Recibido", revisado: "Revisado", no_aplica: "No aplica" };
 const COLOR_ESTADO: Record<EstadoRequisito, string> = {
@@ -44,7 +48,11 @@ const secundario = `${boton} border border-slate-200 bg-white text-[#102443] hov
 const VACIO: Indicaciones = { dieta: "", soluciones: [], cuidados: [], medicamentos: [] };
 const MED_VACIO: Medicamento = { nombre: "", dosis: "", via: "", frecuencia: "", duracion: "" };
 
-export default function CasoCirugia({ inicial }: { inicial: VistaCaso }) {
+type Asistente = { consulta: Consulta | null; ficha: Ficha | null; situacion: SituacionCaso | null; hoy: string };
+
+export default function CasoCirugia({ inicial, asistente }: { inicial: VistaCaso; asistente?: Asistente | null }) {
+  // Ya operado: lo de antes de operar queda plegado; el asistente muestra lo de ahora.
+  const despues = asistente ? momentoDe(inicial) === "posoperatorio" : false;
   const [v, setV] = useState(inicial);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, empezar] = useTransition();
@@ -95,6 +103,8 @@ export default function CasoCirugia({ inicial }: { inicial: VistaCaso }) {
         <h1 className="text-[1.6rem] font-semibold leading-tight tracking-tight text-[#102443]">{v.caso.paciente}</h1>
         <p className="text-sm text-slate-600">{[v.paquete?.cirugia, v.hospital?.nombre, v.edad != null ? `${v.edad} años` : null].filter(Boolean).join(" · ")}</p>
       </header>
+
+      {asistente && <AsistenteQuirurgico v={v} setV={setV} consultaInicial={asistente.consulta} ficha={asistente.ficha} situacion={asistente.situacion} hoy={asistente.hoy} />}
 
       {v.avisoListo && (
         <p className="flex gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800" role="status"><AlertTriangle className="h-4 w-4 shrink-0" /> {v.avisoListo.texto}</p>
@@ -168,6 +178,7 @@ export default function CasoCirugia({ inicial }: { inicial: VistaCaso }) {
         </details>
       )}
 
+      <Plegable plegar={despues} titulo="Requisitos antes de operar">
       <section aria-labelledby="requisitos" className="space-y-2">
         <h2 id="requisitos" className="px-1 text-[13px] font-semibold text-slate-500">Antes de operar</h2>
         <ul className="space-y-2">
@@ -273,6 +284,7 @@ export default function CasoCirugia({ inicial }: { inicial: VistaCaso }) {
           </details>
         )}
       </section>
+      </Plegable>
 
       <section aria-labelledby="documentos" className="space-y-2">
         <h2 id="documentos" className="px-1 text-[13px] font-semibold text-slate-500">Documentos{v.hospital ? ` · ${v.hospital.nombre}` : ""}</h2>
@@ -353,6 +365,7 @@ export default function CasoCirugia({ inicial }: { inicial: VistaCaso }) {
 
       {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</p>}
 
+      <Plegable plegar={despues} titulo="Preparación y autorización (ya completas)">
       <section className={`${tarjeta} space-y-2`} aria-labelledby="preparacion">
         <h2 id="preparacion" className="flex items-center gap-2 text-sm font-semibold text-[#102443]">
           {preparada ? <Check className="h-4 w-4 text-[#0b5f5a]" /> : <CircleDashed className="h-4 w-4 text-slate-400" />} Preparación administrativa
@@ -386,6 +399,17 @@ export default function CasoCirugia({ inicial }: { inicial: VistaCaso }) {
           <p className="text-xs text-slate-500">La da el cirujano del caso{v.cirujano ? ` (${v.cirujano.nombre})` : ""}.</p>
         )}
       </section>
+      </Plegable>
     </div>
+  );
+}
+
+function Plegable({ plegar, titulo, children }: { plegar: boolean; titulo: string; children: React.ReactNode }) {
+  if (!plegar) return <>{children}</>;
+  return (
+    <details className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
+      <summary className="cursor-pointer text-sm font-semibold text-[#102443]">{titulo}</summary>
+      <div className="mt-3 space-y-3">{children}</div>
+    </details>
   );
 }

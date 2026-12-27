@@ -62,9 +62,15 @@ export default function Cirugia({ consulta, hoy, guardar, imprimir, coordinar, s
           abrir(!abierto);
         }}>
         <ClipboardList className="size-9 shrink-0 rounded-xl bg-teal-50 p-2 text-teal-700" />
-        <span className="grow"><strong>Asistente quirúrgico</strong><span className="block text-xs text-slate-600">{siguiente}</span></span>
+        <span className="grow"><strong>Notas quirúrgicas</strong><span className="block text-xs text-slate-600">{siguiente}</span></span>
         <ChevronDown className={abierto ? "rotate-180" : ""} aria-hidden />
       </button>
+      {/* El asistente quirúrgico del caso, visible sin abrir el panel (27-dic-2026). */}
+      {consulta.caso?.documentId && (
+        <Link href={`/dashboard/asistente/paquetes/preparar?caso=${consulta.caso.documentId}`} className="flex items-center justify-between gap-2 border-t border-teal-100 px-3 py-2.5 text-sm font-semibold text-[#2459E8] hover:bg-teal-50/50">
+          Asistente quirúrgico del caso{consulta.caso.caseNumber ? ` · ${consulta.caso.caseNumber}` : ""} <span aria-hidden>→</span>
+        </Link>
+      )}
       {abierto && <div className="space-y-3 border-t p-4">
         <div className="flex flex-wrap gap-2">
           {(Object.keys(guias) as Formato[]).map(f => <button type="button" key={f} disabled={voz.escuchando}
@@ -104,7 +110,7 @@ export default function Cirugia({ consulta, hoy, guardar, imprimir, coordinar, s
             <Button type="button" variant="outline" disabled={!listo} onClick={() => imprimir({ titulo, texto })}><Printer /> Imprimir</Button>
           </> : <Button type="button" disabled={voz.escuchando || !paciente || !valor.trim()} onClick={() => { identificar(paciente); confirmarTexto(texto); revisar(true); }}>Revisar documento</Button>}
           {/* El paquete del cirujano (26-dic-2026): hospitales, precio, requisitos y documentos sin recapturar. */}
-          <Button asChild variant="ghost"><Link href={`/dashboard/asistente/paquetes/preparar${consulta.caso?.documentId ? `?caso=${consulta.caso.documentId}` : ""}`}>Preparar cirugía</Link></Button>
+          <Button asChild variant="ghost"><Link href={`/dashboard/asistente/paquetes/preparar${consulta.caso?.documentId ? `?caso=${consulta.caso.documentId}` : ""}`}>{consulta.caso?.documentId ? "Asistente quirúrgico" : "Preparar cirugía"}</Link></Button>
           <Button type="button" variant="ghost" disabled={voz.escuchando} onClick={coordinar}>Coordinar</Button>
           <Button type="button" variant="ghost" disabled={voz.escuchando} onClick={seguimiento}>Seguimiento</Button>
         </div>

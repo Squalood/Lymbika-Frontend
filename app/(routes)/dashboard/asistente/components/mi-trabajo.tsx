@@ -37,6 +37,7 @@ export default function MiTrabajoVista({
   onPendientes,
   onVerBandeja,
   onAtenderMensaje,
+  arriba,
 }: {
   inicial: MiTrabajo | null;
   casoInicial: string | null;
@@ -49,6 +50,8 @@ export default function MiTrabajoVista({
   onVerBandeja: (() => void) | null;
   /** Abre «Atender mensaje de WhatsApp» del asistente (desde Registrar contacto). */
   onAtenderMensaje?: () => void;
+  /** Contenido propio del médico bajo el encabezado (seguimiento y cirugías en «Mis pacientes»). */
+  arriba?: React.ReactNode;
 }) {
   const [datos, setDatos] = useState<MiTrabajo | null>(inicial);
   const perfil = datos?.perfil ?? "equipo";
@@ -142,6 +145,7 @@ export default function MiTrabajoVista({
           )}
         </div>
       </header>
+      {arriba}
 
       {conCaptura && capturando && (
         <RegistrarContacto

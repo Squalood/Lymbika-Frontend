@@ -3,6 +3,10 @@ import { redirect } from "next/navigation";
 import { vistaMedico } from "../medico/vista";
 import { cargarMiTrabajo } from "@/app/data/services/operacion-service";
 import MiTrabajoVista from "../components/mi-trabajo";
+import { hoyEnJuarez } from "@/lib/case/operations";
+import { casosDelMedico } from "../consulta/acciones";
+import { cirugiasDelMedico } from "../medico/cirugias-medico";
+import { SeguimientoMedico } from "../medico/seguimiento-medico";
 
 export const metadata: Metadata = {
   title: "Mis pacientes | Lymbika",
@@ -21,6 +25,17 @@ export default async function PacientesPage({ searchParams }: { searchParams: Pr
   const q = await searchParams;
   const caso = typeof q.caso === "string" && /^[a-z0-9]{20,32}$/.test(q.caso) ? q.caso : null;
   if (!(await vistaMedico()).activa) redirect(caso ? `/dashboard/asistente?caso=${caso}` : "/dashboard/asistente");
-  const trabajo = await cargarMiTrabajo();
-  return <MiTrabajoVista key={caso ?? "todos"} inicial={trabajo} casoInicial={caso} coordinarInicial={Boolean(caso && q.coordinar === "1")} onVerBandeja={null} />;
+  const [trabajo, casos] = await Promise.all([cargarMiTrabajo(), casosDelMedico()]);
+  // Seguimiento y cirugías del médico arriba (27-dic-2026); la lista de casos es la de siempre.
+  const cirugias = casos.ok && !caso ? await cirugiasDelMedico(casos.data, hoyEnJuarez()) : [];
+  return (
+    <MiTrabajoVista
+      key={caso ?? "todos"}
+      inicial={trabajo}
+      casoInicial={caso}
+      coordinarInicial={Boolean(caso && q.coordinar === "1")}
+      onVerBandeja={null}
+      arriba={!caso && casos.ok ? <SeguimientoMedico casos={casos.data} cirugias={cirugias} /> : null}
+    />
+  );
 }
