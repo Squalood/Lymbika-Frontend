@@ -34,6 +34,13 @@ export default async function PaquetesPage() {
   const mios = lista.ok ? lista.data : [];
   return (
     <div className="space-y-8">
+      {mios.some((f) => !f.esPlantilla) && (
+        <div className="mx-auto max-w-xl">
+          <Link href="/dashboard/asistente/paquetes/preparar" className="flex h-12 w-full items-center justify-center rounded-xl bg-[#2459E8] text-sm font-semibold text-white hover:bg-[#1d4ac4]">
+            Preparar cirugía
+          </Link>
+        </div>
+      )}
       {mios.length > 0 && (
         <section className="mx-auto max-w-xl" aria-labelledby="mis-paquetes">
           <h2 id="mis-paquetes" className="mb-2 px-1 text-[13px] font-semibold text-slate-500">Tus paquetes</h2>

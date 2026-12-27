@@ -85,7 +85,7 @@ export async function guardarPorcentajes(servicio: string, datos: Partial<Porcen
 export async function verCaso(caso: string) {
   return ID.test(caso) ? pedir<VistaCaso>("GET", `/caso/${caso}`) : mal("Caso no válido.");
 }
-export async function guardarCaso(caso: string, datos: { fechaNacimiento?: string | null }) {
+export async function guardarCaso(caso: string, datos: { fechaNacimiento?: string | null; paquete?: string | null; hospital?: string | null }) {
   return ID.test(caso) ? pedir<VistaCaso>("PUT", `/caso/${caso}`, datos) : mal("Caso no válido.");
 }
 export async function cambiarRequisito(caso: string, clave: string, datos: { estado?: EstadoRequisito; motivo?: string; pedir?: boolean; fecha?: string | null }) {
