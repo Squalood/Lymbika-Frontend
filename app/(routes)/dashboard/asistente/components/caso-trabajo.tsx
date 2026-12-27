@@ -256,7 +256,7 @@ function AccionPrincipal({ pendiente: p, perfil, datos, onHecho }: { pendiente: 
       </div>
       <h3 className="mt-2 text-lg font-bold leading-snug text-slate-900 sm:text-xl">{p.accion}</h3>
       <p className="mt-1 text-[15px] text-slate-600">{p.motivoHoy}</p>
-      {p.detalle && <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">{p.detalle}</p>}
+      {p.detalle && <DetalleConEnlace detalle={p.detalle} />}
       <p className="mt-2 text-sm text-slate-500">{quien}</p>
       {p.esperaA.length > 0 && (
         <ul className="mt-2 space-y-1">
@@ -597,12 +597,32 @@ export function TareaSinCaso({ pendiente: p, onCambio, onPedirAyuda }: { pendien
         <section aria-label="Acción principal" className={cn("rounded-2xl border-l-4 bg-white p-4 ring-1 ring-slate-200 sm:p-5", ESTADO[p.estado].borde)}>
           <h3 className="text-lg font-bold leading-snug text-slate-900 sm:text-xl">{p.accion}</h3>
           <p className="mt-1 text-[15px] text-slate-600">{p.motivoHoy}</p>
-          {p.detalle && <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">{p.detalle}</p>}
+          {p.detalle && <DetalleConEnlace detalle={p.detalle} />}
           <div className="mt-4">
             <Resolver p={p} decision={p.accionPrincipal.tipo === "registrar_decision"} onHecho={onCambio} />
           </div>
         </section>
       </div>
     </article>
+  );
+}
+
+/**
+ * Algunas tareas traen la pantalla donde se resuelven («Abrir: /dashboard/…», p. ej. revisar un
+ * paquete de cirugía): esa parte se vuelve botón y no se muestra como texto.
+ */
+const RUTA_EN_DETALLE = /\s*Abrir: (\/dashboard\/asistente\/[a-z0-9/-]+)\s*/i;
+function DetalleConEnlace({ detalle }: { detalle: string }) {
+  const m = detalle.match(RUTA_EN_DETALLE);
+  const texto = m ? detalle.replace(RUTA_EN_DETALLE, " ").trim() : detalle;
+  return (
+    <>
+      {texto && <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">{texto}</p>}
+      {m && (
+        <Link href={m[1]} className="mt-2 inline-flex h-10 items-center gap-1.5 rounded-full bg-navy px-4 text-sm font-semibold text-white hover:bg-navy/90">
+          Abrir para resolver <ArrowUpRight className="h-4 w-4" aria-hidden />
+        </Link>
+      )}
+    </>
   );
 }

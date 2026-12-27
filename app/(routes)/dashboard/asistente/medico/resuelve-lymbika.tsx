@@ -128,9 +128,16 @@ export function Situacion({ s, abierta = false }: { s: SituacionCaso; abierta?: 
               <b className="text-[#102443]">Cirugía:</b> {fecha(s.cirugia.fecha)} · {s.cirugia.confirmada ? "confirmada" : "por confirmar"}
             </p>
           )}
-          <Link href={`/dashboard/asistente/pacientes?caso=${s.caso}`} className="inline-block text-xs font-semibold text-[#2459E8]">
-            Ver el caso o pedir algo más
-          </Link>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <Link href={`/dashboard/asistente/pacientes?caso=${s.caso}`} className="inline-block text-xs font-semibold text-[#2459E8]">
+              Ver el caso o pedir algo más
+            </Link>
+            {(s.cirugia || s.cotizacion) && (
+              <Link href={`/dashboard/asistente/cirugia/${s.caso}`} className="inline-block text-xs font-semibold text-[#2459E8]">
+                Preparar cirugía
+              </Link>
+            )}
+          </div>
         </div>
       )}
     </div>

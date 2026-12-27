@@ -14,6 +14,7 @@ import RedLymbika from "./red-lymbika";
 import CoordinarLymbika from "../consulta/components/coordinar-lymbika";
 import type { HospitalRed } from "./datos-medico";
 import type { DoctorUnidad } from "@/lib/strapi/catalogo-cirugias";
+import { PIDE_PREPARAR, CLAVE_PREPARAR } from "../paquetes/preparar";
 import ResuelveLymbika, { NOMBRE_SOLICITUD, solicitudOperativa, type SolicitudOperativa, casosMencionados, esPreguntaDeCaso, Situacion, type SituacionCaso } from "./resuelve-lymbika";
 
 /**
@@ -101,6 +102,12 @@ export default function InicioMedico({
       setRespuesta({ pregunta: t, casos: casosMencionados(t, casos) });
       setTexto("");
       return;
+    }
+    // «Prepara cirugía de …» usa el paquete del cirujano (26-dic-2026); el texto va por sessionStorage, no en la URL.
+    if (PIDE_PREPARAR.test(t)) {
+      try { sessionStorage.setItem(CLAVE_PREPARAR, t); } catch {}
+      setTexto("");
+      return router.push("/dashboard/asistente/paquetes/preparar");
     }
     // Un encargo para el equipo no es nota clínica: no abre consulta con ese texto (23-dic-2026).
     const solicitud = solicitudOperativa(t);
