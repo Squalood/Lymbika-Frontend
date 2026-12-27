@@ -103,7 +103,7 @@ export type VistaCaso = {
   caso: { documentId: string; folio: string | null; paciente: string; estado: string };
   fechaNacimiento: string | null;
   edad: number | null;
-  paquete: { documentId: string; nombre: string | null; cirugia: string | null; medico: string | null; total: number | null; fichaInterna: boolean } | null;
+  paquete: { documentId: string; nombre: string | null; cirugia: string | null; medico: string | null; total: number | null; precioDe?: string | null; avisoPrecio?: string | null; fichaInterna: boolean } | null;
   hospital: { documentId: string; nombre: string } | null;
   cirujano: { documentId: string; nombre: string } | null;
   requisitos: RequisitoCaso[];

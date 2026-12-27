@@ -90,7 +90,8 @@ export default function CasoCirugia({ inicial }: { inicial: VistaCaso }) {
         {v.paquete ? (
           <>
             <p className="text-sm font-semibold text-[#102443]">{v.paquete.nombre ?? v.paquete.cirugia}</p>
-            <p className="text-xs text-slate-500">Total que ve el paciente: <b className="text-[#102443]">{pesos(v.paquete.total)}</b>{v.paquete.medico ? ` · ${v.paquete.medico}` : ""}</p>
+            <p className="text-xs text-slate-500">Total que ve el paciente: <b className="text-[#102443]">{pesos(v.paquete.total)}</b>{v.paquete.precioDe ? ` en ${v.paquete.precioDe}` : ""}{v.paquete.medico ? ` · ${v.paquete.medico}` : ""}</p>
+            {v.paquete.avisoPrecio && <p className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">{v.paquete.avisoPrecio}</p>}
           </>
         ) : (
           <p className="text-sm text-slate-600">Este caso aún no tiene paquete. Lo liga coordinación con el precio que eligió el paciente.</p>
