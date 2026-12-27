@@ -10,8 +10,13 @@
  *   fechas) queda como «‹…›» y un documento con huecos no se puede aprobar.
  * - Sin plantilla institucional autorizada no hay consentimiento ni formato del hospital: «Falta
  *   formato» o «Plantilla pendiente», nunca un borrador que parezca definitivo.
- * - Lo aprobado se guarda en los documentos de la consulta del caso (contrato que ya existe), así
- *   que «aprobado» = hay un documento con ese título.
+ * - Estados según lo que el sistema de verdad registra (corrección del 27-dic-2026):
+ *   «Guardado» = el médico lo guardó en la consulta del caso (no hay firma ni aprobación de esos
+ *   documentos en el sistema); «Revisado» = requisito que el cirujano marcó revisado; «Firmado» =
+ *   indicaciones médicas con firma; «Emitida» = cotización de Lymbika. Nada se llama «aprobado».
+ * - Guardar otra vez no reemplaza: se agrega una versión nueva y las anteriores se conservan.
+ * - La cirugía no se da por hecha porque pasó su fecha: solo con la etapa «en seguimiento», que pone
+ *   el sistema cuando el equipo captura la fecha real.
  */
 
 import type { Consulta, Documento } from "../../consulta/tipos";
@@ -20,7 +25,11 @@ import type { Ficha, VistaCaso } from "../../paquetes/tipos";
 
 export type Momento = "preparacion" | "dia_de_cirugia" | "posoperatorio";
 export type Quien = "medico" | "lymbika" | "hospital" | "direccion_medica";
-export type EstadoDoc = "aprobado" | "enviado" | "borrador" | "falta_dato" | "no_disponible" | "no_aplica";
+export type EstadoDoc = "guardado" | "revisado" | "firmado" | "emitido" | "programado" | "formato_listo" | "enviado" | "borrador" | "falta_dato" | "no_disponible" | "no_aplica";
+/** Lo que ya no le toca al médico en este documento (no significa aprobación clínica). */
+export const RESUELTO = new Set<EstadoDoc>(["guardado", "revisado", "firmado", "emitido", "programado", "no_aplica"]);
+/** Tope de documentos por consulta en el backend: con más, Strapi descarta los más antiguos. */
+export const MAX_DOCUMENTOS = 40;
 export type Clave =
   | "estudios"
   | "valoracion"
@@ -54,7 +63,13 @@ export type ItemPlan = {
   momento: Momento[];
 };
 
-export type Plan = { momento: Momento; items: ItemPlan[]; siguiente: { texto: string; clave: Clave | null } };
+export type Plan = {
+  momento: Momento;
+  items: ItemPlan[];
+  siguiente: { texto: string; clave: Clave | null };
+  /** Fecha programada ya pasada sin que el equipo capture que se operó: se pregunta, no se supone. */
+  porConfirmar: string | null;
+};
 
 export const HUECO = /‹[^›]*›/;
 export const QUIEN: Record<Quien, string> = { medico: "Tú", lymbika: "Lymbika", hospital: "El hospital", direccion_medica: "Dirección médica" };
@@ -64,11 +79,9 @@ const hueco = (q: string) => `‹${q}›`;
 const linea = (t: string, v: string | null | undefined, falta: string) => `${t}: ${v?.trim() || hueco(falta)}`;
 const lista = (xs: string[]) => (xs.length ? xs.map((x) => `- ${x}`).join("\n") : "- " + hueco("ninguno; confirma"));
 
-const ESTADOS_DESPUES = new Set(["in_follow_up", "closed_won"]);
-
-export function momentoDe(v: VistaCaso, situacion: SituacionCaso | null, hoy: string): Momento {
-  if (ESTADOS_DESPUES.has(v.caso.estado)) return "posoperatorio";
-  if (situacion?.cirugia?.fecha && situacion.cirugia.fecha.slice(0, 10) < hoy) return "posoperatorio";
+/** Solo la etapa «en seguimiento» (la pone el sistema al capturar la fecha real) cuenta como operado. */
+export function momentoDe(v: VistaCaso): Momento {
+  if (v.caso.estado === "in_follow_up") return "posoperatorio";
   if (v.autorizacionClinica ?? v.listo) return "dia_de_cirugia";
   return "preparacion";
 }
@@ -78,11 +91,21 @@ function encargo(s: SituacionCaso | null, prefijo: string, texto?: string) {
   return s?.encargos.find((e) => e.que.startsWith(prefijo) && (!texto || e.que.includes(texto))) ?? null;
 }
 
-const docDe = (c: Consulta | null, titulo: string) => (c?.documentos ?? []).find((d) => d.titulo === titulo) ?? null;
+/** Versiones guardadas de un documento, de la más antigua a la más reciente. */
+export const versionesDe = (c: Consulta | null, titulo: string) =>
+  (c?.documentos ?? []).filter((d) => d.titulo === titulo).sort((a, b) => a.creadoEn.localeCompare(b.creadoEn));
+const docDe = (c: Consulta | null, titulo: string) => versionesDe(c, titulo).at(-1) ?? null;
+const diaCorto = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "America/Ciudad_Juarez" });
+function guardadoEl(c: Consulta | null, titulo: string, fem = false) {
+  const vs = versionesDe(c, titulo);
+  return `${fem ? "Guardada" : "Guardado"} el ${diaCorto(vs.at(-1)!.creadoEn)}${vs.length > 1 ? ` · versión ${vs.length}` : ""}. Sin firma en el sistema.`;
+}
 
 export function armarPlan(entrada: { v: VistaCaso; consulta: Consulta | null; ficha: Ficha | null; situacion: SituacionCaso | null; hoy: string }): Plan {
   const { v, consulta, ficha, situacion, hoy } = entrada;
-  const momento = momentoDe(v, situacion, hoy);
+  const momento = momentoDe(v);
+  const programada = situacion?.cirugia?.fecha?.slice(0, 10) ?? null;
+  const porConfirmar = momento !== "posoperatorio" && programada && programada < hoy ? programada : null;
   const paciente = v.caso.paciente;
   const cirugia = [v.paquete?.cirugia, v.paquete?.nombre].filter(Boolean).join(" · ") || hueco("procedimiento");
   const hospital = v.hospital?.nombre ?? null;
@@ -106,9 +129,9 @@ export function armarPlan(entrada: { v: VistaCaso; consulta: Consulta | null; fi
       clave: "estudios",
       titulo,
       documento: conDoc(titulo, "estudios"),
-      estado: hecho ? "aprobado" : !estudios.length ? "no_aplica" : "borrador",
+      estado: hecho ? "guardado" : !estudios.length ? "no_aplica" : "borrador",
       quien: "medico",
-      detalle: hecho ? "Guardada en la consulta." : estudios.length ? `${estudios.length} por pedir: ${estudios.map((r) => r.nombre).join(", ")}.` : "No falta ningún estudio del paquete.",
+      detalle: hecho ? guardadoEl(consulta, titulo, true) : estudios.length ? `${estudios.length} por pedir: ${estudios.map((r) => r.nombre).join(", ")}.` : "No falta ningún estudio del paquete.",
       decision: faltanFecha ? "Falta la fecha de nacimiento: algunos estudios dependen de la edad." : null,
       delegar: estudios.some((r) => r.estado === "falta") ? { via: "conseguir", claves: estudios.filter((r) => r.estado === "falta").map((r) => r.clave) } : null,
       borrador: estudios.length ? `${encabezado}\n\nSolicito:\n${lista(estudios.map((r) => r.nombre))}\n\nIndicación: protocolo preoperatorio.` : null,
@@ -126,9 +149,9 @@ export function armarPlan(entrada: { v: VistaCaso; consulta: Consulta | null; fi
       clave: "valoracion",
       titulo,
       documento: conDoc(titulo),
-      estado: hecho ? "aprobado" : !aplica ? "no_aplica" : vpo!.estado === "revisado" ? "aprobado" : "borrador",
+      estado: hecho ? "guardado" : !aplica ? "no_aplica" : vpo!.estado === "revisado" ? "revisado" : "borrador",
       quien: aplica && vpo!.estado !== "falta" ? "lymbika" : "medico",
-      detalle: !vpo ? "El paquete no la pide." : !aplica ? (vpo.aplica === "no" ? "No aplica por edad." : "Marcada «No aplica».") : `Estado: ${vpo.estado === "falta" ? "falta" : vpo.estado}.`,
+      detalle: hecho ? guardadoEl(consulta, titulo, true) : !vpo ? "El paquete no la pide." : !aplica ? (vpo.aplica === "no" ? "No aplica por edad." : "Marcada «No aplica».") : `Estado: ${vpo.estado === "falta" ? "falta" : vpo.estado}.`,
       decision: vpo?.aplica === "falta_fecha" ? "Depende de la edad: falta la fecha de nacimiento." : null,
       delegar: aplica && vpo!.estado === "falta" ? { via: "conseguir", claves: [vpo!.clave] } : null,
       borrador: aplica
@@ -156,10 +179,10 @@ export function armarPlan(entrada: { v: VistaCaso; consulta: Consulta | null; fi
       clave: "resumen",
       titulo,
       documento: conDoc(titulo),
-      estado: hecho ? "aprobado" : escritas.length ? "borrador" : "falta_dato",
+      estado: hecho ? "guardado" : escritas.length ? "borrador" : "falta_dato",
       quien: "medico",
       detalle: hecho
-        ? "Guardado en la consulta."
+        ? guardadoEl(consulta, titulo)
         : escritas.length
           ? `Con lo escrito en la consulta (${escritas.map(([t]) => t.toLowerCase()).join(", ")}).${plantilla?.formato === "plantilla_pendiente" ? " La plantilla institucional sigue pendiente." : ""}`
           : "La consulta aún no tiene datos clínicos escritos.",
@@ -177,7 +200,7 @@ export function armarPlan(entrada: { v: VistaCaso; consulta: Consulta | null; fi
       clave: "presupuesto",
       titulo: "Presupuesto hospitalario",
       documento: null,
-      estado: v.cotizacion ? "aprobado" : enviado ? "enviado" : "borrador",
+      estado: v.cotizacion ? "emitido" : enviado ? "enviado" : "borrador",
       quien: "lymbika",
       detalle: v.cotizacion
         ? `Cotización v${v.cotizacion.version}: ${v.cotizacion.importe.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 })} en ${v.cotizacion.hospital}.`
@@ -202,9 +225,9 @@ export function armarPlan(entrada: { v: VistaCaso; consulta: Consulta | null; fi
       clave: "materiales",
       titulo,
       documento: conDoc(titulo),
-      estado: hecho ? "aprobado" : "borrador",
+      estado: hecho ? "guardado" : "borrador",
       quien: "medico",
-      detalle: hecho ? (enviado ? "Aprobada y enviada a Lymbika." : "Aprobada; falta enviarla a Lymbika.") : `${material.length} de material y ${equipo.length} del equipo quirúrgico en tu paquete.`,
+      detalle: hecho ? `${guardadoEl(consulta, titulo, true)} ${enviado ? "Enviada a Lymbika." : "Falta enviarla a Lymbika."}` : `${material.length} de material y ${equipo.length} del equipo quirúrgico en tu paquete.`,
       decision: "¿Lleva implantes? Escribe cuáles y la medida, o «No lleva».",
       delegar: hecho && !enviado ? { via: "coordinar", tipo: "materiales", detalle: `Equipo y materiales · ${cirugia}${hospital ? ` en ${hospital}` : ""}` } : null,
       borrador: `${encabezado}\n\nEquipo quirúrgico:\n${lista(equipo)}\n\nMaterial e instrumental:\n${lista(material)}\n\nImplantes: ${hueco("cuáles y medida, o «No lleva»")}`,
@@ -238,11 +261,11 @@ export function armarPlan(entrada: { v: VistaCaso; consulta: Consulta | null; fi
       clave: "documentacion",
       titulo: "Documentación quirúrgica",
       documento: null,
-      estado: !sinFormato.length ? "aprobado" : "no_disponible",
+      estado: !sinFormato.length ? "formato_listo" : "no_disponible",
       quien: consentimiento && consentimiento.formato !== "autorizado" ? "direccion_medica" : "hospital",
       detalle: sinFormato.length
         ? sinFormato.map((d) => `${d.nombre}: ${d.formato === "plantilla_pendiente" ? "plantilla pendiente de aprobar" : d.formato === "sin_hospital" ? "falta el hospital" : "falta formato del hospital"}`).join(" · ")
-        : "Formatos autorizados listos.",
+        : "Formatos autorizados disponibles; se llenan y firman en el hospital.",
       decision: null,
       delegar: null,
       borrador: null,
@@ -257,7 +280,7 @@ export function armarPlan(entrada: { v: VistaCaso; consulta: Consulta | null; fi
       clave: "indicaciones_hospital",
       titulo: "Indicaciones hospitalarias",
       documento: null,
-      estado: !ind ? "no_disponible" : ind.estado === "listo" ? "aprobado" : ind.estado === "borrador" ? "borrador" : "falta_dato",
+      estado: !ind ? "no_disponible" : ind.estado === "listo" ? "firmado" : ind.estado === "borrador" ? "borrador" : "falta_dato",
       quien: "medico",
       detalle: !ind ? "Este hospital no las pide aquí." : ind.estado === "listo" ? "Firmadas." : ind.estado === "borrador" ? "Borrador sin firmar." : "Dieta, soluciones, cuidados y medicamentos: los escribes o dictas tú.",
       decision: ind && ind.estado !== "listo" ? "Escríbelas o díctalas y fírmalas." : null,
@@ -276,9 +299,9 @@ export function armarPlan(entrada: { v: VistaCaso; consulta: Consulta | null; fi
       clave: "egreso",
       titulo,
       documento: conDoc(titulo),
-      estado: hecho ? "aprobado" : "borrador",
+      estado: hecho ? "guardado" : "borrador",
       quien: "medico",
-      detalle: hecho ? "Guardadas en la consulta." : "Medicamentos, herida, actividad y signos de alarma los escribes tú.",
+      detalle: hecho ? guardadoEl(consulta, titulo, true) : "Medicamentos, herida, actividad y signos de alarma los escribes tú.",
       decision: null,
       delegar: null,
       borrador: [
@@ -304,7 +327,7 @@ export function armarPlan(entrada: { v: VistaCaso; consulta: Consulta | null; fi
       clave: "seguimiento",
       titulo: "Seguimiento posoperatorio",
       documento: null,
-      estado: hechos.length && hechos.length >= plan.length ? "aprobado" : "borrador",
+      estado: hechos.length && hechos.length >= plan.length ? "programado" : "borrador",
       quien: "medico",
       detalle: hechos.length
         ? `${plan.length > hechos.length ? `${hechos.length} de ${plan.length}` : hechos.length} programada${hechos.length === 1 ? "" : "s"}: ${hechos.map((s) => s.fecha.slice(0, 10)).join(", ")}.`
@@ -318,7 +341,10 @@ export function armarPlan(entrada: { v: VistaCaso; consulta: Consulta | null; fi
     });
   }
 
-  return { momento, items, siguiente: siguientePaso(items, momento, v) };
+  const siguiente = porConfirmar
+    ? { texto: `La cirugía estaba programada para el ${diaCorto(`${porConfirmar}T12:00:00Z`)}. ¿Ya se realizó? Confírmalo a Lymbika.`, clave: null }
+    : siguientePaso(items, momento, v);
+  return { momento, items, siguiente, porConfirmar };
 }
 
 const PRIORIDAD: EstadoDoc[] = ["falta_dato", "borrador", "enviado", "no_disponible"];
@@ -328,21 +354,32 @@ export function siguientePaso(items: ItemPlan[], momento: Momento, v: VistaCaso)
   if (!v.fechaNacimiento) return { texto: "Escribe la fecha de nacimiento: algunos estudios dependen de la edad.", clave: null };
   const ahora = items.filter((i) => i.momento.includes(momento));
   const tuyo = ahora.find((i) => i.quien === "medico" && (i.estado === "borrador" || i.estado === "falta_dato") && i.clave !== "seguimiento");
-  if (tuyo) return { texto: `${tuyo.titulo}: revisa el borrador y apruébalo.`, clave: tuyo.clave };
-  const delegable = ahora.find((i) => i.delegar && i.estado !== "enviado" && i.estado !== "aprobado");
+  if (tuyo) return { texto: `${tuyo.titulo}: revisa el borrador y guárdalo.`, clave: tuyo.clave };
+  const delegable = ahora.find((i) => i.delegar && i.estado !== "enviado" && !RESUELTO.has(i.estado));
   if (delegable) return { texto: `${delegable.titulo}: pídeselo a Lymbika.`, clave: delegable.clave };
   if (momento === "preparacion") {
     if (v.preparacion && !v.preparacion.completa) return { texto: `Falta: ${v.preparacion.pendientes[0]}${v.preparacion.pendientes.length > 1 ? ` y ${v.preparacion.pendientes.length - 1} más` : ""}.`, clave: null };
     return { texto: "La preparación está completa: tú decides la autorización clínica.", clave: null };
   }
-  const seg = ahora.find((i) => i.clave === "seguimiento" && i.estado !== "aprobado");
+  const seg = ahora.find((i) => i.clave === "seguimiento" && !RESUELTO.has(i.estado));
   if (seg) return { texto: "Programa el seguimiento posoperatorio.", clave: "seguimiento" };
   const espera = ahora.find((i) => PRIORIDAD.includes(i.estado) && i.quien !== "medico");
   if (espera) return { texto: `${espera.titulo}: lo resuelve ${QUIEN[espera.quien].toLowerCase()}.`, clave: espera.clave };
-  return { texto: "Todo lo de este momento está listo.", clave: null };
+  return { texto: "Lo tuyo de este momento está hecho.", clave: null };
 }
 
-/** Aprobar = guardar en la consulta, reemplazando la versión anterior del mismo título. */
-export function documentosConAprobado(actuales: Documento[] | null, nuevo: { tipo: Documento["tipo"]; titulo: string; texto: string }, ahora: string): Documento[] {
-  return [...(actuales ?? []).filter((d) => d.titulo !== nuevo.titulo), { ...nuevo, creadoEn: ahora }];
+/**
+ * Guardar = agregar una versión nueva al final; las anteriores se conservan. Si la consulta ya está
+ * en el tope, el backend descartaría la más antigua sin avisar: entonces no se guarda y se dice.
+ */
+export function documentosConVersion(
+  actuales: Documento[] | null,
+  nuevo: { tipo: Documento["tipo"]; titulo: string; texto: string },
+  ahora: string,
+): { ok: true; documentos: Documento[]; version: number } | { ok: false; error: string } {
+  const lista = actuales ?? [];
+  if (lista.length >= MAX_DOCUMENTOS) return { ok: false, error: `La consulta ya tiene ${MAX_DOCUMENTOS} documentos; guardar otro borraría el más antiguo. Pídele a Lymbika abrir otra consulta para este caso.` };
+  const ultima = lista.filter((d) => d.titulo === nuevo.titulo).at(-1);
+  if (ultima && ultima.texto === nuevo.texto) return { ok: false, error: "Es igual a la última versión guardada." };
+  return { ok: true, documentos: [...lista, { ...nuevo, creadoEn: ahora }], version: lista.filter((d) => d.titulo === nuevo.titulo).length + 1 };
 }

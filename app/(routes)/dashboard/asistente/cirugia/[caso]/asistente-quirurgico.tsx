@@ -5,10 +5,10 @@
  * y muestra solo lo del momento del paciente: el siguiente paso, y por documento si está listo, qué
  * falta, quién lo resuelve, qué decide el médico y qué puede pedirle a Lymbika.
  *
- * Reutiliza lo que ya existe: documentos de la consulta del caso (aprobar = guardar), «Que Lymbika
+ * Reutiliza lo que ya existe: documentos de la consulta del caso (guardar = otra versión, nunca reemplaza), «Que Lymbika
  * lo consiga» (requisitos), «Coordinar con Lymbika» (tareas del equipo), el seguimiento de la
  * consulta y el dictado del navegador. Sin modelo: los borradores se arman con lo ya escrito y lo
- * que solo sabe el médico queda marcado «‹…›»; con huecos no se aprueba.
+ * que solo sabe el médico queda marcado «‹…›»; con huecos no se guarda.
  */
 
 import { useMemo, useState, useTransition } from "react";
@@ -19,10 +19,15 @@ import type { Consulta } from "../../consulta/tipos";
 import type { SituacionCaso } from "../../medico/resuelve-lymbika";
 import { conseguir } from "../../paquetes/acciones";
 import type { Ficha, VistaCaso } from "../../paquetes/tipos";
-import { armarPlan, documentosConAprobado, HUECO, MOMENTO, QUIEN, type Clave, type EstadoDoc, type ItemPlan } from "./plan-quirurgico";
+import { armarPlan, documentosConVersion, HUECO, MOMENTO, QUIEN, RESUELTO, versionesDe, type Clave, type EstadoDoc, type ItemPlan } from "./plan-quirurgico";
 
 const ESTADO: Record<EstadoDoc, { t: string; c: string }> = {
-  aprobado: { t: "Listo", c: "bg-[#E6F8F6] text-[#0b5f5a]" },
+  guardado: { t: "Guardado", c: "bg-[#E6F8F6] text-[#0b5f5a]" },
+  revisado: { t: "Revisado", c: "bg-[#E6F8F6] text-[#0b5f5a]" },
+  firmado: { t: "Firmado", c: "bg-[#E6F8F6] text-[#0b5f5a]" },
+  emitido: { t: "Emitida", c: "bg-[#E6F8F6] text-[#0b5f5a]" },
+  programado: { t: "Programado", c: "bg-[#E6F8F6] text-[#0b5f5a]" },
+  formato_listo: { t: "Formato listo", c: "bg-[#E9F0FF] text-[#2459E8]" },
   enviado: { t: "En Lymbika", c: "bg-[#E9F0FF] text-[#2459E8]" },
   borrador: { t: "Borrador", c: "bg-amber-50 text-amber-800" },
   falta_dato: { t: "Falta dato", c: "bg-amber-50 text-amber-800" },
@@ -54,13 +59,13 @@ export default function AsistenteQuirurgico({ v, setV, consultaInicial, ficha, s
   // Los encargos enviados en esta pantalla cuentan como «En Lymbika» aunque aún no se recargue el caso.
   const plan = useMemo(() => {
     const p = armarPlan({ v, consulta, ficha, situacion, hoy });
-    return { ...p, items: p.items.map((i) => (enviados.includes(i.clave) && i.estado !== "aprobado" ? { ...i, estado: "enviado" as const, delegar: null } : i)) };
+    return { ...p, items: p.items.map((i) => (enviados.includes(i.clave) && !RESUELTO.has(i.estado) ? { ...i, estado: "enviado" as const, delegar: null } : i)) };
   }, [v, consulta, ficha, situacion, hoy, enviados]);
 
   const delMomento = plan.items.filter((i) => i.momento.includes(plan.momento));
   const visibles = todo ? plan.items : delMomento;
   const cuenta = (f: (i: ItemPlan) => boolean) => delMomento.filter(f).length;
-  const listos = cuenta((i) => i.estado === "aprobado" || i.estado === "no_aplica");
+  const listos = cuenta((i) => RESUELTO.has(i.estado));
   const tuyos = cuenta((i) => i.quien === "medico" && (i.estado === "borrador" || i.estado === "falta_dato"));
   const lymbika = cuenta((i) => Boolean(i.delegar) || (i.quien === "lymbika" && i.estado === "enviado"));
   const otros = cuenta((i) => i.estado === "no_disponible");
@@ -86,11 +91,13 @@ export default function AsistenteQuirurgico({ v, setV, consultaInicial, ficha, s
     correr(async () => {
       const c = await consultaLista();
       if (typeof c === "string") return c;
-      const r = await guardarConsulta(c.documentId, { documentos: documentosConAprobado(c.documentos, { ...item.documento!, texto: texto.trim() }, new Date().toISOString()) });
+      const nuevo = documentosConVersion(c.documentos, { ...item.documento!, texto: texto.trim() }, new Date().toISOString());
+      if (!nuevo.ok) return nuevo.error;
+      const r = await guardarConsulta(c.documentId, { documentos: nuevo.documentos });
       if (!r.ok) return r.error;
       setConsulta(r.data);
       setAbierto(null);
-      setHecho(`${item.titulo}: aprobado y guardado en la consulta.`);
+      setHecho(nuevo.version > 1 ? `${item.titulo}: guardada la versión ${nuevo.version}. Las anteriores se conservan.` : `${item.titulo}: guardado en la consulta.`);
       return null;
     });
   }
@@ -137,6 +144,22 @@ export default function AsistenteQuirurgico({ v, setV, consultaInicial, ficha, s
 
   const siguiente = plan.siguiente;
 
+  // La fecha programada pasó y nadie ha capturado que se operó: se pregunta a Lymbika, no se supone.
+  function confirmarCirugia() {
+    correr(async () => {
+      const c = await consultaLista();
+      if (typeof c === "string") return c;
+      const r = await coordinarConsulta(c.documentId, {
+        opKey: `qx:${v.caso.documentId}:confirmar:${plan.porConfirmar}`,
+        necesidades: [{ tipo: "cirugia", detalle: `Confirmar si se realizó la cirugía programada el ${plan.porConfirmar}` }],
+        nota: `Desde el asistente quirúrgico del caso ${v.caso.folio ?? ""}`.trim(),
+      });
+      if (!r.ok) return r.error;
+      setHecho("Lymbika confirmará si la cirugía se realizó y lo registrará.");
+      return null;
+    });
+  }
+
   return (
     <section className="overflow-hidden rounded-2xl border border-[#2459E8]/20 bg-white" aria-labelledby="asistente-qx">
       <div className="space-y-2 bg-gradient-to-br from-[#102443] via-[#173a7a] to-[#2459E8] p-4 text-white">
@@ -147,13 +170,18 @@ export default function AsistenteQuirurgico({ v, setV, consultaInicial, ficha, s
           <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold">{MOMENTO[plan.momento]}</span>
         </div>
         <p className="text-[15px] font-semibold leading-snug">{siguiente.texto}</p>
+        {plan.porConfirmar && (
+          <button type="button" disabled={ocupado} className="inline-flex h-10 items-center rounded-xl bg-[#c8f031] px-4 text-sm font-semibold text-[#102443] disabled:opacity-60" onClick={confirmarCirugia}>
+            Pedir a Lymbika que lo confirme
+          </button>
+        )}
         {siguiente.clave && (
           <button type="button" className="inline-flex h-10 items-center rounded-xl bg-[#c8f031] px-4 text-sm font-semibold text-[#102443]" onClick={() => setAbierto(siguiente.clave)}>
             Hacerlo ahora
           </button>
         )}
         <p className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-white/80">
-          <span>{listos} listo{listos === 1 ? "" : "s"}</span>
+          <span>{listos} hecho{listos === 1 ? "" : "s"}</span>
           {tuyos > 0 && <span>{tuyos} tuyo{tuyos === 1 ? "" : "s"}</span>}
           {lymbika > 0 && <span>{lymbika} para Lymbika</span>}
           {otros > 0 && <span>{otros} esperando formato</span>}
@@ -168,7 +196,7 @@ export default function AsistenteQuirurgico({ v, setV, consultaInicial, ficha, s
             abierto={abierto === i.clave}
             alternar={() => setAbierto(abierto === i.clave ? null : i.clave)}
             ocupado={ocupado}
-            aprobado={i.documento ? (consulta?.documentos ?? []).find((d) => d.titulo === i.documento!.titulo)?.texto ?? null : null}
+            versiones={i.documento ? versionesDe(consulta, i.documento.titulo) : []}
             aprobar={(t) => aprobar(i, t)}
             delegar={() => delegar(i)}
             programar={programar}
@@ -195,19 +223,20 @@ function Fila(props: {
   abierto: boolean;
   alternar: () => void;
   ocupado: boolean;
-  aprobado: string | null;
+  versiones: Array<{ texto: string; creadoEn: string }>;
   aprobar: (texto: string) => void;
   delegar: () => void;
   programar: (fecha: string, mensaje: string) => void;
   hoy: string;
 }) {
-  const { i, abierto, alternar, ocupado, aprobado } = props;
+  const { i, abierto, alternar, ocupado, versiones } = props;
+  const ultima = versiones.at(-1)?.texto ?? null;
   const e = ESTADO[i.estado];
-  const Icono = i.estado === "aprobado" ? Check : i.estado === "enviado" ? Clock : i.estado === "no_aplica" ? Check : CircleDashed;
+  const Icono = RESUELTO.has(i.estado) ? Check : i.estado === "enviado" ? Clock : CircleDashed;
   return (
     <li>
       <button type="button" className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-slate-50" aria-expanded={abierto} onClick={alternar}>
-        <Icono className={`mt-0.5 h-4 w-4 shrink-0 ${i.estado === "aprobado" ? "text-[#00B7AD]" : i.estado === "enviado" ? "text-[#2459E8]" : "text-slate-400"}`} />
+        <Icono className={`mt-0.5 h-4 w-4 shrink-0 ${RESUELTO.has(i.estado) ? "text-[#00B7AD]" : i.estado === "enviado" ? "text-[#2459E8]" : "text-slate-400"}`} />
         <span className="min-w-0 flex-1">
           <b className="block text-sm text-[#102443]">{i.titulo}</b>
           <span className="block text-xs text-slate-500">{i.detalle}</span>
@@ -225,9 +254,14 @@ function Fila(props: {
             <Seguimientos plan={i.borrador} ocupado={ocupado} programar={props.programar} hoy={props.hoy} />
           ) : i.clave === "indicaciones_hospital" ? (
             <a href="#indicaciones" className={secundario}>Ir a las indicaciones</a>
-          ) : i.documento && (i.borrador || aprobado) ? (
-            <Editor key={aprobado ?? "nuevo"} inicial={aprobado ?? i.borrador ?? ""} aprobadoAntes={Boolean(aprobado)} ocupado={ocupado} aprobar={props.aprobar} />
+          ) : i.documento && (i.borrador || ultima) ? (
+            <Editor key={`${versiones.length}`} inicial={ultima ?? i.borrador ?? ""} versiones={versiones.length} ocupado={ocupado} aprobar={props.aprobar} />
           ) : null}
+          {versiones.length > 1 && (
+            <p className="text-xs text-slate-500">
+              Versiones guardadas: {versiones.map((x, n) => `v${n + 1} ${new Date(x.creadoEn).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}`).join(" · ")}. Todas siguen en Documentos de la consulta.
+            </p>
+          )}
           {i.delegar && (
             <button type="button" className={`${secundario} w-full`} disabled={ocupado} onClick={props.delegar}>
               <Send className="h-4 w-4" /> {i.delegar.via === "conseguir" ? "Que Lymbika lo consiga" : "Pedírselo a Lymbika"}
@@ -240,25 +274,44 @@ function Fila(props: {
   );
 }
 
-/** Escribir, dictar, corregir y aprobar. Con huecos «‹…›» no se aprueba. */
-function Editor({ inicial, aprobadoAntes, ocupado, aprobar }: { inicial: string; aprobadoAntes: boolean; ocupado: boolean; aprobar: (t: string) => void }) {
+/**
+ * Escribir, dictar, corregir y guardar. Con huecos «‹…›» no se guarda, y hay que marcar «Lo revisé».
+ * Corregir algo ya guardado crea otra versión; la anterior se conserva.
+ */
+function Editor({ inicial, versiones, ocupado, aprobar }: { inicial: string; versiones: number; ocupado: boolean; aprobar: (t: string) => void }) {
   const [texto, setTexto] = useState(inicial);
-  const [editando, setEditando] = useState(!aprobadoAntes);
-  const voz = useDictado((t) => setTexto((x) => `${x.trimEnd()} ${t}`.trim()));
+  const [editando, setEditando] = useState(versiones === 0);
+  const [revisado, setRevisado] = useState(false);
+  const voz = useDictado((t) => {
+    setTexto((x) => `${x.trimEnd()} ${t}`.trim());
+    setRevisado(false);
+  });
   const hueco = texto.match(HUECO)?.[0] ?? null;
   if (!editando)
     return (
       <div className="space-y-2">
         <p className="whitespace-pre-wrap break-words rounded-xl bg-slate-50 p-3 text-sm text-[#102443]">{texto}</p>
-        <button type="button" className={secundario} onClick={() => setEditando(true)}>Corregir</button>
+        <button type="button" className={secundario} onClick={() => setEditando(true)}>Corregir (nueva versión)</button>
       </div>
     );
   return (
     <div className="space-y-2">
-      <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={Math.min(14, Math.max(6, texto.split("\n").length + 1))} className="w-full rounded-xl border border-slate-200 p-3 text-[15px] leading-relaxed text-[#102443]" />
+      <textarea
+        value={texto}
+        onChange={(e) => {
+          setTexto(e.target.value);
+          setRevisado(false);
+        }}
+        rows={Math.min(14, Math.max(6, texto.split("\n").length + 1))}
+        className="w-full rounded-xl border border-slate-200 p-3 text-[15px] leading-relaxed text-[#102443]"
+      />
       <p aria-live="polite" className="min-h-4 text-xs text-slate-500">
-        {voz.error || voz.provisional || (voz.escuchando ? "Escuchando… lo que digas se agrega al final." : hueco ? `Completa lo marcado ${hueco} o bórralo si no aplica.` : "Revisa el texto: se guarda tal como está.")}
+        {voz.error || voz.provisional || (voz.escuchando ? "Escuchando… lo que digas se agrega al final." : hueco ? `Completa lo marcado ${hueco} o bórralo si no aplica.` : "")}
       </p>
+      <label className="flex items-center gap-2 text-sm text-[#102443]">
+        <input type="checkbox" className="h-4 w-4 accent-[#2459E8]" checked={revisado} disabled={Boolean(hueco) || voz.escuchando} onChange={(e) => setRevisado(e.target.checked)} />
+        Lo revisé
+      </label>
       <div className="flex gap-2">
         {voz.disponible && (
           <button
@@ -271,8 +324,8 @@ function Editor({ inicial, aprobadoAntes, ocupado, aprobar }: { inicial: string;
             {voz.escuchando ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />} {voz.escuchando ? "Detener" : "Dictar"}
           </button>
         )}
-        <button type="button" className={`${primario} flex-1`} disabled={ocupado || voz.escuchando || !texto.trim() || Boolean(hueco)} onClick={() => aprobar(texto)}>
-          <FileText className="h-4 w-4" /> Aprobar y guardar
+        <button type="button" className={`${primario} flex-1`} disabled={ocupado || voz.escuchando || !texto.trim() || Boolean(hueco) || !revisado} onClick={() => aprobar(texto)}>
+          <FileText className="h-4 w-4" /> {versiones ? `Guardar versión ${versiones + 1}` : "Guardar en la consulta"}
         </button>
       </div>
     </div>

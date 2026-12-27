@@ -52,7 +52,7 @@ type Asistente = { consulta: Consulta | null; ficha: Ficha | null; situacion: Si
 
 export default function CasoCirugia({ inicial, asistente }: { inicial: VistaCaso; asistente?: Asistente | null }) {
   // Ya operado: lo de antes de operar queda plegado; el asistente muestra lo de ahora.
-  const despues = asistente ? momentoDe(inicial, asistente.situacion, asistente.hoy) === "posoperatorio" : false;
+  const despues = asistente ? momentoDe(inicial) === "posoperatorio" : false;
   const [v, setV] = useState(inicial);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, empezar] = useTransition();
