@@ -11,7 +11,29 @@ export type Requisito = {
   contenido?: string[] | null;
 };
 
-export type HospitalPaquete = { nombre: string; hospital: string | null; estado: "por_confirmar" | "confirmado"; fuente: string };
+export type HospitalPaquete = { nombre: string; hospital: string | null; estado: "por_confirmar" | "confirmado"; fuente: string; serviceRate?: string | null; aprobadoEn?: string | null };
+
+export type Porcentajes = { primerAyudante: number | null; segundoAyudante: number | null; anestesiologo: number | null };
+
+/** Un renglón por hospital. Al cirujano solo le llegan nombre, estado, aprobado, total y precio actual. */
+export type Renglon = {
+  nombre: string;
+  estado: HospitalPaquete["estado"];
+  aprobado: boolean;
+  serviceRate: string | null;
+  precioActual: number | null;
+  total: number | null;
+  hospital?: string | null;
+  precioPropuesto?: number | null;
+  honorarios?: number | null;
+  costos?: { hospital: number | null; insumos: number | null; otros: number | null; precioPropuesto: number | null };
+  equipo?: Array<{ clave: keyof Porcentajes; rol: string; aplica: boolean; porcentaje: number | null; monto: number | null }>;
+  costo?: number;
+  margen?: number | null;
+  margenPct?: number | null;
+  faltan?: string[];
+  aviso?: string | null;
+};
 
 export type Ficha = {
   documentId: string;
@@ -25,14 +47,15 @@ export type Ficha = {
   hospitales: HospitalPaquete[];
   requisitos: Requisito[];
   diferencias: { agregar?: Requisito[]; quitar?: string[] } | null;
-  documentos: Array<{ clave: string; nombre: string }>;
+  documentos: Array<{ clave: string; nombre: string; origen?: "hospital" | "lymbika" }>;
+  precioSinHospital?: boolean;
   equipoQuirurgico: Array<{ rol: string; nombre: string | null }>;
   equipoInsumos: string[];
   seguimiento: string[];
   honorarios?: number | null;
-  costosLymbika?: { hospital: number | null; insumos: number | null; otros: number | null } | null;
-  precioPropuesto?: number | null;
-  cuadre?: { completo: boolean; costo: number; cuadra: boolean | null; aviso: string | null };
+  renglones?: Renglon[];
+  porcentajes?: Porcentajes | null;
+  faltanCostos?: string[];
   enviadoEn: string | null;
   aprobadoEn: string | null;
   motivoRechazo: string | null;
@@ -66,7 +89,8 @@ export type RequisitoCaso = {
 export type DocumentoCaso = {
   clave: string;
   nombre: string;
-  formato: "autorizado" | "falta_formato" | "sin_hospital";
+  origen?: "hospital" | "lymbika";
+  formato: "autorizado" | "falta_formato" | "sin_hospital" | "plantilla_pendiente";
   codigo: string | null;
   estado: "falta" | "borrador" | "listo";
   datos: Indicaciones | null;
@@ -89,4 +113,5 @@ export type VistaCaso = {
   faltanParaListo: string[];
   puedeConfirmar: boolean;
   avisoListo: { texto: string; en: string } | null;
+  listaMedicamentosRevisada?: boolean;
 };

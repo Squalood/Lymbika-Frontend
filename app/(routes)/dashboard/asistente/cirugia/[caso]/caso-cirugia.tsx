@@ -167,16 +167,20 @@ export default function CasoCirugia({ inicial }: { inicial: VistaCaso }) {
       </section>
 
       <section aria-labelledby="documentos" className="space-y-2">
-        <h2 id="documentos" className="px-1 text-[13px] font-semibold text-slate-500">Documentos del hospital{v.hospital ? ` · ${v.hospital.nombre}` : ""}</h2>
+        <h2 id="documentos" className="px-1 text-[13px] font-semibold text-slate-500">Documentos{v.hospital ? ` · ${v.hospital.nombre}` : ""}</h2>
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
           {v.documentos.map((d) => (
             <li key={d.clave} className="flex items-center gap-3 px-4 py-3">
               <FileText className="h-4 w-4 shrink-0 text-slate-400" />
               <span className="min-w-0 flex-1">
                 <b className="block text-sm text-[#102443]">{d.nombre}{d.codigo ? ` · ${d.codigo}` : ""}</b>
-                <span className="block text-xs text-slate-500">{d.clave === "indicaciones_medicas" ? (estadoInd === "listo" ? "Firmadas" : estadoInd === "borrador" ? "Borrador" : "Sin escribir") : "Se llena con el formato del hospital"}</span>
+                <span className="block text-xs text-slate-500">{d.clave === "indicaciones_medicas" ? (estadoInd === "listo" ? "Firmadas" : estadoInd === "borrador" ? "Borrador" : "Sin escribir") : d.origen === "lymbika" ? "Plantilla de Lymbika" : "Se llena con el formato del hospital"}</span>
               </span>
-              {d.formato !== "autorizado" && <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">{d.formato === "sin_hospital" ? "Falta hospital" : "Falta formato"}</span>}
+              {d.formato !== "autorizado" && (
+                <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                  {d.formato === "plantilla_pendiente" ? "Plantilla pendiente de aprobar" : d.formato === "sin_hospital" ? "Falta hospital" : "Falta formato"}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -223,6 +227,12 @@ export default function CasoCirugia({ inicial }: { inicial: VistaCaso }) {
               ))}
               <li className="text-[11px] text-amber-700">Solo avisos: no se cambió nada de lo que escribiste.</li>
             </ul>
+          )}
+          {ind.medicamentos.some((m) => m.nombre.trim()) && (
+            <p className="text-[11px] text-slate-500">
+              Revisión automática por nombre comercial y sustancia: busca dos antiinflamatorios juntos, antibióticos sin duración y lo que no reconoce. Que no salga un aviso no quiere decir que todo esté bien; la decisión es tuya.
+              {v.listaMedicamentosRevisada === false && " Lista de marcas pendiente de revisión de dirección médica."}
+            </p>
           )}
           <div className="flex gap-2">
             <button type="button" className={secundario} disabled={ocupado} onClick={() => guardarInd(false)}>Guardar borrador</button>

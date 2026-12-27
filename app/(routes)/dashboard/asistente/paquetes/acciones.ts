@@ -7,7 +7,7 @@
  */
 
 import { getAuthToken } from "@/app/data/services/get-token";
-import type { EstadoRequisito, Ficha, Indicaciones, Opcion, Perfil, VistaCaso } from "./tipos";
+import type { EstadoRequisito, Ficha, Indicaciones, Opcion, Perfil, Porcentajes, VistaCaso } from "./tipos";
 
 type Resultado<T> = { ok: true; data: T; extra?: Record<string, unknown> } | { ok: false; error: string };
 const ID = /^[a-z0-9]{20,32}$/;
@@ -36,7 +36,7 @@ async function pedir<T>(metodo: "GET" | "POST" | "PUT", ruta: string, cuerpo?: u
 const mal = (t: string) => ({ ok: false as const, error: t });
 
 export async function miPerfil() {
-  return pedir<{ perfil: Perfil | null; especialidad: string | null; corregido: boolean; equipo: boolean }>("GET", "/mi-perfil");
+  return pedir<{ perfil: Perfil | null; especialidad: string | null; corregido: boolean; equipo: boolean; direccion?: boolean; direccionMedica?: boolean }>("GET", "/mi-perfil");
 }
 export async function opciones() {
   return pedir<Opcion[]>("GET", "/opciones");
@@ -60,6 +60,21 @@ export async function enviarPaquete(id: string) {
   return ID.test(id) ? pedir<{ estado: string; tarea: string | null }>("POST", `/${id}/enviar`) : mal("Paquete no válido.");
 }
 
+// ── Equipo y dirección ───────────────────────────────────────────────────────────────────
+
+export async function aprobarHospitales(id: string, hospitales: string[]) {
+  return ID.test(id) ? pedir<{ estado: string; publicados: Array<{ hospital: string; serviceRate: string; precio: number }> }>("POST", `/${id}/aprobar`, { hospitales }) : mal("Paquete no válido.");
+}
+export async function pedirCambios(id: string, motivo: string) {
+  return ID.test(id) ? pedir<{ estado: string }>("POST", `/${id}/cambios`, { motivo }) : mal("Paquete no válido.");
+}
+export async function cambiarPrecioPublicado(id: string, hospital: string, precio: number) {
+  return ID.test(id) ? pedir<{ hospital: string; de: number | null; a: number }>("POST", `/${id}/precio`, { hospital, precio, confirmar: true }) : mal("Paquete no válido.");
+}
+export async function guardarPorcentajes(servicio: string, datos: Partial<Porcentajes>) {
+  return /^[a-z0-9-]{2,80}$/.test(servicio) ? pedir<Porcentajes>("PUT", `/plantillas/${servicio}/porcentajes`, datos) : mal("Cirugía no válida.");
+}
+
 // ── Caso ─────────────────────────────────────────────────────────────────────────────────
 
 export async function verCaso(caso: string) {
@@ -78,5 +93,5 @@ export async function marcarListo(caso: string, confirmar: boolean) {
   return ID.test(caso) ? pedir<VistaCaso>("POST", `/caso/${caso}/listo`, { confirmar }) : mal("Caso no válido.");
 }
 export async function guardarIndicaciones(caso: string, datos: { datos?: Indicaciones; firmar?: boolean }) {
-  return ID.test(caso) ? pedir<{ estado: string; avisos: Array<{ tipo: string; texto: string }>; firmadoEn: string | null; datos: Indicaciones }>("PUT", `/caso/${caso}/documento/indicaciones_medicas`, datos) : mal("Caso no válido.");
+  return ID.test(caso) ? pedir<{ estado: string; avisos: Array<{ tipo: string; texto: string }>; firmadoEn: string | null; datos: Indicaciones; listaMedicamentosRevisada?: boolean }>("PUT", `/caso/${caso}/documento/indicaciones_medicas`, datos) : mal("Caso no válido.");
 }

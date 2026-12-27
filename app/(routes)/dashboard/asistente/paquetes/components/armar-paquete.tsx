@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * El cirujano arma su paquete en 5 pasos (26-dic-2026, Dr. Parra): cirugía, hospitales, lo que
- * siempre pide, honorarios y equipo. Parte de su precio ya publicado (no lo captura otra vez) o del
+ * El cirujano arma su paquete en 5 pasos y un resumen (26-dic-2026, Dr. Parra): cirugía,
+ * hospitales, lo que siempre pide, honorarios, equipo y, antes de «Enviar a Lymbika», todo junto. Parte de su precio ya publicado (no lo captura otra vez) o del
  * paquete de Lymbika. Lymbika agrega hospital, insumos y precio, y dirección aprueba antes de
  * publicar. El paciente solo ve el total: los honorarios nunca salen en la página.
  */
@@ -13,8 +13,10 @@ import { Check, ChevronLeft, Info, Plus, Send, X } from "lucide-react";
 import { crearPaquete, enviarPaquete, guardarPaquete } from "../acciones";
 import type { Ficha, Opcion, Requisito } from "../tipos";
 
-const PASOS = ["Cirugía", "Hospitales", "Lo que siempre pides", "Honorarios", "Equipo"];
-const ROLES = ["Ayudante", "Anestesiólogo", "Instrumentista", "Circulante"];
+const PASOS = ["Cirugía", "Hospitales", "Lo que pides", "Honorarios", "Equipo", "Resumen"];
+const ULTIMO = PASOS.length;
+// Primer y segundo ayudante y anestesiólogo cuestan un porcentaje de tus honorarios que define dirección.
+const ROLES = ["Primer ayudante", "Segundo ayudante", "Anestesiólogo", "Instrumentista", "Circulante"];
 const pesos = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }));
 const regla = (r: Requisito) => ("siempre" in r.regla ? "Siempre" : `Desde ${r.regla.edadMin} años · puedes pedirlo a cualquier edad`);
 const ESTADO: Record<Ficha["estado"], string> = { borrador: "Borrador", en_revision: "En revisión de Lymbika y dirección", aprobado: "Aprobado", rechazado: "Con observaciones" };
@@ -27,7 +29,7 @@ const secundario = `${boton} border border-slate-200 bg-white text-[#102443] hov
 export default function ArmarPaquete({ opciones, ficha: inicial, plantilla, pasoInicial = 1 }: { opciones: Opcion[]; ficha: Ficha | null; plantilla: Ficha | null; pasoInicial?: number }) {
   const router = useRouter();
   const [ficha, setFicha] = useState<Ficha | null>(inicial);
-  const [paso, setPaso] = useState(inicial ? Math.min(Math.max(pasoInicial, 2), 5) : 1);
+  const [paso, setPaso] = useState(inicial ? Math.min(Math.max(pasoInicial, 2), ULTIMO) : 1);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, empezar] = useTransition();
   const editable = !ficha || ficha.estado === "borrador" || ficha.estado === "rechazado";
@@ -49,7 +51,7 @@ export default function ArmarPaquete({ opciones, ficha: inicial, plantilla, paso
   );
   const [nuevoReq, setNuevoReq] = useState("");
   const [honorarios, setHonorarios] = useState<string>(ficha?.honorarios != null ? String(ficha.honorarios) : "");
-  const [equipo, setEquipo] = useState<string[]>(ficha?.equipoQuirurgico.map((e) => e.rol) ?? []);
+  const [equipo, setEquipo] = useState<string[]>(ficha?.equipoQuirurgico.map((e) => (e.rol === "Ayudante" ? "Primer ayudante" : e.rol)) ?? []);
   const [insumos, setInsumos] = useState<string>((ficha?.equipoInsumos ?? []).join("\n"));
   const [seguimiento, setSeguimiento] = useState<string>((ficha?.seguimiento ?? []).join("\n"));
 
@@ -78,7 +80,7 @@ export default function ArmarPaquete({ opciones, ficha: inicial, plantilla, paso
         if (!r.ok) return setError(r.error);
         setFicha(r.data);
       }
-      if (paso < 5) setPaso(paso + 1);
+      if (paso < ULTIMO) setPaso(paso + 1);
     });
   }
 
@@ -86,11 +88,9 @@ export default function ArmarPaquete({ opciones, ficha: inicial, plantilla, paso
     if (!ficha) return;
     setError(null);
     empezar(async () => {
-      const g = await guardarPaquete(ficha.documentId, datosDelPaso(5));
-      if (!g.ok) return setError(g.error);
       const r = await enviarPaquete(ficha.documentId);
       if (!r.ok) return setError(r.error);
-      setFicha({ ...g.data, estado: "en_revision" });
+      setFicha({ ...ficha, estado: "en_revision", motivoRechazo: null });
     });
   }
 
@@ -106,10 +106,11 @@ export default function ArmarPaquete({ opciones, ficha: inicial, plantilla, paso
           {PASOS.map((t, i) => (
             <li key={t} className="flex-1">
               <span className={`block h-1.5 rounded-full ${i + 1 <= paso ? "bg-[#2459E8]" : "bg-slate-200"}`} />
-              <span className={`mt-1 block truncate text-[11px] ${i + 1 === paso ? "font-semibold text-[#102443]" : "text-slate-400"}`}>{i + 1}. {t}</span>
+              <span className={`mt-1 hidden truncate text-[11px] sm:block ${i + 1 === paso ? "font-semibold text-[#102443]" : "text-slate-400"}`}>{i + 1}. {t}</span>
             </li>
           ))}
         </ol>
+        <p className="text-xs font-semibold text-[#102443] sm:hidden">Paso {paso} de {PASOS.length} · {PASOS[paso - 1]}</p>
       </header>
 
       {ficha?.motivoRechazo && ficha.estado === "rechazado" && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Dirección pidió cambios: {ficha.motivoRechazo}</p>}
@@ -209,18 +210,22 @@ export default function ArmarPaquete({ opciones, ficha: inicial, plantilla, paso
 
       {paso === 4 && (
         <section className={`${tarjeta} space-y-3`}>
+          <p className="rounded-xl bg-[#F0FBFA] p-3 text-sm font-semibold text-[#0b5f5a]">Tú pones tus honorarios; Lymbika suma lo demás.</p>
           <label htmlFor="honorarios" className="text-sm font-semibold text-[#102443]">Tus honorarios</label>
           <div className="flex items-center gap-2">
             <span className="text-lg text-slate-400">$</span>
             <input id="honorarios" inputMode="numeric" disabled={!editable} value={honorarios} onChange={(e) => setHonorarios(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0" className="h-12 w-full rounded-xl border border-slate-200 px-3 text-lg font-semibold text-[#102443]" />
           </div>
           <p className="flex gap-2 text-xs text-slate-500"><Info className="h-4 w-4 shrink-0" /> El paciente solo ve el total del paquete. Tus honorarios no salen en la página.</p>
-          {ficha?.publicado && (
-            <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-              Precio publicado hoy: <b className="text-[#102443]">{pesos(ficha.publicado.precio)}</b>. No cambia con lo que captures aquí; si los costos no cuadran, Lymbika lo lleva a dirección.
-            </p>
+          <p className="text-xs text-slate-500">Lymbika suma hospital, insumos, ayudantes y anestesiólogo de cada hospital. Hay un precio por hospital.</p>
+          {ficha?.renglones?.some((r) => r.precioActual != null) && (
+            <ul className="space-y-1 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+              {ficha.renglones.filter((r) => r.precioActual != null).map((r) => (
+                <li key={r.nombre}>Precio publicado en {r.nombre}: <b className="text-[#102443]">{pesos(r.precioActual)}</b></li>
+              ))}
+              <li>No cambia con lo que captures aquí; si no alcanza, lo decide dirección.</li>
+            </ul>
           )}
-          {ficha?.cuadre?.aviso && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{ficha.cuadre.aviso} Lo revisa dirección.</p>}
         </section>
       )}
 
@@ -228,6 +233,7 @@ export default function ArmarPaquete({ opciones, ficha: inicial, plantilla, paso
         <section className="space-y-4">
           <div className={`${tarjeta} space-y-2`}>
             <p className="text-sm font-semibold text-[#102443]">Tu equipo quirúrgico</p>
+            <p className="text-xs text-slate-500">Elige a quién necesitas; Lymbika pone su costo.</p>
             <div className="flex flex-wrap gap-2">
               {ROLES.map((r) => {
                 const on = equipo.includes(r);
@@ -248,9 +254,42 @@ export default function ArmarPaquete({ opciones, ficha: inicial, plantilla, paso
             <label htmlFor="seguimiento" className="text-sm font-semibold text-[#102443]">Seguimiento después de operar</label>
             <textarea id="seguimiento" rows={3} disabled={!editable} value={seguimiento} onChange={(e) => setSeguimiento(e.target.value)} placeholder="Uno por línea" className="w-full rounded-xl border border-slate-200 p-3 text-sm" />
           </div>
-          {ficha?.estado === "en_revision" && (
-            <p className="flex gap-2 rounded-xl bg-[#F0FBFA] p-3 text-sm text-[#0b5f5a]"><Check className="h-4 w-4 shrink-0" /> Enviado. Lymbika agrega hospital, insumos y precio, y dirección lo aprueba antes de publicarlo.</p>
+        </section>
+      )}
+
+      {paso === ULTIMO && ficha && (
+        <section className="space-y-3" aria-label="Resumen">
+          <div className={`${tarjeta} space-y-3`}>
+            <p className="text-sm font-semibold text-[#102443]">Revisa antes de enviar</p>
+            <Fila titulo="Cirugía" valor={titulo} />
+            <Fila titulo="Hospitales" valor={ficha.hospitales.map((h) => h.nombre).join(", ") || "—"} />
+            <Fila
+              titulo="Lo que pides"
+              valor={[...base.filter((r) => !(ficha.diferencias?.quitar ?? []).includes(r.clave)).map((r) => r.nombre), ...(ficha.diferencias?.agregar ?? []).map((r) => `${r.nombre} (agregado)`)].join(", ") || "—"}
+            />
+            {(ficha.diferencias?.quitar ?? []).length > 0 && <Fila titulo="Quitaste" valor={base.filter((r) => ficha.diferencias!.quitar!.includes(r.clave)).map((r) => r.nombre).join(", ")} />}
+            <Fila titulo="Tus honorarios" valor={pesos(ficha.honorarios)} />
+            <Fila titulo="Equipo quirúrgico" valor={ficha.equipoQuirurgico.map((e) => e.rol).join(", ") || "—"} />
+            <Fila titulo="Equipo e insumos" valor={ficha.equipoInsumos.join(", ") || "—"} />
+            <Fila titulo="Seguimiento" valor={ficha.seguimiento.join(", ") || "—"} />
+            <Fila titulo="Documentos" valor={ficha.documentos.map((d) => d.nombre).join(", ")} />
+          </div>
+          <div className={`${tarjeta} space-y-2`}>
+            <p className="text-sm font-semibold text-[#102443]">Precio por hospital</p>
+            <ul className="divide-y divide-slate-100">
+              {(ficha.renglones ?? []).map((r) => (
+                <li key={r.nombre} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <span className="text-[#102443]">{r.nombre}</span>
+                  <span className="text-right text-xs text-slate-500">{r.aprobado ? <b className="text-[#0b5f5a]">Aprobado · {pesos(r.total)}</b> : r.precioActual != null ? `Publicado hoy ${pesos(r.precioActual)}` : "Lo calcula Lymbika"}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-slate-500">Lymbika suma lo demás y dirección aprueba cada hospital. El paciente solo ve el total.</p>
+          </div>
+          {ficha.estado === "en_revision" && (
+            <p className="flex gap-2 rounded-xl bg-[#F0FBFA] p-3 text-sm text-[#0b5f5a]"><Check className="h-4 w-4 shrink-0" /> Enviado. Lymbika pone los costos de cada hospital y dirección lo aprueba antes de publicarlo.</p>
           )}
+          {ficha.estado === "aprobado" && <p className="flex gap-2 rounded-xl bg-[#F0FBFA] p-3 text-sm text-[#0b5f5a]"><Check className="h-4 w-4 shrink-0" /> Aprobado por dirección.</p>}
         </section>
       )}
 
@@ -263,7 +302,7 @@ export default function ArmarPaquete({ opciones, ficha: inicial, plantilla, paso
               <ChevronLeft className="h-4 w-4" /> Atrás
             </button>
           )}
-          {paso < 5 ? (
+          {paso < ULTIMO ? (
             <button type="button" className={`${primario} flex-1`} onClick={siguiente} disabled={ocupado || (paso === 1 && !cirugia) || (paso === 2 && editable && !hospitales.length)}>
               {ocupado ? "Guardando…" : "Siguiente"}
             </button>
@@ -274,6 +313,15 @@ export default function ArmarPaquete({ opciones, ficha: inicial, plantilla, paso
           ) : null}
         </div>
       </div>
+    </div>
+  );
+}
+
+function Fila({ titulo, valor }: { titulo: string; valor: string }) {
+  return (
+    <div className="grid grid-cols-[8.5rem_1fr] gap-2 text-sm">
+      <span className="text-slate-500">{titulo}</span>
+      <span className="text-[#102443]">{valor}</span>
     </div>
   );
 }
