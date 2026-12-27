@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import NoDisponible from "../../components/no-disponible";
 import RevisarPaquete from "../../components/revisar-paquete";
 import { miPerfil, verPaquete, verPermisosCostos } from "../../acciones";
 
@@ -12,7 +13,8 @@ export const dynamic = "force-dynamic";
 export default async function RevisarPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [perfil, f] = await Promise.all([miPerfil(), verPaquete(id)]);
-  if (!perfil.ok || !perfil.data.equipo) return <p className="mx-auto max-w-3xl px-1 py-6 text-sm text-slate-600">Esta pantalla es del equipo de Lymbika y de dirección.</p>;
+  if (!perfil.ok) return <NoDisponible titulo="Revisar paquete" error={perfil.error} />;
+  if (!perfil.data.equipo) return <p className="mx-auto max-w-3xl px-1 py-6 text-sm text-slate-600">Esta pantalla es del equipo de Lymbika y de dirección.</p>;
   if (!f.ok) return <p className="mx-auto max-w-3xl px-1 py-6 text-sm text-slate-600">{f.error}</p>;
   // Solo dirección (permiso de publicar) ve y cambia quién más captura costos.
   const autorizados = f.data.permisos?.publicar ? await verPermisosCostos() : null;

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import NoDisponible from "../components/no-disponible";
 import Link from "next/link";
 import PrepararCirugia from "../components/preparar-cirugia";
 import { miPerfil, misPaquetes } from "../acciones";
@@ -14,11 +15,12 @@ export const dynamic = "force-dynamic";
 export default async function PrepararPage({ searchParams }: { searchParams: Promise<{ caso?: string }> }) {
   const q = await searchParams;
   const perfil = await miPerfil();
-  if (!perfil.ok || perfil.data.perfil !== "cirujano")
+  if (!perfil.ok) return <NoDisponible titulo="Preparar cirugía" error={perfil.error} />;
+  if (perfil.data.perfil !== "cirujano")
     return (
       <div className="mx-auto max-w-xl space-y-3 px-1 py-6">
         <h1 className="text-[1.6rem] font-semibold tracking-tight text-[#102443]">Preparar cirugía</h1>
-        <p className="text-sm text-slate-600">{perfil.ok ? "Es para cirujanos con paquetes. Si operas, pide a dirección que revise tu perfil." : perfil.error}</p>
+        <p className="text-sm text-slate-600">Es para cirujanos con paquetes. Si operas, pide a dirección que revise tu perfil.</p>
       </div>
     );
   const [fichas, casos] = await Promise.all([misPaquetes(), casosDelMedico()]);

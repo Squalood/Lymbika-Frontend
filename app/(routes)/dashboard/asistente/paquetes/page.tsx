@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import NoDisponible from "./components/no-disponible";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import ArmarPaquete from "./components/armar-paquete";
@@ -17,14 +18,13 @@ const pesos = (n: number | null | undefined) => (n == null ? null : n.toLocaleSt
  */
 export default async function PaquetesPage() {
   const perfil = await miPerfil();
-  if (!perfil.ok || perfil.data.perfil !== "cirujano") {
+  if (!perfil.ok) return <NoDisponible titulo="Paquetes de cirugía" error={perfil.error} />;
+  if (perfil.data.perfil !== "cirujano") {
     return (
       <div className="mx-auto max-w-xl space-y-3 px-1 py-6">
         <h1 className="text-[1.6rem] font-semibold tracking-tight text-[#102443]">Paquetes de cirugía</h1>
         <p className="text-sm text-slate-600">
-          {perfil.ok
-            ? "Los paquetes completos son para cirujanos. Si operas y no ves tus paquetes, pide a dirección que revise tu perfil."
-            : perfil.error}
+          Los paquetes completos son para cirujanos. Si operas y no ves tus paquetes, pide a dirección que revise tu perfil.
         </p>
       </div>
     );
