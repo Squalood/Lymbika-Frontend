@@ -27,10 +27,11 @@ export type Renglon = {
   precioPropuesto?: number | null;
   honorarios?: number | null;
   costos?: { hospital: number | null; insumos: number | null; otros: number | null; precioPropuesto: number | null };
-  equipo?: Array<{ clave: keyof Porcentajes; rol: string; aplica: boolean; porcentaje: number | null; monto: number | null }>;
+  equipo?: Array<{ clave: keyof Porcentajes; rol: string; participa: boolean | null; aplica: boolean; porcentaje: number | null; monto: number | null }>;
   costo?: number;
   margen?: number | null;
   margenPct?: number | null;
+  perdida?: number | null;
   faltan?: string[];
   aviso?: string | null;
 };
@@ -49,7 +50,7 @@ export type Ficha = {
   diferencias: { agregar?: Requisito[]; quitar?: string[] } | null;
   documentos: Array<{ clave: string; nombre: string; origen?: "hospital" | "lymbika" }>;
   precioSinHospital?: boolean;
-  equipoQuirurgico: Array<{ rol: string; nombre: string | null }>;
+  equipoQuirurgico: Array<{ rol: string; nombre: string | null; participa?: boolean }>;
   equipoInsumos: string[];
   seguimiento: string[];
   honorarios?: number | null;

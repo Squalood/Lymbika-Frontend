@@ -62,14 +62,19 @@ export async function enviarPaquete(id: string) {
 
 // ── Equipo y dirección ───────────────────────────────────────────────────────────────────
 
-export async function aprobarHospitales(id: string, hospitales: string[]) {
-  return ID.test(id) ? pedir<{ estado: string; publicados: Array<{ hospital: string; serviceRate: string; precio: number }> }>("POST", `/${id}/aprobar`, { hospitales }) : mal("Paquete no válido.");
+/** `motivoPerdida`: segunda confirmación cuando algún hospital pierde dinero (queda en la bitácora). */
+export async function aprobarHospitales(id: string, hospitales: string[], motivoPerdida?: string) {
+  return ID.test(id)
+    ? pedir<{ estado: string; publicados: Array<{ hospital: string; serviceRate: string; precio: number }> }>("POST", `/${id}/aprobar`, { hospitales, ...(motivoPerdida ? { confirmarPerdida: true, motivoPerdida } : {}) })
+    : mal("Paquete no válido.");
 }
 export async function pedirCambios(id: string, motivo: string) {
   return ID.test(id) ? pedir<{ estado: string }>("POST", `/${id}/cambios`, { motivo }) : mal("Paquete no válido.");
 }
-export async function cambiarPrecioPublicado(id: string, hospital: string, precio: number) {
-  return ID.test(id) ? pedir<{ hospital: string; de: number | null; a: number }>("POST", `/${id}/precio`, { hospital, precio, confirmar: true }) : mal("Paquete no válido.");
+export async function cambiarPrecioPublicado(id: string, hospital: string, precio: number, motivoPerdida?: string) {
+  return ID.test(id)
+    ? pedir<{ hospital: string; de: number | null; a: number; perdida: number | null; costosCompletos: boolean }>("POST", `/${id}/precio`, { hospital, precio, confirmar: true, ...(motivoPerdida ? { confirmarPerdida: true, motivoPerdida } : {}) })
+    : mal("Paquete no válido.");
 }
 export async function guardarPorcentajes(servicio: string, datos: Partial<Porcentajes>) {
   return /^[a-z0-9-]{2,80}$/.test(servicio) ? pedir<Porcentajes>("PUT", `/plantillas/${servicio}/porcentajes`, datos) : mal("Cirugía no válida.");

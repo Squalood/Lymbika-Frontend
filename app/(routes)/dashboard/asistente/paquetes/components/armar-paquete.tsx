@@ -15,8 +15,10 @@ import type { Ficha, Opcion, Requisito } from "../tipos";
 
 const PASOS = ["Cirugía", "Hospitales", "Lo que pides", "Honorarios", "Equipo", "Resumen"];
 const ULTIMO = PASOS.length;
-// Primer y segundo ayudante y anestesiólogo cuestan un porcentaje de tus honorarios que define dirección.
-const ROLES = ["Primer ayudante", "Segundo ayudante", "Anestesiólogo", "Instrumentista", "Circulante"];
+// Primer y segundo ayudante y anestesiólogo cuestan un porcentaje de tus honorarios que define dirección:
+// el cirujano responde Sí o No en cada uno (sin respuesta nunca cuenta como $0).
+const CON_COSTO = ["Primer ayudante", "Segundo ayudante", "Anestesiólogo"];
+const ROLES = ["Instrumentista", "Circulante"];
 const pesos = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }));
 const regla = (r: Requisito) => ("siempre" in r.regla ? "Siempre" : `Desde ${r.regla.edadMin} años · puedes pedirlo a cualquier edad`);
 const ESTADO: Record<Ficha["estado"], string> = { borrador: "Borrador", en_revision: "En revisión de Lymbika y dirección", aprobado: "Aprobado", rechazado: "Con observaciones" };
@@ -51,7 +53,17 @@ export default function ArmarPaquete({ opciones, ficha: inicial, plantilla, paso
   );
   const [nuevoReq, setNuevoReq] = useState("");
   const [honorarios, setHonorarios] = useState<string>(ficha?.honorarios != null ? String(ficha.honorarios) : "");
-  const [equipo, setEquipo] = useState<string[]>(ficha?.equipoQuirurgico.map((e) => (e.rol === "Ayudante" ? "Primer ayudante" : e.rol)) ?? []);
+  const rolDe = (r: string) => (r === "Ayudante" ? "Primer ayudante" : r);
+  const [equipo, setEquipo] = useState<string[]>(ficha?.equipoQuirurgico.filter((e) => !CON_COSTO.includes(rolDe(e.rol))).map((e) => e.rol) ?? []);
+  const [participa, setParticipa] = useState<Record<string, boolean | null>>(() =>
+    Object.fromEntries(
+      CON_COSTO.map((r) => {
+        const filas = (ficha?.equipoQuirurgico ?? []).filter((e) => rolDe(e.rol) === r);
+        return [r, filas.some((e) => e.participa !== false) ? true : filas.length ? false : null];
+      }),
+    ),
+  );
+  const sinRespuesta = CON_COSTO.filter((r) => participa[r] == null);
   const [insumos, setInsumos] = useState<string>((ficha?.equipoInsumos ?? []).join("\n"));
   const [seguimiento, setSeguimiento] = useState<string>((ficha?.seguimiento ?? []).join("\n"));
 
@@ -61,7 +73,12 @@ export default function ArmarPaquete({ opciones, ficha: inicial, plantilla, paso
     if (p === 2) return { hospitales: hospitales.map((nombre) => ({ nombre })) };
     if (p === 3) return { requisitos: { quitar, agregar: agregar.map((a) => ({ nombre: a.nombre, tipo: "estudio", edadMin: a.edadMin ?? undefined })) } };
     if (p === 4) return { honorarios: honorarios.trim() ? honorarios : null };
-    if (p === 5) return { equipoQuirurgico: equipo.map((rol) => ({ rol })), equipoInsumos: lineas(insumos), seguimiento: lineas(seguimiento) };
+    if (p === 5)
+      return {
+        equipoQuirurgico: [...CON_COSTO.filter((r) => participa[r] != null).map((rol) => ({ rol, ...(participa[rol] ? {} : { participa: false }) })), ...equipo.map((rol) => ({ rol }))],
+        equipoInsumos: lineas(insumos),
+        seguimiento: lineas(seguimiento),
+      };
     return {};
   }
 
@@ -233,7 +250,30 @@ export default function ArmarPaquete({ opciones, ficha: inicial, plantilla, paso
         <section className="space-y-4">
           <div className={`${tarjeta} space-y-2`}>
             <p className="text-sm font-semibold text-[#102443]">Tu equipo quirúrgico</p>
-            <p className="text-xs text-slate-500">Elige a quién necesitas; Lymbika pone su costo.</p>
+            <p className="text-xs text-slate-500">Lymbika pone su costo. Responde en cada uno: sin respuesta no se puede enviar.</p>
+            <ul className="divide-y divide-slate-100">
+              {CON_COSTO.map((r) => (
+                <li key={r} className="flex items-center gap-3 py-2">
+                  <span className="min-w-0 flex-1 text-sm text-[#102443]">
+                    {r}
+                    {participa[r] == null && <span className="block text-xs font-semibold text-amber-700">¿Participa?</span>}
+                  </span>
+                  {([true, false] as const).map((v) => (
+                    <button
+                      key={String(v)}
+                      type="button"
+                      disabled={!editable}
+                      aria-pressed={participa[r] === v}
+                      onClick={() => setParticipa({ ...participa, [r]: v })}
+                      className={`h-10 min-w-14 rounded-full border px-4 text-sm font-semibold ${participa[r] === v ? "border-[#2459E8] bg-[#2459E8] text-white" : "border-slate-200 text-[#102443]"}`}
+                    >
+                      {v ? "Sí" : "No"}
+                    </button>
+                  ))}
+                </li>
+              ))}
+            </ul>
+            <p className="pt-1 text-xs text-slate-500">También:</p>
             <div className="flex flex-wrap gap-2">
               {ROLES.map((r) => {
                 const on = equipo.includes(r);
@@ -269,7 +309,7 @@ export default function ArmarPaquete({ opciones, ficha: inicial, plantilla, paso
             />
             {(ficha.diferencias?.quitar ?? []).length > 0 && <Fila titulo="Quitaste" valor={base.filter((r) => ficha.diferencias!.quitar!.includes(r.clave)).map((r) => r.nombre).join(", ")} />}
             <Fila titulo="Tus honorarios" valor={pesos(ficha.honorarios)} />
-            <Fila titulo="Equipo quirúrgico" valor={ficha.equipoQuirurgico.map((e) => e.rol).join(", ") || "—"} />
+            <Fila titulo="Equipo quirúrgico" valor={ficha.equipoQuirurgico.map((e) => (e.participa === false ? `${e.rol}: no` : e.rol)).join(", ") || "—"} />
             <Fila titulo="Equipo e insumos" valor={ficha.equipoInsumos.join(", ") || "—"} />
             <Fila titulo="Seguimiento" valor={ficha.seguimiento.join(", ") || "—"} />
             <Fila titulo="Documentos" valor={ficha.documentos.map((d) => d.nombre).join(", ")} />
@@ -293,6 +333,7 @@ export default function ArmarPaquete({ opciones, ficha: inicial, plantilla, paso
         </section>
       )}
 
+      {paso === 5 && editable && sinRespuesta.length > 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Responde Sí o No: {sinRespuesta.join(", ").toLowerCase()}.</p>}
       {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</p>}
 
       <div className="fixed inset-x-0 bottom-16 z-30 border-t border-slate-200/70 bg-white/90 px-4 py-3 backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0">
@@ -303,7 +344,7 @@ export default function ArmarPaquete({ opciones, ficha: inicial, plantilla, paso
             </button>
           )}
           {paso < ULTIMO ? (
-            <button type="button" className={`${primario} flex-1`} onClick={siguiente} disabled={ocupado || (paso === 1 && !cirugia) || (paso === 2 && editable && !hospitales.length)}>
+            <button type="button" className={`${primario} flex-1`} onClick={siguiente} disabled={ocupado || (paso === 1 && !cirugia) || (paso === 2 && editable && !hospitales.length) || (paso === 5 && editable && sinRespuesta.length > 0)}>
               {ocupado ? "Guardando…" : "Siguiente"}
             </button>
           ) : editable ? (
