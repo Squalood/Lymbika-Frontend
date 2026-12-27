@@ -148,6 +148,11 @@ export default function PrepararCirugia({ fichas, casos, casoInicial }: { fichas
         <section className={`${tarjeta} space-y-2`} aria-label="Paciente">
           <p className="text-sm font-semibold text-[#102443]">¿Para qué paciente?</p>
           <div className="flex flex-wrap gap-2">
+            {casoInicial && !casos.slice(0, 8).some((c) => c.caso === casoInicial) && (
+              <button type="button" className={chip(caso === casoInicial)} onClick={() => setCaso(casoInicial)}>
+                {casos.find((c) => c.caso === casoInicial)?.paciente ?? "Paciente de esta consulta"}
+              </button>
+            )}
             {casos.slice(0, 8).map((c) => (
               <button key={c.caso} type="button" className={chip(caso === c.caso)} onClick={() => setCaso(c.caso)}>
                 {c.paciente}

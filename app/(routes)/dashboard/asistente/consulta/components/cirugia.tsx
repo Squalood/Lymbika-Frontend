@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ChevronDown, ClipboardList, Mic, Square, Printer } from "lucide-react";
 import { useDictado } from "../../components/use-dictado";
 import { Button } from "@/components/ui/button";
@@ -102,6 +103,8 @@ export default function Cirugia({ consulta, hoy, guardar, imprimir, coordinar, s
             <Button type="button" disabled={!listo || yaExiste || consulta.estado === "cerrada"} onClick={conservar}>{yaExiste ? "Añadido a la consulta" : "Revisé y quiero guardar"}</Button>
             <Button type="button" variant="outline" disabled={!listo} onClick={() => imprimir({ titulo, texto })}><Printer /> Imprimir</Button>
           </> : <Button type="button" disabled={voz.escuchando || !paciente || !valor.trim()} onClick={() => { identificar(paciente); confirmarTexto(texto); revisar(true); }}>Revisar documento</Button>}
+          {/* El paquete del cirujano (26-dic-2026): hospitales, precio, requisitos y documentos sin recapturar. */}
+          <Button asChild variant="ghost"><Link href={`/dashboard/asistente/paquetes/preparar${consulta.caso?.documentId ? `?caso=${consulta.caso.documentId}` : ""}`}>Preparar cirugía</Link></Button>
           <Button type="button" variant="ghost" disabled={voz.escuchando} onClick={coordinar}>Coordinar</Button>
           <Button type="button" variant="ghost" disabled={voz.escuchando} onClick={seguimiento}>Seguimiento</Button>
         </div>
