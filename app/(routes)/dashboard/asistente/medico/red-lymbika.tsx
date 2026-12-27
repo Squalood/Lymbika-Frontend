@@ -20,7 +20,7 @@ import type { PedidoConsulta } from "./nueva-consulta";
  * especialistas y los hospitales de la red; y desde cada uno, recetar o pedirlo al equipo.
  */
 
-type Seccion = "farmacia" | "estudios" | "especialistas" | "hospitales";
+export type Seccion = "farmacia" | "estudios" | "especialistas" | "hospitales";
 const pesos = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
 const oracion = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 
@@ -38,14 +38,22 @@ export default function RedLymbika({
   farmacia,
   porCita,
   onIr,
+  abrir = null,
+  titulo = "Tu red Lymbika",
 }: {
   especialistas: DoctorUnidad[];
   hospitales: HospitalRed[];
   farmacia: { id: string; nombre: string } | null;
   porCita: boolean;
   onIr: (p: PedidoConsulta) => void;
+  /** Abre una sección desde fuera (p. ej. «Farmacia» en las acciones del Inicio); `vez` permite reabrirla. */
+  abrir?: { seccion: Seccion; vez: number } | null;
+  titulo?: string;
 }) {
   const [abierta, setAbierta] = useState<Seccion | null>(null);
+  useEffect(() => {
+    if (abrir) setAbierta(abrir.seccion);
+  }, [abrir]);
   const totalEstudios = ESTUDIOS_DELICIAS.reduce((n, g) => n + g.estudios.length, 0);
   const resumen: Record<Seccion, string> = {
     farmacia: farmacia ? `Precio y existencia en ${farmacia.nombre}` : "Precio y existencia del catálogo",
@@ -65,7 +73,7 @@ export default function RedLymbika({
 
   return (
     <section aria-labelledby="red">
-      <h2 id="red" className="mb-3 px-1 text-[13px] font-semibold text-slate-500">Tu red Lymbika</h2>
+      <h2 id="red" className="mb-3 px-1 text-[13px] font-semibold text-slate-500">{titulo}</h2>
       {/* Una sola línea con divisores discretos; en celular, cuatro columnas compactas. */}
       <ul className="grid grid-cols-4 rounded-[1.75rem] bg-white/70 py-2 shadow-[0_1px_0_rgba(16,36,67,0.04),0_18px_40px_-28px_rgba(36,89,232,0.35)] ring-1 ring-slate-200/60 backdrop-blur sm:py-3">
         {lista.map((s, i) => (
