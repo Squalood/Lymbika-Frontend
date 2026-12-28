@@ -7,6 +7,7 @@ import InicioMedico from "../medico/inicio-medico";
 import { perfilMedico } from "../medico/perfil-medico";
 import { cirugiasDelMedico } from "../medico/cirugias-medico";
 import { miPerfil, misPaquetes } from "../paquetes/acciones";
+import { leerAvisos } from "../medico/avisos-acciones";
 
 export const metadata: Metadata = { title: "Inicio | Lymbika", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function InicioPage({ searchParams }: { searchParams: Promise<{ como?: string }> }) {
   const hoy = hoyEnJuarez();
-  const [{ como }, m, lista, casos, red, perfil, resumen, clinica, primeraVez] = await Promise.all([
+  const [{ como }, m, lista, casos, red, perfil, resumen, clinica, primeraVez, avisos] = await Promise.all([
     searchParams,
     datosDelMedico(),
     listarConsultas(),
@@ -31,6 +32,7 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
     resumenPractica(),
     leerClinica(),
     leerPrimeraVez(),
+    leerAvisos(),
   ]);
   const c = clinica.ok ? clinica.data : null;
   const pv = primeraVez.ok ? primeraVez.data : null;
@@ -69,6 +71,7 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
       // Si no se pudo leer, no se insiste: mejor no mostrarla sola que mostrarla a quien ya la saltó.
       primeraVezSaltada={pv ? pv.saltada : true}
       comoFunciona={como === "1"}
+      avisos={avisos.ok ? avisos.data : null}
     />
   );
 }
