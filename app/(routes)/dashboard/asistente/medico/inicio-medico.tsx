@@ -19,6 +19,7 @@ import ResuelveLymbika, { NOMBRE_SOLICITUD, solicitudOperativa, type SolicitudOp
 import type { PerfilMedico } from "./perfil-medico";
 import { queSigue, rutaCirugia, type CirugiaMedico } from "./cirugias-medico";
 import { recomendaciones } from "./asistente-proactivo";
+import PrimeraVez, { type PasosPrimeraVez } from "./primera-vez";
 
 /**
  * Inicio del médico: su carátula (27-dic-2026, rediseño integral). Arriba él (foto, nombre,
@@ -55,6 +56,9 @@ export default function InicioMedico({
   red,
   farmacia,
   especialidad,
+  pasos,
+  primeraVezSaltada,
+  comoFunciona = false,
 }: {
   saludo: string;
   nombre: string;
@@ -72,6 +76,10 @@ export default function InicioMedico({
   red: { especialistas: DoctorUnidad[]; hospitales: HospitalRed[] };
   farmacia: { id: string; nombre: string } | null;
   especialidad: string | null;
+  pasos: PasosPrimeraVez;
+  primeraVezSaltada: boolean;
+  /** Llegó desde «¿Cómo funciona?»: la primera vez se abre aunque ya la haya hecho o saltado. */
+  comoFunciona?: boolean;
 }) {
   const router = useRouter();
   const [texto, setTexto] = useState("");
@@ -82,6 +90,10 @@ export default function InicioMedico({
   const [terminado, setTerminado] = useState(false);
   const [abrirRed, setAbrirRed] = useState<{ seccion: Seccion; vez: number } | null>(null);
   const [verTodo, setVerTodo] = useState(false);
+  const [comoAbierta, setComoAbierta] = useState(comoFunciona);
+  useEffect(() => {
+    if (comoFunciona) window.history.replaceState(null, "", "/dashboard/asistente/inicio");
+  }, [comoFunciona]);
   const abrirSeccion = (seccion: Seccion) => () => setAbrirRed((a) => ({ seccion, vez: (a?.vez ?? 0) + 1 }));
   const ir = (destino: PedidoConsulta | string) => {
     if (typeof destino !== "string" && destino.texto) setProcesando(true);
@@ -458,6 +470,9 @@ export default function InicioMedico({
           router.refresh();
         }}
       />
+
+      {/* Primera vez: ventana encima, no cambia el orden de la carátula. */}
+      <PrimeraVez perfil={perfil} pasos={pasos} saltada={primeraVezSaltada} nuevo={consultas.length === 0} abrir={comoAbierta} onCerrar={() => setComoAbierta(false)} />
     </div>
   );
 }
