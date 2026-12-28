@@ -13,6 +13,7 @@ import { getSchedulesPage, getSiteConfig } from "@/lib/strapi/pages";
 import { clean } from "@/lib/utils";
 import type { DoctorPerfilType } from "@/types/doctor";
 import type { DatosCita } from "./components/boton-cita";
+import CitaAlVolver from "./components/cita-al-volver";
 import DoctorAbout from "./components/doctor-about";
 import DoctorBarra from "./components/doctor-barra";
 import DoctorBeneficios from "./components/doctor-beneficios";
@@ -26,7 +27,7 @@ import DoctorServicios from "./components/doctor-servicios";
 import DoctorTop from "./components/doctor-top";
 import Seccion from "./components/seccion";
 
-type Props = { params: Promise<{ doctorSlug: string }> };
+type Props = { params: Promise<{ doctorSlug: string }>; searchParams: Promise<{ cita?: string }> };
 
 const especialidades = (d: DoctorPerfilType) =>
   (d.services ?? []).map((s) => clean(s.serviceName)).filter(Boolean).join(", ");
@@ -60,8 +61,8 @@ function datosMedico(d: DoctorPerfilType) {
   };
 }
 
-export default async function Page({ params }: Props) {
-  const { doctorSlug } = await params;
+export default async function Page({ params, searchParams }: Props) {
+  const [{ doctorSlug }, q] = await Promise.all([params, searchParams]);
   const [doctor, reviews, user, schedules, sitio, agenda] = await Promise.all([
     getPerfilDoctor(doctorSlug),
     getDoctorReviews(doctorSlug),
@@ -81,6 +82,7 @@ export default async function Page({ params }: Props) {
     mapsUrl: clean(doctor.landing?.mapsUrl),
     whatsapp: whatsappDoctor(doctor.contactButton, sitio.whatsappNumber),
     agenda,
+    sesion: user.ok,
     schedulesHref: schedules?.doctors?.some((d) => d.slug === doctorSlug)
       ? `/schedules/${encodeURIComponent(doctorSlug)}`
       : undefined,
@@ -124,6 +126,7 @@ export default async function Page({ params }: Props) {
         </Seccion>
       )}
       <DoctorCierre cita={cita} urgencias={clean(doctor.landing?.textoUrgencias)} />
+      {agenda && q.cita === "1" && <CitaAlVolver cita={cita} />}
     </main>
   );
 }

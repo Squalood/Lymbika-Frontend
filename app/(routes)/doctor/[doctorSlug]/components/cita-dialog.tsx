@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { vincularCita } from "@/app/data/actions/citas-actions";
 import {
   cargarCitasGuardadas,
   guardarTokenCita,
@@ -68,8 +69,10 @@ export default function CitaDialog({ cita, motivo, whatsapp, celular, onCerrar }
   const enHorario = otra || (citas?.ok === true && !lista.length);
   const actual = lista.find((c) => c.token === elegida) ?? lista[0];
 
-  const apartada = (token: string) => {
+  const apartada = async (token: string) => {
     guardarTokenCita(cita.slug, token);
+    // Con sesión queda en su cuenta; si falla, la cita ya está apartada y el pase ofrece guardarla.
+    if (cita.sesion) await vincularCita(token);
     setElegida(token);
     setOtra(false);
     setCitas(null);
@@ -108,6 +111,7 @@ export default function CitaDialog({ cita, motivo, whatsapp, celular, onCerrar }
       citas={lista}
       onElegir={setElegida}
       onCancelada={cancelada}
+      onEnCuenta={() => setCitas({ ok: true, datos: lista.map((c) => (c.token === actual.token ? { ...c, pase: { ...c.pase, enCuenta: true } } : c)) })}
       onOtra={() => setOtra(true)}
     />
   );

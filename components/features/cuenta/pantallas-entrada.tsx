@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { Loader2, MessageCircle, RotateCw } from "lucide-react";
 import { logoutAction } from "@/app/data/actions/auth-actions";
-import { limpiarDatosLocales } from "@/lib/datos-locales";
+import { limpiarAlSalir } from "@/lib/datos-locales";
 import MarcaLymbika, { COLOR } from "@/components/features/marca/marca";
 import { TransicionDeFormulario } from "@/components/features/marca/pantalla-transicion";
 
@@ -27,7 +27,7 @@ function Marco({ children }: { children: React.ReactNode }) {
 
 function Salir() {
   return (
-    <form action={logoutAction} onSubmit={() => limpiarDatosLocales()}>
+    <form action={logoutAction} onSubmit={() => limpiarAlSalir()}>
       <TransicionDeFormulario texto="Cerrando sesión…" />
       <button type="submit" className="text-sm font-semibold text-slate-500 underline underline-offset-4 hover:text-slate-700">
         Cerrar sesión

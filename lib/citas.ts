@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PREFIJO_CITAS } from "@/lib/datos-locales";
 
 /**
  * Cliente del agendador de Lymbika (backend: `api/cita`, con el horario de `agenda-cita`). Corre en
@@ -27,6 +28,9 @@ export type PaseCita = {
   cuando: string;
   lugar: string | null;
   paciente: string;
+  doctor: { nombre: string; slug: string } | null;
+  /** Ya está guardada en una cuenta. */
+  enCuenta: boolean;
   /** Es futura y sigue apartada o confirmada. */
   puedeCancelar: boolean;
 };
@@ -41,6 +45,15 @@ export type SolicitudCita = {
   correo?: string;
   motivo?: string;
   consentimiento: boolean;
+};
+
+/** Lo que lee el paciente en cada estado de Strapi y cuántas etapas lleva (apartada, confirmada, consulta). */
+export const TEXTO_ESTADO: Record<EstadoCita, { titulo: string; texto: string; avance: number }> = {
+  apartada: { titulo: "Cita apartada", texto: "El equipo revisa la agenda y te confirma por WhatsApp.", avance: 1 },
+  confirmada: { titulo: "Cita confirmada", texto: "Te esperamos. Si no puedes llegar, avísanos para darle el lugar a alguien más.", avance: 2 },
+  cancelada: { titulo: "Cita cancelada", texto: "Este horario quedó libre. Puedes apartar otro cuando quieras.", avance: 0 },
+  asistio: { titulo: "Consulta realizada", texto: "Gracias por venir. Si tienes dudas, escríbenos por WhatsApp.", avance: 3 },
+  no_asistio: { titulo: "No asististe", texto: "Si quieres otra fecha, aparta de nuevo o escríbenos por WhatsApp.", avance: 2 },
 };
 
 // ─── Formulario ──────────────────────────────────────────────────────────────
@@ -130,7 +143,7 @@ export const urlCalendario = (token: string) => `${API}/pase/${encodeURIComponen
 
 export type CitaGuardada = { token: string; pase: PaseCita };
 
-const clave = (doctor: string) => `lymbika-cita:${doctor}`;
+const clave = (doctor: string) => `${PREFIJO_CITAS}${doctor}`;
 
 /** Tokens separados por coma: el paciente puede tener su cita y la de un familiar. */
 export function leerTokensCita(doctor: string): string[] {
@@ -153,7 +166,8 @@ export const guardarTokenCita = (doctor: string, token: string) =>
 export const olvidarTokenCita = (doctor: string, token: string) =>
   escribirTokens(doctor, leerTokensCita(doctor).filter((t) => t !== token));
 
-const hoyEn = (zona: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zona }).format(new Date());
+/** Hoy en la zona del consultorio. */
+export const hoyEn = (zona: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zona }).format(new Date());
 
 /**
  * Las citas de este teléfono, por fecha. Olvida las que ya no existen y las de días anteriores; la
