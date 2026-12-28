@@ -21,7 +21,10 @@ import { queSigue, rutaCirugia, type CirugiaMedico } from "./cirugias-medico";
 import { recomendaciones } from "./asistente-proactivo";
 import PrimeraVez, { type PasosPrimeraVez } from "./primera-vez";
 import AvisosProactivos from "./avisos-proactivos";
-import type { AvisosMedico } from "./avisos-tipos";
+import { CLAVE_CLINICO, type AvisosMedico } from "./avisos-tipos";
+
+/** Lado, nivel o alergias en lo que escribió: datos para preparar la cirugía. */
+const DATO_CLINICO = /\b([ctls]\s?\d{1,2}\s*[-/]?\s*[ctls]?\s?\d{1,2})\b|\b(izquierd|derech|bilateral|al[eé]rgi)/i;
 
 /**
  * Inicio del médico: su carátula (27-dic-2026, rediseño integral). Arriba él (foto, nombre,
@@ -126,6 +129,18 @@ export default function InicioMedico({
       setRespuesta({ pregunta: t, casos: casosMencionados(t, casos) });
       setTexto("");
       return;
+    }
+    // Agente proactivo: si nombra a un paciente con cirugía y trae datos clínicos (lado, nivel,
+    // alergias, «prepara…»), va directo a su caso y ahí se acomoda para confirmar.
+    if (avisos?.activo && (PIDE_PREPARAR.test(t) || DATO_CLINICO.test(t))) {
+      const nombrados = cirugias.filter((c) => casosMencionados(t, [{ caso: c.caso, folio: c.folio, paciente: c.paciente } as SituacionCaso]).length > 0);
+      if (nombrados.length === 1) {
+        try {
+          sessionStorage.setItem(CLAVE_CLINICO + nombrados[0].caso, t);
+        } catch {}
+        setTexto("");
+        return router.push(rutaCirugia(nombrados[0].caso));
+      }
     }
     // «Prepara la cirugía de …»: el paquete del cirujano; el texto va por sessionStorage, no en la URL.
     if (PIDE_PREPARAR.test(t)) {

@@ -81,7 +81,7 @@ function Tarjeta({ aviso: a, hoy, asistente, onCambio, onCerrado }: { aviso: Avi
     );
 
   const propuesto = a.estado === "propuesto" || (a.estado === "cambiado" && !a.seguimiento);
-  const revisar = (a.accion === "abrir" && a.estado === "aceptado") || (a.estado === "terminado" && (a.accion === "conseguir" || a.accion === "abrir"));
+  const revisar = (a.accion === "abrir" && a.estado === "aceptado") || (a.estado === "terminado" && (a.accion === "conseguir" || a.accion === "abrir" || Boolean(a.revisar)));
   const terminado = a.estado === "terminado";
 
   return (

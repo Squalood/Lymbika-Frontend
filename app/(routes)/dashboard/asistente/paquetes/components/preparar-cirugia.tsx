@@ -15,7 +15,8 @@ import { guardarCaso } from "../acciones";
 import { coordinarSinConsulta } from "../../consulta/acciones";
 import { CLAVE_PREPARAR, leerPreparacion } from "../preparar";
 import type { Ficha, Renglon } from "../tipos";
-import type { SituacionCaso } from "../../medico/resuelve-lymbika";
+import { casosMencionados, type SituacionCaso } from "../../medico/resuelve-lymbika";
+import { CLAVE_CLINICO } from "../../medico/avisos-tipos";
 
 const pesos = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }));
 const tarjeta = "rounded-2xl border border-slate-200 bg-white p-4";
@@ -44,17 +45,24 @@ export default function PrepararCirugia({ fichas, casos, casoInicial }: { fichas
   const [error, setError] = useState<string | null>(null);
   const [ocupado, empezar] = useTransition();
   const voz = useDictado((t) => setTexto((x) => [x, t].filter(Boolean).join(" ")));
+  // Si lo escrito nombra a un solo paciente suyo, queda elegido (él puede cambiarlo).
+  const [elegido, setElegido] = useState(false);
+  const mencionado = useMemo(() => {
+    const m = texto.trim() ? casosMencionados(texto, casos) : [];
+    return m.length === 1 ? m[0].caso : null;
+  }, [texto, casos]);
+  const casoFinal = elegido ? caso : (caso ?? mencionado);
 
   const conPrecio = hospital?.serviceRate && hospital.total != null;
   const nuevoValido = nuevo.nombre.trim().length > 2 && nuevo.telefono.replace(/\D/g, "").length >= 10 && nuevo.consentimiento;
-  const listo = Boolean(ficha && conPrecio && (caso === "nuevo" ? nuevoValido : caso));
+  const listo = Boolean(ficha && conPrecio && (casoFinal === "nuevo" ? nuevoValido : casoFinal));
 
   function preparar() {
     if (!ficha || !hospital?.serviceRate) return;
     setError(null);
     empezar(async () => {
-      let id = caso;
-      if (caso === "nuevo") {
+      let id = casoFinal;
+      if (casoFinal === "nuevo") {
         const c = await coordinarSinConsulta({
           opKey: `preparar:${ficha.documentId}:${Date.now()}`,
           necesidades: [{ tipo: "cirugia", detalle: `${nombreFicha(ficha)} en ${hospital.nombre}` }],
@@ -70,6 +78,10 @@ export default function PrepararCirugia({ fichas, casos, casoInicial }: { fichas
       const hospitalId = ficha.hospitales.find((h) => h.nombre === hospital.nombre)?.hospital ?? null;
       const r = await guardarCaso(id, { paquete: hospital.serviceRate!, ...(hospitalId ? { hospital: hospitalId } : {}) });
       if (!r.ok) return setError(r.error);
+      // Lado, nivel y alergias de lo que escribió se acomodan en la pantalla del caso.
+      try {
+        if (texto.trim()) sessionStorage.setItem(CLAVE_CLINICO + id, texto.trim());
+      } catch {}
       router.push(`/dashboard/asistente/cirugia/${id}`);
     });
   }
@@ -148,20 +160,20 @@ export default function PrepararCirugia({ fichas, casos, casoInicial }: { fichas
         <section className={`${tarjeta} space-y-2`} aria-label="Paciente">
           <p className="text-sm font-semibold text-[#102443]">¿Para qué paciente?</p>
           <div className="flex flex-wrap gap-2">
-            {casoInicial && !casos.slice(0, 8).some((c) => c.caso === casoInicial) && (
-              <button type="button" className={chip(caso === casoInicial)} onClick={() => setCaso(casoInicial)}>
+            {casoInicial && ![...casos].sort((x, y) => Number(y.caso === mencionado) - Number(x.caso === mencionado)).slice(0, 8).some((c) => c.caso === casoInicial) && (
+              <button type="button" className={chip(casoFinal === casoInicial)} onClick={() => (setCaso(casoInicial), setElegido(true))}>
                 {casos.find((c) => c.caso === casoInicial)?.paciente ?? "Paciente de esta consulta"}
               </button>
             )}
-            {casos.slice(0, 8).map((c) => (
-              <button key={c.caso} type="button" className={chip(caso === c.caso)} onClick={() => setCaso(c.caso)}>
+            {[...casos].sort((x, y) => Number(y.caso === mencionado) - Number(x.caso === mencionado)).slice(0, 8).map((c) => (
+              <button key={c.caso} type="button" className={chip(casoFinal === c.caso)} onClick={() => (setCaso(c.caso), setElegido(true))}>
                 {c.paciente}
                 {c.folio ? <span className="ml-1 opacity-70">· {c.folio}</span> : null}
               </button>
             ))}
-            <button type="button" className={chip(caso === "nuevo")} onClick={() => setCaso("nuevo")}>Paciente nuevo</button>
+            <button type="button" className={chip(casoFinal === "nuevo")} onClick={() => (setCaso("nuevo"), setElegido(true))}>Paciente nuevo</button>
           </div>
-          {caso === "nuevo" && (
+          {casoFinal === "nuevo" && (
             <div className="space-y-2 pt-1">
               <input value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} placeholder="Nombre del paciente" className="h-11 w-full rounded-xl border border-slate-200 px-3 text-base" />
               <input value={nuevo.telefono} onChange={(e) => setNuevo({ ...nuevo, telefono: e.target.value })} inputMode="tel" placeholder="WhatsApp" className="h-11 w-full rounded-xl border border-slate-200 px-3 text-base" />

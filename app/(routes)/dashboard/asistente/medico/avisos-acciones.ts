@@ -7,7 +7,7 @@
  */
 
 import { getAuthToken } from "@/app/data/services/get-token";
-import type { AvisoMedico, AvisosMedico } from "./avisos-tipos";
+import type { AvisoMedico, AvisosMedico, CambioClinico, DatosClinicos } from "./avisos-tipos";
 
 type Resultado<T> = { ok: true; data: T; repetido?: boolean } | { ok: false; error: string };
 const ID = /^[a-z0-9]{20,32}$/;
@@ -50,4 +50,15 @@ export async function marcarRevisado(id: string) {
 export async function enterado(id: string) {
   if (!ID.test(id)) return { ok: false as const, error: "Aviso no válido." };
   return pedir<{ cerrado: boolean }>("POST", `/${id}/enterado`, {});
+}
+
+export async function leerClinico(caso: string) {
+  if (!ID.test(caso)) return { ok: false as const, error: "Caso no válido." };
+  return pedir<DatosClinicos>("GET", `/clinico/${caso}`);
+}
+
+/** Autoguardado: cada toque o lo escrito se guarda al momento; Strapi decide qué se acepta. */
+export async function guardarClinico(caso: string, cambio: CambioClinico) {
+  if (!ID.test(caso)) return { ok: false as const, error: "Caso no válido." };
+  return pedir<DatosClinicos>("POST", `/clinico/${caso}`, cambio);
 }

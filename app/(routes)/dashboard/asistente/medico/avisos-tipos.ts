@@ -17,6 +17,8 @@ export type AvisoMedico = {
   resultado: string | null;
   seguimiento: { texto: string; retrasado: boolean; nuevaFecha: string | null } | null;
   porEquipo: boolean;
+  /** Lo llenó otro (asistente o Lymbika): pide «Ya lo revisé». */
+  revisar?: boolean;
 };
 
 export type AvisosMedico = {
@@ -27,3 +29,24 @@ export type AvisosMedico = {
   asistente?: string | null;
   avisos: AvisoMedico[];
 };
+
+/** Datos clínicos de la cirugía que confirma el cirujano (`/api/avisos-medico/clinico/:caso`). */
+export type ClaveCritica = "lado" | "nivel" | "alergias" | "medicamentos" | "dosis";
+export type CampoClinico = { clave: ClaveCritica; nombre: string; valor: string; estado: "falta" | "por_confirmar" | "confirmado"; confirmadoPor: string | null; confirmadoEn: string | null };
+export type PreguntaClinica = { clave: ClaveCritica; texto: string; opciones: Array<{ valor: string; texto: string }>; escribir: boolean };
+export type DatosClinicos = {
+  caso: string;
+  paciente: string | null;
+  campos: CampoClinico[];
+  preguntas: PreguntaClinica[];
+  porConfirmar: ClaveCritica[];
+  igual: { desde: string; folio: string | null; copia: string[] } | null;
+  asistente: string | null;
+  encargo: { estado: string; quien: string; vence: string | null; revision: string | null } | null;
+  avisos?: string[];
+  copiado?: string[];
+  encargado?: string | null;
+};
+export type CambioClinico = { texto?: string; lado?: string | null; nivel?: string | null; alergias?: string | null; confirmar?: ClaveCritica[]; igual?: boolean; quien?: "asistente" | "lymbika" };
+/** El texto de Inicio o de «Preparar» llega a la pantalla del caso por sessionStorage, nunca por la URL. */
+export const CLAVE_CLINICO = "lymbika-clinico:";
