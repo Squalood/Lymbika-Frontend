@@ -11,6 +11,7 @@ import { useIsDesktop } from "@/hooks/use-is-desktop";
 import {
   ASISTENTE_ACTIVO,
   enviarAlRecomendador,
+  esRutaDeFarmacia,
   EVENTO_ABRIR,
   FalloRecomendador,
   MENSAJE_DE_ERROR,
@@ -30,8 +31,8 @@ import { TarjetaProductoChat } from "./tarjeta-producto-chat";
  *   falso (dic-2026: la burbuja no salía en producción con la variable puesta).
  * - La conversación vive en sessionStorage (esta pestaña) y no se guarda en ningún servidor:
  *   el backend recibe el historial en cada mensaje y no lo almacena (son datos de salud).
- * - Va encima del botón de WhatsApp y se oculta donde estorba o no aplica (carrito, pago,
- *   dashboard, casos de pacientes).
+ * - La burbuja sale solo en la farmacia, encima del botón de WhatsApp y sin taparlo
+ *   (27-dic-2026). En las demás páginas el chat se abre con `EVENTO_ABRIR`, sin burbuja.
  * - Abierto: en escritorio, panel flotante en la esquina; en el celular, Drawer de shadcn
  *   (vaul) que sube desde abajo, se cierra deslizando y se acomoda al teclado.
  */
@@ -93,15 +94,7 @@ export default function Recomendador() {
     return () => cancelAnimationFrame(id);
   }, [mensajes, pensando, abierto]);
 
-  // En la home, en celular, la burbuja tapaba el título de la portada: sale al empezar a bajar.
-  const [bajo, setBajo] = useState(false);
-  useEffect(() => {
-    const revisar = () => setBajo(window.scrollY > 300);
-    revisar();
-    window.addEventListener("scroll", revisar, { passive: true });
-    return () => window.removeEventListener("scroll", revisar);
-  }, []);
-  const esperaEnCelular = pathname === "/" && !bajo;
+  const enFarmacia = esRutaDeFarmacia(pathname);
 
   // El botón de WhatsApp se esconde mientras el chat está abierto (escucha esta clase del body,
   // la misma que usa el flujo de agendar): en el celular quedaba encima del Drawer.
@@ -154,7 +147,7 @@ export default function Recomendador() {
     setTexto("");
   }
 
-  const burbuja = (
+  const burbuja = enFarmacia && (
     <button
       type="button"
       onClick={() => setAbierto(true)}
@@ -162,7 +155,7 @@ export default function Recomendador() {
       // Encima del botón de WhatsApp (bottom 24 px, ~48 px de alto).
       // `booking-open`: con el agendador u otra ventana abierta quedaba encima del formulario.
       style={{ position: "fixed", bottom: "84px", right: "12px", zIndex: 9999 }}
-      className={`${esperaEnCelular ? "hidden md:flex" : "flex"} [body.booking-open_&]:hidden items-center gap-2 rounded-full bg-primary p-3 text-sm font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 md:px-4`}
+      className={`flex [body.booking-open_&]:hidden items-center gap-2 rounded-full bg-primary p-3 text-sm font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 md:px-4`}
     >
       <MessageCircleHeart className="h-5 w-5 shrink-0" />
       <span className="hidden md:inline">Asistente de farmacia</span>

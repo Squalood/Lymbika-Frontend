@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Bookmark, CalendarCheck, Loader2, MessageCircle } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -11,10 +12,12 @@ import { FONDO_RED } from "@/components/features/home-v3/contenido";
 import { crearCaso, iniciarPrimerPago } from "@/app/data/actions/case-actions";
 import { MONTO_PRIMER_PAGO, POLITICA_PRIMER_PAGO } from "@/lib/case/primer-pago";
 import { detectarEmergencia } from "@/lib/case/emergency-detection";
-import { sinAcentos, type OpcionCaso, type ProcedimientoCaso } from "@/lib/case/opciones";
+import { HOSPITAL_POR_CONFIRMAR, type OpcionCaso, type ProcedimientoCaso } from "@/lib/case/opciones";
 import { formatPrice } from "@/lib/format-price";
 import { whatsappLink } from "@/lib/site-config";
 import { medir, type ItemEmbudo } from "@/lib/embudo";
+import { mismoHospital, type CiudadRed } from "@/lib/hospitales-red";
+import { guardarSeleccion } from "@/lib/case/seleccion";
 import { cn } from "@/lib/utils";
 import type { CaseIntent, YesNoUnsure } from "@/types/case";
 import { BuscadorProcedimiento } from "./buscador-procedimiento";
@@ -22,15 +25,17 @@ import { CaseConfirmation } from "./case-confirmation";
 import { EmergencyBanner } from "./emergency-banner";
 import { ListaOpciones } from "./lista-opciones";
 import { Pastillas } from "./pastillas";
-import { PAGOS, RevisarPaquete, type Pago } from "./revisar-paquete";
+import { PAGOS, RevisarPaquete } from "./revisar-paquete";
 
 const MAX_RELATO = 1200;
 /** Tres pasos a la vista (Dr. Parra, 21-dic-2026): buscar y elegir van juntos en la misma pantalla. */
 const PASOS = ["Elige", "Revisa", "Tus datos"];
+/** `?paso=` de cada paso interno; los dos últimos son el 3, según lo que eligió hacer. */
+const PASO_EN_ENLACE = ["elige", "hospitales", "revisa", "valoracion", "guardar"];
 /** Paso interno (0 buscar, 1 «te cotizamos», 2 revisar, 3 datos) → paso que ve el paciente. */
 const pasoVisible = (p: number) => Math.max(0, p - 1);
 
-type Ciudad = "juarez" | "delicias";
+type Ciudad = CiudadRed;
 /** Lo que eligió hacer después de ver su paquete: es la intención que se registra (acción observable). */
 type Accion = "valoracion" | "guardar";
 type Horario = "manana" | "tarde" | "sabado" | "cualquiera";
@@ -74,8 +79,8 @@ type Props = {
   procedimientos: ProcedimientoCaso[];
   inicial: ProcedimientoCaso | null;
   utm: Record<string, string>;
-  /** Hospital desde el que llegó (`?hospital=`, menú «Hospitales» o «Coordinar aquí» de la home). */
-  hospital?: string | null;
+  /** Sedes de Delicias: ahí nunca se enseña un precio de Juárez. */
+  hospitalesDelicias: string[];
 };
 
 /**
@@ -85,23 +90,41 @@ type Props = {
  * 21-dic-2026): la fecha sale después, de la valoración y la disponibilidad del hospital. El
  * backend no cambió: hospital, precio visto y acción elegida viajan en el relato y en `intent`.
  * Los casos anteriores conservan su línea «Cuándo:» en el relato; nada la lee.
+ *
+ * Cirugía, hospital, ciudad, forma de pago y paso viven SOLO en el enlace (27-dic-2026) y de ahí se
+ * calcula todo lo demás. Antes se copiaban a estados al abrir: si el paciente cambiaba de Star
+ * Médica a UME desde el menú, el enlace decía UME y la pantalla seguía con el precio de Star. Así
+ * «atrás» y recargar también quedan bien. Nada personal va en el enlace.
  */
-export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null }: Props) {
-  // Llegó desde un paquete o un hospital con precio (landing, home, menú): como en Expedia, cae
-  // directo en «Revisa tu paquete» con esa opción ya elegida.
-  const [opcionInicial] = useState<OpcionCaso | null>(
-    () => (hospital && inicial?.opciones.find((o) => o.precio && sinAcentos(o.lugar) === sinAcentos(hospital))) || null
-  );
-  const [paso, setPaso] = useState(opcionInicial ? 2 : 0);
-  const [procedimiento, setProcedimiento] = useState<ProcedimientoCaso | null>(inicial);
+export function CaseIntakeWizard({ procedimientos, inicial, utm, hospitalesDelicias }: Props) {
+  const q = useSearchParams();
+  const servicio = q.get("servicio");
+  // `inicial` cubre el servicio sin tarifas, que no viene en la lista.
+  const procedimiento = procedimientos.find((p) => p.slug === servicio) ?? (inicial?.slug === servicio ? inicial : null);
+  const hospital = q.get("hospital")?.trim().slice(0, 80) || null;
+  // La sede manda sobre `?ciudad=`: un hospital de Delicias nunca se cotiza como de Juárez.
+  const deDelicias = hospital ? hospitalesDelicias.some((h) => mismoHospital(h, hospital)) : q.get("ciudad") === "delicias";
+  const ciudad: Ciudad = deDelicias ? "delicias" : "juarez";
+  const pago = PAGOS.find((p) => p.value === q.get("pago"))?.value ?? null;
+  // Los precios capturados son de Juárez; en Delicias cotiza el coordinador.
+  const base = ciudad === "juarez" ? procedimiento?.opciones ?? [] : [];
+  // Con sede elegida, solo esa: sin tarifa ahí queda «Precio por confirmar», nunca el precio de otra.
+  const opcion: OpcionCaso | null =
+    hospital && procedimiento
+      ? base.find((o) => o.lugar === hospital) ??
+        base.find((o) => mismoHospital(o.lugar, hospital)) ?? { id: "hospital-pedido", lugar: hospital, foto: null, precio: null, incluye: [] }
+      : null;
+  const opciones = opcion ? [opcion] : base;
+
   const [orientacion, setOrientacion] = useState(false);
   const [relato, setRelato] = useState("");
-  const [ciudad, setCiudad] = useState<Ciudad>("juarez");
-  const [opcion, setOpcion] = useState<OpcionCaso | null>(opcionInicial);
-  const [pago, setPago] = useState<Pago | null>(null);
+  const buscarListo = procedimiento !== null || relato.trim().length >= 3;
+  // Sin `paso`: desde un paquete u hospital con precio cae directo en «Revisa tu paquete».
+  const pedido = PASO_EN_ENLACE.indexOf(q.get("paso") ?? "");
+  const paso = pedido < 0 ? (opcion?.precio ? 2 : 0) : buscarListo ? Math.min(pedido, 3) : 0;
+  const accion: Accion = q.get("paso") === "guardar" ? "guardar" : "valoracion";
   const [procedencia, setProcedencia] = useState<Procedencia | null>(null);
   const [otraCiudad, setOtraCiudad] = useState("");
-  const [accion, setAccion] = useState<Accion>("valoracion");
   const [horario, setHorario] = useState<Horario | null>(null);
   const { whatsappNumber } = useSiteConfig();
   const [indicacion, setIndicacion] = useState<Indicacion | null>(null);
@@ -124,16 +147,24 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
     inicio.current?.scrollIntoView({ block: "start" });
   }, [paso, resultado]);
 
-  // El botón «atrás» del teléfono regresa un paso en vez de salirse y perder lo contestado.
-  useEffect(() => {
-    const volver = (e: PopStateEvent) => setPaso(Number(e.state?.pasoCaso) || 0);
-    window.addEventListener("popstate", volver);
-    return () => window.removeEventListener("popstate", volver);
-  }, []);
+  /** Cambia el enlace sin recargar; `null` quita el dato. Con `push`, «atrás» regresa a lo anterior. */
+  function cambiar(datos: Partial<Record<"servicio" | "hospital" | "ciudad" | "pago" | "paso", string | null>>, modo: "push" | "replace" = "push") {
+    const nuevo = new URLSearchParams(window.location.search);
+    for (const [clave, valor] of Object.entries(datos)) {
+      if (valor) nuevo.set(clave, valor);
+      else nuevo.delete(clave);
+    }
+    const url = `${window.location.pathname}?${nuevo}`;
+    if (modo === "push") window.history.pushState({ interno: true }, "", url);
+    else window.history.replaceState({ interno: !!window.history.state?.interno }, "", url);
+  }
+  // Hospital desde el que llegó (no el que eligió aquí): solo para el relato del caso.
+  const llegoDesde = useRef<string | null>(null);
   // Medición del embudo (lib/embudo.ts): solo procedimiento, hospital y precio; nunca datos del paciente.
   const NOMBRE_PASO = ["elige", "cotizamos", "revisa", "datos"];
   useEffect(() => {
-    medir({ tipo: "cotizador_abierto", servicio: inicial?.slug ?? null, origen: paginaDeOrigen() ?? null, directoAPaquete: !!opcionInicial });
+    medir({ tipo: "cotizador_abierto", servicio: inicial?.slug ?? null, origen: paginaDeOrigen() ?? null, directoAPaquete: paso === 2 });
+    if (!window.history.state?.interno) llegoDesde.current = hospital;
     // Solo al abrir.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -145,37 +176,29 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
     return procedimiento ? { slug: procedimiento.slug, nombre: procedimiento.nombre, precio: o?.precio ?? null, hospital: o?.lugar ?? null } : null;
   }
   function elegirOpcion(o: OpcionCaso | null) {
-    setOpcion(o);
     const item = itemEmbudo(o);
     if (item) medir({ tipo: "elige_paquete", item });
-    ir(2);
+    cambiar({ hospital: o?.lugar ?? null, paso: "revisa" });
   }
   function elegirAccion(a: Accion) {
-    setAccion(a);
     medir({ tipo: "accion", accion: a, item: itemEmbudo() });
-    ir(3);
+    cambiar({ paso: a });
   }
 
-  function ir(destino: number) {
-    window.history.pushState({ ...window.history.state, pasoCaso: destino }, "");
-    setPaso(destino);
-  }
-
-  // Los precios capturados son de Juárez; en Delicias cotiza el coordinador.
-  const base = ciudad === "juarez" ? procedimiento?.opciones ?? [] : [];
-  // Llegó desde un hospital: ese va primero; si el procedimiento no tiene tarifa ahí, se ofrece
-  // igual con «Precio por confirmar» (lo cotiza el coordinador).
-  const esPedido = (o: OpcionCaso) => !!hospital && sinAcentos(o.lugar) === sinAcentos(hospital);
-  const opciones =
-    hospital && ciudad === "juarez" && procedimiento
-      ? [
-          ...(base.some(esPedido) ? base.filter(esPedido) : [{ id: "hospital-pedido", lugar: hospital, foto: null, precio: null, incluye: [] }]),
-          ...base.filter((o) => !esPedido(o)),
-        ]
-      : base;
+  const precioDe = (p: ProcedimientoCaso) => {
+    if (ciudad !== "juarez") return null;
+    if (hospital) {
+      const o = p.opciones.find((x) => mismoHospital(x.lugar, hospital));
+      return o?.precio ? { precio: o.precio, desde: !!o.desde } : null;
+    }
+    const precio = p.opciones.find((o) => o.precio)?.precio;
+    return precio ? { precio, desde: true } : null;
+  };
   const nombreCiudad = CIUDADES.find((c) => c.value === ciudad)!.label;
+  useEffect(() => {
+    if (procedimiento) guardarSeleccion({ servicio: procedimiento.slug, nombre: procedimiento.nombre, ciudad, hospital: hospital === HOSPITAL_POR_CONFIRMAR ? null : hospital });
+  }, [procedimiento, ciudad, hospital]);
   const nombreProcedimiento = procedimiento?.nombre ?? "Orientación médica";
-  const buscarListo = procedimiento !== null || relato.trim().length >= 3;
   const falta = {
     nombre: nombre.trim().length < 2 && "Escribe el nombre del paciente.",
     telefono: telefono.replace(/\D/g, "").length < 10 && "Escribe los 10 dígitos.",
@@ -205,7 +228,8 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
         `Dónde se quiere atender: ${nombreCiudad}. Opción elegida: ${lugar}`,
         procedencia === "el_paso" && "Viene de: El Paso / Estados Unidos (paciente foráneo)",
         procedencia === "otra" && `Viene de: ${otraCiudad.trim() || "otra ciudad"} (paciente foráneo)`,
-        hospital && `Llegó desde el hospital: ${hospital}`,
+        // Si después eligió otra sede, esta línea contradiría la opción elegida.
+        llegoDesde.current && (!opcion || mismoHospital(llegoDesde.current, opcion.lugar)) && `Llegó desde el hospital: ${llegoDesde.current}`,
         `Siguiente paso que eligió: ${ACCION_TEXTO[accion]}`,
         !!opcion?.doctores?.length && `Médico del paquete: ${opcion.doctores.join(" o ")}`,
         pago && `Cómo quiere pagar: ${PAGOS.find((p) => p.value === pago)?.label}`,
@@ -285,6 +309,11 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
           <h1 className="mt-6 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
             {["Cotiza tu cirugía", opciones.length ? "Elige dónde" : "Te cotizamos", "Revisa tu paquete", accion === "valoracion" ? "Agenda tu valoración" : "Guarda tu cotización"][paso]}
           </h1>
+          {paso === 0 && pago && pago !== "contado" && (
+            <p className="mr-2 mt-2 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">
+              <span className="h-2 w-2 rounded-full bg-[#c8f031]" aria-hidden /> {PAGOS.find((p) => p.value === pago)?.label}
+            </p>
+          )}
           {paso === 0 && hospital && (
             <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">
               <span className="h-2 w-2 rounded-full bg-[#c8f031]" aria-hidden /> En {hospital}
@@ -304,7 +333,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
             type="button"
             // Si llegó directo a «Revisar» (desde un paquete), no hay pasos atrás en el historial:
             // «Cambiar» lo lleva a la lista de hospitales en vez de sacarlo de la página.
-            onClick={() => (typeof window.history.state?.pasoCaso === "number" ? window.history.back() : ir(paso - 1))}
+            onClick={() => (window.history.state?.interno ? window.history.back() : cambiar({ paso: paso === 3 ? "revisa" : "elige" }))}
             className="mb-2 flex min-h-11 items-center gap-1 text-sm font-semibold text-white">
             <ArrowLeft className="h-4 w-4" aria-hidden /> Cambiar
           </button>
@@ -335,14 +364,13 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
                   <BuscadorProcedimiento
                     procedimientos={procedimientos}
                     elegido={procedimiento}
+                    precioDe={precioDe}
                     onElegir={(p) => {
-                      setProcedimiento(p);
-                      setOpcion(null);
+                      cambiar({ servicio: p?.slug ?? null, paso: "elige" }, "replace");
                       if (p) medir({ tipo: "elige_procedimiento", item: { slug: p.slug, nombre: p.nombre } });
                     }}
                     onNoSe={() => {
-                      setProcedimiento(null);
-                      setOpcion(null);
+                      cambiar({ servicio: null, paso: "elige" }, "replace");
                       setOrientacion(true);
                     }}
                   />
@@ -350,10 +378,10 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
               </div>
               {detectarEmergencia(relato) && <div className="mt-3"><EmergencyBanner /></div>}
             </div>
-            <Pastillas titulo="¿Dónde?" opciones={CIUDADES} value={ciudad} onChange={(c) => { setCiudad(c); setOpcion(null); }} />
+            <Pastillas titulo="¿Dónde?" opciones={CIUDADES} value={ciudad} onChange={(c) => c !== ciudad && cambiar({ ciudad: c === "delicias" ? c : null, hospital: null, paso: "elige" }, "replace")} />
             {/* Con precios a la mano, los hospitales salen aquí mismo (abajo); si no, sigue a «Te cotizamos». */}
             {!(procedimiento && opciones.length) && (
-              <Principal onClick={() => ir(1)} disabled={!buscarListo}>
+              <Principal onClick={() => cambiar({ paso: "hospitales" })} disabled={!buscarListo}>
                 Continuar <ArrowRight className="h-5 w-5" aria-hidden />
               </Principal>
             )}
@@ -362,11 +390,13 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
 
         {paso === 0 && procedimiento && opciones.length > 0 && (
           <section className="mt-6" aria-label="Hospitales y precios">
-            <h2 className="mb-3 px-1 text-lg font-bold text-navy">Hospitales y precios</h2>
+            <h2 className="mb-3 px-1 text-lg font-bold text-navy">{hospital ? `Tu cotización en ${hospital}` : "Compara hospitales y precios"}</h2>
             <ListaOpciones
               opciones={opciones}
               pedido={hospital}
+              ciudad={nombreCiudad}
               onElegir={elegirOpcion}
+              onCompararTodos={opcion && base.some((o) => o.id !== opcion.id) ? () => cambiar({ hospital: null, paso: "elige" }) : undefined}
             />
             <p className="mt-4 text-center text-xs text-muted-foreground">Precios en pesos. El definitivo se confirma en la valoración.</p>
           </section>
@@ -376,7 +406,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
             número comprueba que es él. La página nunca busca casos por teléfono (cualquiera vería
             la cotización de otro); el equipo la encuentra y le manda su enlace. */}
         {paso === 0 && (
-          <p className="mt-6 text-center text-sm text-muted-foreground">
+          <p id="recuperar" className="mt-6 scroll-mt-24 text-center text-sm text-muted-foreground">
             ¿Ya tienes una cotización?{" "}
             <a
               href={whatsappLink(whatsappNumber, "Hola, ya tengo una cotización con Lymbika y quiero recuperarla.")}
@@ -395,7 +425,9 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
             <ListaOpciones
               opciones={opciones}
               pedido={hospital}
+              ciudad={nombreCiudad}
               onElegir={elegirOpcion}
+              onCompararTodos={opcion && base.some((o) => o.id !== opcion.id) ? () => cambiar({ hospital: null, paso: "elige" }) : undefined}
             />
             {opciones.length > 0 && (
               <p className="mt-4 text-center text-xs text-muted-foreground">Precios en pesos. El definitivo se confirma en la valoración.</p>
@@ -411,7 +443,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
               ciudad={nombreCiudad}
               pago={pago}
               onPago={(p) => {
-                setPago(p);
+                cambiar({ pago: p }, "replace");
                 medir({ tipo: "elige_pago", forma: p, servicio: procedimiento?.slug ?? null });
               }}
             />
@@ -431,7 +463,7 @@ export function CaseIntakeWizard({ procedimientos, inicial, utm, hospital = null
               <a
                 href={whatsappLink(
                   whatsappNumber,
-                  `Hola, tengo dudas sobre ${nombreProcedimiento}${opcion ? ` en ${opcion.lugar}` : ""} (${nombreCiudad})${opcion?.precio ? `, precio visto ${formatPrice(opcion.precio, 0)}` : ""}.`
+                  `Hola, tengo dudas sobre ${nombreProcedimiento}${opcion ? ` en ${opcion.lugar}` : ""} (${nombreCiudad})${opcion?.precio ? `, precio visto ${formatPrice(opcion.precio, 0)}` : opcion ? ", precio por confirmar" : ""}.`
                 )}
                 target="_blank"
                 rel="noopener noreferrer"

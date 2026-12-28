@@ -1,8 +1,8 @@
 "use client";
 import Image from "next/image";
-import { Building2, Check, CreditCard, Headset, Hospital, Stethoscope, TestTube2, CalendarHeart } from "lucide-react";
+import { Building2, Check, CreditCard, Headset, Hospital, ShieldCheck, Stethoscope, TestTube2, CalendarHeart } from "lucide-react";
 import { formatPrice } from "@/lib/format-price";
-import { mensualidadMinima } from "@/lib/financiamiento";
+import { mensualidadMinima, planesFinanciamiento } from "@/lib/financiamiento";
 import { HOSPITAL_POR_CONFIRMAR, type OpcionCaso } from "@/lib/case/opciones";
 import { Pastillas } from "./pastillas";
 
@@ -71,7 +71,10 @@ export function RevisarPaquete({ procedimiento, opcion, ciudad, pago, onPago }: 
         <div className="flex items-end justify-between gap-3 border-t bg-slate-50 px-5 py-4">
           <div>
             <p className="text-xs text-muted-foreground">Total de referencia{opcion?.desde ? ", desde" : ""}</p>
-            <p className="text-2xl font-bold tracking-tight text-navy">{opcion?.precio ? formatPrice(opcion.precio, 0) : "Por confirmar"}</p>
+            <p className="text-2xl font-bold tracking-tight text-navy">{opcion?.precio ? formatPrice(opcion.precio, 0) : "Precio por confirmar"}</p>
+            {opcion && !opcion.precio && (
+              <p className="mt-1 text-sm text-navy">Todavía no hay precio publicado en {opcion.lugar}. Un coordinador te lo confirma por escrito, con lo que incluye.</p>
+            )}
           </div>
           {mensual && (
             <p className="text-right text-sm font-semibold text-primary">
@@ -85,9 +88,38 @@ export function RevisarPaquete({ procedimiento, opcion, ciudad, pago, onPago }: 
       <section className="space-y-3 rounded-3xl bg-white p-5 shadow-sm">
         <Pastillas titulo="¿Cómo prefieres pagarlo? (opcional)" opciones={PAGOS} value={pago} onChange={onPago} />
         {pago === "meses" && (
+          <div className="-mt-2 rounded-2xl bg-primary/5 p-3 text-xs text-navy">
+            <p className="flex gap-2">
+              <CreditCard className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+              Con tarjeta de crédito participante, hasta 18 meses. El banco cobra sobretasa; te la decimos antes de pagar.
+            </p>
+            {opcion?.precio && mensual && (
+              <table className="mt-3 w-full text-sm">
+                <caption className="sr-only">Mensualidad y total por plazo</caption>
+                <thead>
+                  <tr className="text-left text-xs text-muted-foreground">
+                    <th className="pb-1 font-medium">Plazo</th>
+                    <th className="pb-1 text-right font-medium">Al mes</th>
+                    <th className="pb-1 text-right font-medium">Total financiado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {planesFinanciamiento(opcion.precio).map((p) => (
+                    <tr key={p.meses} className="border-t border-primary/10">
+                      <td className="py-1.5">{p.meses} meses</td>
+                      <td className="py-1.5 text-right font-semibold">{formatPrice(p.monthly, 0)}</td>
+                      <td className="py-1.5 text-right">{formatPrice(p.total, 0)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+        {pago === "seguro" && (
           <p className="-mt-2 flex gap-2 rounded-2xl bg-primary/5 p-3 text-xs text-navy">
-            <CreditCard className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-            Con tarjeta de crédito participante, hasta 18 meses. El banco cobra sobretasa; te la decimos antes de pagar.
+            <ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+            Ten a la mano tu póliza y la indicación del médico. Un coordinador revisa contigo los requisitos; la cobertura, el deducible y el coaseguro los define tu aseguradora.
           </p>
         )}
       </section>

@@ -488,3 +488,7 @@ main.view-in>.revela{animation:none}
 @media(prefers-reduced-motion:reduce){.triage-paso,.triage-ok{animation:none}.triage-barra span,.triage-op{transition:none}}
 .triage-page.en-curso h1{font-size:clamp(1.3rem,4vw,1.7rem);margin-bottom:8px}
 .triage-page.en-curso .intro{display:none}
+
+/* Regreso a Lymbika y a la red (27-dic-2026): `lib/unidades/pagina.ts`. */
+.volver-lymbika{background:#0e1840;color:#fff}.volver-lymbika .wrap{display:flex;justify-content:space-between;gap:16px}
+.volver-lymbika a{display:inline-flex;align-items:center;min-height:44px;color:#fff;font-size:.86rem;font-weight:650;text-decoration:none}.volver-lymbika a:hover{text-decoration:underline}

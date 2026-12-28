@@ -1,17 +1,24 @@
 "use client";
 
+import { useRef, useState } from "react";
 import {
-  User,
+  BriefcaseMedical,
+  Building,
+  Building2,
+  CreditCard,
+  FlaskConical,
+  FolderOpen,
+  Info,
+  MapPin,
   Menu,
-  ShoppingCart,
-  Heart,
   PillBottle,
-  UsersRound,
-  SquareActivity,
-  ChevronRight,
-  Stethoscope,
   Scissors,
+  ShieldCheck,
+  Stethoscope,
+  User,
 } from "lucide-react";
+import { abrirAsistenteSalud, rutaAsistente } from "@/lib/asistente-salud";
+import { rutaCotizar } from "@/lib/hospitales-red";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -38,7 +45,6 @@ import { HospitalesMenuMovil } from "@/components/hospitales-menu";
 import { useGetFeaturedSurgeries, FeaturedSurgeryType } from "@/hooks/use-featured-surgeries";
 import { ClinicType } from "@/types/clinic";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
 import { NavbarSectionType } from "@/types/single-types/navbar";
 import { ContadorAvisos } from "@/components/features/avisos/contador-avisos";
 
@@ -54,216 +60,137 @@ interface NavbarProps {
 
 const ItemsMenuMobile = ({ user, navContent }: NavbarProps) => {
   const { loading, result } = useGetCategories();
-  const { clinics, loading: cargandoClinicas } = useGetClinics();
-  const { hospitals } = useGetHospitals({ enabled: !cargandoClinicas && clinics.length === 0 });
-  const { surgeries, loading: loadingSurgeries } = useGetFeaturedSurgeries();
+  const { clinics } = useGetClinics();
+  const { hospitals } = useGetHospitals();
+  const { surgeries } = useGetFeaturedSurgeries();
+  const [abierto, setAbierto] = useState(false);
   const cart = useCart();
   const { lovedItems } = UseLovedProducts();
 
-  const menuItemClass =
-    "flex items-center gap-3 px-4 py-3 hover:bg-accent rounded-md transition-colors text-sm";
-  const subItemClass =
-    "flex items-center gap-2 px-4 py-2 hover:bg-accent rounded-md transition-colors text-sm";
+  // Al seguir un enlace, el foco no regresa al botón (subía la página) y, si es una sección de
+  // esta misma página, se baja a ella ya cerrado el menú: antes el desplazamiento está bloqueado.
+  const destino = useRef<string | null>(null);
+  const alCerrar = (e: Event) => {
+    if (destino.current === null) return;
+    e.preventDefault();
+    const [ruta, hash] = destino.current.split("#");
+    destino.current = null;
+    if (!hash || ruta !== window.location.pathname) return;
+    const id = hash.startsWith("asistente-") ? "asistente" : hash;
+    setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "start" }), 50);
+  };
+  const subItemClass = "flex min-h-11 flex-1 items-center rounded-xl px-3 text-sm transition-colors hover:bg-accent";
+  const directo = "flex min-h-14 items-center gap-3 border-b px-1 font-semibold";
+  const cabecera = "min-h-14 items-center px-1 py-0 text-base font-semibold hover:no-underline";
+  const contador = "rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground";
+  const cuenta = "flex min-h-12 items-center gap-3 rounded-xl px-1 text-sm";
 
   return (
-    <Sheet>
+    <Sheet open={abierto} onOpenChange={setAbierto}>
       <SheetTrigger asChild>
-        <Button variant="outline" size="icon" className="relative">
+        <Button variant="outline" size="icon" className="relative" aria-label="Abrir menú">
           <Menu />
           <ContadorAvisos className="absolute -right-2 -top-2" />
         </Button>
       </SheetTrigger>
 
-      <SheetContent side="right" className="w-3/4 rounded-l-lg p-0">
+      <SheetContent
+        side="right"
+        className="w-[88%] max-w-sm rounded-l-3xl p-0"
+        onCloseAutoFocus={alCerrar}
+      >
         <ScrollArea className="h-full">
-          <SheetHeader className="px-6 py-4 border-b">
+          <SheetHeader className="px-5 pb-2 pt-5 text-left">
             <SheetTitle>{navContent?.mobile_menu_title ?? "Menú"}</SheetTitle>
           </SheetHeader>
 
-          <div className="py-4">
-            {/* Sobre Nosotros Section */}
-            <div className="px-4 mb-4">
-              <div className="flex items-center gap-2 px-2 py-2 text-sm font-semibold text-muted-foreground">
-                <UsersRound className="w-4 h-4" />
-                {navContent?.about_trigger ?? "Sobre Nosotros"}
-              </div>
-              <div className="space-y-1 mt-2">
-                <Link href="/about" className={menuItemClass}>
-                  {navContent?.about_brand ?? "Lymbika"}
-                </Link>
-                <Link href="/membership" className={menuItemClass}>
-                  {navContent?.membership_item_title ?? "Membresías"}
-                </Link>
-                <Link href="/specialty" className={menuItemClass}>
-                  {navContent?.services_item_title ?? "Especialidades médicas"}
-                </Link>
-              </div>
-            </div>
+          {/* Cualquier enlace cierra el menú: varios llevan a una sección de la misma página. */}
+          <nav aria-label="Menú principal" className="px-5 pb-8 text-navy" onClick={(e) => {
+            const enlace = (e.target as HTMLElement).closest("a");
+            if (!enlace) return;
+            destino.current = enlace.getAttribute("href");
+            setAbierto(false);
+          }}>
+            <Link href="/case/start" className="mb-2 flex min-h-12 items-center justify-center rounded-full bg-[#c8f031] font-bold">
+              Cotizar mi cirugía
+            </Link>
 
-            {/* Accordion Sections */}
-            <div className="px-4">
-              <Accordion type="multiple" className="w-full">
-                {/* Cirugías */}
-                {(loadingSurgeries || surgeries.length > 0) && (
-                  <AccordionItem value="surgeries" className="border-none">
-                    <AccordionTrigger className="px-2 py-3 hover:no-underline hover:bg-accent rounded-md">
-                      <div className="flex items-center gap-2 font-semibold">
-                        <Scissors className="w-4 h-4" />
-                        {navContent?.surgeries_trigger ?? "Cirugías"}
-                      </div>
-                    </AccordionTrigger>
-                    <AccordionContent className="pb-0">
-                      <div className="space-y-1 pl-2 mt-1">
-                        {surgeries.map((item: FeaturedSurgeryType) => (
-                          <Link
-                            key={item.service.id}
-                            href={`/specialty/${item.service.specialty!.slug}/${item.service.slug}`}
-                            className={subItemClass}
-                          >
-                            <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                            {item.service.name}
-                          </Link>
-                        ))}
-                      </div>
-                    </AccordionContent>
-                  </AccordionItem>
-                )}
-
-                {/* Clínicas */}
-                <AccordionItem value="clinics" className="border-none">
-                  <AccordionTrigger className="px-2 py-3 hover:no-underline hover:bg-accent rounded-md">
-                    <div className="flex items-center gap-2 font-semibold">
-                      <SquareActivity className="w-4 h-4" />
-                      {navContent?.clinics_trigger ?? "Clínicas"}
-                    </div>
-                  </AccordionTrigger>
-                  <AccordionContent className="pb-0">
-                    <div className="space-y-1 pl-2 mt-1">
-                      {clinics.length === 0 && <HospitalesMenuMovil hospitals={hospitals} className={subItemClass} />}
-                      {clinics.length > 0 && (() => {
-                        const sorted = [...(clinics ?? [])].sort((a, b) =>
-                          a.title.localeCompare(b.title, "es")
-                        );
-                        const featured = sorted.filter((c) => c.featuredClinic);
-                        const rest = sorted.filter((c) => !c.featuredClinic);
-                        return (
-                          <>
-                            {featured.map((clinic: ClinicType) => (
-                              <Link
-                                key={clinic.id}
-                                href={`/clinics/${clinic.slug}`}
-                                className={subItemClass}
-                              >
-                                <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                                {clinic.title}
-                              </Link>
-                            ))}
-                            {featured.length > 0 && rest.length > 0 && (
-                              <Separator className="my-1" />
-                            )}
-                            {rest.map((clinic: ClinicType) => (
-                              <Link
-                                key={clinic.id}
-                                href={`/clinics/${clinic.slug}`}
-                                className={subItemClass}
-                              >
-                                <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                                {clinic.title}
-                              </Link>
-                            ))}
-                          </>
-                        );
-                      })()}
-                    </div>
-                  </AccordionContent>
-                </AccordionItem>
-
-                {/* Farmacia */}
-                <AccordionItem value="pharmacy" className="border-none">
-                  <AccordionTrigger className="px-2 py-3 hover:no-underline hover:bg-accent rounded-md">
-                    <Link
-                      href="/shop"
-                      className="flex items-center gap-2 font-semibold flex-1"
-                    >
-                      <PillBottle className="w-4 h-4" />
-                      {navContent?.pharmacy_trigger ?? "Farmacia"}
+            <Accordion type="single" collapsible className="w-full">
+              <AccordionItem value="surgeries">
+                <AccordionTrigger className={cabecera}>
+                  <span className="flex items-center gap-3"><Scissors className="h-5 w-5 text-primary" aria-hidden /> {navContent?.surgeries_trigger ?? "Cirugías"}</span>
+                </AccordionTrigger>
+                <AccordionContent className="pb-3">
+                  {surgeries.map((item: FeaturedSurgeryType) => (
+                    <Link key={item.service.id} href={`/specialty/${item.service.specialty!.slug}/${item.service.slug}`} className={subItemClass}>
+                      {item.service.name}
                     </Link>
-                  </AccordionTrigger>
-                  <AccordionContent className="pb-0">
-                    <div className="space-y-1 pl-2 mt-1">
-                      {!loading &&
-                        Array.isArray(result) &&
-                        result.map((category: CategoryType) => (
-                          <Link
-                            key={category.id}
-                            href={`/category/${category.slug}`}
-                            className={subItemClass}
-                          >
-                            <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                            {category.categoryName}
-                          </Link>
-                        ))}
-                    </div>
-                  </AccordionContent>
-                </AccordionItem>
-              </Accordion>
-            </div>
+                  ))}
+                  <Link href="/specialty" className={`${subItemClass} font-semibold text-primary`}>
+                    {navContent?.services_item_title ?? "Todas las especialidades"}
+                  </Link>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
 
-            <Separator className="my-4" />
+            <Link href="/doctor-catalog" className={directo}><Stethoscope className="h-5 w-5 text-primary" aria-hidden /> Especialistas</Link>
 
-            {/* Médicos y Hospitales */}
-            <div className="px-4">
-              <Link
-                href="/for-doctors"
-                className="flex items-center gap-2 px-2 py-3 text-sm hover:bg-accent rounded-md transition-colors"
-              >
-                <Stethoscope className="w-4 h-4" />
-                <span className="flex-1">
-                  {navContent?.doctors_link ?? "¿Eres doctor?"}
-                </span>
-                <ChevronRight className="w-4 h-4 text-muted-foreground" />
+            <Accordion type="single" collapsible className="w-full">
+              <AccordionItem value="clinics">
+                <AccordionTrigger className={cabecera}>
+                  <span className="flex items-center gap-3"><Building2 className="h-5 w-5 text-primary" aria-hidden /> {navContent?.clinics_trigger ?? "Hospitales"}</span>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-1 pb-3">
+                  <HospitalesMenuMovil hospitals={hospitals} className={subItemClass} />
+                  {[...clinics].sort((a, b) => Number(b.featuredClinic) - Number(a.featuredClinic) || a.title.localeCompare(b.title, "es")).map((clinic: ClinicType) => (
+                    <Link key={clinic.id} href={`/clinics/${clinic.slug}`} className={subItemClass}>{clinic.title}</Link>
+                  ))}
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+
+            <Link href={rutaAsistente("estudios")} onClick={() => abrirAsistenteSalud("estudios")} className={directo}><FlaskConical className="h-5 w-5 text-primary" aria-hidden /> Estudios</Link>
+
+            <Accordion type="single" collapsible className="w-full">
+              <AccordionItem value="pharmacy">
+                <AccordionTrigger className={cabecera}>
+                  <span className="flex items-center gap-3"><PillBottle className="h-5 w-5 text-primary" aria-hidden /> {navContent?.pharmacy_trigger ?? "Farmacia"}</span>
+                </AccordionTrigger>
+                <AccordionContent className="pb-3">
+                  <Link href="/shop" className={`${subItemClass} font-semibold text-primary`}>Ir a la farmacia en línea</Link>
+                  {!loading && Array.isArray(result) && result.map((category: CategoryType) => (
+                    <Link key={category.id} href={`/category/${category.slug}`} className={subItemClass}>{category.categoryName}</Link>
+                  ))}
+                  <Link href="/cart" className={subItemClass}>
+                    <span className="flex-1">{navContent?.mobile_cart_link ?? "Carrito"}</span>
+                    {cart.items.length > 0 && <span className={contador}>{cart.items.length}</span>}
+                  </Link>
+                  <Link href="/loved-products" className={subItemClass}>
+                    <span className="flex-1">{navContent?.mobile_wishlist_link ?? "Mi Lista"}</span>
+                    {lovedItems.length > 0 && <span className={contador}>{lovedItems.length}</span>}
+                  </Link>
+                  <Link href="/membership" className={subItemClass}>{navContent?.membership_item_title ?? "Membresías"}</Link>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+
+            <Link href={rutaCotizar({ pago: "meses" })} className={directo}><CreditCard className="h-5 w-5 text-primary" aria-hidden /> Financiamiento</Link>
+            <Link href={rutaCotizar({ pago: "seguro" })} className={directo}><ShieldCheck className="h-5 w-5 text-primary" aria-hidden /> Seguros</Link>
+            <Link href="/#centros" className={directo}><MapPin className="h-5 w-5 text-primary" aria-hidden /> Centros de atención</Link>
+            <Link href="/#mi-caso" className={`${directo} border-b-0`}><FolderOpen className="h-5 w-5 text-primary" aria-hidden /> Mi caso o cotización</Link>
+
+            <div className="mt-4 rounded-2xl bg-slate-100 px-4 py-2 text-navy">
+              <Link href="/dashboard" className={cuenta}>
+                <User className="h-5 w-5" aria-hidden />
+                <span className="flex-1">Mi cuenta</span>
+                <ContadorAvisos />
+                {user && <span className="text-xs text-slate-600"><LoggedInUser userData={user} /></span>}
               </Link>
+              <Link href="/for-doctors" className={cuenta}><BriefcaseMedical className="h-5 w-5" aria-hidden /> Soy médico</Link>
+              <Link href="/#organizaciones" className={cuenta}><Building className="h-5 w-5" aria-hidden /> Soy empresa</Link>
+              <Link href="/about" className={cuenta}><Info className="h-5 w-5" aria-hidden /> Sobre nosotros</Link>
             </div>
-
-            <Separator className="my-4" />
-
-            {/* Cuenta Section */}
-            <div className="px-4">
-              <div className="flex items-center gap-2 px-2 py-2 text-sm font-semibold text-muted-foreground">
-                {navContent?.mobile_account_section ?? "Cuenta"}
-              </div>
-              <div className="space-y-1 mt-2">
-                <Link href="/cart" className={menuItemClass}>
-                  <ShoppingCart className="w-4 h-4" />
-                  <span className="flex-1">{navContent?.mobile_cart_link ?? "Carrito"}</span>
-                  {cart.items.length > 0 && (
-                    <span className="font-semibold bg-primary text-primary-foreground px-2 py-0.5 rounded-full text-xs">
-                      {cart.items.length}
-                    </span>
-                  )}
-                </Link>
-                <Link href="/loved-products" className={menuItemClass}>
-                  <Heart className="w-4 h-4" />
-                  <span className="flex-1">{navContent?.mobile_wishlist_link ?? "Mi Lista"}</span>
-                  {lovedItems.length > 0 && (
-                    <span className="font-semibold bg-primary text-primary-foreground px-2 py-0.5 rounded-full text-xs">
-                      {lovedItems.length}
-                    </span>
-                  )}
-                </Link>
-                <Link href="/dashboard" className={menuItemClass}>
-                  <User className="w-4 h-4" />
-                  <span className="flex-1">{navContent?.mobile_user_link ?? "Usuario"}</span>
-                  <ContadorAvisos />
-                  {user && (
-                    <div className="text-xs text-muted-foreground">
-                      <LoggedInUser userData={user} />
-                    </div>
-                  )}
-                </Link>
-              </div>
-            </div>
-          </div>
+          </nav>
         </ScrollArea>
       </SheetContent>
     </Sheet>

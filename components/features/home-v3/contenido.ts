@@ -11,21 +11,13 @@ export const PACIENTES_ATENDIDOS = "5,000";
 
 export const PORTADA = {
   // Solo donde ya hay operación completa (Dr. Parra, 21-dic-2026): Juárez y Delicias, no todo Chihuahua.
-  kicker: "Especialistas en Juárez y Delicias",
-  titulo: "Tu cirugía, coordinada de principio a fin.",
-  descripcion:
-    "Especialista, hospital, precio claro y pagos a meses, con un coordinador que te acompaña en cada paso.",
-  ctaPaciente: "Cotizar mi cirugía",
+  kicker: "Ciudad Juárez y Delicias",
+  descripcion: "Compara hospitales, conoce los precios y deja que nuestro equipo coordine todo contigo.",
   ctaOrganizacion: "Soy una organización",
 };
 
-/** Etapas del caso que se ven en la tarjeta del hero y en «Cómo funciona». */
-export const ETAPAS = [
-  { titulo: "Cuéntanos tu caso", detalle: "Por WhatsApp o en línea, en 2 minutos. Sin costo." },
-  { titulo: "Valoración y estudios", detalle: "Te agendamos con el especialista y los estudios que hagan falta." },
-  { titulo: "Cotización clara", detalle: "Un precio por escrito con hospital, honorarios y lo que incluye." },
-  { titulo: "Cirugía y seguimiento", detalle: "Te acompañamos el día de la cirugía y en tu recuperación." },
-];
+export const MENSAJE_RECETA = "Hola, vengo de lymbika.com (inicio) y quiero cotizar los medicamentos de mi receta.";
+export const MENSAJE_ESTUDIOS = "Hola, vengo de lymbika.com (inicio) y quiero cotizar unos estudios.";
 
 export const ORGANIZACIONES = {
   badge: "Para organizaciones",

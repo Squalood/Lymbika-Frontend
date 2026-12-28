@@ -23,8 +23,18 @@ const dataFooter = [
     },
     {
         id: 4,
-        name: "Colaboradores",
+        name: "Especialistas",
         link: "/doctor-catalog/"
+    },
+    {
+        id: 6,
+        name: "Hospitales",
+        link: "/hospitals"
+    },
+    {
+        id: 7,
+        name: "Cirugías y especialidades",
+        link: "/specialty"
     },
     {
         id: 5,
