@@ -258,3 +258,8 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - **Portada:** hero con buscador, hospitales, cirugías, asistente de salud (`#asistente`, `#asistente-<necesidad>` en `lib/asistente-salud.ts`), especialistas, centros, organizaciones, FAQ y «¿Ya empezaste?». El asistente de salud son accesos y reglas que ya existían: no anunciarlo como IA. Los videos se montan al pedirlos.
 - **Flotantes:** portada en celular = barra «Cotizar» con WhatsApp; farmacia = WhatsApp directo y, encima, el asistente; lo demás = WhatsApp. Los WhatsApp de la home se miden con `acceso` (`whatsapp_inicio_<motivo>`) y su mensaje dice «(inicio)».
 - **`/case/start` se calcula del enlace:** `servicio`, `hospital`, `ciudad`, `pago` y `paso` (`elige`, `hospitales`, `revisa`, `valoracion`, `guardar`). No copiarlos a estados: así se desfasaban hospital y precio al cambiar de sede. Nada personal en el enlace.
+
+## Agente proactivo del médico (28-dic-2026, rama `agente/proactivo-medico`, sin revisión de Adrián)
+- Backend: PR #124 (`/api/avisos-medico/*`, interruptor por médico `AGENTE_PROACTIVO_MEDICOS`). Acciones en `medico/avisos-acciones.ts`, tipos en `medico/avisos-tipos.ts`.
+- Inicio (`medico/avisos-proactivos.tsx`): con el interruptor encendido, «Tu asistente» muestra máx. 3 avisos con «Sí, hazlo», «Cambiar» (fecha o quién) y «Ahora no»; luego en qué van y cómo terminaron. Apagado, la lista de siempre (`asistente-proactivo.ts`).
+- Pantalla del caso (`cirugia/[caso]/datos-clinicos.tsx`): «Datos que confirmas tú». El texto de Inicio o de «Preparar» llega por sessionStorage (`CLAVE_CLINICO + caso`), nunca por la URL.

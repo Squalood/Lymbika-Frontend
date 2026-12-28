@@ -20,6 +20,11 @@ import type { PerfilMedico } from "./perfil-medico";
 import { queSigue, rutaCirugia, type CirugiaMedico } from "./cirugias-medico";
 import { recomendaciones } from "./asistente-proactivo";
 import PrimeraVez, { type PasosPrimeraVez } from "./primera-vez";
+import AvisosProactivos from "./avisos-proactivos";
+import { CLAVE_CLINICO, type AvisosMedico } from "./avisos-tipos";
+
+/** Lado, nivel o alergias en lo que escribió: datos para preparar la cirugía. */
+const DATO_CLINICO = /\b([ctls]\s?\d{1,2}\s*[-/]?\s*[ctls]?\s?\d{1,2})\b|\b(izquierd|derech|bilateral|al[eé]rgi)/i;
 
 /**
  * Inicio del médico: su carátula (27-dic-2026, rediseño integral). Arriba él (foto, nombre,
@@ -59,6 +64,7 @@ export default function InicioMedico({
   pasos,
   primeraVezSaltada,
   comoFunciona = false,
+  avisos = null,
 }: {
   saludo: string;
   nombre: string;
@@ -78,6 +84,8 @@ export default function InicioMedico({
   especialidad: string | null;
   pasos: PasosPrimeraVez;
   primeraVezSaltada: boolean;
+  /** Agente proactivo (fase 1): con el interruptor del médico encendido, sustituye a las recomendaciones fijas. */
+  avisos?: AvisosMedico | null;
   /** Llegó desde «¿Cómo funciona?»: la primera vez se abre aunque ya la haya hecho o saltado. */
   comoFunciona?: boolean;
 }) {
@@ -121,6 +129,18 @@ export default function InicioMedico({
       setRespuesta({ pregunta: t, casos: casosMencionados(t, casos) });
       setTexto("");
       return;
+    }
+    // Agente proactivo: si nombra a un paciente con cirugía y trae datos clínicos (lado, nivel,
+    // alergias, «prepara…»), va directo a su caso y ahí se acomoda para confirmar.
+    if (avisos?.activo && (PIDE_PREPARAR.test(t) || DATO_CLINICO.test(t))) {
+      const nombrados = cirugias.filter((c) => casosMencionados(t, [{ caso: c.caso, folio: c.folio, paciente: c.paciente } as SituacionCaso]).length > 0);
+      if (nombrados.length === 1) {
+        try {
+          sessionStorage.setItem(CLAVE_CLINICO + nombrados[0].caso, t);
+        } catch {}
+        setTexto("");
+        return router.push(rutaCirugia(nombrados[0].caso));
+      }
     }
     // «Prepara la cirugía de …»: el paquete del cirujano; el texto va por sessionStorage, no en la URL.
     if (PIDE_PREPARAR.test(t)) {
@@ -384,11 +404,12 @@ export default function InicioMedico({
           <span className="min-w-0 flex-1">
             <h2 id="asistente" className="text-[15px] font-semibold text-[#102443]">Tu asistente</h2>
             <span className="block text-[12px] text-slate-500">
-              {sugerencias.length ? (decisiones ? `${decisiones} ${decisiones === 1 ? "cosa requiere" : "cosas requieren"} tu decisión` : "Nada requiere tu decisión ahora") : "Todo al día"}
+              {avisos?.activo ? (avisos.avisos.length ? "Lo dejé preparado: tú confirmas" : "Todo al día") : sugerencias.length ? (decisiones ? `${decisiones} ${decisiones === 1 ? "cosa requiere" : "cosas requieren"} tu decisión` : "Nada requiere tu decisión ahora") : "Todo al día"}
             </span>
           </span>
         </div>
-        {sugerencias.length > 0 && (
+        {avisos?.activo && <AvisosProactivos inicial={avisos} hoy={hoy} />}
+        {!avisos?.activo && sugerencias.length > 0 && (
           <ul className="divide-y divide-slate-100 border-t border-slate-100">
             {visibles.map((s) => (
               <li key={s.id}>
@@ -405,7 +426,7 @@ export default function InicioMedico({
             ))}
           </ul>
         )}
-        {sugerencias.length > 4 && (
+        {!avisos?.activo && sugerencias.length > 4 && (
           <button type="button" onClick={() => setVerTodo((v) => !v)} className="w-full border-t border-slate-100 py-2.5 text-[13px] font-semibold text-[#2459E8]">
             {verTodo ? "Ver menos" : `Ver las ${sugerencias.length}`}
           </button>

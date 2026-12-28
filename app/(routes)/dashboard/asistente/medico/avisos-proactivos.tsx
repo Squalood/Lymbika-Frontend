@@ -1,0 +1,216 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Check, Clock } from "lucide-react";
+import { enterado, marcarRevisado, responderAviso } from "./avisos-acciones";
+import type { AvisoMedico, AvisosMedico } from "./avisos-tipos";
+import { COLOR } from "./marca";
+
+/**
+ * Agente proactivo del médico en Inicio (fase 1, 28-dic-2026, Dr. Parra): máximo 3 avisos que ya
+ * traen el trabajo preparado. El médico confirma con un toque: «Sí, hazlo», «Cambiar» (para cuándo
+ * o quién) o «Ahora no». Después el aviso dice en qué va y cómo terminó. Todo lo decide Strapi; aquí
+ * no se supone nada: si no hay conexión, no cambia nada y se dice.
+ */
+
+const sumar = (hoy: string, n: number) => new Date(Date.parse(`${hoy}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const dia = (f: string) => new Date(`${f}T12:00:00Z`).toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+
+export default function AvisosProactivos({ inicial, hoy }: { inicial: AvisosMedico; hoy: string }) {
+  const [avisos, setAvisos] = useState(inicial.avisos);
+  const router = useRouter();
+  const quitar = (id: string) => setAvisos((l) => l.filter((a) => a.id !== id));
+  const poner = (a: AvisoMedico) => setAvisos((l) => l.map((x) => (x.id === a.id ? a : x)));
+
+  if (!avisos.length)
+    return <p className="border-t border-slate-100 px-4 py-4 text-[14px] text-slate-500 sm:px-5">Nada pendiente. Te aviso cuando algo necesite tu visto bueno.</p>;
+
+  return (
+    <ul className="divide-y divide-slate-100 border-t border-slate-100">
+      {avisos.map((a) => (
+        <li key={a.id}>
+          <Tarjeta aviso={a} hoy={hoy} asistente={inicial.asistente ?? null} onCambio={poner} onCerrado={() => (quitar(a.id), router.refresh())} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Tarjeta({ aviso: a, hoy, asistente, onCambio, onCerrado }: { aviso: AvisoMedico; hoy: string; asistente: string | null; onCambio: (a: AvisoMedico) => void; onCerrado: () => void }) {
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [nota, setNota] = useState<string | null>(null);
+  const [cambiando, setCambiando] = useState(false);
+  const [fecha, setFecha] = useState<string | null>(null);
+  const [quien, setQuien] = useState<"lymbika" | "asistente" | null>(null);
+  const router = useRouter();
+
+  async function correr<T>(fn: () => Promise<{ ok: true; data: T } | { ok: false; error: string }>, despues: (d: T) => void) {
+    if (ocupado) return; // doble toque: el segundo no hace nada
+    setOcupado(true);
+    setError(null);
+    let r: { ok: true; data: T } | { ok: false; error: string };
+    try {
+      r = await fn();
+    } catch {
+      // Sin internet la acción del servidor ni siquiera sale: no cambió nada.
+      r = { ok: false, error: "Sin conexión. No se hizo nada; intenta de nuevo." };
+    }
+    setOcupado(false);
+    if (!r.ok) return setError(r.error);
+    despues(r.data);
+  }
+
+  const responder = (accion: "si" | "cambiar" | "ahora_no") =>
+    correr(
+      () => responderAviso(a.id, accion, accion === "cambiar" ? { fecha, quien } : {}),
+      (d) => {
+        setCambiando(false);
+        if (accion === "ahora_no") {
+          if (d.porEquipo) {
+            setNota("Lo pasé al equipo: la cirugía es en menos de 72 horas.");
+            return onCambio({ ...d, estado: "en_curso" });
+          }
+          return onCerrado();
+        }
+        onCambio(d);
+        if (d.accion === "abrir" && a.href) router.push(a.href);
+      },
+    );
+
+  const propuesto = a.estado === "propuesto" || (a.estado === "cambiado" && !a.seguimiento);
+  const revisar = (a.accion === "abrir" && a.estado === "aceptado") || (a.estado === "terminado" && (a.accion === "conseguir" || a.accion === "abrir" || Boolean(a.revisar)));
+  const terminado = a.estado === "terminado";
+
+  return (
+    <div className="px-4 py-3.5 sm:px-5" aria-busy={ocupado}>
+      {terminado && a.resultado ? (
+        <>
+          {a.paciente && <p className="text-[12px] font-semibold text-slate-500">{a.paciente}</p>}
+          <p className="flex items-start gap-1.5 text-[15px] font-semibold leading-snug text-[#102443]">
+            <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#00B7AD]" aria-hidden /> {a.resultado}
+          </p>
+        </>
+      ) : (
+        <p className="text-[15px] font-semibold leading-snug text-[#102443]">{a.texto}</p>
+      )}
+      {a.detalle && !terminado && <p className="mt-0.5 text-[13px] leading-snug text-slate-500">{a.detalle}</p>}
+      {propuesto && a.preparado && <p className="mt-2 rounded-xl bg-[#eef4ff] px-3 py-2 text-[13px] leading-snug text-[#102443]">{a.preparado}</p>}
+      {!propuesto && !terminado && a.seguimiento && (
+        <p className={`mt-1.5 flex items-center gap-1.5 text-[13px] font-medium ${a.seguimiento.retrasado ? "text-amber-700" : "text-[#2459E8]"}`}>
+          <Clock className="h-3.5 w-3.5" aria-hidden /> {a.seguimiento.texto}
+        </p>
+      )}
+      {nota && <p className="mt-1.5 text-[13px] font-medium text-[#2459E8]">{nota}</p>}
+
+      {propuesto && !cambiando && (
+        <div className="mt-3 flex gap-2">
+          <Boton principal onClick={() => responder("si")} disabled={ocupado}>
+            {ocupado ? "Haciéndolo…" : "Sí, hazlo"}
+          </Boton>
+          {a.accion !== "abrir" && (
+            <Boton onClick={() => setCambiando(true)} disabled={ocupado}>
+              Cambiar
+            </Boton>
+          )}
+          <Boton onClick={() => responder("ahora_no")} disabled={ocupado}>
+            Ahora no
+          </Boton>
+        </div>
+      )}
+
+      {propuesto && cambiando && (
+        <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-3">
+          <Grupo titulo="¿Para cuándo?">
+            {[
+              ["Mañana", sumar(hoy, 1)],
+              ["En 3 días", sumar(hoy, 3)],
+              ["En una semana", sumar(hoy, 7)],
+            ].map(([t, f]) => (
+              <Chip key={f} activo={fecha === f} onClick={() => setFecha(fecha === f ? null : f)} titulo={dia(f)}>
+                {t}
+              </Chip>
+            ))}
+          </Grupo>
+          <Grupo titulo="¿Quién lo hace?">
+            <Chip activo={quien === "lymbika"} onClick={() => setQuien(quien === "lymbika" ? null : "lymbika")}>
+              Lymbika
+            </Chip>
+            {asistente && (
+              <Chip activo={quien === "asistente"} onClick={() => setQuien(quien === "asistente" ? null : "asistente")}>
+                {`Mi asistente (${asistente})`}
+              </Chip>
+            )}
+          </Grupo>
+          <div className="flex gap-2">
+            <Boton principal onClick={() => responder("cambiar")} disabled={ocupado || (!fecha && !quien)}>
+              {ocupado ? "Haciéndolo…" : "Listo, hazlo así"}
+            </Boton>
+            <Boton onClick={() => setCambiando(false)} disabled={ocupado}>
+              Cancelar
+            </Boton>
+          </div>
+        </div>
+      )}
+
+      {revisar && (
+        <div className="mt-3 flex gap-2">
+          {a.href && (
+            <Link href={a.href} className="inline-flex h-11 flex-1 items-center justify-center rounded-xl text-[14px] font-bold text-white" style={{ background: COLOR.profundo }}>
+              Abrir
+            </Link>
+          )}
+          <Boton onClick={() => correr(() => marcarRevisado(a.id), onCerrado)} disabled={ocupado}>
+            {ocupado ? "Guardando…" : "Ya lo revisé"}
+          </Boton>
+        </div>
+      )}
+
+      {terminado && !revisar && (
+        <div className="mt-3 flex">
+          <Boton onClick={() => correr(() => enterado(a.id), onCerrado)} disabled={ocupado}>
+            Entendido
+          </Boton>
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" className="mt-2 text-[13px] font-medium text-red-600">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Boton({ principal, children, ...p }: { principal?: boolean; children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      {...p}
+      className={`h-11 flex-1 rounded-xl px-2 text-[14px] font-bold transition disabled:opacity-50 ${principal ? "text-white hover:brightness-110" : "bg-white text-[#102443] ring-1 ring-slate-200 hover:ring-[#2459E8]/40"}`}
+      style={principal ? { background: COLOR.profundo } : undefined}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Grupo({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <p className="mb-1.5 text-[12px] font-semibold text-slate-500">{titulo}</p>
+      <div className="flex flex-wrap gap-1.5">{children}</div>
+    </div>
+  );
+}
+
+function Chip({ activo, onClick, titulo, children }: { activo: boolean; onClick: () => void; titulo?: string; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} title={titulo} aria-pressed={activo} className={`h-10 rounded-full px-3.5 text-[13px] font-semibold transition ${activo ? "bg-[#102443] text-white" : "bg-white text-[#102443] ring-1 ring-slate-200"}`}>
+      {children}
+    </button>
+  );
+}
