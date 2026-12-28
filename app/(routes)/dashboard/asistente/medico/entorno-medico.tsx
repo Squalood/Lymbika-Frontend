@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarDays, CircleHelp, Globe, Home, LogOut, Plus, Search, Stethoscope, UserRound, Users, X, ArrowLeftRight } from "lucide-react";
 import { logoutAction } from "@/app/data/actions/auth-actions";
 import { volverADireccion } from "./vista-acciones";
-import { limpiarDatosLocales } from "@/lib/datos-locales";
+import { limpiarAlSalir } from "@/lib/datos-locales";
 import { TransicionDeFormulario } from "@/components/features/marca/pantalla-transicion";
 import { listarConsultas } from "../consulta/acciones";
 import type { ResumenConsulta } from "../consulta/tipos";
@@ -143,7 +143,7 @@ function MenuUsuario({ nombre, slug, puedeVolver }: { nombre: string; slug: stri
               </button>
             </form>
           )}
-          <form action={logoutAction} onSubmit={() => limpiarDatosLocales()} className="border-t border-slate-100">
+          <form action={logoutAction} onSubmit={() => limpiarAlSalir()} className="border-t border-slate-100">
             <TransicionDeFormulario texto="Cerrando sesión…" />
             <button type="submit" className={`${fila} text-slate-600`} role="menuitem">
               <LogOut className="h-4 w-4" /> Cerrar sesión

@@ -24,6 +24,8 @@ export type DatosCita = {
   whatsapp: string;
   /** Tiene "Agenda de citas" activa en Strapi. */
   agenda: boolean;
+  /** El visitante tiene sesión iniciada. */
+  sesion: boolean;
   /** Variante de /schedules, para quien consulta en la sucursal y aún no tiene agenda. */
   schedulesHref?: string;
 };

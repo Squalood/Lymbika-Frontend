@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import type { DatosCita } from "./boton-cita";
 import { BOTON_BORDE, BOTON_LIMA } from "./estilos";
 
-type Props = { cita: DatosCita; motivo?: string | null; whatsapp: string; onApartada: (token: string) => void; /** Si ya tiene una cita y está apartando otra. */ onVolver?: () => void };
+type Props = { cita: DatosCita; motivo?: string | null; whatsapp: string; onApartada: (token: string) => Promise<void>; /** Si ya tiene una cita y está apartando otra. */ onVolver?: () => void };
 
 const CAMPOS: CampoCita[] = ["nombre", "telefono", "correo", "consentimiento"];
 const opcion = (activa: boolean) =>
@@ -128,8 +128,9 @@ export default function CitaHorario({ cita, motivo, whatsapp, onApartada, onVolv
       motivo: form.motivo.trim() || undefined,
       consentimiento: form.consentimiento,
     });
-    setEnviando(false);
+    // Sigue «apartando» hasta cambiar de pantalla: un segundo toque apartaría otra hora.
     if (r.ok) return onApartada(r.datos.token);
+    setEnviando(false);
     toast.error(r.mensaje);
     if (r.estado === 409) {
       // Otra persona ganó la hora: se piden de nuevo sin quitar lo escrito ni el día.

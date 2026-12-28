@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CreditCard, Globe, LogOut, Settings, UserRound } from "lucide-react";
 import { logoutAction } from "@/app/data/actions/auth-actions";
-import { limpiarDatosLocales } from "@/lib/datos-locales";
+import { limpiarAlSalir } from "@/lib/datos-locales";
 import { TransicionDeFormulario } from "@/components/features/marca/pantalla-transicion";
 
 /**
@@ -52,7 +52,7 @@ export default function MenuEquipo({ nombre, puedeConfigurar }: { nombre: string
             <Globe className="h-4 w-4 text-slate-500" /> Ir a lymbika.com
           </Link>
           {/* Igual que el médico y el panel de clientes: borra lo guardado en el navegador (C11). */}
-          <form action={logoutAction} onSubmit={() => limpiarDatosLocales()} className="border-t border-slate-100">
+          <form action={logoutAction} onSubmit={() => limpiarAlSalir()} className="border-t border-slate-100">
             <TransicionDeFormulario texto="Cerrando sesión…" />
             <button type="submit" className={`${fila} text-red-600`} role="menuitem">
               <LogOut className="h-4 w-4" /> Cerrar sesión

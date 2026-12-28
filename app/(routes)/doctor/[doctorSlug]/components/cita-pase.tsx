@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { FONDO_RED } from "@/components/features/home-v3/contenido";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cancelarCita, partesFecha, urlCalendario, type CitaGuardada, type EstadoCita, type PaseCita } from "@/lib/citas";
+import { vincularCita } from "@/app/data/actions/citas-actions";
+import { cancelarCita, partesFecha, TEXTO_ESTADO, urlCalendario, type CitaGuardada, type PaseCita } from "@/lib/citas";
 import { hora12 } from "@/lib/doctor-perfil";
 import { whatsappLink } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
@@ -13,15 +15,6 @@ import type { DatosCita } from "./boton-cita";
 import { BOTON_BORDE, BOTON_LIMA } from "./estilos";
 
 const ETAPAS = ["Apartada", "Confirmada", "Consulta"];
-
-/** Lo que lee el paciente en cada estado de Strapi y cuántas etapas lleva. */
-const ESTADOS: Record<EstadoCita, { titulo: string; texto: string; avance: number }> = {
-  apartada: { titulo: "Cita apartada", texto: "El equipo revisa la agenda y te confirma por WhatsApp.", avance: 1 },
-  confirmada: { titulo: "Cita confirmada", texto: "Te esperamos. Si no puedes llegar, avísanos para darle el lugar a alguien más.", avance: 2 },
-  cancelada: { titulo: "Cita cancelada", texto: "Este horario quedó libre. Puedes apartar otro cuando quieras.", avance: 0 },
-  asistio: { titulo: "Consulta realizada", texto: "Gracias por venir. Si tienes dudas, escríbenos por WhatsApp.", avance: 3 },
-  no_asistio: { titulo: "No asististe", texto: "Si quieres otra fecha, aparta de nuevo o escríbenos por WhatsApp.", avance: 2 },
-};
 
 type Props = {
   token: string;
@@ -31,15 +24,17 @@ type Props = {
   citas: CitaGuardada[];
   onElegir: (token: string) => void;
   onCancelada: (pase: PaseCita) => void;
+  onEnCuenta: () => void;
   onOtra: () => void;
 };
 
 /** Pase de la cita apartada desde este teléfono: estado al momento, calendario y cancelar. */
-export default function CitaPase({ token, pase, cita, citas, onElegir, onCancelada, onOtra }: Props) {
+export default function CitaPase({ token, pase, cita, citas, onElegir, onCancelada, onEnCuenta, onOtra }: Props) {
   const [confirmar, setConfirmar] = useState(false);
   const [cancelando, setCancelando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
 
-  const estado = ESTADOS[pase.estado];
+  const estado = TEXTO_ESTADO[pase.estado];
   const f = partesFecha(pase.fecha);
   const wa = (texto: string) => whatsappLink(cita.whatsapp, `${texto} Folio ${pase.folio} con ${cita.nombre} (${pase.cuando}).`);
 
@@ -51,6 +46,16 @@ export default function CitaPase({ token, pase, cita, citas, onElegir, onCancela
     if (r.ok) onCancelada(r.datos);
     else toast.error(r.mensaje);
   };
+
+  const guardarEnCuenta = async () => {
+    setGuardando(true);
+    const r = await vincularCita(token);
+    setGuardando(false);
+    if (!r.ok) return void toast.error(r.mensaje);
+    toast.success("Guardada. La ves en Mis citas desde cualquier dispositivo.");
+    onEnCuenta();
+  };
+  const ENLACE = "block w-full rounded-2xl bg-primary/5 px-4 py-3 text-center text-sm font-semibold text-primary hover:bg-primary/10 disabled:opacity-60";
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
@@ -114,6 +119,22 @@ export default function CitaPase({ token, pase, cita, citas, onElegir, onCancela
             )}
           </dl>
         </section>
+
+        {cita.sesion ? (
+          pase.enCuenta ? (
+            <Link href="/dashboard/citas" className={ENLACE}>
+              Ver todas mis citas
+            </Link>
+          ) : (
+            <button type="button" onClick={guardarEnCuenta} disabled={guardando} className={ENLACE}>
+              {guardando ? "Guardando…" : "Guardar en mi cuenta para verla en cualquier dispositivo"}
+            </button>
+          )
+        ) : (
+          <Link href={`/signin?callbackUrl=${encodeURIComponent(pase.enCuenta ? "/dashboard/citas" : `/doctor/${cita.slug}?cita=1`)}`} className={ENLACE}>
+            Inicia sesión para verla en cualquier dispositivo
+          </Link>
+        )}
 
         {pase.puedeCancelar ? (
           confirmar ? (

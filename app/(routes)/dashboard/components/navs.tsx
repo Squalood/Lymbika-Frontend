@@ -1,10 +1,10 @@
 "use client";
 
 import { logoutAction } from "@/app/data/actions/auth-actions";
-import { limpiarDatosLocales } from "@/lib/datos-locales";
+import { limpiarAlSalir } from "@/lib/datos-locales";
 import { TransicionDeFormulario } from "@/components/features/marca/pantalla-transicion";
 import { UserType } from "@/types/user";
-import { Bot, ChevronRight, ClipboardList, LogOut, LucideIcon, Settings, SlidersHorizontal, SquareUserRound, Stethoscope, Users } from "lucide-react";
+import { Bot, CalendarDays, ChevronRight, ClipboardList, LogOut, LucideIcon, Settings, SlidersHorizontal, SquareUserRound, Stethoscope, Users } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { ContadorAvisos } from "@/components/features/avisos/contador-avisos";
@@ -29,6 +29,14 @@ type CardData = {
 
 const cards: CardData[] = [
   {
+    title: "Mis citas",
+    description:
+      "Revisa, agrega a tu calendario o cancela tus citas.",
+    icon: CalendarDays,
+    image: "",
+    link: "/dashboard/citas",
+  },
+  {
     title: "Membresía",
     description:
       "Consulta los detalles y beneficios de tu suscripción actual.",
@@ -46,7 +54,7 @@ const cards: CardData[] = [
   },
   {
     title:
-      "Cerrar Sección",
+      "Cerrar sesión",
     description: "",
     image:
       "https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?auto=format&fit=crop&w=560&q=80",
@@ -121,7 +129,7 @@ const Card = ({ title, description, icon:Icon, link, image, isBackgroundCard, an
     return (
     <form action={logoutAction}
         // C11/C12: al cerrar sesión se borran la conversación y los avisos guardados en el navegador.
-        onSubmit={() => limpiarDatosLocales()}
+        onSubmit={() => limpiarAlSalir()}
         className={cn(
           "group relative flex flex-col w-full min-h-60 bg-center bg-cover rounded-xl hover:shadow-lg transition overflow-hidden lg:col-span-1",
           anchoDoble && "sm:col-span-2"
