@@ -1,7 +1,8 @@
 import Image from "next/image";
 import { BadgeCheck, Building, MapPin, Phone, Users } from "lucide-react";
 import WhatsAppTrigger from "@/components/whatsapp-trigger";
-import CotizadorRapido, { type CirugiaRapida } from "./cotizador-rapido";
+import type { CirugiaRapida } from "./buscador-cirugia";
+import CotizadorRapido from "./cotizador-rapido";
 import { PACIENTES_ATENDIDOS, PORTADA } from "./contenido";
 
 type PortadaProps = {
@@ -10,7 +11,6 @@ type PortadaProps = {
   cirugias: CirugiaRapida[];
   buscador?: { placeholder?: string; boton?: string; sugerencias?: string[] | null };
   hospitales: number;
-  centros: number;
   satisfaccion?: string | null;
 };
 
@@ -31,11 +31,11 @@ const FONDO_CLARO = {
 /**
  * Inicio de la home v3, con el diseño del Centro de Atención Juárez: el navbar de la home (letra
  * blanca, encima) va sobre una franja con el azul de lymbika.com; abajo, fondo claro, el título en
- * navy y el Dr. Parra recortado (mismo recorte de R+C/Juárez, rehecho con Vision desde la imagen
+ * navy, el cotizador y el Dr. Parra recortado (mismo recorte de R+C/Juárez, rehecho con Vision desde la imagen
  * original) con el isotipo detrás de la cabeza y pegado a las olas lima y blanca, que esconden el
  * corte. Único <h1> de la página.
  */
-export default function Portada({ cirugias, buscador, hospitales, centros, satisfaccion, telefono }: PortadaProps) {
+export default function Portada({ cirugias, buscador, hospitales, satisfaccion, telefono }: PortadaProps) {
   const sellos = [
     { icono: Users, valor: `+${PACIENTES_ATENDIDOS}`, texto: "pacientes atendidos", giro: "-rotate-2" },
     hospitales > 0 ? { icono: Building, valor: String(hospitales), texto: "hospitales en la red", giro: "rotate-1" } : null,
@@ -72,53 +72,48 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
         </div>
       </div>
 
-      <div className="relative mx-auto grid max-w-6xl gap-4 px-5 pt-0 sm:pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-2">
-        <div className="relative z-10 pb-14 sm:pb-4 lg:pb-24">
-          {/* En celular funde el blanco de las olas del doctor con el fondo azulado, sin corte. */}
-          <div className="absolute -inset-x-5 -top-4 -z-10 h-56 bg-gradient-to-b from-white to-transparent sm:hidden" aria-hidden />
-          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-primary">
-            <span className="h-[3px] w-6 rounded-full bg-[#c8f031]" aria-hidden />
-            {PORTADA.kicker}
-          </p>
-          <h1 className="mt-4 text-4xl font-extrabold leading-[1.02] tracking-tight text-navy sm:text-5xl lg:text-[3.75rem]">
-            Tu cirugía, <span className="bg-gradient-to-r from-primary to-[#00B7AD] bg-clip-text text-transparent">coordinada</span> de principio a fin.
-          </h1>
-          <p className="mt-4 max-w-xl text-base text-slate-600 sm:text-lg">{PORTADA.descripcion}</p>
-          <div className="mt-6 max-w-xl">
-            <div id="cotizador-inicio">
-              <CotizadorRapido cirugias={cirugias} buscador={buscador} />
+      <div className="relative mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] px-5 sm:gap-4 sm:pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-2">
+        {/* En celular el doctor va chico, a la derecha del título, y el cotizador lo tapa abajo. */}
+        <div className="relative z-10 min-w-0 pb-10 sm:pb-4 lg:pb-24">
+          <div className="relative min-h-[10.25rem] pt-3 sm:min-h-0 sm:pt-0">
+            <Image
+              src="/images/home-v3/dr-parra-juarez-limpio.webp"
+              alt=""
+              width={750}
+              height={968}
+              priority
+              unoptimized
+              className="pointer-events-none absolute -bottom-6 -right-4 h-[11.5rem] w-auto max-w-none object-contain object-bottom sm:hidden"
+              aria-hidden
+            />
+            <div className="max-w-[63%] sm:max-w-none">
+              <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-primary sm:text-xs sm:tracking-[0.14em]">
+                <span className="hidden h-[3px] w-6 rounded-full bg-[#c8f031] sm:block" aria-hidden />
+                {PORTADA.kicker}
+              </p>
+              <h1 className="mt-1.5 text-[2rem] font-extrabold leading-[1.02] tracking-tight text-navy sm:mt-4 sm:text-5xl lg:text-[3.75rem]">
+                Tu cirugía, <span className="bg-gradient-to-r from-primary to-[#00868a] bg-clip-text text-transparent">de principio a fin.</span>
+              </h1>
+              <p className="mt-2 text-sm leading-snug text-slate-700 sm:mt-4 sm:max-w-xl sm:text-lg">{PORTADA.descripcion}</p>
             </div>
           </div>
-          <p className="mt-4 text-sm text-slate-600">
-            ¿Eres empresa o institución?{" "}
-            <a href="#organizaciones" className="font-semibold text-primary underline-offset-4 hover:underline">
-              {PORTADA.ctaOrganizacion} →
-            </a>
+          <div id="cotizador-inicio" className="relative mt-3 max-w-xl sm:mt-6">
+            <CotizadorRapido cirugias={cirugias} buscador={buscador} />
+          </div>
+          {/* Los sellos de escritorio, en una línea. */}
+          <p className="mt-3 text-balance text-center text-xs font-semibold text-navy/80 sm:hidden">
+            {sellos.map(({ valor, texto }) => `${valor} ${texto}`).join(" · ")}
           </p>
         </div>
 
-        {/* En celular el doctor va primero, de orilla a orilla y con sus olas (como el banner de
-            Juárez); luego el título y el cotizador. En escritorio, a la derecha. */}
-        <figure className="relative -mx-5 -mt-6 order-first h-[27rem] sm:mt-0 self-end overflow-hidden sm:mx-auto sm:h-[30rem] sm:w-full sm:max-w-md sm:overflow-visible lg:order-none lg:h-[36rem] lg:max-w-none">
-          {/* Fondo del banner en celular, el mismo del Centro de Atención Juárez: brillo azul detrás
-              del doctor sobre blanco a durazno claro. */}
-          <span
-            className="absolute inset-0 sm:hidden"
-            style={{
-              background:
-                "radial-gradient(48% 75% at 80% 72%, #b7c7f3 0, transparent 70%), linear-gradient(180deg, #eef3ff 0, #fff7f1 48%, #ffe8d8 100%)",
-            }}
-            aria-hidden
-          />
-          {/* Isotipo de color detrás de la cabeza: el mismo archivo y la misma posición que en Juárez
-              (.hb-isotipo de farmacia.css). */}
+        <figure className="relative hidden self-end sm:mx-auto sm:block sm:h-[30rem] sm:w-full sm:max-w-md lg:h-[42rem] lg:max-w-none">
           <Image
             src="/unidades/farmacia-lymbika/isotipo.svg"
             alt=""
             width={400}
             height={400}
             unoptimized
-            className="pointer-events-none absolute right-[-42%] top-[-22%] aspect-square w-[128%] max-w-none opacity-[0.32] sm:right-[-24%] sm:top-[-8%] sm:w-[112%]"
+            className="pointer-events-none absolute right-[-24%] top-[-8%] aspect-square w-[112%] max-w-none opacity-[0.32]"
             aria-hidden
           />
           {/* El mismo recorte del Dr. Parra que en Juárez y R+C. */}
@@ -129,16 +124,9 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
             height={968}
             priority
             unoptimized
-            className="lym-doc absolute bottom-8 right-[-6%] h-[82%] w-auto max-w-none object-contain object-bottom drop-shadow-[0_14px_24px_rgba(19,32,58,0.2)] sm:bottom-0 sm:right-0 sm:h-[96%]"
+            className="lym-doc absolute bottom-0 right-0 h-[96%] w-auto max-w-none object-contain object-bottom drop-shadow-[0_14px_24px_rgba(19,32,58,0.2)]"
           />
-          {/* Título del banner en celular, como «Somos tu familia médica» de Juárez. */}
-          <p className="absolute left-5 top-10 z-20 text-[1.6rem] font-extrabold uppercase leading-[1.02] tracking-tight text-navy sm:hidden" aria-hidden>
-            <span className="mb-2 block h-1 w-12 rounded-full bg-primary" />
-            Somos tu
-            <span className="block text-primary">familia</span>
-            <span className="block text-primary">médica</span>
-          </p>
-          <ul className="absolute bottom-20 left-4 z-20 space-y-1.5 max-sm:scale-[0.8] max-sm:origin-bottom-left sm:left-0 sm:space-y-2 sm:bottom-28 lg:-left-6 lg:bottom-32">
+          <ul className="absolute bottom-28 left-0 z-20 space-y-2 lg:-left-6 lg:bottom-32">
             {sellos.map(({ icono: Icono, valor, texto, giro }, i) => (
               <li
                 key={texto}
@@ -155,21 +143,15 @@ export default function Portada({ cirugias, buscador, hospitales, centros, satis
               </li>
             ))}
           </ul>
-          <svg className="absolute inset-x-0 bottom-0 z-10 h-16 w-full sm:hidden" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden>
-            <path d="M0 18 C120 -4 250 40 400 6 V90 H0Z" fill="#c8f031" />
-            <path d="M0 30 C130 10 260 50 400 20 V90 H0Z" fill="#fff" />
-            <path d="M0 85 C140 77 270 92 400 81 V90 H0Z" fill="#0e1840" />
-          </svg>
-          <figcaption className="absolute bottom-4 left-0 right-0 z-20 text-center text-[11px] font-semibold text-navy sm:bottom-12 sm:left-auto sm:right-0 sm:rounded-xl sm:bg-white sm:px-3 sm:py-1.5 sm:text-xs sm:shadow-[0_10px_26px_rgba(14,24,64,0.15)]">
+          <figcaption className="absolute bottom-12 left-0 z-20 rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-navy shadow-[0_10px_26px_rgba(14,24,64,0.15)]">
             Dr. Gabriel Omar Parra Pizarro · Co-fundador
-            <span className="hidden font-normal text-navy/60 sm:inline"> · {centros} espacios en el estado de Chihuahua</span>
           </figcaption>
         </figure>
       </div>
 
       {/* Olas de la marca, como en Juárez: lima y blanca (la sección siguiente es gris claro). */}
       <svg
-        className="pointer-events-none relative z-10 -mt-14 block h-20 w-full sm:-mt-16 sm:h-24"
+        className="pointer-events-none relative z-10 -mt-8 block h-12 w-full sm:-mt-16 sm:h-24"
         viewBox="0 0 1440 120"
         preserveAspectRatio="none"
         aria-hidden

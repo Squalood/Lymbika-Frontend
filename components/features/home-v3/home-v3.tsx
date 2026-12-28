@@ -2,21 +2,23 @@ import TopContact from "@/components/top-contact";
 import Faq from "@/components/faq";
 import { getSiteConfig } from "@/lib/strapi/pages";
 import { getCirugiasDestacadas } from "@/lib/strapi/cirugias-destacadas";
-import { getHospitalesRed } from "@/lib/strapi/home-v3";
+import { HOSPITAL_POR_CONFIRMAR } from "@/lib/case/opciones";
+import { getDirectorioHospitales } from "@/lib/hospitales-directorio";
+import { unidadDigital } from "@/lib/hospitales-red";
+import { getEspecialistasRed } from "@/lib/strapi/catalogo-cirugias";
+import { getProcedimientosCaso } from "@/lib/strapi/opciones-caso";
 import { FARMACIAS } from "@/lib/unidades/farmacias";
 import type { HomePageType, HomeSection } from "@/types/single-types/home";
 import Portada from "./portada";
-import Aliados from "./aliados";
-import Necesidades from "./necesidades";
-import Cirugias from "./cirugias";
-import ComoFunciona from "./como-funciona";
 import Hospitales from "./hospitales";
+import Cirugias from "./cirugias";
+import AsistenteSalud from "./asistente-salud";
+import Especialistas from "./especialistas";
 import Centros from "./centros";
 import Organizaciones from "./organizaciones";
-import Confianza from "./confianza";
 import Cierre from "./cierre";
 import DatosEstructurados from "./datos-estructurados";
-import type { CirugiaRapida } from "./cotizador-rapido";
+import type { CirugiaRapida } from "./buscador-cirugia";
 import { telefonoVisible } from "@/lib/site-config";
 import { mensualidadMinima } from "@/lib/financiamiento";
 import { SEDES } from "./contenido";
@@ -39,10 +41,12 @@ function bloque<C extends HomeSection["__component"]>(home: HomePageType | null,
  * de organizaciones (`home.are-doctors-section`).
  */
 export default async function HomeV3({ homePage }: { homePage: HomePageType | null }) {
-  const [config, cirugias, hospitales] = await Promise.all([
+  const [config, cirugias, hospitales, procedimientos, doctores] = await Promise.all([
     getSiteConfig(),
     getCirugiasDestacadas(),
-    getHospitalesRed(),
+    getDirectorioHospitales(),
+    getProcedimientosCaso(),
+    getEspecialistasRed(),
   ]);
 
   const hero = bloque(homePage, "hero.hero");
@@ -58,24 +62,48 @@ export default async function HomeV3({ homePage }: { homePage: HomePageType | nu
     banner?.item?.map((i) => i?.text?.match(/(\d{2,3}\s?%)/)?.[1]).find(Boolean)?.replace(/\s/g, "") ?? null;
 
   const centros = Object.values(FARMACIAS);
-  const otrasCiudades = centros
-    .filter((c) => c.ciudad !== "Ciudad Juárez")
-    .map((c) => ({ ciudad: c.ciudadCompleta, hospitales: c.hospitales ?? [] }));
-  const totalHospitales = hospitales.length + otrasCiudades.reduce((n, o) => n + o.hospitales.length, 0);
+  // Star Médica y UME van como hospitales; aquí solo lo que no es una sede dentro de hospital.
+  const otrosCentros = SEDES.filter((sede) => !unidadDigital({ slug: sede.clave }));
 
-  // Para el cotizador del inicio: las destacadas con precio y URL (mismo orden comercial).
-  const cirugiasRapidas: CirugiaRapida[] = cirugias
-    .filter((c) => c.minPrice > 0 && c.service.slug && c.service.specialty?.slug)
-    .map((c) => {
-      const plan = mensualidadMinima(c.minPrice);
-      return {
-        slug: c.service.slug,
-        nombre: c.service.name,
-        href: `/specialty/${encodeURIComponent(c.service.specialty!.slug)}/${encodeURIComponent(c.service.slug)}`,
-        precio: c.minPrice,
-        mensual: plan ? { monto: plan.monthly, meses: plan.meses } : null,
-      };
+  // El buscador usa el mismo catálogo que /case/start; la página propia solo la tienen las destacadas.
+  const paginas = new Map(cirugias.filter((c) => c.service.specialty?.slug).map((c) => [c.service.slug, `/specialty/${encodeURIComponent(c.service.specialty!.slug)}/${encodeURIComponent(c.service.slug)}`]));
+  const cirugiasRapidas = procedimientos.map((p): CirugiaRapida => {
+    const conPrecio = p.opciones.filter((o) => o.precio);
+    const precio = conPrecio.length ? Math.min(...conPrecio.map((o) => o.precio!)) : null;
+    const plan = precio ? mensualidadMinima(precio) : null;
+    return {
+      slug: p.slug,
+      nombre: p.nombre,
+      especialidad: p.especialidad,
+      popular: p.popular,
+      precio,
+      sedes: conPrecio.filter((o) => o.lugar !== HOSPITAL_POR_CONFIRMAR).length,
+      mensual: plan ? { monto: plan.monthly, meses: plan.meses } : null,
+      href: paginas.get(p.slug) ?? null,
+    };
+  });
+  // Una destacada que no esté en el catálogo del cotizador también se puede buscar.
+  const enCatalogo = new Set(cirugiasRapidas.map((c) => c.slug));
+  for (const { service, minPrice } of cirugias) {
+    if (!service.slug || enCatalogo.has(service.slug)) continue;
+    const plan = minPrice > 0 ? mensualidadMinima(minPrice) : null;
+    cirugiasRapidas.push({
+      slug: service.slug,
+      nombre: service.name,
+      especialidad: null,
+      popular: false,
+      precio: minPrice > 0 ? minPrice : null,
+      sedes: 0,
+      mensual: plan ? { monto: plan.monthly, meses: plan.meses } : null,
+      href: paginas.get(service.slug) ?? null,
     });
+  }
+
+  const buscador = {
+    placeholder: hero?.searchPlaceholder,
+    boton: hero?.searchButtonText,
+    sugerencias: hero?.searchSuggestions,
+  };
 
   return (
     <main>
@@ -83,38 +111,28 @@ export default async function HomeV3({ homePage }: { homePage: HomePageType | nu
       <TopContact />
       <Portada
         cirugias={cirugiasRapidas}
-        buscador={{
-          placeholder: hero?.searchPlaceholder,
-          boton: hero?.searchButtonText,
-          sugerencias: hero?.searchSuggestions,
-        }}
-        hospitales={totalHospitales}
-        centros={centros.length + SEDES.length}
+        buscador={buscador}
+        hospitales={hospitales.length}
         telefono={telefonoVisible(config.whatsappNumber)}
         satisfaccion={satisfaccion ? `+${satisfaccion}` : null}
       />
-      <Necesidades />
-      <Aliados />
-      <Cirugias cirugias={cirugias} />
-      <ComoFunciona />
-      <Hospitales juarez={hospitales} otras={otrasCiudades} />
-      <Centros
-        farmacias={centros}
-        sedes={SEDES}
-        fotosHospital={Object.fromEntries(hospitales.filter((h) => h.slug && h.foto).map((h) => [h.slug!, h.foto!]))}
-      />
-      <Confianza
+      <Hospitales hospitales={hospitales} />
+      <Cirugias cirugias={cirugias} sedes={cirugiasRapidas} />
+      <AsistenteSalud cirugias={cirugiasRapidas} buscador={buscador} />
+      <Especialistas
+        doctores={doctores}
         galeria={galeria ? { titulo: galeria.title, fotos: galeria.images ?? [] } : null}
         videos={videos ? { titulo: videos.title, lista: videos.videos ?? [] } : null}
         testimonio={turista?.testimonial}
       />
+      <Centros farmacias={centros} sedes={otrosCentros} />
       <Organizaciones
         badge={orgs?.badge}
         titulo={orgs?.title}
         descripcion={orgs?.description}
         beneficios={orgs?.perks?.map((p) => p?.text).filter(Boolean)}
       />
-      {faq?.faq_group && <Faq faqGroup={faq.faq_group} title={faq.title === "FAQ" ? "Preguntas frecuentes" : faq.title} />}
+      {faq?.faq_group && <Faq compacta faqGroup={faq.faq_group} title={faq.title === "FAQ" ? "Preguntas frecuentes" : faq.title} />}
       <Cierre whatsapp={config.whatsappNumber} />
     </main>
   );

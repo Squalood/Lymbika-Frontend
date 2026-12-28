@@ -3,79 +3,86 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { useSeleccion } from "@/hooks/use-seleccion";
+import { rutaCotizar, unidadDigital } from "@/lib/hospitales-red";
 import { HospitalType } from "@/types/hospital";
 
 /**
- * Menú «Hospitales» del navbar con los hospitales de la red (colección `hospital`). Se usa cuando
- * no hay clínicas publicadas: el disparador se llama «Hospitales» en Strapi (`clinics_trigger`) y
- * desde dic-2026 la colección `clinic` llega vacía, así que el menú salía en blanco.
- * Star Médica y UME llevan a su subsitio (route handler: `<a>`, no `next/link`); los demás, a
- * «Coordinar mi caso» con el hospital ya elegido (`/case/start?hospital=`).
+ * Hospitales de la red (colección `hospital`) en el menú. Los que tienen unidad digital van primero,
+ * con «Explorar hospital» y «Cotizar aquí»; los demás abren el cotizador con su sede, conservando la cirugía que ya se eligió. La relación
+ * hospital → unidad vive en `lib/hospitales-red.ts`.
  */
-const SUBSITIO: Record<string, string> = {
-  "star-medica": "/star-medica-juarez",
-  ume: "/ume-juarez",
-};
-
-const NIVEL: Record<HospitalType["precio"], string> = {
-  economico: "$",
-  estandar: "$$",
-  premium: "$$$",
-};
-
-/** Subsitio si lo tiene; si no, la coordinación con ese hospital ya elegido. */
-const destino = (h: HospitalType) =>
-  (h.slug && SUBSITIO[h.slug]) || `/case/start?hospital=${encodeURIComponent(h.hospitalName)}`;
+const ordenados = (hospitals: HospitalType[]) =>
+  [...hospitals].sort((a, b) => Number(!!unidad(b)) - Number(!!unidad(a)));
+const unidad = (h: HospitalType) => unidadDigital({ slug: h.slug, nombre: h.hospitalName });
 
 export function HospitalesMenu({ hospitals }: { hospitals: HospitalType[] }) {
+  const servicio = useSeleccion()?.servicio;
+  const lista = ordenados(hospitals);
   return (
     <div className="w-[640px] p-4">
       <ul className="grid grid-cols-2 gap-2">
-        {hospitals.slice(0, 8).map((h) => (
-          <li key={h.id}>
-            <a
-              href={destino(h)}
-              className="flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-accent"
-            >
-              <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-lg bg-muted">
-                {h.imagen?.url && (
-                  <Image src={h.imagen.url} alt="" fill sizes="64px" className="object-cover" />
-                )}
+        {lista.map((h) => {
+          const ruta = unidad(h);
+          const foto = (
+            <span className="relative h-14 w-16 shrink-0 overflow-hidden rounded-lg bg-muted">
+              {h.imagen?.url && <Image src={h.imagen.url} alt="" fill sizes="64px" className="object-cover" />}
+            </span>
+          );
+          return ruta ? (
+            <li key={h.id} className="flex items-center gap-3 rounded-xl bg-primary/5 p-2">
+              {foto}
+              <span className="min-w-0 text-sm">
+                <span className="block truncate font-semibold">{h.hospitalName}</span>
+                <a href={ruta} aria-label={`Explorar ${h.hospitalName}`} className="mr-3 inline-flex min-h-8 items-center font-semibold text-primary hover:underline">Explorar hospital</a>
+                <Link href={rutaCotizar({ servicio, hospital: h.hospitalName })} aria-label={`Cotizar en ${h.hospitalName}`} className="inline-flex min-h-8 items-center text-slate-600 hover:underline">Cotizar aquí</Link>
               </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold">{h.hospitalName}</span>
-                <span className="text-xs text-muted-foreground">
-                  Ciudad Juárez{h.precio && NIVEL[h.precio] ? ` · ${NIVEL[h.precio]}` : ""}
+            </li>
+          ) : (
+            <li key={h.id}>
+              <Link href={rutaCotizar({ servicio, hospital: h.hospitalName })} className="flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-accent">
+                {foto}
+                <span className="min-w-0 text-sm">
+                  <span className="block truncate font-semibold">{h.hospitalName}</span>
+                  <span className="text-slate-600">Cotizar aquí</span>
                 </span>
-              </span>
-            </a>
-          </li>
-        ))}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
       <Link
         href="/hospitals"
-        className="mt-3 flex items-center justify-center gap-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110"
+        className="mt-3 flex min-h-11 items-center justify-center gap-1 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:brightness-110"
       >
-        Ver todos los hospitales <ChevronRight className="h-4 w-4" />
+        Comparar hospitales en Juárez y Delicias <ChevronRight className="h-4 w-4" />
       </Link>
     </div>
   );
 }
 
-/** Lo mismo para el menú del celular: una lista de enlaces. */
+/** Lo mismo para el menú del celular. */
 export function HospitalesMenuMovil({ hospitals, className }: { hospitals: HospitalType[]; className: string }) {
+  const servicio = useSeleccion()?.servicio;
   return (
     <>
-      {hospitals.map((h) => (
-        <a key={h.id} href={destino(h)} className={className}>
-          <ChevronRight className="w-4 h-4 text-muted-foreground" />
-          {h.hospitalName}
-        </a>
-      ))}
-      <Link href="/hospitals" className={className}>
-        <ChevronRight className="w-4 h-4 text-muted-foreground" />
-        Ver todos los hospitales
-      </Link>
+      {ordenados(hospitals).map((h) => {
+        const ruta = unidad(h);
+        return ruta ? (
+          <div key={h.id} className="flex items-center justify-between gap-2 rounded-xl bg-primary/5 pr-3">
+            <a href={ruta} className={className}>
+              <span>
+                <span className="block font-semibold">{h.hospitalName}</span>
+                <span className="block text-xs text-primary">Explorar hospital</span>
+              </span>
+            </a>
+            <Link href={rutaCotizar({ servicio, hospital: h.hospitalName })} aria-label={`Cotizar en ${h.hospitalName}`} className="flex min-h-11 items-center text-xs font-semibold text-slate-600">Cotizar aquí</Link>
+          </div>
+        ) : (
+          <Link key={h.id} href={rutaCotizar({ servicio, hospital: h.hospitalName })} className={className}>{h.hospitalName}</Link>
+        );
+      })}
+      <Link href="/hospitals" className={`${className} font-semibold text-primary`}>Ver todos, también en Delicias</Link>
     </>
   );
 }

@@ -113,3 +113,7 @@ export function repiteSustancia(productos: { sal?: string | null }[]): boolean {
 /** ¿Se puede ofrecer «agregar todo»? Dos o más productos con precio, sin receta y sin repetir sustancia. */
 export const kitCompleto = (productos: ProductoRecomendado[]) =>
   productos.length >= 2 && productos.every((p) => !p.conReceta && p.price > 0) && !repiteSustancia(productos);
+
+/** Donde se compra: solo ahí sale la burbuja del asistente, encima del botón de WhatsApp. */
+const RUTAS_FARMACIA = ["/shop", "/category/", "/product/", "/search", "/loved-products"];
+export const esRutaDeFarmacia = (ruta: string | null) => RUTAS_FARMACIA.some((r) => ruta === r || ruta?.startsWith(r));

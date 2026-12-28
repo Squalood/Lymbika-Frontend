@@ -12,6 +12,7 @@ import { Button } from "./ui/button";
 import { useEffect, useRef, useState } from "react";
 import { SearchGeneral } from "./search-general";
 import { AnimatePresence, motion } from "framer-motion";
+import { esRutaDeFarmacia } from "@/lib/recomendador";
 import { NavbarSectionType } from "@/types/single-types/navbar";
 import { SondeoAvisos } from "@/components/features/avisos/sondeo-avisos";
 import { ContadorAvisos } from "@/components/features/avisos/contador-avisos";
@@ -37,6 +38,9 @@ interface AuthUserProps {
     const [showSearch, setShowSearch] = useState(false);
     const searchRef = useRef<HTMLDivElement>(null)
 
+    // La marca era un <h1> en todas las páginas; donde la página ya trae el suyo, sobra.
+    const Marca = pathname === "/" || pathname === "/hospitals" ? "div" : "h1";
+    const enFarmacia = esRutaDeFarmacia(pathname);
     const textColor = pathname === "/" ? "text-background" : "text-black";
     const fillColor = lovedItems.length > 0 ? (pathname === "/" ? "fill-background" : "fill-black") : "";
     const positionAbs = pathname === "/" ? "absolute top-8 left-0 right-0 z-50" : "";
@@ -63,7 +67,7 @@ interface AuthUserProps {
             {/* Avisos del equipo (contador y notificaciones): una sola consulta para todo el sitio. */}
             <SondeoAvisos activo={Boolean(user)} usuarioId={user?.id ?? null} />
             <div className={`${positionAbs} flex items-center justify-between p-4 mx-auto sm:max-w-4xl md:max-w-6xl`}>
-                <h1 className={`flex items-center gap-2 text-2xl ${textColor} cursor-pointer`} onClick={() => router.push("/")}>
+                <Marca className={`flex items-center gap-2 text-2xl ${textColor} cursor-pointer`} onClick={() => router.push("/")}>
                     {/* Isotipo como máscara: toma el color del texto (blanco en la home, negro en lo demás). */}
                     <span
                         className="h-7 w-7 shrink-0 bg-current"
@@ -76,7 +80,7 @@ interface AuthUserProps {
                     <span>
                     {navContent?.h1_brand_name ?? "Lymbika"} <span className="font-bold">{navContent?.h1_brand_suffix ?? "Healthcare"}</span>
                     </span>
-                </h1>
+                </Marca>
                 <div className="items-center justify-between hidden lg:flex z-50">
                     <MenuList navContent={navContent} />
                 </div>
@@ -86,7 +90,7 @@ interface AuthUserProps {
                         <Search/>
                     </Button>
 
-                    {cart.items.length === 0 ? (
+                    {cart.items.length === 0 ? enFarmacia && (
                     <Button variant="ghost" size="icon" className={`${textColor} hover:${!textColor}`} onClick={() => router.push("/cart")}>
                         <ShoppingCart />
                     </Button>
@@ -99,7 +103,7 @@ interface AuthUserProps {
                     </div>
                     )}
 
-                    {lovedItems.length === 0 ? (
+                    {lovedItems.length === 0 ? enFarmacia && (
                     <Button variant="ghost" size="sm" className={`${textColor} hover:${!textColor}`} onClick={() => router.push("/loved-products")}>
                         <Heart className={`${fillColor}`}/>
                     </Button>

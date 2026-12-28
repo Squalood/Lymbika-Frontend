@@ -12,7 +12,8 @@ import type { PerfilMedico } from "./perfil-medico";
 /**
  * La primera vez del médico (26-dic-2026, Dr. Parra): qué es Lymbika en una frase y tres pasos.
  * Todo el avance es por cuenta (Strapi), igual en cualquier teléfono: pasos 1 y 2 salen de sus
- * datos (cédula; precio de consulta, tarifas o un cambio de precio en revisión), el 3 de su
+ * datos (cédula; precio de consulta, tarifas o un cambio de precio en revisión; en el cirujano,
+ * los honorarios de alguno de sus paquetes), el 3 de su
  * consulta de EJEMPLO (`consulta.esEjemplo`: no cuenta en reportes ni avisa al equipo) y
  * «Saltar» de `user.primeraVezMedico` (`/consultas/doctor/primera-vez`).
  *
@@ -26,7 +27,7 @@ const QUE_ES: Record<PerfilMedico, string> = {
   especialista:
     "Lymbika es tu consultorio en el teléfono. Anotas o dictas la valoración, sale la receta y los documentos listos para imprimir, y el equipo se encarga de estudios, citas de seguimiento y lo que el paciente necesite después.",
   cirujano:
-    "Lymbika es tu consultorio en el teléfono. Anotas o dictas la valoración y, si el paciente se opera, el equipo arma la cotización, aparta hospital, pide estudios y da el seguimiento.",
+    "Lymbika es tu consultorio en el teléfono. Anotas o dictas la valoración y, si el paciente se opera, el equipo arma la cotización, busca hospital y fecha, pide estudios y da el seguimiento.",
 };
 
 export type PasosPrimeraVez = { datos: boolean; servicios: boolean; ejemplo: boolean };
@@ -64,7 +65,9 @@ export default function PrimeraVez({
 
   const lista = [
     { t: "Revisa tus datos y tu cédula", d: "Salen en tus recetas y documentos.", hecho: pasos.datos, ir: "/dashboard/asistente/mis-datos", accion: pasos.datos ? "Ver" : "Revisar" },
-    { t: "Pon tus servicios y honorarios", d: "Los precios los confirma el equipo antes de publicarlos.", hecho: pasos.servicios, ir: "/dashboard/asistente/mi-practica/servicios", accion: pasos.servicios ? "Ver" : "Poner" },
+    perfil === "cirujano"
+      ? { t: "Pon tus honorarios de cirugía", d: "Van en tu paquete. El paciente solo ve el total.", hecho: pasos.servicios, ir: "/dashboard/asistente/paquetes", accion: pasos.servicios ? "Ver" : "Poner" }
+      : { t: "Pon tus servicios y honorarios", d: "Los precios los confirma el equipo antes de publicarlos.", hecho: pasos.servicios, ir: "/dashboard/asistente/mi-practica/servicios", accion: pasos.servicios ? "Ver" : "Poner" },
     { t: "Prueba con un paciente de ejemplo", d: "Marcado como EJEMPLO: no cuenta en reportes ni avisa al equipo.", hecho: pasos.ejemplo, ir: null, accion: pasos.ejemplo ? "Ver" : "Probar" },
   ];
   const hechos = lista.filter((p) => p.hecho).length;

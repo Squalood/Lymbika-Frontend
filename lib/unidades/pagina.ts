@@ -29,6 +29,12 @@ type Unidad = {
   foto: string;
   fotoAlt: string;
   fotoIlustrativa: boolean;
+  /**
+   * Punto de atención de Lymbika DENTRO de este hospital. El consultorio 631 es de Star Médica (Dr.
+   * Parra, 27-dic-2026: «para pacientes UME, es UME»). Sin dirección confirmada no se inventa: UME
+   * dice que la atención es en UME y la llegada se acuerda por teléfono.
+   */
+  consultorio: { nombre: string; direccion: string; mapa: string } | null;
 };
 
 const UNIDADES: Record<string, Unidad> = {
@@ -43,6 +49,11 @@ const UNIDADES: Record<string, Unidad> = {
     foto: "/unidades/equipo.jpg",
     fotoAlt: "Equipo quirúrgico durante una intervención",
     fotoIlustrativa: false,
+    consultorio: {
+      nombre: "Consultorio 631, Torre Médica",
+      direccion: "Torre Médica de Star Médica · Av. Paseo de la Victoria 4370, Partido Iglesias<br>Ciudad Juárez, Chihuahua · C. P. 32618",
+      mapa: "https://www.google.com/maps/search/?api=1&amp;query=Star%20M%C3%A9dica%20Ciudad%20Ju%C3%A1rez%20Av.%20Paseo%20de%20la%20Victoria%204370",
+    },
   },
   ume: {
     sede: "ume",
@@ -55,6 +66,7 @@ const UNIDADES: Record<string, Unidad> = {
     foto: "/unidades/equipo.jpg",
     fotoAlt: "Equipo quirúrgico durante una intervención",
     fotoIlustrativa: true,
+    consultorio: null,
   },
 };
 
@@ -183,6 +195,17 @@ function datosEstructurados(u: Unidad, items: CirugiaCatalogo[]) {
   };
 }
 
+function atencionPresencial(u: Unidad) {
+  const c = u.consultorio;
+  const sede = c
+    ? `<span class="eyebrow">Atención presencial de Lymbika</span><h2 id="advisor-title">${c.nombre}</h2><p>¿Prefieres hablar con alguien en persona? Trae tu indicación de cirugía, tus estudios o tu póliza. Un asistente de salud te ayuda a organizar el siguiente paso.</p><p class="pharm-address">${c.direccion}</p><a class="pharm-map" href="${c.mapa}" target="_blank" rel="noopener">Cómo llegar ↗</a>`
+    : `<span class="eyebrow">Tu atención</span><h2 id="advisor-title">Te atendemos en ${u.nombre}</h2><p>Tu atención se coordina en ${u.nombre}, Ciudad Juárez. Llámanos con tu indicación de cirugía, tus estudios o tu póliza a la mano y te decimos a dónde llegar y con quién.</p>`;
+  return `<aside class="advisor" aria-labelledby="advisor-title"><div class="wrap advisor-inner"><div>${sede}</div><div class="advisor-call"><strong>Antes de ir, llámanos</strong><p>Así te recibe un asistente de salud y no esperas.</p><a class="action" href="tel:+${TELEFONO}">Llamar al ${TEL_VISIBLE}</a></div></div></aside>`;
+}
+
+/** Regreso a Lymbika, siempre visible arriba: la unidad vive fuera del layout y no tenía salida. */
+const REGRESO = `<nav class="volver-lymbika" aria-label="Lymbika"><div class="wrap"><a href="/">← Volver a Lymbika</a><a href="/hospitals">Ver otros hospitales</a></div></nav>`;
+
 export async function paginaUnidad(clave: keyof typeof UNIDADES, request?: Request): Promise<Response> {
   const u = UNIDADES[clave];
   const sede = await getCatalogoSede(u.sede);
@@ -223,10 +246,11 @@ export async function paginaUnidad(clave: keyof typeof UNIDADES, request?: Reque
 <script type="application/ld+json">${jsonEnScript(datosEstructurados(u, catalogo.items))}</script>
 </head>
 <body data-unit="${u.dataUnit}">
+${REGRESO}
 <div class="alert-bar"><div class="wrap"><span>¿Es una emergencia?</span><a href="tel:911">Llama al 911</a></div></div>
 <header class="top"><div class="wrap"><a class="brand" href="#inicio" aria-label="${u.nombre} Ciudad Juárez y Lymbika, inicio">${u.marca} <i aria-hidden="true">|</i> <strong class="partner">Lymbika</strong> <small>Ciudad Juárez</small></a><nav aria-label="Navegación principal"></nav><a class="top-call" href="tel:+${TELEFONO}">${TEL_VISIBLE}</a></div></header>
 <main tabindex="-1">${inicioEstatico(u, catalogo.items, precios)}</main>
-<aside class="advisor" aria-labelledby="advisor-title"><div class="wrap advisor-inner"><div><span class="eyebrow">Atención presencial de Lymbika</span><h2 id="advisor-title">Consultorio 631, Torre Médica</h2><p>¿Prefieres hablar con alguien en persona? Trae tu indicación de cirugía, tus estudios o tu póliza. Un asistente de salud te ayuda a organizar el siguiente paso.</p><p class="pharm-address">Torre Médica de Star Médica · Av. Paseo de la Victoria 4370, Partido Iglesias<br>Ciudad Juárez, Chihuahua · C. P. 32618</p><a class="pharm-map" href="https://www.google.com/maps/search/?api=1&amp;query=Star%20M%C3%A9dica%20Ciudad%20Ju%C3%A1rez%20Av.%20Paseo%20de%20la%20Victoria%204370" target="_blank" rel="noopener">Cómo llegar ↗</a></div><div class="advisor-call"><strong>Antes de ir, llámanos</strong><p>Así te recibe un asistente de salud y no esperas.</p><a class="action" href="tel:+${TELEFONO}">Llamar al ${TEL_VISIBLE}</a></div></div></aside>
+${atencionPresencial(u)}
 <p class="pharmacy-note"><span class="wrap"><strong>Farmacia Lymbika</strong> · Precio preferencial en tus medicamentos para pacientes de ${u.nombre} · Av. Paseo de la Victoria 9350, Partido Senecú · <a href="https://www.google.com/maps/search/?api=1&amp;query=Farmacia%20Lymbika%20Av.%20Paseo%20de%20la%20Victoria%209350%20Ciudad%20Ju%C3%A1rez" target="_blank" rel="noopener">Cómo llegar</a></span></p>
 <footer class="footer"><div class="wrap"><span><strong>Lymbika</strong> · Coordinación quirúrgica en ${u.nombre}, Ciudad Juárez</span><span>Precios en pesos mexicanos (MXN), sujetos a valoración médica y a confirmación del hospital.</span><span class="legal">${AVISO_COFEPRIS} · <a href="/privacidad">Aviso de privacidad</a></span></div></footer>
 <nav class="mobile-cta" aria-label="Contacto rápido"><a class="mobile-cta-wa" href="${html(enlaceWhatsapp("agendar una consulta con el especialista", u.nombre))}" target="_blank" rel="noopener noreferrer">WhatsApp</a><a class="mobile-cta-call" href="tel:+${TELEFONO}">Llamar</a></nav>

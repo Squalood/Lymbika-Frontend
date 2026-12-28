@@ -46,7 +46,9 @@ export default function WhatsAppButton() {
     pathname?.startsWith("/case/") ||
     pathname?.startsWith("/schedules") ||
     pathname?.startsWith("/dashboard/operations") ||
-    pathname?.startsWith("/dashboard/asistente")
+    pathname?.startsWith("/dashboard/asistente") ||
+    // La portada del celular tiene su barra «Cotizar mi cirugía», que ya trae WhatsApp.
+    (pathname === "/" && !isDesktop)
   )
     return null;
 

@@ -13,6 +13,7 @@ export type HospitalRed = {
   descripcion: string;
   precio: "economico" | "estandar" | "premium" | null;
   foto: string | null;
+  direccion: string | null;
 };
 
 type HospitalCrudo = {
@@ -20,6 +21,7 @@ type HospitalCrudo = {
   hospitalName?: string | null;
   slug?: string | null;
   descripcion?: string | null;
+  direccion?: string | null;
   precio?: HospitalRed["precio"];
   imagen?: { url?: string | null } | null;
 };
@@ -35,7 +37,7 @@ const lugar = (slug: string | null) => (PRIMERO.includes(slug ?? "") ? PRIMERO.i
  */
 export async function getHospitalesRed(): Promise<HospitalRed[]> {
   const lista = await strapiLista<HospitalCrudo>(
-    "hospitals?fields[0]=hospitalName&fields[1]=slug&fields[2]=descripcion&fields[3]=precio" +
+    "hospitals?fields[0]=hospitalName&fields[1]=slug&fields[2]=descripcion&fields[3]=precio&fields[4]=direccion" +
       "&populate[imagen][fields][0]=url&pagination[pageSize]=50",
     "home-v3/hospitales"
   );
@@ -48,6 +50,7 @@ export async function getHospitalesRed(): Promise<HospitalRed[]> {
       descripcion: (h.descripcion ?? "").trim(),
       precio: h.precio ?? null,
       foto: h.imagen?.url ?? null,
+      direccion: h.direccion?.trim() || null,
     }))
     .sort((a, b) => lugar(a.slug) - lugar(b.slug));
 }

@@ -1,21 +1,43 @@
 "use client";
 import Image from "next/image";
 import { useState } from "react";
-import { Building2, Check, ChevronDown, Headset } from "lucide-react";
+import { Building2, Check, ChevronDown, Columns3, Headset } from "lucide-react";
 import { formatPrice } from "@/lib/format-price";
 import { mensualidadMinima } from "@/lib/financiamiento";
-import { HOSPITAL_POR_CONFIRMAR, sinAcentos, type OpcionCaso } from "@/lib/case/opciones";
+import { HOSPITAL_POR_CONFIRMAR, type OpcionCaso } from "@/lib/case/opciones";
+import { mismoHospital } from "@/lib/hospitales-red";
 import { cn } from "@/lib/utils";
+import { ComparadorOpciones } from "./comparador-opciones";
 
-type Props = { opciones: OpcionCaso[]; onElegir: (o: OpcionCaso | null) => void; pedido?: string | null };
+type Props = {
+  opciones: OpcionCaso[];
+  onElegir: (o: OpcionCaso | null) => void;
+  pedido?: string | null;
+  ciudad: string;
+  /** Con sede elegida: suelta la sede para ver las demás. */
+  onCompararTodos?: () => void;
+};
 
 /** Los resultados, como los vuelos: hospital, precio y «Elegir». Marca la de menor precio y, si llegó desde un hospital, «Tu hospital». */
-export function ListaOpciones({ opciones, onElegir, pedido = null }: Props) {
+export function ListaOpciones({ opciones, onElegir, pedido = null, ciudad, onCompararTodos }: Props) {
+  const [comparando, setComparando] = useState(false);
   const [abierta, setAbierta] = useState<string | null>(null);
   const conPrecio = opciones.filter((x) => x.precio);
   const masBarata = conPrecio.length > 1 ? conPrecio.reduce((a, b) => (b.precio! < a.precio! ? b : a)).id : null;
-  const esPedido = (o: OpcionCaso) => !!pedido && sinAcentos(o.lugar) === sinAcentos(pedido);
+  const esPedido = (o: OpcionCaso) => !!pedido && mismoHospital(o.lugar, pedido);
   return (
+    <>
+    {conPrecio.length > 1 && (
+      <button
+        type="button"
+        aria-expanded={comparando}
+        onClick={() => setComparando((v) => !v)}
+        className="mb-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-white px-5 text-sm font-semibold text-primary hover:bg-primary/5"
+      >
+        <Columns3 className="h-4 w-4" aria-hidden /> {comparando ? "Volver a la lista" : "Comparar lado a lado"}
+      </button>
+    )}
+    {comparando && conPrecio.length > 1 ? <ComparadorOpciones opciones={conPrecio} onElegir={onElegir} /> : (
     <ul className="space-y-3">
       {opciones.map((o) => {
         const mensual = o.precio ? mensualidadMinima(o.precio) : null;
@@ -40,7 +62,7 @@ export function ListaOpciones({ opciones, onElegir, pedido = null }: Props) {
                   )}
                 </span>
                 <p className="font-semibold leading-tight text-navy">{o.lugar}</p>
-                <p className="text-xs text-muted-foreground">Ciudad Juárez</p>
+                <p className="text-xs text-muted-foreground">{ciudad}</p>
                 {!!o.doctores?.length && <p className="mt-0.5 text-sm text-navy">Con {o.doctores.join(" o ")}</p>}
               </div>
             </div>
@@ -52,7 +74,10 @@ export function ListaOpciones({ opciones, onElegir, pedido = null }: Props) {
                     {formatPrice(o.precio, 0)}
                   </p>
                 ) : (
-                  <p className="font-semibold text-navy">Precio por confirmar</p>
+                  <p className="font-semibold text-navy">
+                    Precio por confirmar
+                    {esPedido(o) && <span className="block text-xs font-normal text-slate-600">Todavía no hay precio publicado en este hospital.</span>}
+                  </p>
                 )}
                 {mensual && (
                   <p className="text-xs font-medium text-primary">
@@ -94,6 +119,13 @@ export function ListaOpciones({ opciones, onElegir, pedido = null }: Props) {
           </li>
         );
       })}
+      {onCompararTodos && (
+        <li>
+          <button type="button" onClick={onCompararTodos} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-white px-5 text-sm font-semibold text-primary hover:bg-primary/5">
+            <Columns3 className="h-4 w-4" aria-hidden /> Comparar con otros hospitales
+          </button>
+        </li>
+      )}
       <li>
         <button
           type="button"
@@ -110,5 +142,7 @@ export function ListaOpciones({ opciones, onElegir, pedido = null }: Props) {
         </button>
       </li>
     </ul>
+    )}
+    </>
   );
 }
