@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { hoyEnJuarez } from "@/lib/case/operations";
-import { casosDelMedico, listarConsultas, resumenPractica } from "../consulta/acciones";
+import { casosDelMedico, leerPrimeraVez, listarConsultas, resumenPractica } from "../consulta/acciones";
+import { leerClinica } from "../medico/servicios-acciones";
 import { datosDelMedico, redLymbika, saludo } from "../medico/datos-medico";
 import InicioMedico from "../medico/inicio-medico";
 import { perfilMedico } from "../medico/perfil-medico";
@@ -12,22 +13,39 @@ export const dynamic = "force-dynamic";
 
 /**
  * Inicio del médico (Lymbika OS): su carátula. Junta lo que ya existe: sus datos y práctica, sus
- * consultas, sus casos con el equipo, sus cirugías con paquete, su mes y su red. Nada nuevo en Strapi.
+ * consultas, sus casos con el equipo, sus cirugías con paquete, su mes y su red.
+ *
+ * Primera vez (27-dic-2026): el avance sale de su cuenta (cédula; servicios, honorarios o un precio
+ * en revisión; su consulta de EJEMPLO; si la saltó). Sale sola solo a quien aún no tiene consultas;
+ * `?como=1` («¿Cómo funciona?») la abre siempre. La consulta de EJEMPLO no cuenta en Inicio.
  */
-export default async function InicioPage() {
+export default async function InicioPage({ searchParams }: { searchParams: Promise<{ como?: string }> }) {
   const hoy = hoyEnJuarez();
-  const [m, lista, casos, red, perfil, resumen] = await Promise.all([datosDelMedico(), listarConsultas(), casosDelMedico(), redLymbika(), miPerfil(), resumenPractica()]);
+  const [{ como }, m, lista, casos, red, perfil, resumen, clinica, primeraVez] = await Promise.all([
+    searchParams,
+    datosDelMedico(),
+    listarConsultas(),
+    casosDelMedico(),
+    redLymbika(),
+    miPerfil(),
+    resumenPractica(),
+    leerClinica(),
+    leerPrimeraVez(),
+  ]);
+  const c = clinica.ok ? clinica.data : null;
+  const pv = primeraVez.ok ? primeraVez.data : null;
   const farmacia = m.datos?.farmacias.find((f) => f.documentId === m.datos?.farmaciaPorOmision) ?? null;
   const cirugias = casos.ok ? await cirugiasDelMedico(casos.data, hoy) : [];
   return (
     <InicioMedico
+      key={como === "1" ? `como-${Date.now()}` : "inicio"}
       saludo={saludo()}
       nombre={m.nombre}
       foto={m.foto}
       perfil={perfilMedico(perfil.ok ? perfil.data.perfil : null, m.especialidad)}
       porCita={m.porCita}
       hoy={hoy}
-      consultas={lista.ok ? lista.data : []}
+      consultas={lista.ok ? lista.data.filter((x) => !x.esEjemplo) : []}
       dia={m.practica?.dia ?? null}
       citasPorCita={m.practica?.porCita ?? null}
       casos={casos.ok ? casos.data : []}
@@ -37,6 +55,14 @@ export default async function InicioPage() {
       red={red}
       farmacia={farmacia ? { id: farmacia.documentId, nombre: farmacia.nombre } : null}
       especialidad={m.especialidad}
+      pasos={{
+        datos: Boolean(m.datos?.membrete.cedula?.trim()),
+        servicios: Boolean(c && (c.precioConsulta != null || c.tarifas.some((t) => t.precio != null) || c.solicitudes.length > 0)),
+        ejemplo: Boolean(pv?.ejemplo?.probado),
+      }}
+      // Si no se pudo leer, no se insiste: mejor no mostrarla sola que mostrarla a quien ya la saltó.
+      primeraVezSaltada={pv ? pv.saltada : true}
+      comoFunciona={como === "1"}
     />
   );
 }
