@@ -1,122 +1,84 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, CreditCard } from "lucide-react";
-import { formatPrice } from "@/lib/format-price";
-import { MAX_MESES, mensualidadMinima } from "@/lib/financiamiento";
+import { ArrowRight, CreditCard, ShieldCheck } from "lucide-react";
+import { nombreSencillo } from "@/lib/case/buscar-procedimiento";
 import type { FeaturedSurgeryType } from "@/lib/featured-surgeries";
-import { CARRUSEL_CELULAR } from "./contenido";
+import { MAX_MESES, mensualidadMinima } from "@/lib/financiamiento";
+import { formatPrice } from "@/lib/format-price";
+import { rutaCotizar } from "@/lib/hospitales-red";
+import type { CirugiaRapida } from "./buscador-cirugia";
 
 const MAXIMO = 6;
+/** En celular van las primeras; las demás siguen en el HTML y en «Ver todas». */
+const EN_CELULAR = 4;
 
 /**
- * Cirugías con precio desde, en el servidor (antes un carrusel de cliente que pedía 500
- * tarifas y Google no veía). Son las destacadas de siempre (`destacado` en Strapi), las mismas
- * que usan R+C y Farmacia Lymbika: no se re-curan desde aquí.
+ * Cirugías con precio desde, en el servidor. Son las destacadas de siempre (`destacado` y
+ * `comercialidad` en Strapi). Renglones y no tarjetas con carrusel: en celular se leen de
+ * corrido con su precio. Dos caminos: qué incluye (landing) o comparar hospitales.
  */
-export default function Cirugias({ cirugias }: { cirugias: FeaturedSurgeryType[] }) {
+export default function Cirugias({ cirugias, sedes }: { cirugias: FeaturedSurgeryType[]; sedes: CirugiaRapida[] }) {
   const lista = cirugias.filter((c) => c.minPrice > 0 && c.service.specialty?.slug).slice(0, MAXIMO);
-  const ejemplo = lista.map((c) => mensualidadMinima(c.minPrice)).find(Boolean);
+  const conSedes = new Map(sedes.map((c) => [c.slug, c.sedes]));
 
   return (
-    <section id="cirugias" className="scroll-mt-24 bg-slate-50 py-14 sm:py-20" aria-labelledby="cirugias-titulo">
+    <section id="cirugias" className="scroll-mt-4 bg-white py-9 sm:py-20" aria-labelledby="cirugias-titulo">
       <div className="mx-auto max-w-6xl px-5">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-wider text-primary">Cirugías con precio</p>
-            <h2 id="cirugias-titulo" className="mt-2 text-3xl font-bold tracking-tight text-navy sm:text-4xl">
-              Conoce el costo antes de decidir
-            </h2>
-            <p className="mt-3 max-w-2xl text-muted-foreground">
-              Paquetes con hospital, honorarios y seguimiento. Un coordinador te confirma el precio final por escrito.
-            </p>
-          </div>
-          <Link href="/specialty" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">
-            Ver todas las especialidades <ArrowRight className="h-4 w-4" aria-hidden />
+        <div className="flex items-end justify-between gap-4">
+          <h2 id="cirugias-titulo" className="text-3xl font-bold tracking-tight text-navy sm:text-4xl">Conoce el precio antes de decidir</h2>
+          <Link href="/specialty" className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-primary hover:underline sm:text-base">
+            Ver todas <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </div>
 
-        {lista.length > 0 ? (
-          <ul className={`mt-8 ${CARRUSEL_CELULAR} sm:grid-cols-2 lg:grid-cols-3`}>
-            {lista.map(({ service, minPrice }) => {
+        <p className="mt-1 text-sm text-slate-600">Precios de referencia en Ciudad Juárez.</p>
+
+        {lista.length > 0 && (
+          <ul className="mt-4 divide-y divide-slate-100 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-4 sm:divide-y-0 lg:grid-cols-3">
+            {lista.map(({ service, minPrice }, i) => {
               const plan = mensualidadMinima(minPrice);
-              const href = `/specialty/${encodeURIComponent(service.specialty!.slug)}/${encodeURIComponent(service.slug)}`;
+              const nombre = nombreSencillo({ slug: service.slug, nombre: service.name });
+              const n = conSedes.get(service.slug) ?? 0;
               return (
-                <li key={service.slug} className="group flex w-[80%] shrink-0 snap-start flex-col overflow-hidden sm:h-full sm:w-auto rounded-3xl border bg-white transition hover:-translate-y-0.5 hover:shadow-xl">
-                  <Link href={href} className="flex flex-1 flex-col">
-                    <div className="relative aspect-[16/9] bg-navy/5">
-                      {service.image?.url ? (
-                        <Image
-                          src={service.image.url}
-                          alt={service.name}
-                          fill
-                          sizes="(min-width: 1024px) 380px, (min-width: 640px) 50vw, 80vw"
-                          className="object-cover transition duration-500 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="flex h-full items-center justify-center bg-gradient-to-br from-navy to-primary text-lg font-semibold text-white">
-                          {service.name}
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex flex-1 flex-col p-5">
-                      <h3 className="font-semibold text-navy">{service.name}</h3>
-                      <p className="mt-3 text-sm text-muted-foreground">Desde</p>
-                      <p className="text-2xl font-bold text-navy">{formatPrice(minPrice, 0)}</p>
-                      {plan && (
-                        <p className="text-sm text-primary">o {formatPrice(plan.monthly, 0)} al mes a {plan.meses} meses</p>
-                      )}
-                    </div>
-                  </Link>
-                  {/* Dos acciones: ver el paquete (landing) o pedir la cotización directo. */}
-                  <div className="grid grid-cols-2 gap-2 px-5 pb-5">
-                    <Link
-                      href={href}
-                      className="flex items-center justify-center rounded-xl border px-3 py-2.5 text-sm font-semibold text-navy hover:border-primary hover:text-primary"
-                    >
-                      Ver paquete
-                    </Link>
-                    <Link
-                      href={`/case/start?servicio=${encodeURIComponent(service.slug)}`}
-                      className="flex items-center justify-center gap-1 rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-white hover:brightness-110"
-                    >
-                      Cotizar <ArrowRight className="h-4 w-4" aria-hidden />
-                    </Link>
+                <li key={service.slug} className={`${i < EN_CELULAR ? "flex" : "hidden sm:flex"} gap-3 py-2.5 sm:rounded-3xl sm:border sm:p-4`}>
+                  <div className="relative h-[4.5rem] w-[4.5rem] shrink-0 overflow-hidden rounded-2xl bg-primary/10 sm:h-20 sm:w-20">
+                    {service.image?.url && <Image src={service.image.url} alt="" fill sizes="96px" className="object-cover" />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-semibold leading-tight text-navy">{nombre}</h3>
+                    <p className="mt-0.5 text-lg font-bold leading-tight text-navy">
+                      <span className="text-xs font-normal text-slate-600">desde </span>{formatPrice(minPrice, 0)}
+                      {plan && <span className="block text-xs font-medium text-primary">{formatPrice(plan.monthly, 0)} al mes a {plan.meses} meses</span>}
+                    </p>
+                    <p className="flex flex-wrap gap-x-3 text-[13px] font-semibold text-primary">
+                      <Link href={`/specialty/${encodeURIComponent(service.specialty!.slug)}/${encodeURIComponent(service.slug)}`} aria-label={`Qué incluye: ${service.name}`} className="flex min-h-11 items-center hover:underline">Qué incluye</Link>
+                      <Link href={rutaCotizar({ servicio: service.slug })} aria-label={`${n > 1 ? "Comparar hospitales" : "Cotizar"}: ${service.name}`} className="flex min-h-11 items-center hover:underline">
+                        {n > 1 ? `Comparar ${n} hospitales` : "Cotizar"}
+                      </Link>
+                    </p>
                   </div>
                 </li>
               );
             })}
           </ul>
-        ) : (
-          <div className="mt-8 rounded-3xl border bg-white p-8 text-center">
-            <p className="text-navy">Cuéntanos qué cirugía te indicaron y te mandamos opciones con precio.</p>
-            <Link href="/case/start" className="mt-4 inline-flex rounded-full bg-navy px-5 py-3 font-semibold text-white">
-              Cotizar mi cirugía
-            </Link>
-          </div>
         )}
 
-        <div
-          id="financiamiento"
-          className="mt-8 flex scroll-mt-24 flex-col gap-4 rounded-3xl bg-navy p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8"
-        >
-          <div className="flex items-start gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#c8f031] text-navy">
-              <CreditCard className="h-6 w-6" aria-hidden />
+        <div id="financiamiento" className="mt-4 grid scroll-mt-8 gap-3 sm:mt-6 sm:grid-cols-2 sm:gap-4">
+          <Link href={rutaCotizar({ pago: "meses" })} className="group flex items-center gap-3 rounded-3xl bg-navy p-4 text-white sm:p-6">
+            <CreditCard className="h-7 w-7 shrink-0 text-[#c8f031]" aria-hidden />
+            <span className="flex-1">
+              <span className="block font-bold sm:text-lg">Págala hasta en {MAX_MESES} meses</span>
+              <span className="block text-sm text-blue-100">Con tarjeta de crédito participante. Lleva sobretasa del banco; ves el total antes de pagar.</span>
             </span>
-            <div>
-              <h3 className="text-xl font-bold">Financia tu cirugía hasta {MAX_MESES} meses</h3>
-              <p className="mt-1 text-sm text-blue-100">
-                Con tarjeta de crédito participante.
-                {ejemplo ? ` Pagos desde ${formatPrice(ejemplo.monthly, 0)} al mes.` : ""} Todos los plazos llevan sobretasa
-                del banco; te la decimos antes de pagar.
-              </p>
-            </div>
-          </div>
-          <Link
-            href="/case/start"
-            className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#c8f031] px-5 py-3 font-semibold text-navy hover:brightness-95"
-          >
-            Cotizar a meses
+            <ArrowRight className="h-5 w-5 shrink-0 text-[#c8f031] transition group-hover:translate-x-0.5" aria-hidden />
+          </Link>
+          <Link href={rutaCotizar({ pago: "seguro" })} className="group flex items-center gap-3 rounded-3xl border border-primary/20 bg-primary/5 p-4 text-navy sm:p-6">
+            <ShieldCheck className="h-7 w-7 shrink-0 text-primary" aria-hidden />
+            <span className="flex-1">
+              <span className="block font-bold sm:text-lg">Usa tu seguro de gastos médicos</span>
+              <span className="block text-sm text-slate-700">Un coordinador revisa contigo los requisitos.</span>
+            </span>
+            <ArrowRight className="h-5 w-5 shrink-0 text-primary transition group-hover:translate-x-0.5" aria-hidden />
           </Link>
         </div>
       </div>

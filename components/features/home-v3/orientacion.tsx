@@ -7,6 +7,7 @@ import EsferaLymbika from "@/components/features/marca/esfera-lymbika";
 import { useGetServices } from "@/hooks/use-services";
 import { detectarEmergencia } from "@/lib/case/emergency-detection";
 import { normal, orientarPorNecesidad } from "@/lib/especialidades";
+import { abrirAsistenteSalud, rutaAsistente } from "@/lib/asistente-salud";
 import { medir } from "@/lib/embudo";
 
 const EJEMPLOS = ["Me duele la espalda", "Revisar mis rodillas", "Una segunda opinión"];
@@ -119,10 +120,10 @@ export default function Orientacion({
       )}
 
       {orientacion?.tipo === "segunda_opinion" && (
-        <Link href="/case/start" className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200 transition hover:ring-primary/40">
+        <Link href={rutaAsistente("opinion")} onClick={() => abrirAsistenteSalud("opinion")} className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200 transition hover:ring-primary/40">
           <span>
             <span className="block font-semibold text-navy">Segunda opinión sobre una cirugía</span>
-            <span className="block text-xs text-muted-foreground">Elige el procedimiento que te indicaron y un coordinador te acompaña.</span>
+            <span className="block text-xs text-muted-foreground">Te ayudamos a agendar con otro especialista.</span>
           </span>
           <ArrowRight className="h-4 w-4 shrink-0 text-primary" aria-hidden />
         </Link>

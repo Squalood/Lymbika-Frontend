@@ -1,3 +1,4 @@
+import { rutaCotizar, unidadDigital } from "@/lib/hospitales-red";
 import { getProductosPorSlug, type ProductoDeFarmacia } from "@/lib/strapi/products";
 import { getCirugiasDestacadas, getCirugiasPorSlug } from "@/lib/strapi/cirugias-destacadas";
 import { getSiteConfig } from "@/lib/strapi/pages";
@@ -731,6 +732,18 @@ ${destacados.length ? `<div class="ei-destacados"><p class="chips-titulo">Los m�
 </div></section>`;
 }
 
+/**
+ * «Explorar hospital» y «Cotizar aquí» en cada tarjeta. Solo donde rigen los precios de
+ * lymbika.com: R+C (`preciosCirugia`) tiene los suyos y cotiza con su guía.
+ */
+function accionesHospital(f: Farmacia, nombre: string) {
+  if (f.preciosCirugia) return "";
+  const unidad = unidadDigital({ nombre });
+  const corto = nombre.replace(/^Hospital (?=Star Médica|Ángeles)|\s+Ciudad Juárez$/g, "");
+  const hospital = corto === "Ángeles" ? "Hospital Ángeles" : corto;
+  return `<div class="hosp-acciones">${unidad ? `<a class="hosp-explorar" href="${unidad}" aria-label="Explorar ${html(hospital)}">Explorar hospital</a>` : ""}<a href="${html(rutaCotizar({ hospital }))}" aria-label="Cotizar en ${html(hospital)}">Cotizar aquí</a></div>`;
+}
+
 /** Tarjetas de los hospitales de la red en la ciudad, con su foto si la hay. */
 function hospitalesRed(f: Farmacia) {
   if (!f.hospitales.length) return "";
@@ -739,7 +752,7 @@ function hospitalesRed(f: Farmacia) {
       const foto = h.foto
         ? `<img loading="lazy" src="${h.foto.base}-640.webp" srcset="${h.foto.base}-640.webp 640w, ${h.foto.base}-1080.webp 1080w" sizes="(min-width: 760px) 50vw, 100vw" width="1080" height="720" alt="${html(h.foto.alt)}">`
         : `<span class="hosp-sinfoto" aria-hidden="true">${icono("hospital")}</span>`;
-      return `<article class="hosp"><div class="hosp-foto">${foto}</div><div class="hosp-texto"><h3>${html(h.nombre)}</h3>${h.direccion ? `<p>${icono("ubicacion")}${html(h.direccion)}, ${html(f.ciudad)}</p>` : ""}</div></article>`;
+      return `<article class="hosp"><div class="hosp-foto">${foto}</div><div class="hosp-texto"><h3>${html(h.nombre)}</h3>${h.direccion ? `<p>${icono("ubicacion")}${html(h.direccion)}, ${html(f.ciudad)}</p>` : ""}${accionesHospital(f, h.nombre)}</div></article>`;
     })
     .join("");
   return `<p class="chips-titulo">Hospitales de la red en ${html(f.ciudad)}</p><div class="hospitales carrusel${f.hospitales.length === 1 ? " hospitales-uno" : ""}">${tarjetas}</div>`;

@@ -245,3 +245,11 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
     - «Preparación administrativa» separada de la «Autorización clínica», que da solo el cirujano.
   - Al médico no se le muestran costos ni márgenes; su acción principal sigue siendo «Preparar cirugía».
 
+
+## Experiencia pública del paciente (27-dic-2026, rama `local/experiencia-publica-2027`, sin revisión de Adrián)
+- **Hospital → unidad:** la relación vive solo en `lib/hospitales-red.ts` (`unidadDigital`, `rutaCotizar`). Con unidad (Star Médica y UME): «Explorar hospital» y «Cotizar aquí»; los demás cotizan con su sede. `lib/hospitales-directorio.ts` arma las fichas y es solo de servidor (importa `FARMACIAS`).
+- **UME se atiende en UME; el consultorio 631 es de Star Médica** (Dr. Parra). UME no tiene dirección en Strapi: no inventarla.
+- **Cotizador:** con hospital elegido solo salen sus precios; sin tarifa, «Precio por confirmar». En Delicias nunca se enseña un precio de Juárez. `lib/case/buscar-procedimiento.ts` tiene los nombres sencillos y sinónimos; `lib/case/seleccion.ts` guarda en `sessionStorage` cirugía, hospital y ciudad (nada personal).
+- **Portada:** hero con buscador, hospitales, cirugías, asistente de salud (`#asistente`, `#asistente-<necesidad>` en `lib/asistente-salud.ts`), especialistas, centros, organizaciones, FAQ y «¿Ya empezaste?». El asistente de salud son accesos y reglas que ya existían: no anunciarlo como IA. Los videos se montan al pedirlos.
+- **Flotantes:** portada en celular = barra «Cotizar» con WhatsApp; farmacia = WhatsApp directo y, encima, el asistente; lo demás = WhatsApp. Los WhatsApp de la home se miden con `acceso` (`whatsapp_inicio_<motivo>`) y su mensaje dice «(inicio)».
+- **`/case/start` se calcula del enlace:** `servicio`, `hospital`, `ciudad`, `pago` y `paso` (`elige`, `hospitales`, `revisa`, `valoracion`, `guardar`). No copiarlos a estados: así se desfasaban hospital y precio al cambiar de sede. Nada personal en el enlace.
