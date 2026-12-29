@@ -18,6 +18,9 @@ import { GA_TRACKING_ID } from "@/lib/gtag";
 import { getNavbarContent, getSiteConfig } from "@/lib/strapi/pages";
 import { SiteConfigProvider } from "@/components/site-config-provider";
 import { SITE_URL } from "@/lib/seo";
+import { Suspense, cache } from "react";
+import { connection } from "next/server";
+
 
 const urbanist = Urbanist({ subsets: ["latin"], display: "swap" });
 
@@ -42,12 +45,38 @@ export const metadata: Metadata = {
   },
 };
 
+/**
+ * La sesión (`/users/me`, sin caché) ya no detiene la página (28-dic-2026, Dr. Parra: «lenta la
+ * entrada»): antes todo el sitio esperaba esa lectura antes de pintar el primer byte. Ahora la
+ * barra y el aviso de sesión llegan por streaming; mientras, la barra sale como sin sesión.
+ * `cache` es por petición: no se comparte entre usuarios.
+ */
+const usuario = cache(getUserMeLoader);
+
+async function BarraConSesion({ navContent }: { navContent: Awaited<ReturnType<typeof getNavbarContent>> }) {
+  const userData = await usuario();
+  return (
+    <>
+      <SessionErrorBanner error={userData.error} />
+      <SoloSitioPublico>
+        <Navbar user={userData.ok ? userData.data : null} navContent={navContent} />
+      </SoloSitioPublico>
+    </>
+  );
+}
+
+async function CarritoConSesion() {
+  const userData = await usuario();
+  return <BarraCarrito user={userData.ok ? userData.data : null} />;
+}
+
 export default async function RootLayout({children,}: Readonly<{children: React.ReactNode;}>) {
-  const [userData, navContent, siteConfig] = await Promise.all([
-    getUserMeLoader(),
-    getNavbarContent(),
-    getSiteConfig(),
-  ]);
+  // Antes la sesión volvía dinámico todo el sitio; se conserva igual (sin esperar a Strapi).
+  await connection();
+  // La sesión empieza a leerse ya, en paralelo; la barra la espera dentro de su Suspense.
+  void usuario();
+  // Contenido del sitio con caché de 1 h (no depende de quién entra).
+  const [navContent, siteConfig] = await Promise.all([getNavbarContent(), getSiteConfig()]);
 
   return (
     <html lang="es" data-scroll-behavior="smooth">
@@ -95,15 +124,22 @@ export default async function RootLayout({children,}: Readonly<{children: React.
 
         <SiteConfigProvider config={siteConfig}>
           <NextTopLoader/>
-          <SessionErrorBanner error={userData.error} />
-          <SoloSitioPublico>
-            <Navbar user={userData.ok ? userData.data : null} navContent={navContent} />
-          </SoloSitioPublico>
+          <Suspense
+            fallback={
+              <SoloSitioPublico>
+                <Navbar user={null} navContent={navContent} />
+              </SoloSitioPublico>
+            }
+          >
+            <BarraConSesion navContent={navContent} />
+          </Suspense>
             {children}
           <Toaster richColors/>
           <SoloSitioPublico>
             <Footer />
-            <BarraCarrito user={userData.ok ? userData.data : null} />
+            <Suspense fallback={null}>
+              <CarritoConSesion />
+            </Suspense>
           </SoloSitioPublico>
           <WhatsAppButton />
           {/* Asistente de farmacia (Lymbika-Backend/docs/recomendador.md). Se enciende con
