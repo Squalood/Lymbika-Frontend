@@ -43,6 +43,12 @@ export async function verConsulta(id: string) {
   return pedir<Consulta>("GET", `/consultas/${id}`);
 }
 
+/** Inicio del médico en una sola lectura (`GET /consultas/doctor/inicio`): cada parte trae su propio ok/error. */
+export type ParteInicio<T> = { ok: true; data: T } | { ok: false; status?: number; error: string };
+export async function leerInicio(partes: "hoy" | "resto") {
+  return pedir<Record<string, ParteInicio<unknown>>>("GET", `/consultas/doctor/inicio?partes=${partes}`);
+}
+
 export async function datosConsultorio() {
   return pedir<DatosConsultorio>("GET", "/consultas/doctor/membrete");
 }

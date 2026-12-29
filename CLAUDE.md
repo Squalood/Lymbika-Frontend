@@ -275,6 +275,11 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - Para dejar uno: «déjalo con tu motivo» guarda `alergia: { motivo, huella, en }` en la línea. Strapi no manda la receta al POS con conflictos sin motivo, y si cambian las alergias, lo confirmado deja de valer. Si al guardar Strapi retira el pedido pendiente (choque nuevo), el consultorio enseña su `aviso`.
 - `chocaConAlergia` (por nombre) queda solo para marcar las sugerencias antes de elegir producto.
 
+## Inicio rápido del médico (28-dic-2026, rama `agente/inicio-rapido`, sin revisión de Adrián)
+- Pedido del Dr. Parra: «lenta y poco atractiva». Entrega 1: Inicio lee `GET /api/consultas/doctor/inicio?partes=hoy` (una lectura: membrete, práctica, consultas, casos, perfil, avisos y la vista de cirugía de los primeros 10 casos) y `?partes=resto` (mes, servicios, primera vez, paquetes) llega por streaming con `use()` (`RestoInicio` en `medico/inicio-medico.tsx`). De 26 a 8 lecturas por carga. `cirugiasDeVistas` arma las cirugías sin otra petición por caso.
+- Pantallas de carga (`medico/cargando.tsx`) en Inicio, Pacientes, Agenda, Mi práctica, Mis datos, Paquetes y Cirugía: al tocar un espacio hay respuesta en ~50 ms.
+- Consultorio en celular (360/390/430): sin desbordarse («Ordenar» queda solo con su flecha bajo 420 px) y todo lo que se toca mide al menos 44 px (`max-sm:[&_button]:min-h-[44px]` en `#consultorio`).
+
 ## Dirección que también atiende (28-dic-2026, rama `agente/vista-medico`, sin revisión de Adrián)
 - La vista la guarda Strapi (`user.vistaMedico`, `PUT /api/operacion/mi-vista`) y ahí aplica el límite; `medico/vista.ts` la lee de `meta.vista` de `/cases`. La cookie `lymbika-vista` ya no decide nada y se borra al cambiar.
 - Un toque: «Atender como médico» y «Consultorio» en la barra del equipo, «Dirección» en el encabezado del médico (también en celular).

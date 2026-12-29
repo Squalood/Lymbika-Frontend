@@ -1,4 +1,5 @@
 import { verCaso } from "../paquetes/acciones";
+import type { VistaCaso } from "../paquetes/tipos";
 import { momentoDe, type Momento } from "../cirugia/[caso]/plan-quirurgico";
 import type { SituacionCaso } from "./resuelve-lymbika";
 import { diaJuarez } from "@/lib/dia-juarez";
@@ -29,6 +30,16 @@ const MAX = 10;
 
 export async function cirugiasDelMedico(casos: SituacionCaso[], hoy: string): Promise<CirugiaMedico[]> {
   const vistas = await Promise.all(casos.slice(0, MAX).map((s) => verCaso(s.caso).then((r) => (r.ok ? { s, v: r.data } : null), () => null)));
+  return deVistas(vistas, hoy);
+}
+
+/** Las mismas cirugías, con las vistas que ya trajo la lectura única de Inicio (sin otra petición por caso). */
+export function cirugiasDeVistas(casos: SituacionCaso[], vistas: Array<{ caso: string; vista: VistaCaso | null }>, hoy: string): CirugiaMedico[] {
+  const porCaso = new Map(vistas.map((x) => [x.caso, x.vista]));
+  return deVistas(casos.slice(0, MAX).map((s) => { const v = porCaso.get(s.caso); return v ? { s, v } : null; }), hoy);
+}
+
+function deVistas(vistas: Array<{ s: SituacionCaso; v: VistaCaso } | null>, hoy: string): CirugiaMedico[] {
   return vistas
     .filter((x): x is NonNullable<typeof x> => Boolean(x?.v?.paquete))
     .map(({ s, v }) => {

@@ -227,17 +227,17 @@ export default function EntornoMedico({ nombre, slug, puedeVolver = false, child
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/60 bg-white/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden" aria-label="Espacios">
         <div className="grid grid-cols-5 items-end">
           {ESPACIOS.slice(0, 2).map((e) => (
-            <Link key={e.href} href={e.href} aria-current={activo(e.href) ? "page" : undefined} className={`flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${activo(e.href) ? "text-[#2459E8]" : "text-slate-500"}`}>
+            <Link key={e.href} href={e.href} aria-current={activo(e.href) ? "page" : undefined} className={`flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition active:scale-95 active:opacity-70 ${activo(e.href) ? "text-[#2459E8]" : "text-slate-500"}`}>
               <e.icono className="h-5 w-5" /> {e.t}
             </Link>
           ))}
-          <button type="button" onClick={nueva} aria-label="Nueva consulta" className="flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-bold" style={{ color: COLOR.azul }}>
+          <button type="button" onClick={nueva} aria-label="Nueva consulta" className="flex h-16 transition active:scale-95 flex-col items-center justify-center gap-0.5 text-[11px] font-bold" style={{ color: COLOR.azul }}>
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl text-white shadow-[0_10px_22px_-10px_rgba(36,89,232,0.9)]" style={{ background: `linear-gradient(135deg, ${COLOR.azul}, #1E4FD0)` }}>
               <Plus className="h-6 w-6" />
             </span>
           </button>
           {ESPACIOS.slice(2).map((e) => (
-            <Link key={e.href} href={e.href} aria-current={activo(e.href) ? "page" : undefined} className={`flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${activo(e.href) ? "text-[#2459E8]" : "text-slate-500"}`}>
+            <Link key={e.href} href={e.href} aria-current={activo(e.href) ? "page" : undefined} className={`flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition active:scale-95 active:opacity-70 ${activo(e.href) ? "text-[#2459E8]" : "text-slate-500"}`}>
               <e.icono className="h-5 w-5" /> {e.t}
             </Link>
           ))}

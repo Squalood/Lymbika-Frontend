@@ -1,49 +1,66 @@
 import type { Metadata } from "next";
 import { hoyEnJuarez } from "@/lib/case/operations";
-import { casosDelMedico, leerPrimeraVez, listarConsultas, resumenPractica } from "../consulta/acciones";
-import { leerClinica } from "../medico/servicios-acciones";
+import { leerInicio, type ParteInicio } from "../consulta/acciones";
 import { datosDelMedico, redLymbika, saludo } from "../medico/datos-medico";
-import InicioMedico from "../medico/inicio-medico";
+import InicioMedico, { type RestoInicio } from "../medico/inicio-medico";
 import { perfilMedico } from "../medico/perfil-medico";
-import { cirugiasDelMedico } from "../medico/cirugias-medico";
-import { miPerfil, misPaquetes } from "../paquetes/acciones";
-import { leerAvisos } from "../medico/avisos-acciones";
+import { cirugiasDeVistas } from "../medico/cirugias-medico";
+import type { DatosConsultorio, ResumenConsulta, ResumenPractica, PrimeraVezCuenta } from "../consulta/tipos";
+import type { SituacionCaso } from "../medico/resuelve-lymbika";
+import type { AvisosMedico } from "../medico/avisos-tipos";
+import type { VistaCaso, Ficha } from "../paquetes/tipos";
+import type { Clinica as ClinicaMedico } from "../medico/servicios-acciones";
 
 export const metadata: Metadata = { title: "Inicio | Lymbika", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
+const parte = <T,>(x: ParteInicio<unknown> | undefined): { ok: true; data: T } | { ok: false; error: string } =>
+  x && x.ok ? { ok: true, data: x.data as T } : { ok: false, error: x && !x.ok ? x.error : "No se pudo leer." };
+
 /**
- * Inicio del médico (Lymbika OS): su carátula. Junta lo que ya existe: sus datos y práctica, sus
- * consultas, sus casos con el equipo, sus cirugías con paquete, su mes y su red.
+ * Inicio del médico (Lymbika OS). Velocidad (28-dic-2026, Dr. Parra: «lenta»): antes eran ~11
+ * peticiones a Strapi más una por caso (26 por carga). Ahora lo de arriba sale de UNA lectura
+ * (`/consultas/doctor/inicio?partes=hoy`) y se pinta de inmediato; lo de abajo (su mes, la primera
+ * vez) llega con otra lectura en paralelo que no detiene la pantalla.
  *
- * Primera vez (27-dic-2026): el avance sale de su cuenta (cédula; servicios, honorarios o un precio
- * en revisión; su consulta de EJEMPLO; si la saltó). Sale sola solo a quien aún no tiene consultas;
- * `?como=1` («¿Cómo funciona?») la abre siempre. La consulta de EJEMPLO no cuenta en Inicio.
+ * Primera vez (27-dic-2026): sale sola solo a quien aún no tiene consultas; `?como=1` la abre siempre.
  */
 export default async function InicioPage({ searchParams }: { searchParams: Promise<{ como?: string }> }) {
   const hoy = hoyEnJuarez();
-  const [{ como }, m, lista, casos, red, perfil, resumen, clinica, primeraVez, avisos] = await Promise.all([
-    searchParams,
-    datosDelMedico(),
-    listarConsultas(),
-    casosDelMedico(),
-    redLymbika(),
-    miPerfil(),
-    resumenPractica(),
-    leerClinica(),
-    leerPrimeraVez(),
-    leerAvisos(),
-  ]);
-  const c = clinica.ok ? clinica.data : null;
-  const pv = primeraVez.ok ? primeraVez.data : null;
+  // Lo de abajo empieza ya, pero nadie lo espera: llega por streaming.
+  const restoLeido = leerInicio("resto");
+  const [{ como }, leido, red] = await Promise.all([searchParams, leerInicio("hoy"), redLymbika()]);
+  const p = leido.ok ? leido.data : {};
+  const datos = parte<DatosConsultorio>(p.membrete);
+  const m = await datosDelMedico({ datos, practica: parte(p.practica) });
+  const lista = parte<ResumenConsulta[]>(p.consultas);
+  const casos = parte<SituacionCaso[]>(p.casos);
+  const perfil = parte<{ perfil: Parameters<typeof perfilMedico>[0] }>(p.perfil);
+  const avisos = parte<AvisosMedico>(p.avisos);
+  const vistas = parte<Array<{ caso: string; vista: VistaCaso | null }>>(p.cirugias);
   const farmacia = m.datos?.farmacias.find((f) => f.documentId === m.datos?.farmaciaPorOmision) ?? null;
   const tipo = perfilMedico(perfil.ok ? perfil.data.perfil : null, m.especialidad);
-  const [cirugias, paquetes] = await Promise.all([
-    casos.ok ? cirugiasDelMedico(casos.data, hoy) : [],
-    tipo === "cirujano" ? misPaquetes() : null,
-  ]);
-  // El cirujano cobra por cirugía: el paso 2 cuenta con sus honorarios, no con el precio de consulta.
-  const conHonorarios = Boolean(paquetes?.ok && paquetes.data.some((p) => (p.honorarios ?? 0) > 0));
+  const cirugias = casos.ok && vistas.ok ? cirugiasDeVistas(casos.data, vistas.data, hoy) : [];
+
+  const resto: Promise<RestoInicio> = restoLeido.then((r) => {
+    const q = r.ok ? r.data : {};
+    const c = parte<ClinicaMedico>(q.clinica);
+    const pv = parte<PrimeraVezCuenta>(q.primeraVez);
+    const paquetes = parte<Ficha[]>(q.paquetes);
+    const resumen = parte<ResumenPractica>(q.resumen);
+    const conHonorarios = Boolean(paquetes.ok && paquetes.data.some((x) => (x.honorarios ?? 0) > 0));
+    return {
+      mes: resumen.ok ? resumen.data.actual : null,
+      pasos: {
+        datos: Boolean(m.datos?.membrete.cedula?.trim()),
+        servicios: tipo === "cirujano" ? conHonorarios : Boolean(c.ok && (c.data.precioConsulta != null || c.data.tarifas.some((t) => t.precio != null) || c.data.solicitudes.length > 0)),
+        ejemplo: Boolean(pv.ok && pv.data.ejemplo?.probado),
+      },
+      // Si no se pudo leer, no se insiste: mejor no mostrarla sola que mostrarla a quien ya la saltó.
+      primeraVezSaltada: pv.ok ? pv.data.saltada : true,
+    };
+  });
+
   return (
     <InicioMedico
       key={como === "1" ? `como-${Date.now()}` : "inicio"}
@@ -59,17 +76,10 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
       casos={casos.ok ? casos.data : []}
       errorCasos={casos.ok ? null : casos.error}
       cirugias={cirugias}
-      mes={resumen.ok ? resumen.data.actual : null}
+      resto={resto}
       red={red}
       farmacia={farmacia ? { id: farmacia.documentId, nombre: farmacia.nombre } : null}
       especialidad={m.especialidad}
-      pasos={{
-        datos: Boolean(m.datos?.membrete.cedula?.trim()),
-        servicios: tipo === "cirujano" ? conHonorarios : Boolean(c && (c.precioConsulta != null || c.tarifas.some((t) => t.precio != null) || c.solicitudes.length > 0)),
-        ejemplo: Boolean(pv?.ejemplo?.probado),
-      }}
-      // Si no se pudo leer, no se insiste: mejor no mostrarla sola que mostrarla a quien ya la saltó.
-      primeraVezSaltada={pv ? pv.saltada : true}
       comoFunciona={como === "1"}
       avisos={avisos.ok ? avisos.data : null}
     />
