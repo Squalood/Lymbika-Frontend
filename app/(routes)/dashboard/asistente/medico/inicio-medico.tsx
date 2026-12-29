@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, CalendarClock, ChevronRight, Mic, Paperclip, Scissors } from "lucide-react";
 import { useDictado } from "../components/use-dictado";
 import AvatarAsistente from "../consulta/components/avatar-asistente";
@@ -57,12 +57,10 @@ export default function InicioMedico({
   casos,
   errorCasos,
   cirugias,
-  mes,
+  resto,
   red,
   farmacia,
   especialidad,
-  pasos,
-  primeraVezSaltada,
   comoFunciona = false,
   avisos = null,
 }: {
@@ -78,12 +76,11 @@ export default function InicioMedico({
   casos: SituacionCaso[];
   errorCasos: string | null;
   cirugias: CirugiaMedico[];
-  mes: CifrasMes | null;
+  /** Lo de abajo (su mes, la primera vez): llega después, sin detener lo de arriba. */
+  resto: Promise<RestoInicio>;
   red: { especialistas: DoctorUnidad[]; hospitales: HospitalRed[] };
   farmacia: { id: string; nombre: string } | null;
   especialidad: string | null;
-  pasos: PasosPrimeraVez;
-  primeraVezSaltada: boolean;
   /** Agente proactivo (fase 1): con el interruptor del médico encendido, sustituye a las recomendaciones fijas. */
   avisos?: AvisosMedico | null;
   /** Llegó desde «¿Cómo funciona?»: la primera vez se abre aunque ya la haya hecho o saltado. */
@@ -464,18 +461,10 @@ export default function InicioMedico({
       {perfil === "general" && bloqueRed}
 
       {/* Especialista: su práctica en una línea, para crecerla. */}
-      {perfil === "especialista" && mes && mes.consultas > 0 && (
-        <Link href="/dashboard/asistente/mi-practica" className="flex items-center gap-4 rounded-[1.4rem] bg-white px-4 py-4 ring-1 ring-slate-200/70 transition hover:ring-[#2459E8]/30 sm:px-5">
-          <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-semibold text-slate-500">Tu práctica este mes</span>
-            <span className="block text-[15px] text-[#102443]">
-              {mes.consultas} {mes.consultas === 1 ? "consulta" : "consultas"} · {mes.pacientes} {mes.pacientes === 1 ? "paciente" : "pacientes"}
-              {mes.nuevos ? ` · ${mes.nuevos} ${mes.nuevos === 1 ? "nuevo" : "nuevos"}` : ""}
-              {mes.citasPagina ? ` · ${mes.citasPagina} por tu página` : ""}
-            </span>
-          </span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
-        </Link>
+      {perfil === "especialista" && (
+        <Suspense fallback={null}>
+          <ConResto resto={resto}>{(r) => <MesPractica mes={r.mes} />}</ConResto>
+        </Suspense>
       )}
 
       <ResuelveLymbika casos={resolviendo} error={errorCasos} />
@@ -493,7 +482,36 @@ export default function InicioMedico({
       />
 
       {/* Primera vez: ventana encima, no cambia el orden de la carátula. */}
-      <PrimeraVez perfil={perfil} pasos={pasos} saltada={primeraVezSaltada} nuevo={consultas.length === 0} abrir={comoAbierta} onCerrar={() => setComoAbierta(false)} />
+      <Suspense fallback={null}>
+        <ConResto resto={resto}>
+          {(r) => <PrimeraVez perfil={perfil} pasos={r.pasos} saltada={r.primeraVezSaltada} nuevo={consultas.length === 0} abrir={comoAbierta} onCerrar={() => setComoAbierta(false)} />}
+        </ConResto>
+      </Suspense>
     </div>
+  );
+}
+
+export type RestoInicio = { mes: CifrasMes | null; pasos: PasosPrimeraVez; primeraVezSaltada: boolean };
+
+/** Espera lo de abajo (React 19 `use`) solo donde se usa: lo demás ya se pintó. */
+function ConResto({ resto, children }: { resto: Promise<RestoInicio>; children: (r: RestoInicio) => React.ReactNode }) {
+  return <>{children(use(resto))}</>;
+}
+
+/** Especialista: su práctica en una línea, para crecerla. */
+function MesPractica({ mes }: { mes: CifrasMes | null }) {
+  if (!mes || mes.consultas <= 0) return null;
+  return (
+    <Link href="/dashboard/asistente/mi-practica" className="flex items-center gap-4 rounded-[1.4rem] bg-white px-4 py-4 ring-1 ring-slate-200/70 transition hover:ring-[#2459E8]/30 sm:px-5">
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-semibold text-slate-500">Tu práctica este mes</span>
+        <span className="block text-[15px] text-[#102443]">
+          {mes.consultas} {mes.consultas === 1 ? "consulta" : "consultas"} · {mes.pacientes} {mes.pacientes === 1 ? "paciente" : "pacientes"}
+          {mes.nuevos ? ` · ${mes.nuevos} ${mes.nuevos === 1 ? "nuevo" : "nuevos"}` : ""}
+          {mes.citasPagina ? ` · ${mes.citasPagina} por tu página` : ""}
+        </span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+    </Link>
   );
 }

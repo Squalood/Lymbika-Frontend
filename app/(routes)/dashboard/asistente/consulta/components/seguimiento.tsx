@@ -174,8 +174,8 @@ export default function Seguimiento({
             <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Para qué lo envías" />
           </div>
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={urgente} onChange={(e) => setUrgente(e.target.checked)} /> Urgente
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+          <input type="checkbox" checked={urgente} onChange={(e) => setUrgente(e.target.checked)} className="h-5 w-5 accent-[#2459E8]" /> Urgente
         </label>
         <Button type="button" variant="outline" onClick={referir} disabled={ocupado !== null}>Referir</Button>
         <p className="text-xs text-muted-foreground">Sale la hoja de referencia en Documentos y coordinación recibe la tarea para agendarlo.</p>

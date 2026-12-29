@@ -5,6 +5,7 @@ import { getEspecialistasRed, type DoctorUnidad } from "@/lib/strapi/catalogo-ci
 import { FARMACIAS } from "@/lib/unidades/farmacias";
 import { datosConsultorio, miPractica } from "../consulta/acciones";
 import { perfilDe } from "../consulta/especialidades";
+import type { DatosConsultorio } from "../consulta/tipos";
 
 /**
  * Lo que las pantallas del médico necesitan saber de él, en un solo lugar: su membrete,
@@ -12,8 +13,10 @@ import { perfilDe } from "../consulta/especialidades";
  * «al momento» (en la agenda de una página: Activemos práctica) y «por cita» (especialista o
  * cirujano: valoraciones y camino a la cirugía).
  */
-export async function datosDelMedico() {
-  const [datos, practica] = await Promise.all([datosConsultorio(), miPractica()]);
+type Leido<T> = { ok: true; data: T } | { ok: false; error: string };
+/** `pre`: lo que ya trajo la lectura única de Inicio (membrete y práctica), para no pedirlo otra vez. */
+export async function datosDelMedico(pre?: { datos: Leido<DatosConsultorio>; practica: Leido<Awaited<ReturnType<typeof miPractica>> extends { ok: true; data: infer D } ? D : never> }) {
+  const [datos, practica] = pre ? [pre.datos, pre.practica] : await Promise.all([datosConsultorio(), miPractica()]);
   const p = practica.ok ? practica.data : null;
   const slug = p?.doctor?.slug ?? null;
   const ficha = slug ? await getDoctorBySlug(slug) : null;

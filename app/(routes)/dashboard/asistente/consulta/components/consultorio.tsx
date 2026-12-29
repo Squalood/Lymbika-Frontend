@@ -281,8 +281,8 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
   const etiquetaGuardado = { guardado: "Guardado", pendiente: "Sin guardar…", guardando: "Guardando…", error: "Sin guardar" }[estado];
 
   return (
-    <div id="consultorio" className="scroll-mt-4 space-y-4" style={{ "--tema": colorTema } as React.CSSProperties}>
-    <div className="grid gap-4 lg:grid-cols-[17rem_1fr]">
+    <div id="consultorio" className="min-w-0 scroll-mt-4 space-y-4 max-sm:[&_[role=button]]:min-h-[44px] max-sm:[&_a]:min-h-[44px] max-sm:[&_a]:inline-flex max-sm:[&_a]:items-center max-sm:[&_button]:min-h-[44px] max-sm:[&_button]:min-w-[44px] max-sm:[&_select]:min-h-[44px]" style={{ "--tema": colorTema } as React.CSSProperties}>
+    <div className="grid min-w-0 gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
       <aside className={`space-y-3 ${consulta ? "" : "order-2 lg:order-none"}`}>
         <Button className="h-11 w-full rounded-full bg-[var(--tema,#0E9AA7)] font-semibold text-white hover:brightness-95" onClick={() => nueva()} disabled={creando}>
           {creando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />} Nueva consulta
@@ -505,14 +505,14 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
 
           <div className="sticky bottom-0 z-10 -mx-2 mt-2 border-t bg-slate-50/95 px-2 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border sm:bg-background/95 sm:px-3">
             <div className="grid grid-cols-3 gap-2">
-              <Button variant="outline" className="h-12" onClick={() => imprimir({ tipo: "receta" })} disabled={!(consulta.receta ?? []).length && !consulta.indicaciones}>
-                <Printer className="mr-1.5 h-5 w-5" /> <span className="truncate">Imprimir<span className="hidden sm:inline"> receta</span></span>
+              <Button variant="outline" className="h-14 flex-col gap-0.5 px-1 sm:h-12 sm:flex-row sm:gap-0" onClick={() => imprimir({ tipo: "receta" })} disabled={!(consulta.receta ?? []).length && !consulta.indicaciones}>
+                <Printer className="h-5 w-5 sm:mr-1.5" /> <span className="truncate text-xs sm:text-sm">Imprimir<span className="hidden sm:inline"> receta</span></span>
               </Button>
-              <Button variant="outline" className="h-12" onClick={() => setPestana("farmacia")}>
-                <Send className="mr-1.5 h-5 w-5" /> <span className="truncate">Farmacia</span>
+              <Button variant="outline" className="h-14 flex-col gap-0.5 px-1 sm:h-12 sm:flex-row sm:gap-0" onClick={() => setPestana("farmacia")}>
+                <Send className="h-5 w-5 sm:mr-1.5" /> <span className="truncate text-xs sm:text-sm">Farmacia</span>
               </Button>
-              <Button className="h-12" onClick={() => setPestana("farmacia")}>
-                <MessageCircle className="mr-1.5 h-5 w-5" /> <span className="truncate">Seguimiento</span>
+              <Button className="h-14 flex-col gap-0.5 px-1 sm:h-12 sm:flex-row sm:gap-0" onClick={() => setPestana("farmacia")}>
+                <MessageCircle className="h-5 w-5 sm:mr-1.5" /> <span className="truncate text-xs sm:text-sm">Seguimiento</span>
               </Button>
             </div>
           </div>
