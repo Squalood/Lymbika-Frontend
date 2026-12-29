@@ -10,6 +10,19 @@ export type LineaReceta = {
   duracion: string | null;
   cantidad: number;
   indicaciones: string | null;
+  /** Vino de «Mis tratamientos» y aún no se revisa: no sale al POS sin confirmar. */
+  tratamiento?: string | null;
+};
+
+/** «Mis tratamientos»: receta completa guardada por el médico (`/api/consultas/doctor/tratamientos`). */
+export type Tratamiento = {
+  id: string;
+  nombre: string;
+  diagnostico: string | null;
+  lineas: LineaReceta[];
+  actualizadoEn: string;
+  /** Algún producto ya no está en el catálogo (quedó como texto). */
+  aviso: string | null;
 };
 
 export type TipoDocumento = "certificado" | "constancia" | "incapacidad" | "justificante" | "referencia" | "estudios" | "nota";

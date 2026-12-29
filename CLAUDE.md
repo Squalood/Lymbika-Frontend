@@ -267,5 +267,10 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 ## Correcciones del agente proactivo (28-dic-2026, rama `agente/proactivo-correcciones`, sin revisión de Adrián)
 - «¿Ya se realizó?»: `components/features/caso/ya-se-realizo.tsx` (acciones en `app/data/actions/cirugia-realizada-actions.ts` → `/api/cirugia-realizada/:caso`). Lo usan la tarjeta de Inicio (aviso `accion: "realizada"`, con «Ahora no») y el expediente de Operación (`operations/components/editor-caso.tsx`, si la fecha pasó y no hay `cirugiaRealizadaEn`). Cuatro respuestas; con «Sí» propone cerrar las tareas preoperatorias que Strapi permite (nunca cobro, estudios ni seguimiento).
 - Avisos urgentes llevan la etiqueta «Urgente» y salen aunque ya haya 3 (`urgente` del DTO). Inicio muestra máx. 3 renglones y «Ver N más»; varias «¿Ya se realizó?» van juntas en «N cirugías por confirmar».
-- Fechas de cirugía en día de Ciudad Juárez con `lib/dia-juarez.ts` (`surgeryDate` va en UTC; nunca `slice(0, 10)`). Pendiente fuera de esta zona: `cirugia/[caso]/plan-quirurgico.ts` todavía corta el texto.
+- Fechas de cirugía en día de Ciudad Juárez con `lib/dia-juarez.ts` (`surgeryDate` va en UTC; nunca `slice(0, 10)`).
 - Tareas que Strapi marca en duda (`marcada: false`) salen desmarcadas. Alergias leídas muestran «Dijiste: «…»» junto al valor (`campos[].frase`).
+
+## Mis tratamientos (28-dic-2026, rama `agente/mis-tratamientos`, sin revisión de Adrián)
+- En la receta del consultorio, «Mis tratamientos» (`consulta/components/mis-tratamientos.tsx`): el médico guarda la receta completa con un nombre y la carga con un toque (con «Deshacer» y aviso si choca con la alergia anotada). Quien le asiste los ve y los carga, pero no los guarda ni los borra.
+- Lo cargado lleva `tratamiento` en cada línea: «Entregar» (`seguimiento.tsx`) enseña la receta completa y pide «Está bien, enviar a la farmacia»; Strapi tampoco la manda sin `confirmarReceta: true` (409).
+- `cirugia/[caso]/plan-quirurgico.ts` ya usa `lib/dia-juarez.ts`.

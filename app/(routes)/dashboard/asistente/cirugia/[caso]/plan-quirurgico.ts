@@ -22,6 +22,7 @@
 import type { Consulta, Documento } from "../../consulta/tipos";
 import type { SituacionCaso } from "../../medico/resuelve-lymbika";
 import type { Ficha, VistaCaso } from "../../paquetes/tipos";
+import { diaJuarez } from "@/lib/dia-juarez";
 
 export type Momento = "preparacion" | "dia_de_cirugia" | "posoperatorio";
 export type Quien = "medico" | "lymbika" | "hospital" | "direccion_medica";
@@ -104,7 +105,8 @@ function guardadoEl(c: Consulta | null, titulo: string, fem = false) {
 export function armarPlan(entrada: { v: VistaCaso; consulta: Consulta | null; ficha: Ficha | null; situacion: SituacionCaso | null; hoy: string }): Plan {
   const { v, consulta, ficha, situacion, hoy } = entrada;
   const momento = momentoDe(v);
-  const programada = situacion?.cirugia?.fecha?.slice(0, 10) ?? null;
+  // Día de Ciudad Juárez: la fecha de cirugía va en UTC (a las 23:00 ya es «mañana» en UTC).
+  const programada = diaJuarez(situacion?.cirugia?.fecha);
   const porConfirmar = momento !== "posoperatorio" && programada && programada < hoy ? programada : null;
   const paciente = v.caso.paciente;
   const cirugia = [v.paquete?.cirugia, v.paquete?.nombre].filter(Boolean).join(" · ") || hueco("procedimiento");

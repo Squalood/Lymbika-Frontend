@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, ChevronDown, Minus, Plus, Search, Star, Trash2 } from "lucide-react";
 import AvatarAsistente from "./avatar-asistente";
+import MisTratamientos from "./mis-tratamientos";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -227,6 +228,8 @@ export default function Receta({
         </div>
       )}
       {!dx && lineas.length === 0 && <p className="text-xs text-muted-foreground">Pon el diagnóstico en Consulta y aquí te sugiero qué recetar.</p>}
+
+      <MisTratamientos consulta={consulta} onCargar={poner} />
 
       {sinAgregar.length > 0 && (
         <div>
