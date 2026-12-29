@@ -138,6 +138,11 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
       return false;
     }
     setEstado(Object.keys(pendiente.current).length ? "pendiente" : "guardado");
+    // Strapi retiró la receta de la farmacia (cambió algo con el pedido pendiente y choca con una alergia).
+    if (typeof r.extra?.aviso === "string") {
+      toast.error(r.extra.aviso, { duration: 12000 });
+      setConsulta((c) => (c && c.documentId === id ? { ...c, pedidoEstado: r.data.pedidoEstado } : c));
+    }
     setLista((l) => l.map((x) => (x.documentId === id ? { ...x, pacienteNombre: r.data.pacienteNombre, diagnostico: r.data.diagnostico, pedidoEstado: r.data.pedidoEstado } : x)));
     return true;
   }, []);

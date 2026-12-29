@@ -272,5 +272,5 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 
 ## Alergias contra la receta por sustancia (28-dic-2026, rama `agente/alergias-receta`, sin revisión de Adrián)
 - Pedido urgente del Dr. Parra: `chocaConAlergia` comparaba nombres y no reconocía marcas. Ahora la receta (`consulta/components/receta.tsx` + `alergias-receta.tsx`) pide a Strapi `POST /api/consultas/doctor/alergias` con las alergias y las líneas, y muestra **todos** los conflictos (por sal, composición y principios activos del catálogo) y «No pude comprobarlo» (sin sustancia capturada o escrito a mano).
-- Para dejar uno: «déjalo con tu motivo» guarda `alergia: { motivo, huella, en }` en la línea. Strapi no manda la receta al POS con conflictos sin motivo, y si cambian las alergias, lo confirmado deja de valer.
+- Para dejar uno: «déjalo con tu motivo» guarda `alergia: { motivo, huella, en }` en la línea. Strapi no manda la receta al POS con conflictos sin motivo, y si cambian las alergias, lo confirmado deja de valer. Si al guardar Strapi retira el pedido pendiente (choque nuevo), el consultorio enseña su `aviso`.
 - `chocaConAlergia` (por nombre) queda solo para marcar las sugerencias antes de elegir producto.
