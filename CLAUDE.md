@@ -285,3 +285,8 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - Si `mi-perfil` no se lee, Inicio y Mi práctica lo dicen con «Reintentar» (`errorPerfil`); nunca muestran el de general en silencio.
 - `medico/panel-cirujano.tsx`, arriba de todo para el cirujano: su próxima cirugía (`proximaCirugia`: paciente, hospital, fecha, qué falta y quién lo tiene, de `requisitos` del caso → `CirugiaMedico.faltan`), «Preparar cirugía» y «Armar paquete», y «Espera tu decisión» (autorizar lo preparado, «¿se realizó?» y cuántos avisos tiene). Sin cirugías: «Arma tu primer paquete» con el botón principal. Al cirujano ya no le salen la tarjeta de lo próximo ni la fila de acciones del general.
 - «Cirugías» en el menú (`ESPACIOS_CIRUJANO` en `entorno-medico.tsx`; el layout pasa `cirujano` como promesa de `miPerfil()` para no detener la pantalla) → `/dashboard/asistente/cirugias`. Mi práctica abre con «Administración de tus cirugías» para el cirujano.
+
+## Dirección que también atiende (28-dic-2026, rama `agente/vista-medico`, sin revisión de Adrián)
+- La vista la guarda Strapi (`user.vistaMedico`, `PUT /api/operacion/mi-vista`) y ahí aplica el límite; `medico/vista.ts` la lee de `meta.vista` de `/cases`. La cookie `lymbika-vista` ya no decide nada y se borra al cambiar.
+- Un toque: «Atender como médico» y «Consultorio» en la barra del equipo, «Dirección» en el encabezado del médico (también en celular).
+- Consultorio: abre con «Siguiente paciente» y «Empezar» (citas de hoy de `miPractica`), un solo «Nueva consulta» y sin desbordarse a 390 px.

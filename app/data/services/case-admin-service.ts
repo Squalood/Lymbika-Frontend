@@ -78,6 +78,16 @@ export const miAcceso = cache(async (): Promise<EstadoCuenta> => {
 });
 
 /**
+ * Solo dirección con ficha de doctor: en qué vista está (`meta.vista` de `/cases`, la guarda Strapi
+ * en su usuario). null = cualquier otra cuenta.
+ */
+export async function vistaDeDireccion(): Promise<{ ficha: DoctorAsignado; actual: "direccion" | "medico" } | null> {
+  const { json } = await consultarAcceso();
+  const v = json?.meta?.vista;
+  return v?.ficha?.documentId && (v.actual === "medico" || v.actual === "direccion") ? v : null;
+}
+
+/**
  * Doctor ligado al usuario (campo `doctor` del user en Strapi). Si existe,
  * Strapi ya le filtra los casos a los suyos y no le deja reasignarlos; aquí
  * solo sirve para ajustar la vista. null = coordinación, ve todo.
