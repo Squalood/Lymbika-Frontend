@@ -206,6 +206,15 @@ export default function EntornoMedico({ nombre, slug, puedeVolver = false, child
                   <Plus className="h-4 w-4" /> Nueva consulta
                 </button>
               )}
+              {puedeVolver && (
+                // Dirección que también atiende: regresar a ver todo con un toque, también en celular.
+                <form action={volverADireccion} className="shrink-0">
+                  <TransicionDeFormulario texto="Cambiando a dirección…" />
+                  <button type="submit" className="flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-bold ring-1 ring-[#102443]/15 hover:bg-slate-100" style={{ color: COLOR.profundo }} title="Volver a dirección: ves toda la operación">
+                    <ArrowLeftRight className="h-4 w-4" aria-hidden /> Dirección
+                  </button>
+                </form>
+              )}
               <MenuUsuario nombre={nombre} slug={slug} puedeVolver={puedeVolver} />
             </>
           )}

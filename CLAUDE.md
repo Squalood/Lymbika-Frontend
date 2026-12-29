@@ -274,3 +274,8 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - Pedido urgente del Dr. Parra: `chocaConAlergia` comparaba nombres y no reconocía marcas. Ahora la receta (`consulta/components/receta.tsx` + `alergias-receta.tsx`) pide a Strapi `POST /api/consultas/doctor/alergias` con las alergias y las líneas, y muestra **todos** los conflictos (por sal, composición y principios activos del catálogo) y «No pude comprobarlo» (sin sustancia capturada o escrito a mano).
 - Para dejar uno: «déjalo con tu motivo» guarda `alergia: { motivo, huella, en }` en la línea. Strapi no manda la receta al POS con conflictos sin motivo, y si cambian las alergias, lo confirmado deja de valer. Si al guardar Strapi retira el pedido pendiente (choque nuevo), el consultorio enseña su `aviso`.
 - `chocaConAlergia` (por nombre) queda solo para marcar las sugerencias antes de elegir producto.
+
+## Dirección que también atiende (28-dic-2026, rama `agente/vista-medico`, sin revisión de Adrián)
+- La vista la guarda Strapi (`user.vistaMedico`, `PUT /api/operacion/mi-vista`) y ahí aplica el límite; `medico/vista.ts` la lee de `meta.vista` de `/cases`. La cookie `lymbika-vista` ya no decide nada y se borra al cambiar.
+- Un toque: «Atender como médico» y «Consultorio» en la barra del equipo, «Dirección» en el encabezado del médico (también en celular).
+- Consultorio: abre con «Siguiente paciente» y «Empezar» (citas de hoy de `miPractica`), un solo «Nueva consulta» y sin desbordarse a 390 px.
