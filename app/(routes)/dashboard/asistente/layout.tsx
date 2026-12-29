@@ -111,12 +111,21 @@ export default async function AsistenteLayout({ children }: { children: React.Re
           </div>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             {/* Al doctor el título ya lo lleva a su Consultorio; aquí van sus pacientes. */}
-            <Link
-              href={soloDoctor ? "/dashboard/asistente/pacientes" : "/dashboard/asistente/consulta"}
-              className="whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline"
-            >
-              {soloDoctor ? "Mis pacientes" : "Consultorio"}
-            </Link>
+            {vista.puedeCambiar ? (
+              // Dirección que también atiende: su consultorio es el del médico (encabezado, menú y solo sus pacientes).
+              <form action={atenderComoMedico}>
+                <input type="hidden" name="destino" value="consulta" />
+                <TransicionDeFormulario texto="Abriendo tu consultorio…" />
+                <button type="submit" className="whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline">Consultorio</button>
+              </form>
+            ) : (
+              <Link
+                href={soloDoctor ? "/dashboard/asistente/pacientes" : "/dashboard/asistente/consulta"}
+                className="whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline"
+              >
+                {soloDoctor ? "Mis pacientes" : "Consultorio"}
+              </Link>
+            )}
             <Link href="/dashboard/asistente/citas" className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline">
               Citas
               {porConfirmar > 0 && (
