@@ -151,8 +151,8 @@ const MenuList = ({ navContent }: MenuListProps) => {
               <ListItem href="/specialty" title={navContent?.services_item_title ?? "Atención Primaria y Especialidades"}>
                 {navContent?.services_item_description ?? "Tratamientos y servicios con doctores especializados."}
               </ListItem>
-              <ListItem href="/for-doctors" title={navContent?.doctors_item_title ?? "¿Eres doctor?"}>
-                {navContent?.doctors_item_description ?? "Del consultorio al negocio. El sistema operativo de tu práctica médica privada."}
+              <ListItem href="/for-doctors" title="Soy médico">
+                Únete gratis a Lymbika Red o delega tu agenda con Practice.
               </ListItem>
               <ListItem href="/membership" title={navContent?.membership_item_title ?? "Planes y Membresías"}>
                 {navContent?.membership_item_description ?? `Con nuestra membresía ${membershipName}, accede a medicamentos y productos de la salud a precio de proveedor.`}
