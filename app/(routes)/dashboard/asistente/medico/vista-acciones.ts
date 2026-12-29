@@ -1,18 +1,32 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { doctorAsignado } from "@/app/data/services/case-admin-service";
-import { COOKIE_VISTA } from "./vista";
+import { mutateData } from "@/app/data/services/mutate-data";
+import { olvidarCookieVieja } from "./vista";
 
-/** Dirección con ficha de doctor: pasar a la pantalla del médico (Inicio) y regresar. */
-export async function atenderComoMedico() {
-  if (!(await doctorAsignado())) redirect("/dashboard/asistente");
-  (await cookies()).set(COOKIE_VISTA, "medico", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 30 });
-  redirect("/dashboard/asistente/inicio");
+/**
+ * Dirección con ficha de doctor: pasar a la vista del médico (Inicio) y regresar. Lo guarda Strapi en
+ * su usuario y ahí aplica el límite (solo sus pacientes); a cualquier otra cuenta le responde 403 y
+ * aquí no cambia nada.
+ */
+async function cambiar(vista: "medico" | "direccion") {
+  await olvidarCookieVieja();
+  try {
+    const r = await mutateData("PUT", "/api/operacion/mi-vista", { data: { vista } });
+    return !r?.error;
+  } catch {
+    return false;
+  }
+}
+
+/** `destino`: a qué espacio del médico entra (Inicio por omisión; el Consultorio de la barra del equipo). */
+export async function atenderComoMedico(formulario?: FormData) {
+  const destino = formulario?.get("destino") === "consulta" ? "/dashboard/asistente/consulta" : "/dashboard/asistente/inicio";
+  if (!(await cambiar("medico"))) redirect("/dashboard/asistente");
+  redirect(destino);
 }
 
 export async function volverADireccion() {
-  (await cookies()).delete(COOKIE_VISTA);
+  await cambiar("direccion");
   redirect("/dashboard/asistente");
 }

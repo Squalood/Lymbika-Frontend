@@ -14,7 +14,7 @@ import { crearConsulta, guardarConsulta, listarConsultas, verConsulta } from "..
 import { imc, nivelSigno } from "../calculos";
 import { alternar, contiene, opcionesCampo, SIGUIENTE_SIGNO, VALORES_SIGNO } from "../opciones";
 import { fechaLarga } from "../plantillas";
-import type { Consulta, DatosConsultorio, Membrete, ResumenConsulta, Signos } from "../tipos";
+import type { CitaDelDia, Consulta, DatosConsultorio, Membrete, ResumenConsulta, Signos } from "../tipos";
 import { tomarPedido } from "../../medico/nueva-consulta";
 import Cirugia from "./cirugia";
 import { esQuirurgica } from "../especialidades";
@@ -81,7 +81,7 @@ export type NuevaConsultaDe = { nombre?: string | null; telefono?: string | null
 const esVacia = (c: { estado: string; pacienteNombre?: string | null; diagnostico?: string | null; pedidoEstado?: string | null }) =>
   c.estado === "borrador" && !c.pacienteNombre?.trim() && !c.diagnostico?.trim() && (!c.pedidoEstado || c.pedidoEstado === "sin_pedido");
 
-export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }: { datos: DatosConsultorio; lista: ResumenConsulta[]; inicial: Consulta | null; hoy: string }) {
+export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, siguientes = [] }: { datos: DatosConsultorio; lista: ResumenConsulta[]; inicial: Consulta | null; hoy: string; siguientes?: CitaDelDia[] }) {
   const [lista, setLista] = useState(listaInicial);
   const [consulta, setConsulta] = useState<Consulta | null>(inicial);
   const [pestana, setPestana] = useState<Pestana>("nota");
@@ -284,9 +284,12 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
     <div id="consultorio" className="min-w-0 scroll-mt-4 space-y-4 max-sm:[&_[role=button]]:min-h-[44px] max-sm:[&_a]:min-h-[44px] max-sm:[&_a]:inline-flex max-sm:[&_a]:items-center max-sm:[&_button]:min-h-[44px] max-sm:[&_button]:min-w-[44px] max-sm:[&_select]:min-h-[44px]" style={{ "--tema": colorTema } as React.CSSProperties}>
     <div className="grid min-w-0 gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
       <aside className={`space-y-3 ${consulta ? "" : "order-2 lg:order-none"}`}>
-        <Button className="h-11 w-full rounded-full bg-[var(--tema,#0E9AA7)] font-semibold text-white hover:brightness-95" onClick={() => nueva()} disabled={creando}>
-          {creando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />} Nueva consulta
-        </Button>
+        {/* Un solo «Nueva consulta» a la vista: sin consulta abierta lo da la tarjeta de «Empezar». */}
+        {consulta && (
+          <Button className="h-11 w-full rounded-full bg-[var(--tema,#0E9AA7)] font-semibold text-white hover:brightness-95" onClick={() => nueva()} disabled={creando}>
+            {creando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />} Nueva consulta
+          </Button>
+        )}
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Paciente, folio o teléfono" className="pl-9" />
@@ -322,13 +325,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy }
       </aside>
 
       {!consulta ? (
-        <div className="flex min-h-[16rem] flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
-          <p className="text-lg font-bold text-[#102443]">{creando ? "Abriendo la consulta…" : "Ninguna consulta abierta"}</p>
-          <p className="max-w-sm text-sm text-slate-500">Empieza una nueva o abre una de la lista. Escribe o dicta todo revuelto: la nota, la receta y los documentos se ordenan solos.</p>
-          <Button className="h-11 rounded-full bg-[#2459E8] px-6 font-semibold text-white hover:brightness-95" onClick={() => nueva()} disabled={creando}>
-            {creando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />} Nueva consulta
-          </Button>
-        </div>
+        <SiguientePaciente siguientes={siguientes} creando={creando} onEmpezar={(c) => nueva(c ? { nombre: c.paciente ?? undefined, telefono: c.telefono ?? undefined, caso: c.caso } : undefined)} />
       ) : (
         <section className="min-w-0 space-y-4">
           <div className="rounded-2xl border bg-background p-4">
@@ -582,5 +579,55 @@ function EditarMembrete({ abierto, inicial, onCerrar, onGuardar }: { abierto: bo
         <Button onClick={() => onGuardar(m)}>Guardar</Button>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Lo primero al abrir el consultorio: el siguiente paciente de hoy con «Empezar» (abre su consulta
+ * con nombre, teléfono y caso). Sin citas, una sola acción para empezar una consulta.
+ */
+function SiguientePaciente({ siguientes, creando, onEmpezar }: { siguientes: CitaDelDia[]; creando: boolean; onEmpezar: (c?: CitaDelDia) => void }) {
+  const hora = (iso: string) => new Intl.DateTimeFormat("es-MX", { hour: "numeric", minute: "2-digit", timeZone: "America/Ciudad_Juarez" }).format(new Date(iso));
+  const [primero, ...resto] = siguientes;
+  return (
+    <div className="min-w-0 space-y-3 rounded-3xl border border-slate-200 bg-white p-4 sm:p-6">
+      {primero ? (
+        <>
+          <p className="text-xs font-bold uppercase tracking-wide text-[#2459E8]">Siguiente paciente · {hora(primero.inicio)}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-xl font-bold text-[#102443]">{primero.paciente || primero.folio || "Paciente"}</p>
+              <p className="text-sm text-slate-500">{primero.confirmada ? "Confirmó su cita" : "Cita sin confirmar"}</p>
+            </div>
+            <Button className="h-12 rounded-full bg-[#2459E8] px-7 text-base font-bold text-white hover:brightness-95" onClick={() => onEmpezar(primero)} disabled={creando}>
+              {creando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null} Empezar
+            </Button>
+          </div>
+          {resto.length > 0 && (
+            <ul className="divide-y divide-slate-100 border-t border-slate-100 pt-1">
+              {resto.slice(0, 4).map((c) => (
+                <li key={`${c.caso}-${c.inicio}`} className="flex items-center justify-between gap-2 py-2 text-sm">
+                  <span className="min-w-0 truncate"><span className="font-semibold text-[#102443]">{hora(c.inicio)}</span> · {c.paciente || c.folio || "Paciente"}</span>
+                  <button type="button" onClick={() => onEmpezar(c)} disabled={creando} className="shrink-0 text-xs font-semibold text-[#2459E8] hover:underline">Empezar</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <button type="button" onClick={() => onEmpezar()} disabled={creando} className="text-sm font-semibold text-slate-600 hover:text-[#102443]">
+            Otro paciente (sin cita)
+          </button>
+        </>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-lg font-bold text-[#102443]">{creando ? "Abriendo la consulta…" : "Sin citas para hoy"}</p>
+            <p className="text-sm text-slate-500">Escribe o dicta todo revuelto: la nota, la receta y los documentos se ordenan solos.</p>
+          </div>
+          <Button className="h-12 rounded-full bg-[#2459E8] px-7 text-base font-bold text-white hover:brightness-95" onClick={() => onEmpezar()} disabled={creando}>
+            {creando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null} Empezar
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }

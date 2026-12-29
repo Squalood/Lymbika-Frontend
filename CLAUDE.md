@@ -279,3 +279,8 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - Pedido del Dr. Parra: «lenta y poco atractiva». Entrega 1: Inicio lee `GET /api/consultas/doctor/inicio?partes=hoy` (una lectura: membrete, práctica, consultas, casos, perfil, avisos y la vista de cirugía de los primeros 10 casos) y `?partes=resto` (mes, servicios, primera vez, paquetes) llega por streaming con `use()` (`RestoInicio` en `medico/inicio-medico.tsx`). De 26 a 8 lecturas por carga. `cirugiasDeVistas` arma las cirugías sin otra petición por caso.
 - Pantallas de carga (`medico/cargando.tsx`) en Inicio, Pacientes, Agenda, Mi práctica, Mis datos, Paquetes y Cirugía: al tocar un espacio hay respuesta en ~50 ms.
 - Consultorio en celular (360/390/430): sin desbordarse («Ordenar» queda solo con su flecha bajo 420 px) y todo lo que se toca mide al menos 44 px (`max-sm:[&_button]:min-h-[44px]` en `#consultorio`).
+
+## Dirección que también atiende (28-dic-2026, rama `agente/vista-medico`, sin revisión de Adrián)
+- La vista la guarda Strapi (`user.vistaMedico`, `PUT /api/operacion/mi-vista`) y ahí aplica el límite; `medico/vista.ts` la lee de `meta.vista` de `/cases`. La cookie `lymbika-vista` ya no decide nada y se borra al cambiar.
+- Un toque: «Atender como médico» y «Consultorio» en la barra del equipo, «Dirección» en el encabezado del médico (también en celular).
+- Consultorio: abre con «Siguiente paciente» y «Empezar» (citas de hoy de `miPractica`), un solo «Nueva consulta» y sin desbordarse a 390 px.
