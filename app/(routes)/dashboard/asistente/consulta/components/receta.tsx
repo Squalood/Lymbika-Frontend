@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, ChevronDown, Minus, Plus, Search, Star, Trash2 } from "lucide-react";
 import AvatarAsistente from "./avatar-asistente";
+import AlergiasReceta from "./alergias-receta";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatPrice } from "@/lib/format-price";
-import { buscarProductos } from "../acciones";
+import { buscarProductos, revisarAlergias } from "../acciones";
 import { chocaConAlergia, habitualesPara, propiasPara } from "../opciones";
-import type { Consulta, LineaReceta, ProductoReceta, RecetasDeDiagnostico } from "../tipos";
+import type { ConflictoAlergia, Consulta, LineaReceta, ProductoReceta, RecetasDeDiagnostico } from "../tipos";
 
 // Lo que más se teclea, a un toque. El doctor puede escribir otra cosa en «Más».
 const FRECUENCIAS = ["cada 6 horas", "cada 8 horas", "cada 12 horas", "cada 24 horas"];
@@ -28,7 +29,8 @@ const corta = (t: string) => t.replace("cada ", "c/").replace(" horas", " h");
  *   vez, en un toque (sale de sus propias recetas; no sugiere nada nuevo).
  * - «Para <diagnóstico>»: lo que él ya recetó para ese diagnóstico, con su pauta, y
  *   si no, opciones habituales de primera línea que solo abren la búsqueda (la
- *   presentación y la dosis las pone él). Aviso si choca con la alergia anotada.
+ *   presentación y la dosis las pone él). Las alergias se revisan por sustancia en Strapi
+ *   (`alergias-receta.tsx`); el aviso en las sugerencias es solo por nombre, antes de elegir producto.
  * - Buscador grande con teclado: flechas para moverse, Enter agrega el marcado;
  *   si no está en el catálogo, Enter lo agrega escrito a mano.
  * - Cada medicamento en un renglón: frecuencia, duración y cajas a un toque;
@@ -59,6 +61,25 @@ export default function Receta({
   const [abierta, setAbierta] = useState<number | null>(null);
   const [precios, setPrecios] = useState<Record<string, ProductoReceta>>({});
   const caja = useRef<HTMLInputElement>(null);
+  // Alergias por sustancia: Strapi compara cada línea con lo anotado (sal, composición, principios activos).
+  const [alergiasRevision, setAlergiasRevision] = useState<{ clave: string; data: ConflictoAlergia[] | null; error: string | null }>({ clave: "", data: null, error: null });
+  const claveAlergias = JSON.stringify([consulta.alergias ?? "", lineas.map((l) => [l.producto, l.nombre, l.alergia?.huella ?? null, l.alergia?.motivo ?? null])]);
+  useEffect(() => {
+    if (!consulta.alergias?.trim() || !lineas.length) return;
+    let vigente = true;
+    const t = setTimeout(async () => {
+      const r = await revisarAlergias(consulta.alergias ?? null, lineas);
+      if (vigente) setAlergiasRevision({ clave: claveAlergias, data: r.ok ? r.data : null, error: r.ok ? null : r.error });
+    }, 350);
+    return () => {
+      vigente = false;
+      clearTimeout(t);
+    };
+    // claveAlergias resume alergias y líneas: no repetir por cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claveAlergias]);
+  const revision = alergiasRevision.clave === claveAlergias ? alergiasRevision : { data: null, error: null };
+  const conflictoDe = (i: number) => revision.data?.find((c) => c.indice === i && c.estado === "conflicto" && !c.confirmado);
 
   useEffect(() => {
     const t = q.trim();
@@ -107,7 +128,6 @@ export default function Receta({
 
   function agregarFrecuente(f: LineaReceta & { veces: number }) {
     if (yaEsta(f.nombre)) return;
-    if (chocaConAlergia(consulta.alergias, f.nombre)) toast.warning(`Ojo: el paciente tiene alergia anotada (${consulta.alergias}). Revisa ${f.nombre}.`);
     poner([...lineas, { ...VACIA, producto: f.producto, nombre: f.nombre, presentacion: f.presentacion, dosis: f.dosis, via: f.via, frecuencia: f.frecuencia, duracion: f.duracion, cantidad: f.cantidad || 1, indicaciones: f.indicaciones }]);
   }
 
@@ -251,17 +271,20 @@ export default function Receta({
 
       {lineas.length === 0 && <p className="rounded-2xl border border-dashed p-4 text-center text-sm text-muted-foreground">Busca arriba o toca uno de tus frecuentes.</p>}
 
+      <AlergiasReceta alergias={consulta.alergias ?? null} lineas={lineas} resultado={revision.data} error={revision.error} onPoner={poner} />
+
       <ol className="space-y-2.5">
         <AnimatePresence initial={false}>
           {lineas.map((l, i) => {
             const p = l.producto ? precios[l.producto] : undefined;
             const mas = abierta === i;
             return (
-              <motion.li key={i} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} className="rounded-2xl border bg-background p-3 shadow-sm">
+              <motion.li key={i} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} className={`rounded-2xl border bg-background p-3 shadow-sm ${conflictoDe(i) ? "border-red-300 ring-1 ring-red-200" : ""}`}>
                 <div className="flex items-start gap-3">
                   <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--tema,#0E9AA7)] text-xs font-bold text-white">{i + 1}</span>
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold leading-tight">
+                      {conflictoDe(i) && <AlertTriangle className="mr-1 inline h-4 w-4 text-red-600" aria-label="Choca con la alergia anotada" />}
                       {l.nombre || "Medicamento"} {l.presentacion && <span className="font-normal text-slate-500">{l.presentacion}</span>}
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">

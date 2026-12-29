@@ -269,3 +269,8 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - Avisos urgentes llevan la etiqueta «Urgente» y salen aunque ya haya 3 (`urgente` del DTO). Inicio muestra máx. 3 renglones y «Ver N más»; varias «¿Ya se realizó?» van juntas en «N cirugías por confirmar».
 - Fechas de cirugía en día de Ciudad Juárez con `lib/dia-juarez.ts` (`surgeryDate` va en UTC; nunca `slice(0, 10)`). Pendiente fuera de esta zona: `cirugia/[caso]/plan-quirurgico.ts` todavía corta el texto.
 - Tareas que Strapi marca en duda (`marcada: false`) salen desmarcadas. Alergias leídas muestran «Dijiste: «…»» junto al valor (`campos[].frase`).
+
+## Alergias contra la receta por sustancia (28-dic-2026, rama `agente/alergias-receta`, sin revisión de Adrián)
+- Pedido urgente del Dr. Parra: `chocaConAlergia` comparaba nombres y no reconocía marcas. Ahora la receta (`consulta/components/receta.tsx` + `alergias-receta.tsx`) pide a Strapi `POST /api/consultas/doctor/alergias` con las alergias y las líneas, y muestra **todos** los conflictos (por sal, composición y principios activos del catálogo) y «No pude comprobarlo» (sin sustancia capturada o escrito a mano).
+- Para dejar uno: «déjalo con tu motivo» guarda `alergia: { motivo, huella, en }` en la línea. Strapi no manda la receta al POS con conflictos sin motivo, y si cambian las alergias, lo confirmado deja de valer. Si al guardar Strapi retira el pedido pendiente (choque nuevo), el consultorio enseña su `aviso`.
+- `chocaConAlergia` (por nombre) queda solo para marcar las sugerencias antes de elegir producto.
