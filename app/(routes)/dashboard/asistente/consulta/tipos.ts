@@ -10,6 +10,18 @@ export type LineaReceta = {
   duracion: string | null;
   cantidad: number;
   indicaciones: string | null;
+  /** Lo dejó pese a la alergia anotada: su motivo y la huella de lo que se revisó (la valida Strapi). */
+  alergia?: { motivo: string; huella: string; en: string | null } | null;
+};
+
+/** Resultado de comparar la receta con las alergias, por sustancia (`POST /api/consultas/doctor/alergias`). */
+export type ConflictoAlergia = {
+  indice: number;
+  nombre: string;
+  estado: "conflicto" | "no_pude" | "ok";
+  motivo: string | null;
+  huella: string | null;
+  confirmado: { motivo: string } | null;
 };
 
 export type TipoDocumento = "certificado" | "constancia" | "incapacidad" | "justificante" | "referencia" | "estudios" | "nota";

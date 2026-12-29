@@ -8,7 +8,7 @@
 
 import { getAuthToken } from "@/app/data/services/get-token";
 import type { SituacionCaso } from "../medico/resuelve-lymbika";
-import type { Consulta, ResumenPractica, DatosConsultorio, DiaDoctor, PorCita, Dictado, PlanAgente, Practica, PrimeraVezCuenta, ProductoReceta, ResumenConsulta } from "./tipos";
+import type { Consulta, ResumenPractica, DatosConsultorio, DiaDoctor, PorCita, Dictado, PlanAgente, Practica, PrimeraVezCuenta, ProductoReceta, ResumenConsulta, ConflictoAlergia, LineaReceta } from "./tipos";
 
 type Resultado<T> = { ok: true; data: T; extra?: Record<string, unknown> } | { ok: false; error: string };
 
@@ -116,6 +116,11 @@ export async function coordinarSinConsulta(datos: { opKey: string; necesidades: 
 
 export async function dictarConsulta(texto: string) {
   return pedir<Dictado>("POST", "/consultas/doctor/dictado", { texto });
+}
+
+/** Compara la receta con las alergias por sustancia (sal, composición y principios activos del catálogo). */
+export async function revisarAlergias(alergias: string | null, lineas: LineaReceta[]) {
+  return pedir<ConflictoAlergia[]>("POST", "/consultas/doctor/alergias", { alergias, lineas: lineas.map((l) => ({ producto: l.producto, nombre: l.nombre, alergia: l.alergia ?? null })) });
 }
 
 export async function buscarProductos(q: string, farmacia: string | null) {
