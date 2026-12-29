@@ -44,6 +44,9 @@ export default function Seguimiento({
   const pila = (consulta.pacienteNombre ?? "").split(/\s+/)[0] || "";
   const doctor = consulta.membrete?.nombre ?? "tu médico";
   const [cambiarFarmacia, setCambiarFarmacia] = useState(false);
+  // Lo cargado de «Mis tratamientos» se revisa aquí antes de salir al POS.
+  const [revisando, setRevisando] = useState(false);
+  const sinRevisar = (consulta.receta ?? []).some((l) => l.tratamiento);
   const [fecha, setFecha] = useState(sumarDiasIso(hoy, 3));
   const [mensaje, setMensaje] = useState(`Hola${pila ? ` ${pila}` : ""}, soy ${doctor}. ¿Cómo te has sentido desde la consulta? Cuéntame si mejoraste o si tienes alguna molestia.`);
   const [especialidad, setEspecialidad] = useState("");
@@ -62,16 +65,18 @@ export default function Seguimiento({
     }
   }
 
-  async function mandarFarmacia(cancelar = false) {
+  async function mandarFarmacia(cancelar = false, confirmada = false) {
     if (!cancelar && !farmacia) return toast.error("Elige la farmacia.");
+    if (!cancelar && sinRevisar && !confirmada) return setRevisando(true);
     const r = await correr("farmacia", async () => {
       if (!cancelar && cobro !== (consulta.cobroConsulta?.documentId ?? "")) {
         await guardarConsulta(consulta.documentId, { cobroConsulta: cobro || null });
       }
-      return enviarAFarmacia(consulta.documentId, farmacia ?? "", cancelar);
+      return enviarAFarmacia(consulta.documentId, farmacia ?? "", cancelar, confirmada);
     });
     if (!r) return;
     if (!r.ok) return toast.error(r.error);
+    setRevisando(false);
     onActualizada(r.data);
     toast.success(cancelar ? "Pedido cancelado." : String(r.extra?.aviso ?? "Receta enviada a la farmacia."));
   }
@@ -125,6 +130,32 @@ export default function Seguimiento({
             <option value="">Sin cobrar consulta en la farmacia</option>
             {datos.cobros.map((c) => <option key={c.documentId} value={c.documentId}>Cobrar: {c.nombre}{c.precio ? ` ($${c.precio})` : ""}</option>)}
           </select>
+        )}
+        {revisando && sinRevisar && (
+          <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/50 p-3" role="dialog" aria-label="Revisa la receta">
+            <p className="text-sm font-semibold text-navy">Revisa la receta antes de mandarla. Viene de Mis tratamientos.</p>
+            <ol className="space-y-1.5 text-sm">
+              {(consulta.receta ?? []).map((l, i) => (
+                <li key={i} className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200">
+                  <b className="text-navy">{l.nombre}</b>
+                  {l.presentacion ? ` · ${l.presentacion}` : ""}
+                  <span className="block text-[13px] text-slate-600">
+                    {[l.dosis, l.via, l.frecuencia, l.duracion, `${l.cantidad} ${l.cantidad === 1 ? "caja" : "cajas"}`].filter(Boolean).join(" · ")}
+                    {l.indicaciones ? ` · ${l.indicaciones}` : ""}
+                  </span>
+                </li>
+              ))}
+            </ol>
+            {consulta.alergias && <p className="text-[13px] text-amber-800">Alergias anotadas: {consulta.alergias}</p>}
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" onClick={() => mandarFarmacia(false, true)} disabled={ocupado !== null}>
+                {ocupado === "farmacia" ? "Enviando…" : "Está bien, enviar a la farmacia"}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setRevisando(false)} disabled={ocupado !== null}>
+                Corregir la receta
+              </Button>
+            </div>
+          </div>
         )}
         <div className="flex flex-wrap gap-2">
           <Button type="button" onClick={() => mandarFarmacia()} disabled={ocupado !== null || consulta.pedidoEstado === "surtido"}>

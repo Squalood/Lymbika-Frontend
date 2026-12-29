@@ -8,13 +8,13 @@
 
 import { getAuthToken } from "@/app/data/services/get-token";
 import type { SituacionCaso } from "../medico/resuelve-lymbika";
-import type { Consulta, ResumenPractica, DatosConsultorio, DiaDoctor, PorCita, Dictado, PlanAgente, Practica, PrimeraVezCuenta, ProductoReceta, ResumenConsulta } from "./tipos";
+import type { Consulta, ResumenPractica, DatosConsultorio, DiaDoctor, PorCita, Dictado, PlanAgente, Practica, PrimeraVezCuenta, ProductoReceta, ResumenConsulta, LineaReceta, Tratamiento } from "./tipos";
 
 type Resultado<T> = { ok: true; data: T; extra?: Record<string, unknown> } | { ok: false; error: string };
 
 const ID = /^[a-z0-9]{20,32}$/;
 
-async function pedir<T>(metodo: "GET" | "POST" | "PUT", ruta: string, cuerpo?: unknown): Promise<Resultado<T>> {
+async function pedir<T>(metodo: "GET" | "POST" | "PUT" | "DELETE", ruta: string, cuerpo?: unknown): Promise<Resultado<T>> {
   const token = await getAuthToken();
   if (!token) return { ok: false, error: "Tu sesión terminó. Vuelve a entrar." };
   try {
@@ -86,8 +86,23 @@ export async function guardarConsulta(id: string, datos: Record<string, unknown>
   return pedir<Consulta>("PUT", `/consultas/${id}`, datos);
 }
 
-export async function enviarAFarmacia(id: string, farmacia: string, cancelar = false) {
-  return pedir<Consulta>("POST", `/consultas/${id}/pedido`, cancelar ? { cancelar: true } : { farmacia });
+/** `confirmarReceta`: el médico ya revisó lo cargado de «Mis tratamientos» (sin eso, Strapi no la manda). */
+export async function enviarAFarmacia(id: string, farmacia: string, cancelar = false, confirmarReceta = false) {
+  return pedir<Consulta>("POST", `/consultas/${id}/pedido`, cancelar ? { cancelar: true } : { farmacia, ...(confirmarReceta ? { confirmarReceta: true } : {}) });
+}
+
+/** «Mis tratamientos»: recetas completas del médico, con nombre. */
+export async function leerTratamientos() {
+  return pedir<Tratamiento[]>("GET", "/consultas/doctor/tratamientos");
+}
+
+export async function guardarTratamiento(nombre: string, diagnostico: string | null, lineas: LineaReceta[]) {
+  return pedir<Tratamiento>("POST", "/consultas/doctor/tratamientos", { nombre, diagnostico, lineas });
+}
+
+export async function borrarTratamiento(id: string) {
+  if (!/^t[a-z0-9]{6,24}$/.test(id)) return { ok: false as const, error: "Tratamiento inválido." };
+  return pedir<{ borrado: string }>("DELETE", `/consultas/doctor/tratamientos/${id}`);
 }
 
 export async function programarSeguimiento(id: string, fecha: string, mensaje: string) {
