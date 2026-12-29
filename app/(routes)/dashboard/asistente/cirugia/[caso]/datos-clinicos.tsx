@@ -200,10 +200,14 @@ function Fila({ c }: { c: CampoClinico }) {
       <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">Falta</span>
     );
   return (
-    <li className="flex items-center gap-3 px-3 py-2.5">
-      <span className="w-24 shrink-0 text-[12px] font-semibold text-slate-500">{c.nombre}</span>
-      <span className={`min-w-0 flex-1 truncate text-[14px] ${c.valor ? "text-[#102443]" : "text-slate-400"}`}>{c.valor || "—"}</span>
-      {pill}
+    <li className="px-3 py-2.5">
+      <div className="flex items-center gap-3">
+        <span className="w-24 shrink-0 text-[12px] font-semibold text-slate-500">{c.nombre}</span>
+        <span className={`min-w-0 flex-1 truncate text-[14px] ${c.valor ? "text-[#102443]" : "text-slate-400"}`}>{c.valor || (c.frase ? "Escríbelo tú" : "—")}</span>
+        {pill}
+      </div>
+      {/* Siempre junto al valor: lo que dijo, tal cual, para que compare antes de confirmar. */}
+      {c.frase && <p className="mt-1 pl-[108px] text-[12px] italic text-slate-500">Dijiste: «{c.frase}»</p>}
     </li>
   );
 }

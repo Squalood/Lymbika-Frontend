@@ -7,6 +7,7 @@ import { Check, Clock } from "lucide-react";
 import { enterado, marcarRevisado, responderAviso } from "./avisos-acciones";
 import type { AvisoMedico, AvisosMedico } from "./avisos-tipos";
 import { COLOR } from "./marca";
+import YaSeRealizo from "@/components/features/caso/ya-se-realizo";
 
 /**
  * Agente proactivo del médico en Inicio (fase 1, 28-dic-2026, Dr. Parra): máximo 3 avisos que ya
@@ -18,8 +19,13 @@ import { COLOR } from "./marca";
 const sumar = (hoy: string, n: number) => new Date(Date.parse(`${hoy}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const dia = (f: string) => new Date(`${f}T12:00:00Z`).toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
+/** Máximo a la vista (28-dic-2026, Dr. Parra): lo demás, con «Ver N más». */
+const A_LA_VISTA = 3;
+const porConfirmar = (a: AvisoMedico) => a.accion === "realizada" && Boolean(a.caso) && (a.estado === "propuesto" || a.estado === "ahora_no" || (a.estado === "cambiado" && !a.seguimiento));
+
 export default function AvisosProactivos({ inicial, hoy }: { inicial: AvisosMedico; hoy: string }) {
   const [avisos, setAvisos] = useState(inicial.avisos);
+  const [todos, setTodos] = useState(false);
   const router = useRouter();
   const quitar = (id: string) => setAvisos((l) => l.filter((a) => a.id !== id));
   const poner = (a: AvisoMedico) => setAvisos((l) => l.map((x) => (x.id === a.id ? a : x)));
@@ -27,14 +33,62 @@ export default function AvisosProactivos({ inicial, hoy }: { inicial: AvisosMedi
   if (!avisos.length)
     return <p className="border-t border-slate-100 px-4 py-4 text-[14px] text-slate-500 sm:px-5">Nada pendiente. Te aviso cuando algo necesite tu visto bueno.</p>;
 
+  // Las cirugías por confirmar («¿Ya se realizó?») van juntas en un solo renglón, en el lugar de la primera.
+  const grupo = avisos.filter(porConfirmar);
+  const renglones: Array<{ clave: string; nodo: React.ReactNode }> = [];
+  for (const a of avisos) {
+    if (porConfirmar(a) && grupo.length > 1) {
+      if (a.id === grupo[0].id) renglones.push({ clave: "por-confirmar", nodo: <PorConfirmar avisos={grupo} hoy={hoy} asistente={inicial.asistente ?? null} onCambio={poner} onCerrado={(id) => (quitar(id), router.refresh())} /> });
+      continue;
+    }
+    renglones.push({ clave: a.id, nodo: <Tarjeta aviso={a} hoy={hoy} asistente={inicial.asistente ?? null} onCambio={poner} onCerrado={() => (quitar(a.id), router.refresh())} /> });
+  }
+  const visibles = todos ? renglones : renglones.slice(0, A_LA_VISTA);
+  const ocultos = renglones.length - visibles.length;
+
   return (
     <ul className="divide-y divide-slate-100 border-t border-slate-100">
-      {avisos.map((a) => (
-        <li key={a.id}>
-          <Tarjeta aviso={a} hoy={hoy} asistente={inicial.asistente ?? null} onCambio={poner} onCerrado={() => (quitar(a.id), router.refresh())} />
-        </li>
+      {visibles.map((r) => (
+        <li key={r.clave}>{r.nodo}</li>
       ))}
+      {ocultos > 0 && (
+        <li>
+          <button type="button" onClick={() => setTodos(true)} className="w-full px-4 py-3 text-left text-[14px] font-semibold sm:px-5" style={{ color: COLOR.azul }}>
+            Ver {ocultos} más
+          </button>
+        </li>
+      )}
     </ul>
+  );
+}
+
+/** Varias cirugías ya pasaron sin registrar: un renglón «N cirugías por confirmar» que se abre. */
+function PorConfirmar({ avisos, hoy, asistente, onCambio, onCerrado }: { avisos: AvisoMedico[]; hoy: string; asistente: string | null; onCambio: (a: AvisoMedico) => void; onCerrado: (id: string) => void }) {
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <div>
+      <button type="button" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto} className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left sm:px-5">
+        <span>
+          {avisos.some((a) => a.urgente) && <Urgente />}
+          <span className="block text-[15px] font-semibold" style={{ color: COLOR.profundo }}>
+            {avisos.length} cirugías por confirmar
+          </span>
+          <span className="block text-[13px] text-slate-500">¿Ya se realizaron? {avisos.map((a) => a.paciente).filter(Boolean).join(", ")}</span>
+        </span>
+        <span className="shrink-0 text-[13px] font-semibold" style={{ color: COLOR.azul }}>
+          {abierto ? "Cerrar" : "Ver"}
+        </span>
+      </button>
+      {abierto && (
+        <ul className="divide-y divide-slate-100 border-t border-slate-100 bg-slate-50/50">
+          {avisos.map((a) => (
+            <li key={a.id}>
+              <Tarjeta aviso={{ ...a, urgente: false }} hoy={hoy} asistente={asistente} onCambio={onCambio} onCerrado={() => onCerrado(a.id)} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -81,11 +135,36 @@ function Tarjeta({ aviso: a, hoy, asistente, onCambio, onCerrado }: { aviso: Avi
     );
 
   const propuesto = a.estado === "propuesto" || (a.estado === "cambiado" && !a.seguimiento);
+  // «¿Ya se realizó?»: cuatro respuestas propias (mismo componente que Operación) y «Ahora no».
+  if (a.accion === "realizada" && a.caso && (propuesto || a.estado === "ahora_no"))
+    return (
+      <div className="px-4 py-3.5 sm:px-5" aria-busy={ocupado}>
+        {a.urgente && <Urgente />}
+        <YaSeRealizo
+          caso={a.caso}
+          paciente={a.paciente}
+          fecha={a.cirugia}
+          // Deja ver la confirmación («Listo…», «Cerré…») un momento antes de quitar la tarjeta.
+          onListo={() => setTimeout(onCerrado, 2000)}
+          mientrasPregunta={
+            <button type="button" onClick={() => responder("ahora_no")} disabled={ocupado} className="text-[13px] font-semibold text-slate-500 underline-offset-2 hover:underline disabled:opacity-50">
+              Ahora no
+            </button>
+          }
+        />
+        {error && (
+          <p role="alert" className="mt-2 text-[13px] font-medium text-red-600">
+            {error}
+          </p>
+        )}
+      </div>
+    );
   const revisar = (a.accion === "abrir" && a.estado === "aceptado") || (a.estado === "terminado" && (a.accion === "conseguir" || a.accion === "abrir" || Boolean(a.revisar)));
   const terminado = a.estado === "terminado";
 
   return (
     <div className="px-4 py-3.5 sm:px-5" aria-busy={ocupado}>
+      {a.urgente && propuesto && <Urgente />}
       {terminado && a.resultado ? (
         <>
           {a.paciente && <p className="text-[12px] font-semibold text-slate-500">{a.paciente}</p>}
@@ -183,6 +262,10 @@ function Tarjeta({ aviso: a, hoy, asistente, onCambio, onCerrado }: { aviso: Avi
       )}
     </div>
   );
+}
+
+function Urgente() {
+  return <span className="mb-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-900">Urgente</span>;
 }
 
 function Boton({ principal, children, ...p }: { principal?: boolean; children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
