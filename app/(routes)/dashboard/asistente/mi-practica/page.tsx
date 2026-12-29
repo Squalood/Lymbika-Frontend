@@ -38,6 +38,31 @@ export default async function MiPracticaPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
+      {!perfilR.ok && (
+        <p role="alert" className="rounded-2xl bg-amber-50 px-4 py-3 text-[14px] text-amber-900 ring-1 ring-amber-200">
+          No pude leer tu perfil. <Link href="/dashboard/asistente/mi-practica" className="font-semibold underline">Reintentar</Link>
+        </p>
+      )}
+      {/* Cirujano: su administración primero (28-dic-2026, Dr. Parra). */}
+      {perfil === "cirujano" && (
+        <section aria-labelledby="administracion">
+          <h2 id="administracion" className={titulo}>Administración de tus cirugías</h2>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { t: "Armar paquete", d: "Cirugía, hospitales y honorarios", href: "/dashboard/asistente/paquetes" },
+              { t: "Preparar cirugía", d: "De un paciente", href: "/dashboard/asistente/paquetes/preparar" },
+              { t: "Mis cirugías", d: "Qué falta en cada una", href: "/dashboard/asistente/cirugias" },
+              { t: "Servicios y tarifas", d: "Consulta, horario y precios", href: "/dashboard/asistente/mi-practica/servicios" },
+            ].map((a) => (
+              <Link key={a.href} href={a.href} className="flex min-h-[4.5rem] flex-col justify-center rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200/70 transition hover:ring-[#2459E8]/40">
+                <span className="text-[15px] font-semibold text-[#102443]">{a.t}</span>
+                <span className="text-[12px] text-slate-500">{a.d}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* A. Mi presencia profesional */}
       <section aria-labelledby="presencia" className={`${tarjeta} p-5 sm:p-6`}>
         <h1 id="presencia" className="sr-only">Mi práctica</h1>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, CircleHelp, Globe, Home, LogOut, Plus, Search, Stethoscope, UserRound, Users, X, ArrowLeftRight } from "lucide-react";
+import { CalendarDays, Scissors, CircleHelp, Globe, Home, LogOut, Plus, Search, Stethoscope, UserRound, Users, X, ArrowLeftRight } from "lucide-react";
 import { logoutAction } from "@/app/data/actions/auth-actions";
 import { volverADireccion } from "./vista-acciones";
 import { limpiarAlSalir } from "@/lib/datos-locales";
@@ -27,6 +27,9 @@ const ESPACIOS = [
   { href: "/dashboard/asistente/agenda", t: "Agenda", icono: CalendarDays },
   { href: "/dashboard/asistente/mi-practica", t: "Mi práctica", icono: Stethoscope },
 ];
+
+/** El cirujano suma «Cirugías» (28-dic-2026, Dr. Parra), junto a Inicio. */
+const ESPACIOS_CIRUJANO = [ESPACIOS[0], { href: "/dashboard/asistente/cirugias", t: "Cirugías", icono: Scissors }, ...ESPACIOS.slice(1)];
 
 /** «¿Cómo funciona?» siempre visible (27-dic-2026): abre la primera vez en Inicio. */
 const COMO_FUNCIONA = "/dashboard/asistente/inicio?como=1";
@@ -155,8 +158,18 @@ function MenuUsuario({ nombre, slug, puedeVolver }: { nombre: string; slug: stri
   );
 }
 
-export default function EntornoMedico({ nombre, slug, puedeVolver = false, children }: { nombre: string; slug: string | null; puedeVolver?: boolean; children: React.ReactNode }) {
+export default function EntornoMedico({ nombre, slug, puedeVolver = false, cirujano, children }: { nombre: string; slug: string | null; puedeVolver?: boolean; cirujano?: Promise<boolean>; children: React.ReactNode }) {
   const ruta = usePathname() ?? "";
+  // El perfil llega aparte para no detener la pantalla; si no se lee, el menú de siempre.
+  const [esCirujano, setEsCirujano] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    cirujano?.then((v) => vivo && setEsCirujano(v), () => {});
+    return () => {
+      vivo = false;
+    };
+  }, [cirujano]);
+  const espacios = esCirujano ? ESPACIOS_CIRUJANO : ESPACIOS;
   const router = useRouter();
   const [buscar, setBuscar] = useState(false);
   const activo = (href: string) => ruta === href || ruta.startsWith(`${href}/`);
@@ -181,7 +194,7 @@ export default function EntornoMedico({ nombre, slug, puedeVolver = false, child
                 <span className="sm:hidden"><MarcaLymbika compacta /></span>
               </Link>
               <nav className="ml-6 hidden h-full items-stretch gap-6 md:flex" aria-label="Espacios">
-                {ESPACIOS.map((e) => (
+                {espacios.map((e) => (
                   <Link
                     key={e.href}
                     href={e.href}
@@ -225,9 +238,9 @@ export default function EntornoMedico({ nombre, slug, puedeVolver = false, child
 
       {/* Celular: los cuatro espacios y la consulta al centro, al alcance del pulgar. */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/60 bg-white/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden" aria-label="Espacios">
-        <div className="grid grid-cols-5 items-end">
-          {ESPACIOS.slice(0, 2).map((e) => (
-            <Link key={e.href} href={e.href} aria-current={activo(e.href) ? "page" : undefined} className={`flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition active:scale-95 active:opacity-70 ${activo(e.href) ? "text-[#2459E8]" : "text-slate-500"}`}>
+        <div className={`grid items-end ${espacios.length > 4 ? "grid-cols-6" : "grid-cols-5"}`}>
+          {espacios.slice(0, 2).map((e) => (
+            <Link key={e.href} href={e.href} aria-current={activo(e.href) ? "page" : undefined} className={`flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap text-[11px] font-semibold tracking-tight transition active:scale-95 active:opacity-70 ${activo(e.href) ? "text-[#2459E8]" : "text-slate-500"}`}>
               <e.icono className="h-5 w-5" /> {e.t}
             </Link>
           ))}
@@ -236,8 +249,8 @@ export default function EntornoMedico({ nombre, slug, puedeVolver = false, child
               <Plus className="h-6 w-6" />
             </span>
           </button>
-          {ESPACIOS.slice(2).map((e) => (
-            <Link key={e.href} href={e.href} aria-current={activo(e.href) ? "page" : undefined} className={`flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition active:scale-95 active:opacity-70 ${activo(e.href) ? "text-[#2459E8]" : "text-slate-500"}`}>
+          {espacios.slice(2).map((e) => (
+            <Link key={e.href} href={e.href} aria-current={activo(e.href) ? "page" : undefined} className={`flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap text-[11px] font-semibold tracking-tight transition active:scale-95 active:opacity-70 ${activo(e.href) ? "text-[#2459E8]" : "text-slate-500"}`}>
               <e.icono className="h-5 w-5" /> {e.t}
             </Link>
           ))}

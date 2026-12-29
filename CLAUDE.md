@@ -283,6 +283,12 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - Pantallas de carga (`medico/cargando.tsx`) en Inicio, Pacientes, Agenda, Mi práctica, Mis datos, Paquetes y Cirugía: al tocar un espacio hay respuesta en ~50 ms.
 - Consultorio en celular (360/390/430): sin desbordarse («Ordenar» queda solo con su flecha bajo 420 px) y todo lo que se toca mide al menos 44 px (`max-sm:[&_button]:min-h-[44px]` en `#consultorio`).
 
+## Inicio del cirujano (28-dic-2026, rama `agente/inicio-cirujano`, sin revisión de Adrián; sale de `agente/inicio-rapido`)
+- Reporte del Dr. Parra: con la cuenta del Dr. Guinto (neurocirujano) salía el Inicio de siempre. Causa probable (backend): sus datos de receta decían solo la cédula y ganaban sobre «Neurocirugía» de su ficha; ver el CLAUDE.md del backend.
+- Si `mi-perfil` no se lee, Inicio y Mi práctica lo dicen con «Reintentar» (`errorPerfil`); nunca muestran el de general en silencio.
+- `medico/panel-cirujano.tsx`, arriba de todo para el cirujano: su próxima cirugía (`proximaCirugia`: paciente, hospital, fecha, qué falta y quién lo tiene, de `requisitos` del caso → `CirugiaMedico.faltan`), «Preparar cirugía» y «Armar paquete», y «Espera tu decisión» (autorizar lo preparado, «¿se realizó?» y cuántos avisos tiene). Sin cirugías: «Arma tu primer paquete» con el botón principal. Al cirujano ya no le salen la tarjeta de lo próximo ni la fila de acciones del general.
+- «Cirugías» en el menú (`ESPACIOS_CIRUJANO` en `entorno-medico.tsx`; el layout pasa `cirujano` como promesa de `miPerfil()` para no detener la pantalla) → `/dashboard/asistente/cirugias`. Mi práctica abre con «Administración de tus cirugías» para el cirujano.
+
 ## Dirección que también atiende (28-dic-2026, rama `agente/vista-medico`, sin revisión de Adrián)
 - La vista la guarda Strapi (`user.vistaMedico`, `PUT /api/operacion/mi-vista`) y ahí aplica el límite; `medico/vista.ts` la lee de `meta.vista` de `/cases`. La cookie `lymbika-vista` ya no decide nada y se borra al cambiar.
 - Un toque: «Atender como médico» y «Consultorio» en la barra del equipo, «Dirección» en el encabezado del médico (también en celular).

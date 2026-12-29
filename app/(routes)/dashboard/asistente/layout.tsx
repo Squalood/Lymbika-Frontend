@@ -15,6 +15,7 @@ import { TransicionDeFormulario } from "@/components/features/marca/pantalla-tra
 import { vistaMedico } from "./medico/vista";
 import { atenderComoMedico } from "./medico/vista-acciones";
 import { listarCitas } from "./citas/acciones";
+import { miPerfil } from "./paquetes/acciones";
 
 /**
  * Tipografía propia del asistente (dic-2026, Dr. Parra: «la tipografía está muy
@@ -132,7 +133,12 @@ async function AsistenteConCuenta({ children }: { children: React.ReactNode }) {
   if (vista.activa) {
     return (
       <div className={`${cuerpo.variable} ${titulo.variable} ${cuerpo.className} ${TITULOS}`}>
-        <EntornoMedico nombre={usuario.doctor?.nombre ?? "Doctor"} slug={usuario.doctor?.slug ?? null} puedeVolver={vista.puedeCambiar}>
+        <EntornoMedico
+          nombre={usuario.doctor?.nombre ?? "Doctor"}
+          slug={usuario.doctor?.slug ?? null}
+          puedeVolver={vista.puedeCambiar}
+          cirujano={miPerfil().then((r) => r.ok && r.data.perfil === "cirujano", () => false)}
+        >
           {children}
         </EntornoMedico>
       </div>

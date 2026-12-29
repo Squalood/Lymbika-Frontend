@@ -35,7 +35,7 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
   const m = await datosDelMedico({ datos, practica: parte(p.practica) });
   const lista = parte<ResumenConsulta[]>(p.consultas);
   const casos = parte<SituacionCaso[]>(p.casos);
-  const perfil = parte<{ perfil: Parameters<typeof perfilMedico>[0] }>(p.perfil);
+  const perfil = parte<{ perfil: Parameters<typeof perfilMedico>[0]; especialidad?: string | null }>(p.perfil);
   const avisos = parte<AvisosMedico>(p.avisos);
   const vistas = parte<Array<{ caso: string; vista: VistaCaso | null }>>(p.cirugias);
   const farmacia = m.datos?.farmacias.find((f) => f.documentId === m.datos?.farmaciaPorOmision) ?? null;
@@ -68,6 +68,7 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
       nombre={m.nombre}
       foto={m.foto}
       perfil={tipo}
+      errorPerfil={perfil.ok ? null : perfil.error}
       porCita={m.porCita}
       hoy={hoy}
       consultas={lista.ok ? lista.data.filter((x) => !x.esEjemplo) : []}
@@ -79,7 +80,8 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
       resto={resto}
       red={red}
       farmacia={farmacia ? { id: farmacia.documentId, nombre: farmacia.nombre } : null}
-      especialidad={m.especialidad}
+      // La especialidad con la que Strapi decidió su perfil (sus datos de receta a veces solo dicen la cédula).
+      especialidad={(perfil.ok && perfil.data.especialidad) || m.especialidad}
       comoFunciona={como === "1"}
       avisos={avisos.ok ? avisos.data : null}
     />
