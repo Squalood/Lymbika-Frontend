@@ -1,6 +1,7 @@
 import { verCaso } from "../paquetes/acciones";
 import { momentoDe, type Momento } from "../cirugia/[caso]/plan-quirurgico";
 import type { SituacionCaso } from "./resuelve-lymbika";
+import { diaJuarez } from "@/lib/dia-juarez";
 
 /**
  * Las cirugías del médico con paquete (27-dic-2026), para Inicio, Pacientes y Agenda: en qué
@@ -32,7 +33,7 @@ export async function cirugiasDelMedico(casos: SituacionCaso[], hoy: string): Pr
     .filter((x): x is NonNullable<typeof x> => Boolean(x?.v?.paquete))
     .map(({ s, v }) => {
       const momento = momentoDe(v);
-      const fecha = s.cirugia?.fecha?.slice(0, 10) ?? null;
+      const fecha = diaJuarez(s.cirugia?.fecha);
       return {
         caso: v.caso.documentId,
         folio: v.caso.folio,

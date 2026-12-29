@@ -13,13 +13,14 @@ import { SIGUIENTE_PASO_PACIENTE } from "@/lib/case/labels";
 import { inputLocalAIso, isoAInputLocal } from "@/lib/case/operations";
 import { AdminCaseType, OpcionCatalogo } from "@/types/case";
 import { CamposProcedencia, Campo, Casilla, Seccion, selectClass, type Procedencia } from "./campos";
+import { diaJuarez, hoyJuarez } from "@/lib/dia-juarez";
 import YaSeRealizo from "@/components/features/caso/ya-se-realizo";
 
 /** Fecha de cirugía pasada (día de Ciudad Juárez) y sin registrar: se pregunta «¿Ya se realizó?». */
 function cirugiaPasadaSinRegistrar(caso: AdminCaseType) {
   if (!caso.surgeryDate || caso.cirugiaRealizadaEn) return false;
-  const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Ciudad_Juarez" }).format(new Date());
-  return String(caso.surgeryDate).slice(0, 10) < hoy;
+  // Día de Juárez: surgeryDate va en UTC (una cirugía a las 23:00 ya es «mañana» en UTC).
+  return (diaJuarez(String(caso.surgeryDate)) ?? "") < hoyJuarez();
 }
 
 type Props = {

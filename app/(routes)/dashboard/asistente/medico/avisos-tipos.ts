@@ -34,7 +34,7 @@ export type AvisosMedico = {
 
 /** Datos clínicos de la cirugía que confirma el cirujano (`/api/avisos-medico/clinico/:caso`). */
 export type ClaveCritica = "lado" | "nivel" | "alergias" | "medicamentos" | "dosis";
-export type CampoClinico = { clave: ClaveCritica; nombre: string; valor: string; estado: "falta" | "por_confirmar" | "confirmado"; confirmadoPor: string | null; confirmadoEn: string | null };
+export type CampoClinico = { clave: ClaveCritica; nombre: string; valor: string; estado: "falta" | "por_confirmar" | "confirmado"; confirmadoPor: string | null; confirmadoEn: string | null; /** Lo que él dijo, tal cual (alergias leídas del texto). */ frase?: string | null };
 export type PreguntaClinica = { clave: ClaveCritica; texto: string; opciones: Array<{ valor: string; texto: string }>; escribir: boolean };
 export type DatosClinicos = {
   caso: string;

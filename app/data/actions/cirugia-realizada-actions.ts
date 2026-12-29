@@ -21,7 +21,7 @@ export type VistaRealizada = {
   pregunta: boolean;
   opciones: Array<{ valor: RespuestaRealizada; texto: string; pideFecha: boolean }>;
   registro: Array<{ respuesta: string; nombre: string; en: string; origen: "medico" | "operacion"; realizadaEn: string | null; nuevaFecha: string | null }>;
-  tareasPreoperatorias: Array<{ id: string; titulo: string | null }>;
+  tareasPreoperatorias: Array<{ id: string; titulo: string | null; marcada?: boolean }>;
   hecho?: string;
   cerradas?: number;
 };

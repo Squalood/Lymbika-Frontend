@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
+import { hoyJuarez as hoyLocal } from "@/lib/dia-juarez";
 import { cerrarTareasPreoperatorias, leerRealizada, responderRealizada, type RespuestaRealizada, type VistaRealizada } from "@/app/data/actions/cirugia-realizada-actions";
 
 /**
@@ -12,7 +13,6 @@ import { cerrarTareasPreoperatorias, leerRealizada, responderRealizada, type Res
  * ni seguimiento). Doble toque y falta de conexión no cambian nada.
  */
 
-const hoyLocal = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Ciudad_Juarez" }).format(new Date());
 const dia = (f: string) => new Date(`${f}T12:00:00Z`).toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const NAVY = "#102443";
 
@@ -75,7 +75,7 @@ export default function YaSeRealizo({ caso, paciente, fecha, onListo, compacto, 
         setEligiendo(null);
         setHecho(d.hecho ?? "Listo.");
         const propuestas = d.tareasPreoperatorias ?? [];
-        setMarcadas(propuestas.map((t) => t.id));
+        setMarcadas(propuestas.filter((t) => t.marcada !== false).map((t) => t.id)); // en duda: desmarcada
         if (!propuestas.length) onListo?.(d);
       },
     );
@@ -173,12 +173,15 @@ export default function YaSeRealizo({ caso, paciente, fecha, onListo, compacto, 
                     checked={marcadas.includes(t.id)}
                     onChange={(e) => setMarcadas((m) => (e.target.checked ? [...m, t.id] : m.filter((x) => x !== t.id)))}
                   />
-                  {t.titulo ?? "Tarea"}
+                  <span>
+                    {t.titulo ?? "Tarea"}
+                    {t.marcada === false && <span className="block text-[12px] text-slate-500">No estoy seguro de que ya no sirva: márcala si quieres cerrarla.</span>}
+                  </span>
                 </label>
               </li>
             ))}
           </ul>
-          <p className="text-[12px] text-slate-500">Cobro, estudios pendientes y seguimiento no se tocan.</p>
+          <p className="text-[12px] text-slate-500">Cobro, estudios, alta, egreso, equipo, incapacidad, seguro, patología y seguimiento no se tocan.</p>
           <div className="flex gap-2">
             <Boton principal onClick={cerrar} disabled={ocupado || !marcadas.length}>
               {ocupado ? "Cerrando…" : `Cerrar ${marcadas.length === 1 ? "esta" : `estas ${marcadas.length}`}`}

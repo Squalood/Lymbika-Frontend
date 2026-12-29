@@ -1,6 +1,7 @@
 import type { PorCita, ResumenConsulta } from "../consulta/tipos";
 import type { SituacionCaso } from "./resuelve-lymbika";
 import { rutaCirugia, type CirugiaMedico } from "./cirugias-medico";
+import { diaJuarez } from "@/lib/dia-juarez";
 
 /**
  * Asistente proactivo del Inicio (27-dic-2026). Reglas fijas, sin modelo y sin alertas inventadas:
@@ -62,7 +63,7 @@ export function recomendaciones(d: {
     if (revision) r.push({ id: `seg-${s.caso}`, tipo: "aviso", texto: `${s.paciente} tiene pendiente su revisión`, detalle: `${revision.para!.slice(0, 10) < hoy ? "Se pasó del" : "Para el"} ${diaCorto(revision.para!)}.`, href: casoHref(s.caso) });
     // Lo detenido o atrasado del equipo ya sale en «Lo que Lymbika resuelve por ti»: no se repite aquí.
     if (s.cotizacion?.estado === "presentada") r.push({ id: `cot-${s.caso}`, tipo: "aviso", texto: `Lymbika presentó la cotización a ${s.paciente}`, detalle: "Esperando su decisión.", href: casoHref(s.caso) });
-    if (s.cirugia && !s.cirugia.confirmada && s.cirugia.fecha.slice(0, 10) >= hoy) r.push({ id: `qxconf-${s.caso}`, tipo: "aviso", texto: `Falta confirmar la cirugía de ${s.paciente}`, detalle: `Programada para el ${diaCorto(s.cirugia.fecha)}; la confirma Lymbika.`, href: casoHref(s.caso) });
+    if (s.cirugia && !s.cirugia.confirmada && (diaJuarez(s.cirugia.fecha) ?? "") >= hoy) r.push({ id: `qxconf-${s.caso}`, tipo: "aviso", texto: `Falta confirmar la cirugía de ${s.paciente}`, detalle: `Programada para el ${diaCorto(s.cirugia.fecha)}; la confirma Lymbika.`, href: casoHref(s.caso) });
   }
   const enFarmacia = consultas.filter((c) => c.pedidoEstado === "pendiente");
   if (enFarmacia.length) r.push({ id: "farmacia", tipo: "aviso", texto: plural(enFarmacia.length, `La receta de ${enFarmacia[0].pacienteNombre?.trim() || "tu paciente"} está en farmacia`, "N recetas esperan en farmacia"), detalle: "El paciente aún no pasa por ella.", href: `/dashboard/asistente/consulta?id=${enFarmacia[0].documentId}` });
