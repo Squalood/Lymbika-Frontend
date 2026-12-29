@@ -68,6 +68,7 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
       nombre={m.nombre}
       foto={m.foto}
       perfil={tipo}
+      errorPerfil={perfil.ok ? null : perfil.error}
       porCita={m.porCita}
       hoy={hoy}
       consultas={lista.ok ? lista.data.filter((x) => !x.esEjemplo) : []}

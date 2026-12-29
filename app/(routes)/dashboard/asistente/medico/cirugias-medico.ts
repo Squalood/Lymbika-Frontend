@@ -19,6 +19,8 @@ export type CirugiaMedico = {
   preparada: boolean;
   autorizada: boolean;
   pendientes: string[];
+  /** Requisitos que faltan, con quién los tiene (nombre de pila del equipo o nadie todavía). */
+  faltan: Array<{ nombre: string; quien: string | null }>;
   /** Fecha programada (si el equipo la puso) y si ya está confirmada. */
   fecha: string | null;
   confirmada: boolean;
@@ -55,6 +57,9 @@ function deVistas(vistas: Array<{ s: SituacionCaso; v: VistaCaso } | null>, hoy:
         preparada: Boolean(v.preparacion?.completa),
         autorizada: Boolean(v.autorizacionClinica ?? v.listo),
         pendientes: v.preparacion?.pendientes ?? [],
+        faltan: (v.requisitos ?? [])
+          .filter((r) => r.estado === "falta" && r.aplica !== "no")
+          .map((r) => ({ nombre: r.nombre, quien: r.responsable?.nombre?.split(/\s+/)[0] ?? null })),
         fecha,
         confirmada: Boolean(s.cirugia?.confirmada),
         porConfirmar: momento !== "posoperatorio" && Boolean(fecha && fecha < hoy),
@@ -75,3 +80,13 @@ export function queSigue(c: CirugiaMedico): string {
 }
 
 export const rutaCirugia = (caso: string) => `/dashboard/asistente/cirugia/${caso}`;
+
+/**
+ * La cirugía que sigue (28-dic-2026, Inicio del cirujano): la próxima con fecha de hoy en adelante;
+ * si ninguna tiene fecha, la primera en preparación. Las de después de operar no cuentan.
+ */
+export function proximaCirugia(cirugias: CirugiaMedico[], hoy: string): CirugiaMedico | null {
+  const vivas = cirugias.filter((c) => c.momento !== "posoperatorio" && !c.porConfirmar);
+  const conFecha = vivas.filter((c) => c.fecha && c.fecha >= hoy).sort((a, b) => (a.fecha! < b.fecha! ? -1 : 1));
+  return conFecha[0] ?? vivas.find((c) => !c.fecha) ?? null;
+}

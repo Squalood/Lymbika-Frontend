@@ -18,6 +18,7 @@ import { PIDE_PREPARAR, CLAVE_PREPARAR } from "../paquetes/preparar";
 import ResuelveLymbika, { NOMBRE_SOLICITUD, solicitudOperativa, type SolicitudOperativa, casosMencionados, esPreguntaDeCaso, Situacion, type SituacionCaso } from "./resuelve-lymbika";
 import type { PerfilMedico } from "./perfil-medico";
 import { queSigue, rutaCirugia, type CirugiaMedico } from "./cirugias-medico";
+import PanelCirujano from "./panel-cirujano";
 import { recomendaciones } from "./asistente-proactivo";
 import PrimeraVez, { type PasosPrimeraVez } from "./primera-vez";
 import AvisosProactivos from "./avisos-proactivos";
@@ -49,6 +50,7 @@ export default function InicioMedico({
   nombre,
   foto,
   perfil,
+  errorPerfil = null,
   porCita,
   hoy,
   consultas,
@@ -68,6 +70,8 @@ export default function InicioMedico({
   nombre: string;
   foto: string | null;
   perfil: PerfilMedico;
+  /** No se pudo leer su perfil de Strapi: se avisa y se ofrece reintentar (nunca el de general en silencio). */
+  errorPerfil?: string | null;
   porCita: boolean;
   hoy: string;
   consultas: ResumenConsulta[];
@@ -249,7 +253,7 @@ export default function InicioMedico({
           </div>
         </div>
 
-        {proximo && (
+        {proximo && perfil !== "cirujano" && (
           <div className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200/70">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E9F0FF] text-[#2459E8]">
               {proximo.que.startsWith("Cirugía") ? <Scissors className="h-[18px] w-[18px]" /> : <CalendarClock className="h-[18px] w-[18px]" />}
@@ -270,6 +274,19 @@ export default function InicioMedico({
           </div>
         )}
       </header>
+
+      {errorPerfil && (
+        <div role="alert" className="flex items-center gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-[14px] text-amber-900 ring-1 ring-amber-200">
+          <span className="min-w-0 flex-1">
+            No pude leer tu perfil{perfil === "cirujano" ? "" : " de cirujano"}. {perfil === "general" ? "Mientras, ves la vista general." : ""}
+          </span>
+          <button type="button" onClick={() => router.refresh()} className="h-11 shrink-0 rounded-xl bg-white px-4 text-[14px] font-semibold text-[#102443] ring-1 ring-amber-300">
+            Reintentar
+          </button>
+        </div>
+      )}
+
+      {perfil === "cirujano" && <PanelCirujano cirugias={cirugias} hoy={hoy} avisos={avisos?.activo ? avisos.avisos.length : 0} />}
 
       {/* La caja: escribir o dictar; usa lo que ya hace el consultorio y la coordinación. */}
       <section aria-label="Escribe o dicta" className="space-y-3">
@@ -379,7 +396,7 @@ export default function InicioMedico({
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2">
+        {perfil !== "cirujano" && <div className="flex flex-wrap gap-2">
           {acciones.map((a, i) => (
             <button
               key={a.t}
@@ -391,7 +408,7 @@ export default function InicioMedico({
               {a.t}
             </button>
           ))}
-        </div>
+        </div>}
       </section>
 
       {/* El asistente: lo que decide el médico primero, luego lo que conviene que sepa. */}
