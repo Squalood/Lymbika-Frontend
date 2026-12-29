@@ -341,9 +341,10 @@ export default function Agente({
               onClick={() => enviar()}
               disabled={(!texto.trim() && !adjuntos.length) || pensando}
               aria-label="Ordenar"
-              className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-[var(--tema,#0E9AA7)] px-5 text-sm font-bold text-white transition hover:brightness-95 disabled:opacity-35"
+              className="flex h-12 min-w-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--tema,#0E9AA7)] px-3.5 text-sm font-bold text-white transition hover:brightness-95 disabled:opacity-35 min-[420px]:px-5"
             >
-              {pensando ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" />} Ordenar
+              {/* En 360–419 px no cabía junto a Dictar, Adjuntar y Cámara (se salía por la derecha). */}
+              {pensando ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" />} <span className="hidden min-[420px]:inline">Ordenar</span>
             </button>
           </div>
         </div>

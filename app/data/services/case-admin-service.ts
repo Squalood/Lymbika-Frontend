@@ -53,6 +53,8 @@ export type Entorno = {
   lastName: string | null;
   nivelEquipo: string | null;
   areasTrabajo: string[];
+  /** Solo dirección con ficha de doctor (igual que `meta.vista` de `/cases`); null = los demás. */
+  vista: { ficha: DoctorAsignado; actual: "direccion" | "medico" } | null;
 };
 
 /**
@@ -64,15 +66,16 @@ export type Entorno = {
 export const miEntorno = cache(async (): Promise<Entorno | null> => {
   const { status, json } = await getStrapi("/api/operacion/mi-entorno");
   const d = json?.data;
-  if (status !== 200 || (d?.acceso !== "ok" && d?.acceso !== "sin-permiso")) return null;
+  // Sin `vista` es un Strapi anterior al cruce con «Atender como médico»: se cae a `/cases`, que sí la trae.
+  if (status !== 200 || (d?.acceso !== "ok" && d?.acceso !== "sin-permiso") || !("vista" in d)) return null;
   return d as Entorno;
 });
 
 /** Una sola consulta por render: la piden el layout, el dashboard y las páginas. */
 const consultarAcceso = cache(async () => {
   const e = await miEntorno();
-  // Mismo resultado que `GET /cases` (status y `meta.doctorAsignado`), sin leer casos.
-  if (e) return { status: e.acceso === "ok" ? 200 : 403, json: { meta: { doctorAsignado: e.doctorAsignado } } };
+  // Mismo resultado que `GET /cases` (status, `meta.doctorAsignado` y `meta.vista`), sin leer casos.
+  if (e) return { status: e.acceso === "ok" ? 200 : 403, json: { meta: { doctorAsignado: e.doctorAsignado ?? undefined, vista: e.vista ?? undefined } } };
   return getStrapi("/api/cases?pagination[pageSize]=1&fields[0]=caseNumber");
 });
 
@@ -104,6 +107,16 @@ export const miAcceso = cache(async (): Promise<EstadoCuenta> => {
   if (["medico_activo", "equipo", "cliente", "en_revision"].includes(e)) return { estado: e as "cliente" };
   return { estado: "error" };
 });
+
+/**
+ * Solo dirección con ficha de doctor: en qué vista está (`meta.vista` de `/cases`, la guarda Strapi
+ * en su usuario). null = cualquier otra cuenta.
+ */
+export async function vistaDeDireccion(): Promise<{ ficha: DoctorAsignado; actual: "direccion" | "medico" } | null> {
+  const { json } = await consultarAcceso();
+  const v = json?.meta?.vista;
+  return v?.ficha?.documentId && (v.actual === "medico" || v.actual === "direccion") ? v : null;
+}
 
 /**
  * Doctor ligado al usuario (campo `doctor` del user en Strapi). Si existe,

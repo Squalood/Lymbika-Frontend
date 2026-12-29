@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { hoyEnJuarez } from "@/lib/case/operations";
-import { datosConsultorio, listarConsultas, verConsulta } from "./acciones";
+import { datosConsultorio, listarConsultas, miPractica, verConsulta } from "./acciones";
+import type { CitaDelDia } from "./tipos";
 import Consultorio from "./components/consultorio";
 
 export const metadata: Metadata = {
@@ -20,10 +21,11 @@ export const dynamic = "force-dynamic";
  */
 export default async function ConsultaPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const { id } = await searchParams;
-  const [datos, lista, inicial] = await Promise.all([
+  const [datos, lista, inicial, practica] = await Promise.all([
     datosConsultorio(),
     listarConsultas(),
     typeof id === "string" && /^[a-z0-9]{20,32}$/.test(id) ? verConsulta(id) : Promise.resolve(null),
+    miPractica(),
   ]);
 
   if (!datos.ok) {
@@ -36,5 +38,16 @@ export default async function ConsultaPage({ searchParams }: { searchParams: Pro
     );
   }
 
-  return <Consultorio datos={datos.data} lista={lista.ok ? lista.data : []} inicial={inicial?.ok ? inicial.data : null} hoy={hoyEnJuarez()} />;
+  // El consultorio abre con el siguiente paciente de hoy (citas del modo práctica o valoraciones),
+  // no con un cuadro vacío (28-dic-2026, Dr. Parra).
+  const hoy = hoyEnJuarez();
+  const p = practica.ok ? practica.data : null;
+  const desde = Date.now() - 30 * 60e3;
+  const deHoy = (c: CitaDelDia) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Ciudad_Juarez" }).format(new Date(c.inicio)) === hoy;
+  const siguientes = [...(p?.dia?.citas ?? []), ...(p?.porCita?.proximas ?? [])]
+    .filter((c, i, xs) => xs.findIndex((x) => x.caso === c.caso && x.inicio === c.inicio) === i)
+    .filter((c) => Date.parse(c.inicio) > desde && deHoy(c))
+    .sort((a, b) => a.inicio.localeCompare(b.inicio));
+
+  return <Consultorio datos={datos.data} lista={lista.ok ? lista.data : []} inicial={inicial?.ok ? inicial.data : null} hoy={hoy} siguientes={siguientes} />;
 }

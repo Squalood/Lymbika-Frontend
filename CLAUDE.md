@@ -277,3 +277,13 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 
 ## Entrada rápida (28-dic-2026, rama `agente/entrada-rapida`, sin revisión de Adrián)
 - Pedido del Dr. Parra: «lenta la entrada». (1) `app/layout.tsx` ya no espera `/users/me` antes del primer byte: la barra pública, el aviso de sesión y la barra del carrito llegan por `Suspense` (mientras, la barra sale sin sesión); `connection()` conserva el render dinámico de todas las rutas como antes (mismo tipo de ruta en el build). (2) La cuenta del asistente es una sola lectura, `miEntorno()` en `case-admin-service.ts` → `GET /operacion/mi-entorno` (backend); `verificarAcceso`, `doctorAsignado` y `esSoloDoctor` salen de ella y, si no responde (Strapi viejo, caído o sesión vencida), caen a `/cases` y `/users/me` de siempre. `cache` de React: por petición, nunca entre usuarios. (3) `dashboard/asistente/layout.tsx` pinta `EstructuraCargando` (solo forma, sin datos) mientras Strapi confirma la cuenta; las páginas, con datos de pacientes, viven dentro y solo salen después.
+
+## Inicio rápido del médico (28-dic-2026, rama `agente/inicio-rapido`, sin revisión de Adrián)
+- Pedido del Dr. Parra: «lenta y poco atractiva». Entrega 1: Inicio lee `GET /api/consultas/doctor/inicio?partes=hoy` (una lectura: membrete, práctica, consultas, casos, perfil, avisos y la vista de cirugía de los primeros 10 casos) y `?partes=resto` (mes, servicios, primera vez, paquetes) llega por streaming con `use()` (`RestoInicio` en `medico/inicio-medico.tsx`). De 26 a 8 lecturas por carga. `cirugiasDeVistas` arma las cirugías sin otra petición por caso.
+- Pantallas de carga (`medico/cargando.tsx`) en Inicio, Pacientes, Agenda, Mi práctica, Mis datos, Paquetes y Cirugía: al tocar un espacio hay respuesta en ~50 ms.
+- Consultorio en celular (360/390/430): sin desbordarse («Ordenar» queda solo con su flecha bajo 420 px) y todo lo que se toca mide al menos 44 px (`max-sm:[&_button]:min-h-[44px]` en `#consultorio`).
+
+## Dirección que también atiende (28-dic-2026, rama `agente/vista-medico`, sin revisión de Adrián)
+- La vista la guarda Strapi (`user.vistaMedico`, `PUT /api/operacion/mi-vista`) y ahí aplica el límite; `medico/vista.ts` la lee de `meta.vista` de `/cases`. La cookie `lymbika-vista` ya no decide nada y se borra al cambiar.
+- Un toque: «Atender como médico» y «Consultorio» en la barra del equipo, «Dirección» en el encabezado del médico (también en celular).
+- Consultorio: abre con «Siguiente paciente» y «Empezar» (citas de hoy de `miPractica`), un solo «Nueva consulta» y sin desbordarse a 390 px.
