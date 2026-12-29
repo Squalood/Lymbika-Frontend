@@ -104,7 +104,7 @@ export default function ConsultaPorCita({
             {porCita.proximas.length ? (
               <ul className="mt-2 divide-y divide-slate-100">
                 {porCita.proximas.map((c) => (
-                  <li key={c.caso} className="flex items-center justify-between gap-3 py-2">
+                  <li key={`${c.folio ?? c.caso}-${c.inicio}`} className="flex items-center justify-between gap-3 py-2">
                     <span className="min-w-0 text-sm">
                       <b className="mr-2 tabular-nums text-[#102443] first-letter:uppercase">{dia(c.inicio)} · {hora(c.inicio)}</b>
                       <span className="font-medium">{c.paciente ?? c.folio ?? "Paciente"}</span>

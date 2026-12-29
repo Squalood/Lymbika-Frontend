@@ -15,10 +15,12 @@
  * paso ofrece también mandar la solicitud por correo (mailto), con un teléfono para confirmar.
  *
  * Cita apartada en línea (19-dic-2026): si el paso trae `reserva` (doctor de la agenda) y la
- * página trae `datos.api`, la guía pide las horas ya apartadas (`GET /api/cases/cita/ocupados`) y
- * no las ofrece, y el último paso pide nombre, teléfono y consentimiento y aparta la hora con
- * `POST /api/cases/cita` (en la zona de la farmacia, `datos.zona`). El WhatsApp queda como
- * alternativa. Si el backend no responde, se ofrecen todas las horas y el WhatsApp de siempre.
+ * página trae `datos.api`, el último paso pide nombre, teléfono y consentimiento y aparta la hora:
+ * - Doctor con «Agenda de citas» en Strapi (29-dic-2026): solo se ofrecen sus horas libres
+ *   (`GET /api/citas/disponibilidad`) y la cita se guarda ahí (`POST /api/citas`).
+ * - Sin ella: las horas de la página menos las apartadas (`GET /api/cases/cita/ocupados`) y la cita
+ *   queda en un caso (`POST /api/cases/cita`), en la zona de la farmacia (`datos.zona`).
+ * El WhatsApp queda como alternativa; si el backend no responde, se ofrecen todas las horas.
  *
  * Confirmación (20-dic-2026): el correo es opcional (comprobante) y la pantalla final pide
  * confirmar con «Confirmo mi cita <folio>» por WhatsApp; el conteo lo registra como
@@ -55,6 +57,8 @@
 
   /** Opciones de una pregunta; las dinámicas se calculan al momento con la fecha del teléfono. */
   function opciones(q) {
+    if (q.dinamica && estado.cargando) return [];
+    if (q.dinamica && estado.libres) return deAgenda(q.dinamica);
     if (q.dinamica === "dia") {
       var lista = [], d = new Date();
       d.setHours(12, 0, 0, 0);
@@ -89,6 +93,22 @@
     return q.opciones;
   }
 
+  /** Días y horas libres que calculó Strapi con la «Agenda de citas» del doctor (hora del consultorio). */
+  function deAgenda(cual) {
+    if (cual === "hora") {
+      var dia = estado.respuestas.filter(function (r) { return r && r.fecha; })[0];
+      var libre = estado.libres.filter(function (l) { return dia && l.fecha === dia.fecha; })[0];
+      return (libre ? libre.horas : []).map(function (h) { return { etiqueta: hora(minutos(h)), frase: "Hora: " + hora(minutos(h)), hhmm: h }; });
+    }
+    var hoy = new Date(), manana = new Date(hoy.getTime() + 864e5);
+    return estado.libres.slice(0, 8).map(function (l) {
+      var p = l.fecha.split("-").map(Number), f = new Date(p[0], p[1] - 1, p[2], 12);
+      var cerca = l.fecha === fechaISO(hoy) ? "Hoy" : l.fecha === fechaISO(manana) ? "Mañana" : "";
+      var largo = DIAS[f.getDay()] + " " + f.getDate() + " de " + MESES[f.getMonth()];
+      return { etiqueta: cerca || DIAS[f.getDay()].slice(0, 3) + " " + f.getDate() + " " + MESES[f.getMonth()].slice(0, 3), frase: "Día: " + largo + (cerca ? " (" + cerca.toLowerCase() + ")" : "") + ".", hoy: cerca === "Hoy", fecha: l.fecha, largo: largo };
+    });
+  }
+
   /** La opción de domicilio pide dirección en el último paso. */
   function pideDireccion() {
     return estado.respuestas.some(function (r) { return r && r.direccion; });
@@ -100,25 +120,59 @@
     if (!p.reserva || !datos.api || !datos.zona) return null;
     var dia = estado.respuestas.filter(function (r) { return r && r.fecha; })[0];
     var hr = estado.respuestas.filter(function (r) { return r && r.hhmm; })[0];
-    return dia && hr ? { p: p, dia: dia, hora: hr } : null;
+    if (!dia || !hr) return null;
+    return {
+      p: p, dia: dia, hora: hr,
+      /** Se la ganaron: esa hora ya no se ofrece. */
+      quitar: function () {
+        estado.libres.forEach(function (l) { if (l.fecha === dia.fecha) l.horas = l.horas.filter(function (h) { return h !== hr.hhmm; }); });
+      },
+    };
   }
 
-  function base() {
-    return String(datos.api).replace(/\/$/, "") + "/api/cases/cita";
+  function api(ruta) {
+    return String(datos.api).replace(/\/$/, "") + "/api" + ruta;
   }
 
-  /** Pide las horas apartadas del doctor; al llegar, vuelve a pintar si sigue en esa guía. */
+  /** Vuelve a pintar si el paciente sigue en esa guía viendo días u horas. */
+  function repintar(tipo) {
+    var q = estado && estado.tipo === tipo && datos.pasos[tipo].preguntas[estado.paso];
+    if (dialogo.open && q && q.dinamica) pintar();
+  }
+
+  /**
+   * Horas del doctor: si tiene «Agenda de citas» en Strapi, sus horas libres (y la cita se guarda en
+   * esa agenda); si no, las de la página menos las apartadas, como antes (la cita queda en un caso).
+   */
+  function cargarHoras() {
+    var p = datos.pasos[estado.tipo], tipo = estado.tipo, de = estado;
+    if (!p.reserva || !datos.api || !datos.zona || !window.fetch) return;
+    estado.cargando = true;
+    var pedido = fetch(api("/citas/disponibilidad?doctor=" + encodeURIComponent(p.reserva.doctor) + "&dias=22"), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; });
+    // Con el backend lento no se queda en «Buscando horarios»: a los 8 s sigue como sin agenda.
+    Promise.race([pedido, new Promise(function (ok) { setTimeout(function () { ok(null); }, 8000); })])
+      .then(function (j) {
+        if (estado !== de) return;
+        estado.cargando = false;
+        if (j && j.enLinea && Array.isArray(j.dias)) estado.libres = j.dias;
+        else cargarOcupados();
+        repintar(tipo);
+      });
+  }
+
+  /** Sin agenda en Strapi: pide las horas apartadas del doctor. */
   function cargarOcupados() {
     var p = datos.pasos[estado.tipo], tipo = estado.tipo;
     if (!p.reserva || !datos.api || !datos.zona || !window.fetch) return;
-    var url = base() + "/ocupados?doctor=" + encodeURIComponent(p.reserva.doctor) + "&zona=" + encodeURIComponent(datos.zona) + "&desde=" + fechaISO(new Date()) + "&dias=22";
+    var url = api("/cases/cita") + "/ocupados?doctor=" + encodeURIComponent(p.reserva.doctor) + "&zona=" + encodeURIComponent(datos.zona) + "&desde=" + fechaISO(new Date()) + "&dias=22";
     fetch(url, { cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         if (!j || !Array.isArray(j.ocupados) || !estado || estado.tipo !== tipo) return;
         estado.ocupados = j.ocupados;
-        var q = p.preguntas[estado.paso];
-        if (dialogo.open && q && q.dinamica === "hora") pintar();
+        repintar(tipo);
       })
       .catch(function () { /* sin backend: se ofrecen todas y queda el WhatsApp */ });
   }
@@ -145,31 +199,44 @@
     boton.textContent = "Apartando…";
     error.hidden = true;
     var quien = estado.respuestas.filter(function (x) { return x && /^Para /.test(x.etiqueta); })[0];
-    fetch(base(), {
+    var enAgenda = !!estado.libres;
+    var cita = {
+      doctor: r.p.reserva.doctor, fecha: r.dia.fecha, hora: r.hora.hhmm,
+      nombre: nombre, telefono: tel, correo: correo || undefined, consentimiento: true, pagina: location.pathname,
+      website: (dialogo.querySelector("input[name=website]") || {}).value || "",
+    };
+    if (enAgenda) {
+      cita.origen = "farmacia";
+      cita.paraQuien = quien ? (quien.etiqueta === "Para mí" ? "mi" : "familiar") : undefined;
+      // La agenda solo distingue "mi" y "familiar": que sea un niño lo sabe el médico por aquí.
+      if (quien && /niño/.test(quien.etiqueta)) cita.motivo = "Para un niño o niña.";
+    } else {
+      cita.zona = datos.zona;
+      cita.duracion = r.p.reserva.duracion;
+      cita.paraQuien = quien ? quien.etiqueta : null;
+    }
+    fetch(api(enAgenda ? "/citas" : "/cases/cita"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        doctor: r.p.reserva.doctor, fecha: r.dia.fecha, hora: r.hora.hhmm, zona: datos.zona, duracion: r.p.reserva.duracion,
-        nombre: nombre, telefono: tel, correo: correo || undefined, consentimiento: true, paraQuien: quien ? quien.etiqueta : null, pagina: location.pathname,
-        website: (dialogo.querySelector("input[name=website]") || {}).value || "",
-      }),
+      body: JSON.stringify(cita),
     })
       .then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (j) { return { status: res.status, j: j }; });
       })
       .then(function (x) {
         if (x.status === 201) {
-          estado.hecho = { folio: x.j.caseNumber, cuando: x.j.cuando, doctor: x.j.doctor, tel: tel, correo: correo };
+          estado.hecho = { folio: x.j.folio || x.j.caseNumber, cuando: x.j.cuando, doctor: x.j.doctor, tel: tel, correo: correo };
           document.dispatchEvent(new CustomEvent("lymbika:cita-apartada", { detail: estado.tipo }));
           return pintar();
         }
         if (x.status === 409) {
           // Se la ganaron: de vuelta a las horas, sin esa.
-          estado.ocupados = (estado.ocupados || []).concat(r.dia.fecha + "T" + r.hora.hhmm);
+          if (estado.libres) r.quitar();
+          else estado.ocupados = (estado.ocupados || []).concat(r.dia.fecha + "T" + r.hora.hhmm);
           estado.paso = datos.pasos[estado.tipo].preguntas.findIndex(function (q) { return q.dinamica === "hora"; });
           estado.respuestas[estado.paso] = null;
           estado.aviso = "Esa hora se acaba de ocupar. Elige otra.";
-          cargarOcupados();
+          if (!estado.libres) cargarOcupados();
           return pintar();
         }
         falla((x.j && x.j.error && x.j.error.message) || "No pudimos apartar tu cita. Mándala por WhatsApp y te la confirmamos.");
@@ -252,7 +319,7 @@
       cuerpo =
         (estado.aviso ? '<p class="guia-aviso" role="alert">' + escapar(estado.aviso) + "</p>" : "") +
         '<p class="guia-pregunta" id="guia-pregunta">' + escapar(q.texto) + "</p>" +
-        (ops.length ? "" : '<p class="guia-vacio">No quedan horarios para ese día. Elige otro día o escríbenos.</p>') +
+        (ops.length ? "" : '<p class="guia-vacio" role="status">' + (estado.cargando ? "Buscando horarios libres…" : q.dinamica === "dia" ? "No hay horarios libres en los próximos días. Llámanos o escríbenos y buscamos uno." : "No quedan horarios para ese día. Elige otro día o escríbenos.") + "</p>") +
         // Con `detalle` (menú de inicio) las opciones van como tarjetas de dos líneas, no como chips.
         '<div class="guia-opciones' + (ops.some(function (o) { return o.detalle; }) ? " guia-menu" : ops.length > 8 ? " guia-chips guia-horas" : ops.length > 4 ? " guia-chips" : "") + '" role="group" aria-labelledby="guia-pregunta">' +
         ops
@@ -319,9 +386,9 @@
     estado = {
       tipo: tipo, mensaje: mensaje || "", paso: 0, respuestas: [], opciones: [],
       nombre: estado ? estado.nombre : "", telefono: estado ? estado.telefono : "", correo: estado ? estado.correo : "", direccion: estado ? estado.direccion : "",
-      ocupados: null, aviso: "", hecho: null,
+      ocupados: null, libres: null, cargando: false, aviso: "", hecho: null,
     };
-    cargarOcupados();
+    cargarHoras();
     pintar();
     if (!dialogo.open) dialogo.showModal();
   }

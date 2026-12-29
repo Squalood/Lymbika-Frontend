@@ -104,6 +104,18 @@ function EstructuraCargando() {
   );
 }
 
+/** Cuántas citas faltan por confirmar. Llega detrás: el panel no la espera para pintarse. */
+async function CitasPorConfirmar() {
+  const citas = await listarCitas({ vista: "por_confirmar" });
+  const total = citas.ok ? citas.meta.porConfirmar : 0;
+  if (!total) return null;
+  return (
+    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white" aria-label={`${total} por confirmar`}>
+      {total}
+    </span>
+  );
+}
+
 async function AsistenteConCuenta({ children }: { children: React.ReactNode }) {
   const [acceso, usuario, soloDoctor, vista] = await Promise.all([verificarAcceso(), usuarioYPracticas(), esSoloDoctor(), vistaMedico()]);
   const conPracticas = usuario.conPracticas;
@@ -145,9 +157,6 @@ async function AsistenteConCuenta({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const citas = await listarCitas({ vista: "por_confirmar" });
-  const porConfirmar = citas.ok ? citas.meta.porConfirmar : 0;
-
   return (
     <div className={`min-h-screen bg-slate-50 ${cuerpo.variable} ${titulo.variable} ${cuerpo.className} ${TITULOS}`}>
       <div className="border-b bg-background">
@@ -177,11 +186,9 @@ async function AsistenteConCuenta({ children }: { children: React.ReactNode }) {
             )}
             <Link href="/dashboard/asistente/citas" className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-primary underline-offset-4 hover:underline">
               Citas
-              {porConfirmar > 0 && (
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white" aria-label={`${porConfirmar} por confirmar`}>
-                  {porConfirmar}
-                </span>
-              )}
+              <Suspense fallback={null}>
+                <CitasPorConfirmar />
+              </Suspense>
             </Link>
             {vista.puedeCambiar && (
               <form action={atenderComoMedico}>

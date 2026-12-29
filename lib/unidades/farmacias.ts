@@ -11,9 +11,9 @@ import { DESTACADOS_DELICIAS, ESTUDIOS_DELICIAS, type GrupoEstudios } from "./es
 
 /**
  * Doctor con el que se agenda directo desde la página. Nombre, foto y cédula salen de su ficha
- * en Strapi (`slug`); aquí solo lo propio de esta farmacia: precio, días y horario en que
- * atiende ahí. La cita no se reserva en un sistema: el paciente elige día y hora y la solicitud
- * llega por WhatsApp (o correo) a la farmacia, que la confirma.
+ * en Strapi (`slug`); aquí solo lo propio de esta farmacia. Días y horario mandan los de su "Agenda
+ * de citas" en Strapi, que también guarda sus citas (29-dic-2026); los de aquí son el respaldo
+ * mientras no la tenga.
  */
 export type DoctorAgenda = {
   slug: string;

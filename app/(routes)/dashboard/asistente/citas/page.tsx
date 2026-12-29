@@ -32,7 +32,7 @@ export default async function CitasPage({ searchParams }: { searchParams: Promis
     <div className="mx-auto max-w-3xl space-y-4">
       <div>
         <h1 className="text-2xl font-bold text-[#102443]">Citas</h1>
-        <p className="text-sm text-slate-600">Las que apartan los pacientes en el perfil del doctor. Las de farmacia y del asistente siguen en sus casos.</p>
+        <p className="text-sm text-slate-600">Las que apartan los pacientes en el perfil del doctor o en la farmacia, y las que agenda el asistente.</p>
       </div>
 
       <nav aria-label="Citas por estado" className="flex gap-1 overflow-x-auto rounded-full bg-slate-200/70 p-1">

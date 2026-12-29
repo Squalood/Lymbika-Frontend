@@ -218,7 +218,7 @@ export default function ModoPractica({
               {dia.citas.map((c) => {
                 const paso = new Date(c.inicio).getTime() < ahora - 30 * 60_000;
                 return (
-                  <li key={c.caso} className={`flex items-center justify-between gap-3 py-2 ${paso ? "opacity-60" : ""}`}>
+                  <li key={`${c.folio ?? c.caso}-${c.inicio}`} className={`flex items-center justify-between gap-3 py-2 ${paso ? "opacity-60" : ""}`}>
                     <span className="min-w-0">
                       <b className="mr-2 tabular-nums text-[#102443]">{hora(c.inicio)}</b>
                       <span className="font-medium">{c.paciente ?? c.folio ?? "Paciente"}</span>

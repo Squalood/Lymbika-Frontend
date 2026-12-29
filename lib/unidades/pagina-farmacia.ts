@@ -2,7 +2,7 @@ import { rutaCotizar, unidadDigital } from "@/lib/hospitales-red";
 import { getProductosPorSlug, type ProductoDeFarmacia } from "@/lib/strapi/products";
 import { getCirugiasDestacadas, getCirugiasPorSlug } from "@/lib/strapi/cirugias-destacadas";
 import { getSiteConfig } from "@/lib/strapi/pages";
-import { getDoctorBySlug } from "@/lib/strapi/doctors";
+import { getAgendaDoctor, getDoctorBySlug, type BloqueHorario } from "@/lib/strapi/doctors";
 import { getEspecialistasRed, type DoctorUnidad } from "@/lib/strapi/catalogo-cirugias";
 import { MAX_MESES, mensualidadMinima } from "@/lib/financiamiento";
 import type { FeaturedSurgeryType } from "@/lib/featured-surgeries";
@@ -221,10 +221,10 @@ type Pregunta =
   | { texto: string; dinamica: "hora"; desde: string; hasta: string; duracion: number; pausa?: { desde: string; hasta: string } };
 
 /** Doctor de la agenda con su ficha de Strapi ya resuelta. */
-type DoctorResuelto = DoctorAgenda & { nombre: string; foto: string | null; cedula: string | null };
+type DoctorResuelto = DoctorAgenda & { bloques: BloqueHorario[]; nombre: string; foto: string | null; cedula: string | null };
 /**
- * `reserva`: la guía de cita con un doctor de la agenda aparta la hora en línea (`POST
- * /api/cases/cita`) en vez de solo armar el WhatsApp; las horas ya apartadas no se ofrecen.
+ * `reserva`: la guía de cita con un doctor de la agenda aparta la hora en línea en vez de solo armar
+ * el WhatsApp; las horas ya apartadas no se ofrecen (ver `farmacia-guia.js`).
  */
 export type PasoGuia = { titulo: string; mensaje: string; preguntas: Pregunta[]; reserva?: { doctor: string; nombre: string; duracion: number } };
 
@@ -605,15 +605,46 @@ export function horaLegible(hhmm: string) {
   return `${h > 12 ? h - 12 : h}:${String(m || 0).padStart(2, "0")} ${h >= 12 ? "p. m." : "a. m."}`;
 }
 
-/** Ficha de Strapi de cada doctor de la agenda; si un doctor no se encuentra, no sale. */
+const menor = (xs: string[]) => [...xs].sort()[0];
+const mayor = (xs: string[]) => [...xs].sort().at(-1)!;
+
+/** Horario de `farmacias.ts` como bloques; solo se usa si el doctor no tiene "Agenda de citas" en Strapi. */
+const bloquesDeConfig = (d: DoctorAgenda): BloqueHorario[] =>
+  d.dias.flatMap((dia) => (d.pausa ? [{ dia, inicio: d.desde, fin: d.pausa.desde }, { dia, inicio: d.pausa.hasta, fin: d.hasta }] : [{ dia, inicio: d.desde, fin: d.hasta }]));
+
+/** Días con las mismas horas, juntos: "Lunes a sábado" · "8:00 a. m. a 1:00 p. m. y 5:00 p. m. a 8:00 p. m." */
+export function horarioLegible(bloques: BloqueHorario[]): { dias: string; horas: string }[] {
+  const porHoras = new Map<string, number[]>();
+  for (const dia of [1, 2, 3, 4, 5, 6, 0]) {
+    const horas = bloques
+      .filter((b) => b.dia === dia)
+      .sort((a, b) => a.inicio.localeCompare(b.inicio))
+      .map((b) => `${horaLegible(b.inicio)} a ${horaLegible(b.fin)}`)
+      .join(" y ");
+    if (horas) porHoras.set(horas, [...(porHoras.get(horas) ?? []), dia]);
+  }
+  return [...porHoras].map(([horas, dias]) => ({ dias: rangoDias(dias), horas }));
+}
+
+/**
+ * Ficha y horario de Strapi de cada doctor de la agenda; si un doctor no se encuentra, no sale. Con
+ * "Agenda de citas" manda ese horario (editable en el admin); sin ella, el de `farmacias.ts`.
+ */
 async function resolverDoctores(f: Farmacia): Promise<DoctorResuelto[]> {
-  const fichas = await Promise.all(f.agenda.map((d) => getDoctorBySlug(d.slug)));
+  const [fichas, agendas] = await Promise.all([
+    Promise.all(f.agenda.map((d) => getDoctorBySlug(d.slug))),
+    Promise.all(f.agenda.map((d) => getAgendaDoctor(d.slug))),
+  ]);
   return f.agenda.flatMap((d, i) => {
     const ficha = fichas[i];
     if (!ficha) return [];
     const img = ficha.image?.[0]?.url;
     const cedula = ficha.credentials?.match(/\d{6,9}/)?.[0] ?? null;
-    return [{ ...d, nombre: ficha.doctorName.trim().replace(/^Dr\.?\s+/i, "Dr. "), foto: img ? urlImagen(img, { width: 640 }) : null, cedula }];
+    const agenda = agendas[i]?.horario.length ? agendas[i] : null;
+    const bloques = agenda?.horario ?? bloquesDeConfig(d);
+    // Respaldo de la guía si el navegador no alcanza el backend: el rango del horario, sin huecos.
+    const rango = agenda && { duracion: agenda.duracion, dias: [...new Set(bloques.map((b) => b.dia))], desde: menor(bloques.map((b) => b.inicio)), hasta: mayor(bloques.map((b) => b.fin)), pausa: undefined };
+    return [{ ...d, ...rango, bloques, nombre: ficha.doctorName.trim().replace(/^Dr\.?\s+/i, "Dr. "), foto: img ? urlImagen(img, { width: 640 }) : null, cedula }];
   });
 }
 
@@ -649,7 +680,7 @@ function tarjetaDoctor(f: Farmacia, d: DoctorResuelto, i: number) {
 <p class="doctor-esp">${html(d.especialidad)}</p>
 <h3>${html(d.nombre)}</h3>
 ${d.enfoque ? `<p class="doctor-enfoque">${html(d.enfoque)}</p>` : ""}
-<ul class="doctor-datos"><li>${icono("reloj")}<span><b>${html(rangoDias(d.dias))}</b> · ${d.pausa ? `${horaLegible(d.desde)} a ${horaLegible(d.pausa.desde)} y ${horaLegible(d.pausa.hasta)} a ${horaLegible(d.hasta)}` : `${horaLegible(d.desde)} a ${horaLegible(d.hasta)}`}</span></li><li>${icono("ubicacion")}<span>En ${html(f.nombre)}, ${html(f.ciudad)}</span></li>${d.cedula ? `<li class="doctor-cedula">Cédula profesional ${html(d.cedula)}</li>` : ""}</ul>
+<ul class="doctor-datos">${horarioLegible(d.bloques).map((h) => `<li>${icono("reloj")}<span><b>${html(h.dias)}</b> · ${html(h.horas)}</span></li>`).join("")}<li>${icono("ubicacion")}<span>En ${html(f.nombre)}, ${html(f.ciudad)}</span></li>${d.cedula ? `<li class="doctor-cedula">Cédula profesional ${html(d.cedula)}</li>` : ""}</ul>
 <div class="doctor-pie">${d.precio ? `<p class="doctor-precio"><small>Consulta</small>${pesos(d.precio)} <small>MXN</small></p>` : ""}<a class="boton" href="${html(whatsapp(f, mensaje))}"${conGuia(`cita-${i}`)} target="_blank" rel="noopener noreferrer">${icono("calendario")}Agendar cita</a></div>
 </div>
 </article>`;

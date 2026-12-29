@@ -51,13 +51,20 @@ export function getDoctorReviews(doctorSlug: string) {
   );
 }
 
+/** Un bloque de consulta; `dia`: 0 = domingo … 6 = sábado, horas "HH:MM". */
+export type BloqueHorario = { dia: number; inicio: string; fin: string };
+
 /**
- * ¿El doctor tiene "Agenda de citas" activa en Strapi? Decide si el perfil abre el agendador. Las
- * horas libres las pide el navegador al abrirlo; aquí basta con 5 min de caché.
+ * "Agenda de citas" del doctor en Strapi, o null si no recibe citas en línea. Las horas libres las
+ * pide el navegador al abrir el agendador; aquí basta con 5 min de caché.
  */
-export async function tieneAgendaEnLinea(slug: string): Promise<boolean> {
+export async function getAgendaDoctor(slug: string): Promise<{ enPerfil: boolean; duracion: number; horario: BloqueHorario[] } | null> {
   const res = (await strapiGet<unknown>(`citas/disponibilidad?doctor=${encodeURIComponent(slug)}&dias=1`, "agenda del doctor", {
     revalidate: 300,
-  })) as { enLinea?: boolean } | null;
-  return res?.enLinea === true;
+  })) as { enLinea?: boolean; enPerfil?: boolean; duracion?: number; horario?: BloqueHorario[] } | null;
+  if (res?.enLinea !== true) return null;
+  return { enPerfil: res.enPerfil !== false, duracion: res.duracion ?? 30, horario: res.horario ?? [] };
 }
+
+/** ¿Su perfil abre el agendador? Hay doctores que solo reciben citas desde la página de su farmacia. */
+export const tieneAgendaEnLinea = async (slug: string): Promise<boolean> => (await getAgendaDoctor(slug))?.enPerfil === true;
