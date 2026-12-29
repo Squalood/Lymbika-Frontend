@@ -3,7 +3,8 @@ import { CuentaNoCargo } from "@/components/features/cuenta/pantallas-entrada";
 import { redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
-import { esSoloDoctor, verificarAcceso } from "@/app/data/services/case-admin-service";
+import { Suspense } from "react";
+import { esSoloDoctor, miEntorno, verificarAcceso } from "@/app/data/services/case-admin-service";
 import { getAuthToken } from "@/app/data/services/get-token";
 import SugerirMejora from "./components/sugerir-mejora";
 import TamanoTexto from "./components/tamano-texto";
@@ -36,6 +37,16 @@ const LIDERES = ["direccion", "direccion_medica", "control"];
 async function usuarioYPracticas(): Promise<{ conPracticas: boolean; doctor: { nombre: string; slug: string | null } | null; nombre: string; nivel: string | null }> {
   const token = await getAuthToken();
   if (!token) return { conPracticas: true, doctor: null, nombre: "", nivel: null };
+  // La misma lectura que decide si entra (sin pedir /users/me otra vez).
+  const e = await miEntorno();
+  if (e) {
+    return {
+      conPracticas: !e.doctor?.documentId || LIDERES.includes(e.nivelEquipo ?? ""),
+      doctor: e.doctor?.documentId ? { nombre: e.doctor.doctorName?.trim() || e.username || "Doctor", slug: e.doctor.slug ?? null } : null,
+      nombre: [e.firstName, e.lastName].filter(Boolean).join(" ").trim() || e.doctor?.doctorName?.trim() || e.username || "",
+      nivel: e.nivelEquipo ?? null,
+    };
+  }
   try {
     const url = new URL("/api/users/me", process.env.NEXT_PUBLIC_BACKEND_URL);
     url.searchParams.set("populate[doctor][fields][0]", "documentId");
@@ -60,7 +71,39 @@ async function usuarioYPracticas(): Promise<{ conPracticas: boolean; doctor: { n
  * Operación: Strapi decide por los permisos sobre `case`. Al especialista el
  * backend ya le filtra los casos a los suyos (también dentro del asistente).
  */
-export default async function AsistenteLayout({ children }: { children: React.ReactNode }) {
+export default function AsistenteLayout({ children }: { children: React.ReactNode }) {
+  // La estructura sale de inmediato; la cuenta y los permisos llegan detrás. Ningún dato de
+  // pacientes se pinta antes de que Strapi diga que la cuenta entra: las páginas viven dentro.
+  return (
+    <Suspense fallback={<EstructuraCargando />}>
+      <AsistenteConCuenta>{children}</AsistenteConCuenta>
+    </Suspense>
+  );
+}
+
+/** Solo forma: sin nombre, sin conteos, sin pacientes. */
+function EstructuraCargando() {
+  return (
+    <div className={`min-h-screen bg-[#F6F8FC] ${cuerpo.variable} ${titulo.variable} ${cuerpo.className}`} aria-busy="true">
+      <div className="border-b border-slate-200/70 bg-white/90">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-3 sm:px-4">
+          <IsotipoLymbika className="h-6 w-6 text-[#2459E8]" />
+          <span className="h-9 w-9 rounded-full bg-slate-100" />
+        </div>
+      </div>
+      <div className="mx-auto max-w-3xl space-y-4 px-4 py-6">
+        <p className="flex items-center gap-2 text-[13px] text-slate-500">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-[#2459E8] motion-reduce:animate-none" /> Abriendo Lymbika…
+        </p>
+        <div className="h-16 animate-pulse rounded-2xl bg-white ring-1 ring-slate-200/70 motion-reduce:animate-none" />
+        <div className="h-28 animate-pulse rounded-2xl bg-slate-200/50 motion-reduce:animate-none" />
+        <div className="h-28 animate-pulse rounded-2xl bg-slate-200/50 motion-reduce:animate-none" />
+      </div>
+    </div>
+  );
+}
+
+async function AsistenteConCuenta({ children }: { children: React.ReactNode }) {
   const [acceso, usuario, soloDoctor, vista] = await Promise.all([verificarAcceso(), usuarioYPracticas(), esSoloDoctor(), vistaMedico()]);
   const conPracticas = usuario.conPracticas;
 

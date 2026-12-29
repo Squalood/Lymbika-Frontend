@@ -43,10 +43,38 @@ export type Acceso = "ok" | "sin-sesion" | "sin-permiso" | "error";
 
 export type DoctorAsignado = { documentId: string; doctorName: string };
 
+/** Cuenta de la sesión en una sola lectura (`GET /operacion/mi-entorno`, 28-dic-2026). */
+export type Entorno = {
+  acceso: "ok" | "sin-permiso";
+  doctorAsignado: (DoctorAsignado & { asistente?: boolean }) | null;
+  doctor: { documentId: string; doctorName: string | null; slug: string | null } | null;
+  username: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  nivelEquipo: string | null;
+  areasTrabajo: string[];
+};
+
+/**
+ * Si entra, su doctor, nombre, nivel y áreas: lo que el layout del asistente pedía en tres lecturas
+ * (`/cases` y `/users/me` dos veces; Dr. Parra: «lenta la entrada»). `cache` es por petición: nunca
+ * se comparte entre usuarios. null = no se pudo leer (Strapi viejo sin la ruta, caído o sesión
+ * vencida); entonces cada función cae a su lectura de siempre, que decide.
+ */
+export const miEntorno = cache(async (): Promise<Entorno | null> => {
+  const { status, json } = await getStrapi("/api/operacion/mi-entorno");
+  const d = json?.data;
+  if (status !== 200 || (d?.acceso !== "ok" && d?.acceso !== "sin-permiso")) return null;
+  return d as Entorno;
+});
+
 /** Una sola consulta por render: la piden el layout, el dashboard y las páginas. */
-const consultarAcceso = cache(() =>
-  getStrapi("/api/cases?pagination[pageSize]=1&fields[0]=caseNumber")
-);
+const consultarAcceso = cache(async () => {
+  const e = await miEntorno();
+  // Mismo resultado que `GET /cases` (status y `meta.doctorAsignado`), sin leer casos.
+  if (e) return { status: e.acceso === "ok" ? 200 : 403, json: { meta: { doctorAsignado: e.doctorAsignado } } };
+  return getStrapi("/api/cases?pagination[pageSize]=1&fields[0]=caseNumber");
+});
 
 /**
  * 200 = equipo (coordinación o especialista), 401 = sesión vencida, 403 = usuario sin el rol.
@@ -96,7 +124,8 @@ export async function doctorAsignado(): Promise<DoctorAsignado | null> {
  * `esSoloDoctor` de `operacion/utils/equipo.ts`).
  */
 export const esSoloDoctor = cache(async (): Promise<boolean> => {
-  const [doctor, yo] = await Promise.all([doctorAsignado(), getUserMeLoader()]);
+  const e = await miEntorno();
+  const [doctor, yo] = e ? [e.doctorAsignado, { ok: true as const, data: e }] : await Promise.all([doctorAsignado(), getUserMeLoader()]);
   if (!doctor || !yo.ok) return false;
   const { nivelEquipo, areasTrabajo } = yo.data as { nivelEquipo?: string | null; areasTrabajo?: unknown };
   if (["direccion", "direccion_medica", "control"].includes(nivelEquipo ?? "")) return false;
