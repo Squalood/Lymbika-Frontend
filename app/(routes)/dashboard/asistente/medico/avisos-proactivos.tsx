@@ -7,6 +7,7 @@ import { Check, Clock } from "lucide-react";
 import { enterado, marcarRevisado, responderAviso } from "./avisos-acciones";
 import type { AvisoMedico, AvisosMedico } from "./avisos-tipos";
 import { COLOR } from "./marca";
+import YaSeRealizo from "@/components/features/caso/ya-se-realizo";
 
 /**
  * Agente proactivo del médico en Inicio (fase 1, 28-dic-2026, Dr. Parra): máximo 3 avisos que ya
@@ -81,11 +82,36 @@ function Tarjeta({ aviso: a, hoy, asistente, onCambio, onCerrado }: { aviso: Avi
     );
 
   const propuesto = a.estado === "propuesto" || (a.estado === "cambiado" && !a.seguimiento);
+  // «¿Ya se realizó?»: cuatro respuestas propias (mismo componente que Operación) y «Ahora no».
+  if (a.accion === "realizada" && a.caso && (propuesto || a.estado === "ahora_no"))
+    return (
+      <div className="px-4 py-3.5 sm:px-5" aria-busy={ocupado}>
+        {a.urgente && <Urgente />}
+        <YaSeRealizo
+          caso={a.caso}
+          paciente={a.paciente}
+          fecha={a.cirugia}
+          // Deja ver la confirmación («Listo…», «Cerré…») un momento antes de quitar la tarjeta.
+          onListo={() => setTimeout(onCerrado, 2000)}
+          mientrasPregunta={
+            <button type="button" onClick={() => responder("ahora_no")} disabled={ocupado} className="text-[13px] font-semibold text-slate-500 underline-offset-2 hover:underline disabled:opacity-50">
+              Ahora no
+            </button>
+          }
+        />
+        {error && (
+          <p role="alert" className="mt-2 text-[13px] font-medium text-red-600">
+            {error}
+          </p>
+        )}
+      </div>
+    );
   const revisar = (a.accion === "abrir" && a.estado === "aceptado") || (a.estado === "terminado" && (a.accion === "conseguir" || a.accion === "abrir" || Boolean(a.revisar)));
   const terminado = a.estado === "terminado";
 
   return (
     <div className="px-4 py-3.5 sm:px-5" aria-busy={ocupado}>
+      {a.urgente && propuesto && <Urgente />}
       {terminado && a.resultado ? (
         <>
           {a.paciente && <p className="text-[12px] font-semibold text-slate-500">{a.paciente}</p>}
@@ -183,6 +209,10 @@ function Tarjeta({ aviso: a, hoy, asistente, onCambio, onCerrado }: { aviso: Avi
       )}
     </div>
   );
+}
+
+function Urgente() {
+  return <span className="mb-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-900">Urgente</span>;
 }
 
 function Boton({ principal, children, ...p }: { principal?: boolean; children: React.ReactNode; onClick: () => void; disabled?: boolean }) {

@@ -8,8 +8,8 @@ export type AvisoMedico = {
   detalle: string;
   preparado: string;
   href: string | null;
-  /** conseguir = requisito de cirugía; abrir = algo que revisa él; tarea = encargo al equipo. */
-  accion: "conseguir" | "abrir" | "tarea" | null;
+  /** conseguir = requisito de cirugía; abrir = algo que revisa él; tarea = encargo al equipo; realizada = «¿Ya se realizó?». */
+  accion: "conseguir" | "abrir" | "tarea" | "realizada" | null;
   caso: string | null;
   paciente: string | null;
   cirugia: string | null;
@@ -17,6 +17,8 @@ export type AvisoMedico = {
   resultado: string | null;
   seguimiento: { texto: string; retrasado: boolean; nuevaFecha: string | null } | null;
   porEquipo: boolean;
+  /** Frena una cirugía próxima o ya pasada: sale aunque ya haya 3. */
+  urgente?: boolean;
   /** Lo llenó otro (asistente o Lymbika): pide «Ya lo revisé». */
   revisar?: boolean;
 };

@@ -13,6 +13,14 @@ import { SIGUIENTE_PASO_PACIENTE } from "@/lib/case/labels";
 import { inputLocalAIso, isoAInputLocal } from "@/lib/case/operations";
 import { AdminCaseType, OpcionCatalogo } from "@/types/case";
 import { CamposProcedencia, Campo, Casilla, Seccion, selectClass, type Procedencia } from "./campos";
+import YaSeRealizo from "@/components/features/caso/ya-se-realizo";
+
+/** Fecha de cirugía pasada (día de Ciudad Juárez) y sin registrar: se pregunta «¿Ya se realizó?». */
+function cirugiaPasadaSinRegistrar(caso: AdminCaseType) {
+  if (!caso.surgeryDate || caso.cirugiaRealizadaEn) return false;
+  const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Ciudad_Juarez" }).format(new Date());
+  return String(caso.surgeryDate).slice(0, 10) < hoy;
+}
 
 type Props = {
   caso: AdminCaseType;
@@ -308,6 +316,12 @@ export function EditorCaso({
             </Casilla>
           </div>
         </div>
+
+        {cirugiaPasadaSinRegistrar(caso) && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4">
+            <YaSeRealizo caso={caso.documentId} compacto onListo={() => router.refresh()} />
+          </div>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo label="Cirugía realizada el" htmlFor="realizada" ayuda="Solo cuando ya se operó. Al guardar, el caso pasa a seguimiento y se cancelan los recordatorios de la cotización.">

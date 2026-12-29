@@ -263,3 +263,7 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - Backend: PR #124 (`/api/avisos-medico/*`, interruptor por médico `AGENTE_PROACTIVO_MEDICOS`). Acciones en `medico/avisos-acciones.ts`, tipos en `medico/avisos-tipos.ts`.
 - Inicio (`medico/avisos-proactivos.tsx`): con el interruptor encendido, «Tu asistente» muestra máx. 3 avisos con «Sí, hazlo», «Cambiar» (fecha o quién) y «Ahora no»; luego en qué van y cómo terminaron. Apagado, la lista de siempre (`asistente-proactivo.ts`).
 - Pantalla del caso (`cirugia/[caso]/datos-clinicos.tsx`): «Datos que confirmas tú». El texto de Inicio o de «Preparar» llega por sessionStorage (`CLAVE_CLINICO + caso`), nunca por la URL.
+
+## Correcciones del agente proactivo (28-dic-2026, rama `agente/proactivo-correcciones`, sin revisión de Adrián)
+- «¿Ya se realizó?»: `components/features/caso/ya-se-realizo.tsx` (acciones en `app/data/actions/cirugia-realizada-actions.ts` → `/api/cirugia-realizada/:caso`). Lo usan la tarjeta de Inicio (aviso `accion: "realizada"`, con «Ahora no») y el expediente de Operación (`operations/components/editor-caso.tsx`, si la fecha pasó y no hay `cirugiaRealizadaEn`). Cuatro respuestas; con «Sí» propone cerrar las tareas preoperatorias que Strapi permite (nunca cobro, estudios ni seguimiento).
+- Avisos urgentes llevan la etiqueta «Urgente» y salen aunque ya haya 3 (`urgente` del DTO).
