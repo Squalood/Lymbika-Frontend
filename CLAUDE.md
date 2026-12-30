@@ -295,3 +295,6 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - La vista la guarda Strapi (`user.vistaMedico`, `PUT /api/operacion/mi-vista`) y ahí aplica el límite; `medico/vista.ts` la lee de `meta.vista` de `/cases`. La cookie `lymbika-vista` ya no decide nada y se borra al cambiar.
 - Un toque: «Atender como médico» y «Consultorio» en la barra del equipo, «Dirección» en el encabezado del médico (también en celular).
 - Consultorio: abre con «Siguiente paciente» y «Empezar» (citas de hoy de `miPractica`), un solo «Nueva consulta» y sin desbordarse a 390 px.
+
+## Precios para médicos (30-dic-2026, Dr. Parra)
+- `/for-doctors`: Red gratis, Practice $3,499 MXN al mes (ya no es precio piloto) y con consultorio $5,999 MXN al mes, sujeto a disponibilidad. Los precios viven en `page.tsx`, no en Strapi. Sin cobro en línea: el botón abre WhatsApp.
