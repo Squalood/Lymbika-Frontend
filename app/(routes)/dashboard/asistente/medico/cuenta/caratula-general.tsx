@@ -10,16 +10,16 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ChevronRight, CloudOff, LoaderCircle, Play } from "lucide-react";
 import { abrirPractica, cerrarPractica } from "../../consulta/acciones";
-import { anotarLugar, rutaNuevaConsulta } from "../nueva-consulta";
+import { anotarLugar, RUTA_CONSULTA, rutaNuevaConsulta } from "../nueva-consulta";
 import { PREFIJO_CUENTA } from "@/lib/datos-locales";
 import { guardarLugar, miCuenta } from "./acciones";
 import Cronometro from "./cronometro";
 import Procedimientos from "./procedimientos";
 import { horarioCorto, pesos, type Cuenta, type Lugar } from "./tipos";
+import { usePorCerrar } from "./por-cerrar";
 import { useContador } from "./use-contador";
 
 const tarjeta = "rounded-[1.4rem] bg-white p-4 ring-1 ring-slate-200/70";
@@ -28,7 +28,6 @@ const grande = "flex min-h-16 w-full items-center justify-center gap-2 rounded-2
 type Abierta = { lugar: string; desde: number };
 
 export default function CaratulaGeneral({ inicial, nombre, practicaAbierta }: { inicial: Cuenta; nombre: string; practicaAbierta: boolean }) {
-  const router = useRouter();
   const [cuenta, setCuenta] = useState(inicial);
   const [elegido, setElegido] = useState<string | null>(null);
   const [metodo, setMetodo] = useState<"efectivo" | "tarjeta">("efectivo");
@@ -36,6 +35,8 @@ export default function CaratulaGeneral({ inicial, nombre, practicaAbierta }: { 
   const [precio, setPrecio] = useState("");
   const [yendo, setYendo] = useState(false);
   const [practica, setPractica] = useState(practicaAbierta);
+  // Si salió del consultorio con una hoja a medio guardar, aquí se termina de mandar.
+  const { porCerrar } = usePorCerrar();
 
   const refrescar = useCallback(async () => {
     const r = await miCuenta().catch(() => null);
@@ -84,10 +85,6 @@ export default function CaratulaGeneral({ inicial, nombre, practicaAbierta }: { 
   };
 
   function iniciar() {
-    if (lugar.tipo === "lymbika") {
-      setYendo(true);
-      return router.push(rutaNuevaConsulta({ lugar: lugar.farmacia ?? undefined }));
-    }
     setPrecio(lugar.precio == null ? "" : String(lugar.precio));
     guardarAbierta({ lugar: lugar.clave, desde: Date.now() });
   }
@@ -163,9 +160,16 @@ export default function CaratulaGeneral({ inicial, nombre, practicaAbierta }: { 
         </section>
       ) : (
         <div>
-          <button type="button" onClick={iniciar} disabled={yendo} className={grande} style={{ background: "linear-gradient(135deg, #2459E8, #1E4FD0)" }}>
-            {yendo ? <LoaderCircle className="h-6 w-6 animate-spin" /> : <Play className="h-6 w-6 fill-current" />} Iniciar consulta
-          </button>
+          {lugar.tipo === "lymbika" ? (
+            // Enlace con precarga completa: al tocar, el consultorio ya está en el teléfono.
+            <Link href={`${RUTA_CONSULTA}?nueva=1`} prefetch role="button" aria-disabled={yendo} onClick={(e) => { if (yendo) return e.preventDefault(); setYendo(true); rutaNuevaConsulta({ lugar: lugar.farmacia ?? undefined }); }} className={grande} style={{ background: "linear-gradient(135deg, #2459E8, #1E4FD0)" }}>
+              {yendo ? <LoaderCircle className="h-6 w-6 animate-spin" /> : <Play className="h-6 w-6 fill-current" />} Iniciar consulta
+            </Link>
+          ) : (
+            <button type="button" onClick={iniciar} className={grande} style={{ background: "linear-gradient(135deg, #2459E8, #1E4FD0)" }}>
+              <Play className="h-6 w-6 fill-current" /> Iniciar consulta
+            </button>
+          )}
           {lugar.tipo !== "lymbika" ? (
             <p className="mt-1.5 px-1 text-center text-xs text-slate-500">Aquí solo se cuenta. Nadie más lo ve y no se guardan datos del paciente.</p>
           ) : (
@@ -214,6 +218,7 @@ export default function CaratulaGeneral({ inicial, nombre, practicaAbierta }: { 
         </dl>
         <Neta neta={t.neta} renglones={cuenta.renglones} />
         {enLymbika.map((r) => <Diferencia key={r.lugar} r={r} />)}
+        {porCerrar.length > 0 && <p className="mt-3 text-xs font-semibold text-amber-700" role="status">Guardando la consulta de {porCerrar.map((x) => x.nombre).join(", ")}…</p>}
         {porMandar > 0 && <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-amber-700" role="status"><CloudOff className="h-4 w-4" /> {porMandar} por guardar. Se manda solo al volver la conexión.</p>}
       </section>
     </div>

@@ -77,7 +77,7 @@ export async function resumenPractica() {
   return pedir<ResumenPractica>("GET", "/consultas/doctor/resumen");
 }
 
-export async function crearConsulta(datos: Partial<Consulta> & { lugar?: string }) {
+export async function crearConsulta(datos: Partial<Consulta> & { lugar?: string; pantalla?: string }) {
   return pedir<Consulta>("POST", "/consultas", datos);
 }
 

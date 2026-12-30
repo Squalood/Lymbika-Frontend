@@ -59,7 +59,10 @@ export default function Agente({
   onArchivos,
   inicial = null,
   onInicialUsado,
+  sinFoco = false,
 }: {
+  /** Médico general: el teclado empieza en el nombre del paciente, no aquí. */
+  sinFoco?: boolean;
   /** Lo que el doctor escribió o dictó en Inicio: se manda solo al abrir la consulta. */
   inicial?: string | null;
   onInicialUsado?: () => void;
@@ -87,11 +90,12 @@ export default function Agente({
   const caja = useRef<HTMLTextAreaElement | null>(null);
   // La consulta más reciente, para aplicar el plan sobre lo último que hay en pantalla.
   const actual = useRef(consulta);
+  const alAbrir = useRef(sinFoco);
   actual.current = consulta;
 
   useEffect(() => {
     setHayVoz(Boolean(constructorVoz()));
-    caja.current?.focus();
+    if (!alAbrir.current) caja.current?.focus();
     return () => voz.current?.stop();
   }, []);
 
