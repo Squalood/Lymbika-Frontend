@@ -91,7 +91,7 @@ const operationsCard: CardData = {
 
 const configuracionCard: CardData = {
   title: "Configuración del equipo",
-  description: "Equipo, agenda de médicos, triage y rutinas.",
+  description: "Equipo, contacto de agenda, triage y rutinas.",
   icon: SlidersHorizontal,
   image: "",
   link: "/dashboard/configuracion",

@@ -33,7 +33,7 @@ const PESTANAS: Array<{ id: Pestana; etiqueta: string; icono: LucideIcon }> = [
   { id: "acuerdos", etiqueta: "Acuerdos con médicos", icono: HandCoins },
   // Documento de rutinas individuales; "Rutinas" (abajo) es el correo de las rutinas automáticas.
   { id: "funciones", etiqueta: "Funciones y horarios", icono: ClipboardList },
-  { id: "agendas", etiqueta: "Agenda de médicos", icono: CalendarDays },
+  { id: "agendas", etiqueta: "Contacto de agenda", icono: CalendarDays },
   { id: "citas", etiqueta: "Citas de especialidad", icono: Stethoscope },
   { id: "triage", etiqueta: "Triage", icono: PhoneForwarded },
   { id: "rutinas", etiqueta: "Rutinas", icono: Timer },

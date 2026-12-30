@@ -220,7 +220,7 @@ export default function SeccionAgendas({ agendas, doctores }: { agendas: AgendaM
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">Una agenda por médico. Sin agenda activa, el asistente no ofrece horarios de ese médico.</p>
+        <p className="text-sm text-muted-foreground">Dónde consulta el asistente la agenda de cada médico (Google, Doctoralia o WhatsApp). Sin una activa, no ofrece horarios de ese médico. Para las citas en línea se usa «Agenda de citas», en Strapi.</p>
         {!alta && sinAgenda.length > 0 && (
           <Button type="button" size="sm" onClick={() => setAlta(true)}>
             <CalendarPlus className="mr-1 h-4 w-4" aria-hidden /> Nueva agenda

@@ -2,7 +2,7 @@
  * Respuesta de Strapi GET /api/operacion/configuracion (controller
  * `operacion/controllers/configuracion.ts`). Solo la ve dirección
  * (nivelEquipo direccion o direccion_medica). Son los mismos datos del admin:
- * perfil del usuario, Agenda de médico, procedimiento `triage-whatsapp` y
+ * perfil del usuario, «Asistente: contacto de agenda» (agenda-medico), procedimiento `triage-whatsapp` y
  * Ajustes de operación; aquí no se duplica nada.
  */
 
