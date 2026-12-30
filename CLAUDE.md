@@ -298,3 +298,8 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 
 ## Precios para médicos (30-dic-2026, Dr. Parra)
 - `/for-doctors`: Red gratis, Practice $3,499 MXN al mes (ya no es precio piloto) y con consultorio $5,999 MXN al mes, sujeto a disponibilidad. Los precios viven en `page.tsx`, no en Strapi. Sin cobro en línea: el botón abre WhatsApp.
+
+## Carátula del médico general (30-dic-2026, Dr. Parra; rama `feat/caratula-medico-general`, sin revisión de Adrián)
+- Inicio del perfil general abre con `medico/cuenta/caratula-general.tsx`: dónde está («Te toca ahora» por horario), «Iniciar consulta», procedimientos con − y + y «Hoy». Llega por Suspense; si su cuenta no se lee, «Iniciar consulta» sigue ahí. Semana, historial y «Mis lugares» en `/dashboard/asistente/mi-cuenta`. Todo sale de Strapi `/api/cuenta-medico` y solo lo ve él.
+- Lymbika abre el consultorio con la farmacia puesta (`PedidoConsulta.lugar`; también el «+» de abajo) y `BarraConsulta`: cronómetro, procedimientos ligados a esa consulta y «Siguiente paciente» (pide el nombre y cierra la hoja). Lugar ajeno o privada: solo cuenta y cobra, sin datos del paciente.
+- `use-contador.ts`: cada toque lleva `opKey` y espera en `localStorage` si no hay red (`PREFIJO_CUENTA`, se borra al cerrar sesión). Precio, cuota o acuerdo que falta se dice; nunca sale $0.
