@@ -1,5 +1,7 @@
 /** Lo que devuelve Strapi en `/api/paquetes-cirugia/*` (26-dic-2026). */
 
+import type { Hoja } from "./leer-hoja";
+
 export type Perfil = "general" | "especialista" | "cirujano";
 export type EstadoRequisito = "falta" | "pedido" | "recibido" | "revisado" | "no_aplica";
 
@@ -156,7 +158,14 @@ export type VistaCaso = {
   puedeConfirmar: boolean;
   avisoListo: { texto: string; en: string } | null;
   listaMedicamentosRevisada?: boolean;
+  solicitud?: SolicitudCaso | null;
 };
+
+/** Lo que el cirujano dictó y mandó («Cuéntame la cirugía»). */
+export type SolicitudCaso = { texto: string; hoja: Hoja; faltan: string[]; en: string; por: string };
+export type RespuestaSolicitud =
+  | { duda: { caso: string; folio: string | null; paciente: string } }
+  | { duda?: undefined; caso: string; folio: string | null; paciente: string; creado: boolean; actualizado: boolean; responsable: string | null; vence: string | null; faltan: string[] };
 
 export type TipoAjuste = "estudio" | "material" | "equipo";
 export type ElementoCaso = { nombre: string; delPaciente: boolean; clave: string | null };

@@ -1,197 +1,377 @@
 "use client";
 
 /**
- * Preparar cirugía (26-dic-2026, Dr. Parra): el cirujano escribe o dicta qué cirugía y dónde, o la
- * elige; se recupera su paquete (hospitales con precio autorizado, estudios y valoraciones, equipo,
- * material y documentos) y se liga al caso del paciente. Nada de esto cambia la plantilla: lo de
- * cada paciente se ajusta en la pantalla del caso. Sin modelo: reglas fijas (`leerPreparacion`).
+ * «Cuéntame la cirugía» (30-dic-2026, Dr. Parra): dictar, revisar y enviar. El dictado llena la hoja
+ * al instante (reglas fijas) y el servicio de dictado del backend la completa; si falla, lo dicho se
+ * queda y se puede enviar igual. Lo que no dijo sale como «Falta»: nada se supone.
+ *
+ * El paquete ayuda a completar, no es requisito. Un hospital sin precio autorizado también se elige:
+ * «Lymbika lo cotiza». «Enviar a Lymbika» siempre responde: si falta algo del paciente, lo señala y
+ * lo lleva ahí. Aquí no se ponen precios, no se emite cotización ni se autoriza la cirugía.
  */
 
-import { useEffect, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { Check, Mic, Square, Stethoscope } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { Check, ChevronDown, LoaderCircle, Mic, Plus, Send, Sparkles, Square, UserRound, X } from "lucide-react";
 import { useDictado } from "../../components/use-dictado";
-import { guardarCaso } from "../acciones";
-import { coordinarSinConsulta } from "../../consulta/acciones";
+import { enviarCirugia, guardarComoPaquete } from "../acciones";
+import { dictarCirugia } from "../../consulta/acciones";
 import { CLAVE_PREPARAR, leerPreparacion } from "../preparar";
-import type { Ficha, Renglon } from "../tipos";
-import { casosMencionados, type SituacionCaso } from "../../medico/resuelve-lymbika";
+import { HOJA_VACIA, juntar, leerHoja, leerPaciente, pacienteNombrado, type Hoja, type HojaLeida, type HospitalLista } from "../leer-hoja";
+import type { Ficha, Opcion, RespuestaSolicitud } from "../tipos";
+import type { SituacionCaso } from "../../medico/resuelve-lymbika";
 import { CLAVE_CLINICO } from "../../medico/avisos-tipos";
+import { PREFIJO_CIRUGIA } from "@/lib/datos-locales";
 
-const pesos = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }));
+const pesos = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
+const diaLargo = (f: string) => new Date(`${f}T12:00:00Z`).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const tarjeta = "rounded-2xl border border-slate-200 bg-white p-4";
-const boton = "inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition disabled:opacity-50";
+const boton = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold transition disabled:opacity-60";
 const primario = `${boton} bg-[#2459E8] text-white hover:bg-[#1d4ac4]`;
-const chip = (on: boolean) => `rounded-full border px-3 py-2 text-sm ${on ? "border-[#2459E8] bg-[#2459E8] text-white" : "border-slate-200 text-[#102443]"}`;
+const secundario = `${boton} border border-slate-200 bg-white text-[#102443] hover:bg-slate-50`;
+const campo = "h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-[#102443] outline-none focus:border-[#2459E8]";
+const chip = (on: boolean) => `min-h-11 rounded-full border px-4 text-sm ${on ? "border-[#2459E8] bg-[#2459E8] text-white" : "border-slate-200 bg-white text-[#102443]"}`;
 const nombreFicha = (f: Ficha) => f.publicado?.paquete ?? f.nombre ?? f.cirugia?.nombre ?? "Paquete";
+const BORRADOR = `${PREFIJO_CIRUGIA}borrador`;
+/** Mismo contenido, misma clave: repetir un envío que se quedó a medias no crea otra solicitud. */
+const huella = (t: string) => [...t].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7).toString(36);
 
-export default function PrepararCirugia({ fichas, casos, casoInicial }: { fichas: Ficha[]; casos: SituacionCaso[]; casoInicial: string | null }) {
-  const router = useRouter();
+type Nuevo = { nombre: string; telefono: string; consentimiento: boolean };
+type Enviada = Extract<RespuestaSolicitud, { duda?: undefined }>;
+type Senal = "texto" | "paciente" | "nombre" | "telefono" | "consentimiento";
+
+export default function PrepararCirugia({ fichas, casos, casoInicial, hospitales, opciones, hoy }: { fichas: Ficha[]; casos: SituacionCaso[]; casoInicial: string | null; hospitales: HospitalLista[]; opciones: Opcion[]; hoy: string }) {
   const [texto, setTexto] = useState("");
-  // Lo que escribió o dictó en Inicio: se lee una vez y se borra del teléfono.
-  useEffect(() => {
-    let t: string | null = null;
-    try { t = sessionStorage.getItem(CLAVE_PREPARAR); sessionStorage.removeItem(CLAVE_PREPARAR); } catch {}
-    if (t) setTexto(t.slice(0, 300));
-  }, []);
-  const lectura = useMemo(() => (texto.trim() ? leerPreparacion(texto, fichas) : null), [texto, fichas]);
-  const [fichaId, setFichaId] = useState<string | null>(null);
-  const [hospitalNombre, setHospital] = useState<string | null>(null);
-  const ficha = fichas.find((f) => f.documentId === fichaId) ?? lectura?.ficha ?? (fichas.length === 1 ? fichas[0] : null);
-  const renglones = ficha?.renglones ?? [];
-  const hospital: Renglon | null = renglones.find((r) => r.nombre === hospitalNombre) ?? (ficha && lectura?.ficha?.documentId === ficha.documentId ? lectura.hospital : null);
-  const [caso, setCaso] = useState<string | null>(casoInicial);
-  const [nuevo, setNuevo] = useState({ nombre: "", telefono: "", consentimiento: false });
+  const [modelo, setModelo] = useState<HojaLeida | null>(null);
+  /** Lo que él corrigió a mano manda sobre lo leído. */
+  const [manual, setManual] = useState<Partial<Hoja>>({});
+  const [leyendo, setLeyendo] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  // Paciente
+  const [elegido, setElegido] = useState<string | null>(casoInicial);
+  const [nuevo, setNuevo] = useState<Partial<Nuevo>>({});
+  const [cambiando, setCambiando] = useState(false);
+  const [duda, setDuda] = useState<{ caso: string; folio: string | null; paciente: string } | null>(null);
+
+  const [senal, setSenal] = useState<Senal | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [enviada, setEnviada] = useState<Enviada | null>(null);
   const [ocupado, empezar] = useTransition();
-  const voz = useDictado((t) => setTexto((x) => [x, t].filter(Boolean).join(" ")));
-  // Si lo escrito nombra a un solo paciente suyo, queda elegido (él puede cambiarlo).
-  const [elegido, setElegido] = useState(false);
-  const mencionado = useMemo(() => {
-    const m = texto.trim() ? casosMencionados(texto, casos) : [];
-    return m.length === 1 ? m[0].caso : null;
-  }, [texto, casos]);
-  const casoFinal = elegido ? caso : (caso ?? mencionado);
+  const sesion = useRef("");
+  const arriba = useRef<HTMLDivElement | null>(null);
 
-  const conPrecio = hospital?.serviceRate && hospital.total != null;
-  const nuevoValido = nuevo.nombre.trim().length > 2 && nuevo.telefono.replace(/\D/g, "").length >= 10 && nuevo.consentimiento;
-  const listo = Boolean(ficha && conPrecio && (casoFinal === "nuevo" ? nuevoValido : casoFinal));
-
-  function preparar() {
-    if (!ficha || !hospital?.serviceRate) return;
-    setError(null);
-    empezar(async () => {
-      let id = casoFinal;
-      if (casoFinal === "nuevo") {
-        const c = await coordinarSinConsulta({
-          opKey: `preparar:${ficha.documentId}:${Date.now()}`,
-          necesidades: [{ tipo: "cirugia", detalle: `${nombreFicha(ficha)} en ${hospital.nombre}` }],
-          nota: "Preparar cirugía con el paquete del cirujano.",
-          pacienteNombre: nuevo.nombre.trim(),
-          pacienteTelefono: nuevo.telefono.trim(),
-          consentimiento: nuevo.consentimiento,
-        });
-        if (!c.ok) return setError(c.error);
-        id = c.data.caso;
+  // ── Dictado ──
+  const turno = useRef(0);
+  const leido = useRef("");
+  const acomodar = useCallback(
+    async (t: string) => {
+      const limpio = t.trim();
+      if (limpio.length < 3 || limpio === leido.current) return;
+      leido.current = limpio;
+      const mio = ++turno.current;
+      setLeyendo(true);
+      setAviso(null);
+      const p = leerPaciente(limpio).nombre;
+      const conocidos = casos.filter((c) => pacienteNombrado(limpio, [c])).map((c) => c.paciente);
+      const r = await dictarCirugia(limpio, [p, ...conocidos].filter(Boolean)).catch(() => ({ ok: false as const, error: "" }));
+      if (mio !== turno.current) return;
+      setLeyendo(false);
+      if (r.ok) setModelo(r.data.hoja);
+      else {
+        leido.current = "";
+        setAviso("No pude acomodar todo. Tu texto quedó completo: revisa la hoja o envíala así.");
       }
-      if (!id) return;
-      const hospitalId = ficha.hospitales.find((h) => h.nombre === hospital.nombre)?.hospital ?? null;
-      const r = await guardarCaso(id, { paquete: hospital.serviceRate!, ...(hospitalId ? { hospital: hospitalId } : {}) });
-      if (!r.ok) return setError(r.error);
-      // Lado, nivel y alergias de lo que escribió se acomodan en la pantalla del caso.
+    },
+    [casos],
+  );
+  const actual = useRef("");
+  actual.current = texto;
+  const voz = useDictado((t) => setTexto((x) => [x, t].filter(Boolean).join(" ")));
+  const escuchaba = useRef(false);
+  useEffect(() => {
+    if (escuchaba.current && !voz.escuchando) void acomodar(actual.current);
+    escuchaba.current = voz.escuchando;
+  }, [voz.escuchando, acomodar]);
+
+  // Lo que dictó en Inicio, o lo que dejó a medias en esta pestaña.
+  useEffect(() => {
+    sesion.current = Math.random().toString(36).slice(2, 10);
+    try {
+      const deInicio = sessionStorage.getItem(CLAVE_PREPARAR);
+      sessionStorage.removeItem(CLAVE_PREPARAR);
+      if (deInicio) {
+        setTexto(deInicio);
+        void acomodar(deInicio);
+        return;
+      }
+      const b = JSON.parse(sessionStorage.getItem(BORRADOR) ?? "null");
+      if (b?.texto || b?.manual) {
+        sesion.current = b.sesion || sesion.current;
+        setTexto(b.texto ?? "");
+        setManual(b.manual ?? {});
+        setNuevo(b.nuevo ?? {});
+        setModelo(b.modelo ?? null);
+        if (!casoInicial) setElegido(b.elegido ?? null);
+      }
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al abrir
+  }, []);
+  useEffect(() => {
+    if (enviada || (!texto && !Object.keys(manual).length)) return;
+    try {
+      sessionStorage.setItem(BORRADOR, JSON.stringify({ sesion: sesion.current, texto, manual, nuevo, modelo, elegido }));
+    } catch {}
+  }, [texto, manual, nuevo, modelo, elegido, enviada]);
+
+  // ── Hoja ──
+  const visto = voz.escuchando && voz.provisional ? `${texto} ${voz.provisional}` : texto;
+  const rapida = useMemo(() => leerHoja(visto, hoy, hospitales), [visto, hoy, hospitales]);
+  const hoja: Hoja = useMemo(() => ({ ...juntar(rapida, texto.trim() ? modelo : null, hospitales), ...manual }), [rapida, modelo, manual, texto, hospitales]);
+  const poner = <K extends keyof Hoja>(k: K, v: Hoja[K]) => setManual((m) => ({ ...m, [k]: v }));
+
+  // ── Paquete: ayuda, no requisito ──
+  const [fichaId, setFichaId] = useState<string | null>(null);
+  const lectura = useMemo(() => leerPreparacion([texto, hoja.cirugia].filter(Boolean).join(" "), fichas), [texto, hoja.cirugia, fichas]);
+  const ficha = fichas.find((f) => f.documentId === fichaId) ?? null;
+  const sugeridas = ficha ? [ficha] : lectura.ficha ? [lectura.ficha] : lectura.empates.length ? lectura.empates : fichas;
+  function completarCon(f: Ficha) {
+    if (fichaId === f.documentId) return setFichaId(null);
+    setFichaId(f.documentId);
+    // Solo lo que él no dijo; nada de lo suyo se pisa.
+    setManual((m) => ({
+      ...m,
+      ...(hoja.cirugia ? {} : { cirugia: f.cirugia?.nombre ?? null }),
+      ...(hoja.equipo.length ? {} : { equipo: f.equipoInsumos }),
+      ...(hoja.equipoQuirurgico.length ? {} : { equipoQuirurgico: f.equipoQuirurgico.filter((e) => e.participa !== false).map((e) => e.rol) }),
+      ...(hoja.estudios.length ? {} : { estudios: f.requisitos.filter((r) => "siempre" in r.regla).map((r) => r.nombre) }),
+    }));
+  }
+  const renglon = (nombre: string | null) => ficha?.renglones?.find((r) => r.nombre === nombre && r.serviceRate && r.total != null) ?? null;
+  const precio = hoja.hospital.modo === "elegido" ? renglon(hoja.hospital.nombre) : null;
+
+  // ── Paciente ──
+  const dicho = useMemo(() => leerPaciente(texto), [texto]);
+  const nombrado = useMemo(() => pacienteNombrado(texto, casos), [texto, casos]);
+  const caso = elegido === "nuevo" ? null : (elegido ?? nombrado?.caso ?? null);
+  const esNuevo = !caso && (elegido === "nuevo" || Boolean(dicho.nombre) || casos.length === 0);
+  const datosNuevo: Nuevo = { nombre: nuevo.nombre ?? dicho.nombre, telefono: nuevo.telefono ?? dicho.telefono, consentimiento: nuevo.consentimiento ?? false };
+  const delCaso = casos.find((c) => c.caso === caso) ?? null;
+  const digitos = datosNuevo.telefono.replace(/\D/g, "");
+  const nuevoCompleto = datosNuevo.nombre.trim().length > 2 && digitos.length >= 10 && datosNuevo.consentimiento;
+  const nombrePaciente = caso ? (delCaso?.paciente ?? "Paciente de esta consulta") : esNuevo && datosNuevo.nombre.trim() ? datosNuevo.nombre.trim() : null;
+  const editarPaciente = cambiando || (!caso && !nuevoCompleto);
+
+  const elegir = (id: string) => {
+    if (!id) return;
+    setElegido(id);
+    setCambiando(false);
+    setDuda(null);
+    setSenal(null);
+    setError(null);
+  };
+  /** Dos pacientes con el mismo nombre se distinguen por su folio. */
+  const rotulo = (c: SituacionCaso) => (c.folio && casos.filter((x) => x.paciente === c.paciente).length > 1 ? `${c.paciente} · ${c.folio}` : c.paciente);
+
+  const senalar = (s: Senal, mensaje: string) => {
+    setSenal(s);
+    setError(mensaje);
+    if (s !== "texto") setCambiando(true);
+    requestAnimationFrame(() => {
+      const el = document.getElementById(s === "paciente" ? "paciente" : `campo-${s}`);
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      el?.focus({ preventScroll: true });
+    });
+  };
+
+  function enviar(op: { caso?: string; otroPaciente?: boolean } = {}) {
+    setError(null);
+    setSenal(null);
+    setDuda(null);
+    if (voz.escuchando) voz.alternar();
+    const dictado = visto.trim();
+    if (!dictado && JSON.stringify(hoja) === JSON.stringify(HOJA_VACIA)) return senalar("texto", "Cuéntame la cirugía: escríbela o díctala.");
+    const conCaso = op.caso ?? caso;
+    if (!conCaso) {
+      if (!esNuevo) return senalar("paciente", "¿Para qué paciente es?");
+      if (datosNuevo.nombre.trim().length < 3) return senalar("nombre", "Falta el nombre del paciente.");
+      if (digitos.length < 10) return senalar("telefono", "Falta su WhatsApp (10 dígitos).");
+      if (!datosNuevo.consentimiento) return senalar("consentimiento", "Confirma que el paciente acepta que Lymbika lo contacte.");
+    }
+    const contenido = {
+      texto: dictado,
+      hoja,
+      paquete: precio?.serviceRate ?? null,
+      paciente: conCaso ? { caso: conCaso } : { nombre: datosNuevo.nombre.trim(), telefono: digitos, consentimiento: true, ...(op.otroPaciente ? { otroPaciente: true } : {}) },
+    };
+    empezar(async () => {
+      const r = await enviarCirugia({ opKey: `cx-${sesion.current}-${huella(JSON.stringify(contenido))}`, ...contenido }).catch(() => null);
+      if (!r) return setError("No salió: revisa tu conexión. Todo sigue aquí; vuelve a tocar «Enviar a Lymbika».");
+      if (!r.ok) return setError(`${r.error} Todo sigue aquí.`);
+      if (r.data.duda) {
+        setDuda(r.data.duda);
+        setCambiando(true);
+        requestAnimationFrame(() => document.getElementById("paciente")?.scrollIntoView({ block: "center", behavior: "smooth" }));
+        return;
+      }
       try {
-        if (texto.trim()) sessionStorage.setItem(CLAVE_CLINICO + id, texto.trim());
+        sessionStorage.removeItem(BORRADOR);
+        // Lado, nivel y alergias se acomodan para que él los confirme en la pantalla del caso.
+        if (dictado) sessionStorage.setItem(CLAVE_CLINICO + r.data.caso, dictado);
       } catch {}
-      router.push(`/dashboard/asistente/cirugia/${id}`);
+      setEnviada(r.data as Enviada);
+      arriba.current?.scrollIntoView({ block: "start" });
     });
   }
 
-  return (
-    <div className="mx-auto max-w-xl space-y-4 pb-28">
-      <header className="space-y-1 px-1">
-        <h1 className="text-[1.6rem] font-semibold leading-tight tracking-tight text-[#102443]">Preparar cirugía</h1>
-        <p className="text-sm text-slate-500">Usa tu paquete; no se vuelve a capturar.</p>
-      </header>
-
-      <section className={`${tarjeta} space-y-2`}>
-        <label htmlFor="que" className="text-sm font-semibold text-[#102443]">¿Qué cirugía y dónde?</label>
-        <div className="flex gap-2">
-          <textarea
-            id="que"
-            rows={2}
-            value={voz.escuchando && voz.provisional ? `${texto} ${voz.provisional}` : texto}
-            onChange={(e) => setTexto(e.target.value)}
-            placeholder="Hernia lumbar de un nivel, sin instrumentación, en Star Médica"
-            className="min-w-0 flex-1 rounded-xl border border-slate-200 p-3 text-base text-[#102443]"
-          />
-          {voz.disponible && (
-            <button type="button" onClick={voz.alternar} aria-label={voz.escuchando ? "Dejar de dictar" : "Dictar"} className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${voz.escuchando ? "bg-red-600 text-white" : "bg-[#E9F0FF] text-[#2459E8]"}`}>
-              {voz.escuchando ? <Square className="h-4 w-4" /> : <Mic className="h-5 w-5" />}
-            </button>
-          )}
-        </div>
-        {lectura?.faltan.map((f) => <p key={f} className="text-xs font-semibold text-amber-700">{f}</p>)}
-        {(lectura?.empates.length ? lectura.empates : !lectura?.ficha && fichas.length > 1 ? fichas : []).length > 0 && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {(lectura?.empates.length ? lectura.empates : fichas).map((f) => (
-              <button key={f.documentId} type="button" className={chip(ficha?.documentId === f.documentId)} onClick={() => setFichaId(f.documentId)}>
-                {nombreFicha(f)}
-              </button>
-            ))}
+  if (enviada)
+    return (
+      <div ref={arriba} className="mx-auto max-w-xl scroll-mt-20 space-y-4 pb-28">
+        <section className={`${tarjeta} space-y-3`} role="status">
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-[#E6F8F6] text-[#0b5f5a]"><Check className="h-6 w-6" /></span>
+          <h1 className="text-[1.6rem] font-semibold leading-tight tracking-tight text-[#102443]">Enviado a Lymbika</h1>
+          <p className="text-[17px] leading-snug text-[#102443]">
+            {enviada.responsable ? <>La tiene <b>{enviada.responsable}</b></> : <>Dirección asigna quién la lleva</>}
+            {enviada.vence && <>, para el <b>{diaLargo(enviada.vence)}</b></>}.
+          </p>
+          <p className="text-sm text-slate-600">
+            {enviada.paciente}{enviada.folio ? ` · ${enviada.folio}` : ""}{enviada.actualizado ? " · se actualizó su caso, no se duplicó" : ""}
+          </p>
+          {enviada.faltan.length > 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Lymbika te preguntará lo que falta: {enviada.faltan.join(", ")}.</p>}
+          <div className="grid gap-2 pt-1 sm:grid-cols-2">
+            <Link href={`/dashboard/asistente/cirugia/${enviada.caso}`} className={primario}>Ver el caso</Link>
+            <button type="button" className={secundario} onClick={() => window.location.assign("/dashboard/asistente/paquetes/preparar")}>Otra cirugía</button>
           </div>
-        )}
-      </section>
-
-      {ficha && (
-        <section className={`${tarjeta} space-y-3`} aria-label="Tu paquete">
-          <div className="flex items-start gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E6FAF8] text-[#00B7AD]"><Stethoscope className="h-5 w-5" /></span>
-            <span className="min-w-0">
-              <b className="block text-[#102443]">{nombreFicha(ficha)}</b>
-              <span className="block text-xs text-slate-500">{ficha.cirugia?.nombre}</span>
-            </span>
-          </div>
-
-          <div>
-            <p className="mb-1.5 text-xs font-semibold text-slate-500">Hospital y precio autorizado</p>
-            <div className="space-y-1.5">
-              {renglones.map((r) => {
-                const on = hospital?.nombre === r.nombre;
-                const sinPrecio = !r.serviceRate || r.total == null;
-                return (
-                  <button key={r.nombre} type="button" disabled={sinPrecio} onClick={() => setHospital(r.nombre)} className={`flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left text-sm ${on ? "border-[#2459E8] bg-[#F3F7FF]" : "border-slate-200"} ${sinPrecio ? "opacity-60" : ""}`}>
-                    <span className="flex items-center gap-2 text-[#102443]">{on && <Check className="h-4 w-4 text-[#2459E8]" />}{r.nombre}</span>
-                    <span className="text-xs text-slate-500">{sinPrecio ? "Sin precio autorizado" : <b className="text-[#102443]">{pesos(r.total)}</b>}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <Lista titulo="Estudios y valoraciones" items={ficha.requisitos.map((r) => ("siempre" in r.regla ? r.nombre : `${r.nombre} (desde ${r.regla.edadMin} años)`))} />
-          <Lista titulo="Equipo quirúrgico" items={ficha.equipoQuirurgico.filter((e) => e.participa !== false).map((e) => e.rol)} />
-          <Lista titulo="Material e instrumental" items={ficha.equipoInsumos} vacio="Sin capturar en tu paquete" />
-          <Lista titulo="Documentos" items={ficha.documentos.map((d) => d.nombre)} />
-          <p className="text-xs text-slate-500">Lo de este paciente (quitar o pedir algo más) se ajusta en su caso; tu paquete no cambia.</p>
         </section>
-      )}
+        <GuardarPaquete hoja={hoja} opciones={opciones} fichaCirugia={ficha?.cirugia?.slug ?? null} paciente={enviada.paciente} />
+      </div>
+    );
 
-      {ficha && conPrecio && (
-        <section className={`${tarjeta} space-y-2`} aria-label="Paciente">
-          <p className="text-sm font-semibold text-[#102443]">¿Para qué paciente?</p>
-          <div className="flex flex-wrap gap-2">
-            {casoInicial && ![...casos].sort((x, y) => Number(y.caso === mencionado) - Number(x.caso === mencionado)).slice(0, 8).some((c) => c.caso === casoInicial) && (
-              <button type="button" className={chip(casoFinal === casoInicial)} onClick={() => (setCaso(casoInicial), setElegido(true))}>
-                {casos.find((c) => c.caso === casoInicial)?.paciente ?? "Paciente de esta consulta"}
-              </button>
-            )}
-            {[...casos].sort((x, y) => Number(y.caso === mencionado) - Number(x.caso === mencionado)).slice(0, 8).map((c) => (
-              <button key={c.caso} type="button" className={chip(casoFinal === c.caso)} onClick={() => (setCaso(c.caso), setElegido(true))}>
-                {c.paciente}
-                {c.folio ? <span className="ml-1 opacity-70">· {c.folio}</span> : null}
-              </button>
-            ))}
-            <button type="button" className={chip(casoFinal === "nuevo")} onClick={() => (setCaso("nuevo"), setElegido(true))}>Paciente nuevo</button>
-          </div>
-          {casoFinal === "nuevo" && (
-            <div className="space-y-2 pt-1">
-              <input value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} placeholder="Nombre del paciente" className="h-11 w-full rounded-xl border border-slate-200 px-3 text-base" />
-              <input value={nuevo.telefono} onChange={(e) => setNuevo({ ...nuevo, telefono: e.target.value })} inputMode="tel" placeholder="WhatsApp" className="h-11 w-full rounded-xl border border-slate-200 px-3 text-base" />
-              <label className="flex items-start gap-2 text-xs text-slate-600">
-                <input type="checkbox" checked={nuevo.consentimiento} onChange={(e) => setNuevo({ ...nuevo, consentimiento: e.target.checked })} className="mt-0.5" />
-                El paciente aceptó que Lymbika lo contacte para coordinar su cirugía.
+  return (
+    <div ref={arriba} className="mx-auto max-w-xl space-y-4 pb-44 sm:pb-10">
+      <h1 className="px-1 text-[1.6rem] font-semibold leading-tight tracking-tight text-[#102443]">Preparar cirugía</h1>
+
+      {/* Paciente: arriba y siempre a la vista. */}
+      <div className="sticky top-14 z-30 -mx-3 border-y border-slate-200/70 bg-white/95 px-4 backdrop-blur sm:top-16 sm:mx-0 sm:rounded-2xl sm:border">
+        <button type="button" onClick={() => { setCambiando((v) => !v); document.getElementById("paciente")?.scrollIntoView({ block: "center", behavior: "smooth" }); }} className="flex min-h-14 w-full items-center gap-3 text-left" aria-expanded={editarPaciente} aria-controls="paciente">
+          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${nombrePaciente ? "bg-[#E9F0FF] text-[#2459E8]" : "bg-amber-50 text-amber-700"}`}><UserRound className="h-5 w-5" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px] font-semibold text-[#102443]">{nombrePaciente ?? "¿Para qué paciente?"}</span>
+            <span className={`block truncate text-xs ${caso || nuevoCompleto ? "text-slate-500" : "font-semibold text-amber-700"}`}>
+              {caso ? (delCaso?.folio ?? "Paciente tuyo") : nuevoCompleto ? "Paciente nuevo" : esNuevo ? `Falta ${[datosNuevo.nombre.trim().length < 3 && "nombre", digitos.length < 10 && "WhatsApp", !datosNuevo.consentimiento && "consentimiento"].filter(Boolean).join(", ")}` : "Elige uno tuyo o captura uno nuevo"}
+            </span>
+          </span>
+          <span className="shrink-0 text-sm font-semibold text-[#2459E8]">{editarPaciente ? "" : "Cambiar"}</span>
+        </button>
+      </div>
+
+      {editarPaciente && (
+        <section id="paciente" tabIndex={-1} aria-label="Paciente" className={`${tarjeta} space-y-3 outline-none ${senal && senal !== "texto" ? "ring-2 ring-red-400" : ""}`}>
+          {duda && (
+            <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+              <p>Ese WhatsApp ya es de <b>{duda.paciente}</b>{duda.folio ? ` (${duda.folio})` : ""}. ¿Es la misma persona?</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={chip(false)} disabled={ocupado} onClick={() => { setElegido(duda.caso); enviar({ caso: duda.caso }); }}>Sí, es la misma</button>
+                <button type="button" className={chip(false)} disabled={ocupado} onClick={() => enviar({ otroPaciente: true })}>No, es otra persona</button>
+              </div>
+            </div>
+          )}
+          {/* Compacto: el micrófono debe verse sin bajar la pantalla. */}
+          {casos.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-2">
+                {[...casos].sort((x, y) => Number(y.caso === caso) - Number(x.caso === caso)).slice(0, 2).map((c) => (
+                  <button key={c.caso} type="button" aria-pressed={caso === c.caso} className={`${chip(caso === c.caso)} max-w-full truncate`} onClick={() => elegir(c.caso)}>{rotulo(c)}</button>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                {casos.length > 2 && (
+                  <select aria-label="Otro paciente tuyo" className="h-11 min-w-0 flex-1 rounded-full border border-slate-200 bg-white px-4 text-base text-[#102443]" value="" onChange={(e) => elegir(e.target.value)}>
+                    <option value="">Otro paciente…</option>
+                    {casos.map((c) => <option key={c.caso} value={c.caso}>{c.paciente}{c.folio ? ` · ${c.folio}` : ""}</option>)}
+                  </select>
+                )}
+                <button type="button" aria-pressed={esNuevo} className={`${chip(esNuevo)} shrink-0`} onClick={() => { setElegido("nuevo"); setCambiando(true); }}>Paciente nuevo</button>
+              </div>
+            </div>
+          )}
+          {esNuevo && (
+            // Mientras escribe, el bloque no se cierra aunque ya esté completo.
+            <div className="space-y-2" onFocus={(e) => e.target.id !== "campo-consentimiento" && setCambiando(true)}>
+              <input id="campo-nombre" value={datosNuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} placeholder="Nombre del paciente" aria-label="Nombre del paciente" aria-invalid={senal === "nombre"} autoComplete="off" className={`${campo} ${senal === "nombre" ? "border-red-500" : ""}`} />
+              <input id="campo-telefono" value={datosNuevo.telefono} onChange={(e) => setNuevo({ ...nuevo, telefono: e.target.value })} inputMode="tel" placeholder="WhatsApp" aria-label="WhatsApp del paciente" aria-invalid={senal === "telefono"} autoComplete="off" className={`${campo} ${senal === "telefono" ? "border-red-500" : ""}`} />
+              <label className={`flex min-h-12 items-center gap-3 rounded-xl px-2 text-sm text-slate-700 ${senal === "consentimiento" ? "bg-red-50" : ""}`}>
+                <input id="campo-consentimiento" type="checkbox" checked={datosNuevo.consentimiento} onChange={(e) => { setNuevo({ ...nuevo, consentimiento: e.target.checked }); setSenal(null); setError(null); if (e.target.checked) setCambiando(false); }} className="h-5 w-5 shrink-0" />
+                El paciente acepta que Lymbika lo contacte para coordinar su cirugía.
               </label>
             </div>
           )}
         </section>
       )}
 
-      {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</p>}
+      {/* Un solo campo, con el micrófono grande. */}
+      <section className={`${tarjeta} space-y-3 ${senal === "texto" ? "ring-2 ring-red-400" : ""}`}>
+        <label htmlFor="campo-texto" className="block text-[17px] font-semibold text-[#102443]">Cuéntame la cirugía</label>
+        {voz.disponible && (
+          <button type="button" onClick={voz.alternar} aria-pressed={voz.escuchando} className={`flex min-h-20 w-full items-center justify-center gap-3 rounded-2xl text-[17px] font-semibold text-white transition ${voz.escuchando ? "bg-red-600" : "bg-[#2459E8] hover:bg-[#1d4ac4]"}`}>
+            {voz.escuchando ? <Square className="h-6 w-6" /> : <Mic className="h-8 w-8" />}
+            {voz.escuchando ? "Te escucho · toca al terminar" : "Dictar"}
+          </button>
+        )}
+        <textarea
+          id="campo-texto"
+          rows={4}
+          value={visto}
+          onChange={(e) => setTexto(e.target.value)}
+          onBlur={() => void acomodar(actual.current)}
+          placeholder="Qué cirugía, nivel y lado, hospital, fecha, horas, días, equipo, implantes…"
+          className="w-full rounded-xl border border-slate-200 p-3 text-base leading-relaxed text-[#102443] outline-none focus:border-[#2459E8]"
+        />
+        <p className="min-h-5 text-xs text-slate-500" role="status">
+          {voz.error ? <span className="font-semibold text-amber-700">{voz.error}</span> : leyendo ? <span className="inline-flex items-center gap-1.5"><LoaderCircle className="h-3.5 w-3.5 animate-spin" /> Acomodando lo demás… puedes seguir.</span> : aviso ? <span className="font-semibold text-amber-700">{aviso}</span> : null}
+        </p>
+      </section>
 
-      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-slate-200/70 bg-white/90 px-4 py-3 backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0">
-        <div className="mx-auto max-w-xl">
-          <button type="button" className={`${primario} w-full`} disabled={!listo || ocupado} onClick={preparar}>
-            {ocupado ? "Preparando…" : "Preparar cirugía"}
+      <section className={`${tarjeta} divide-y divide-slate-100 !py-1`} aria-label="Hoja de la cirugía">
+        <Dato nombre="Cirugía" valor={hoja.cirugia} onCambiar={(v) => poner("cirugia", v)} />
+        <Dato nombre="Nivel" valor={hoja.nivel} onCambiar={(v) => poner("nivel", v)} />
+        <div className="py-3">
+          <Titulo t="Lado" falta={!hoja.lado} />
+          <div className="mt-2 flex flex-wrap gap-2">
+            {["Izquierdo", "Derecho", "Bilateral", "No aplica"].map((l) => <button key={l} type="button" aria-pressed={hoja.lado === l} className={chip(hoja.lado === l)} onClick={() => poner("lado", hoja.lado === l ? null : l)}>{l}</button>)}
+          </div>
+        </div>
+        <Hospitales hoja={hoja} hospitales={hospitales} ficha={ficha} onElegir={(h) => poner("hospital", h)} />
+        <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+          <Dato nombre="Fecha" tipo="date" valor={hoja.fecha} onCambiar={(v) => poner("fecha", v)} />
+          <Dato nombre="Horas de quirófano" tipo="number" valor={hoja.horasQuirofano?.toString() ?? null} onCambiar={(v) => poner("horasQuirofano", v ? Number(v) : null)} />
+          <Dato nombre="Días de hospital" tipo="number" valor={hoja.diasHospital?.toString() ?? null} onCambiar={(v) => poner("diasHospital", v ? Number(v) : null)} />
+        </div>
+        <Lista nombre="Equipo" items={hoja.equipo} onCambiar={(v) => poner("equipo", v)} />
+        <Lista nombre="Implantes" items={hoja.implantes} onCambiar={(v) => poner("implantes", v)} />
+        <Lista nombre="Equipo quirúrgico" items={hoja.equipoQuirurgico} onCambiar={(v) => poner("equipoQuirurgico", v)} />
+        <Lista nombre="Estudios" items={hoja.estudios} onCambiar={(v) => poner("estudios", v)} />
+        <label className="block py-3">
+          <span className="text-xs font-semibold text-slate-500">Notas</span>
+          <textarea rows={2} value={hoja.notas ?? ""} onChange={(e) => poner("notas", e.target.value || null)} placeholder="Opcional" className="mt-1 w-full rounded-xl border border-slate-200 p-3 text-base text-[#102443] outline-none focus:border-[#2459E8]" />
+        </label>
+      </section>
+
+      {fichas.length > 0 && (
+        <section className={`${tarjeta} space-y-2`} aria-label="Tu paquete">
+          <p className="flex items-center gap-2 text-sm font-semibold text-[#102443]"><Sparkles className="h-4 w-4 text-[#00B7AD]" /> Completar con tu paquete <span className="font-normal text-slate-500">· opcional</span></p>
+          <div className="flex flex-wrap gap-2">
+            {sugeridas.slice(0, 6).map((f) => <button key={f.documentId} type="button" aria-pressed={fichaId === f.documentId} className={chip(fichaId === f.documentId)} onClick={() => completarCon(f)}>{nombreFicha(f)}</button>)}
+          </div>
+          <p className="text-xs text-slate-500">Solo llena lo que falta; revísalo antes de enviar.</p>
+        </section>
+      )}
+
+      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-slate-200/70 bg-white/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0">
+        <div className="mx-auto max-w-xl space-y-2">
+          {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-700" role="alert">{error}</p>}
+          <button type="button" className={`${primario} w-full`} disabled={ocupado} onClick={() => enviar()}>
+            {ocupado ? <><LoaderCircle className="h-5 w-5 animate-spin" /> Enviando…</> : <><Send className="h-5 w-5" /> Enviar a Lymbika</>}
           </button>
         </div>
       </div>
@@ -199,11 +379,125 @@ export default function PrepararCirugia({ fichas, casos, casoInicial }: { fichas
   );
 }
 
-function Lista({ titulo, items, vacio = "—" }: { titulo: string; items: string[]; vacio?: string }) {
+const Titulo = ({ t, falta }: { t: string; falta: boolean }) => (
+  <span className="flex items-center justify-between text-xs font-semibold text-slate-500">
+    {t} {falta && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">Falta</span>}
+  </span>
+);
+
+function Dato({ nombre, valor, tipo = "text", onCambiar }: { nombre: string; valor: string | null; tipo?: "text" | "date" | "number"; onCambiar: (v: string | null) => void }) {
   return (
-    <div>
-      <p className="text-xs font-semibold text-slate-500">{titulo}</p>
-      <p className="text-sm text-[#102443]">{items.length ? items.join(" · ") : <span className="text-slate-400">{vacio}</span>}</p>
+    <label className="block py-3">
+      <Titulo t={nombre} falta={!valor} />
+      <input type={tipo} {...(tipo === "number" ? { inputMode: "decimal" as const, min: 0, step: "any" } : {})} value={valor ?? ""} onChange={(e) => onCambiar(e.target.value || null)} className={`${campo} mt-1`} />
+    </label>
+  );
+}
+
+function Lista({ nombre, items, onCambiar }: { nombre: string; items: string[]; onCambiar: (v: string[]) => void }) {
+  const [t, setT] = useState("");
+  const agregar = () => {
+    const v = t.trim();
+    if (v && !items.includes(v)) onCambiar([...items, v]);
+    setT("");
+  };
+  return (
+    <div className="py-3">
+      <Titulo t={nombre} falta={!items.length} />
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {items.map((x) => (
+          <span key={x} className="inline-flex min-h-11 items-center gap-1 rounded-full bg-[#E9F0FF] pl-4 text-sm text-[#102443]">
+            {x}
+            <button type="button" aria-label={`Quitar ${x}`} onClick={() => onCambiar(items.filter((y) => y !== x))} className="grid h-11 w-10 place-items-center text-slate-500"><X className="h-4 w-4" /></button>
+          </span>
+        ))}
+        <span className="flex min-w-36 flex-1 items-center">
+          <input value={t} onChange={(e) => setT(e.target.value)} onBlur={agregar} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); agregar(); } }} placeholder="Agregar" aria-label={`Agregar a ${nombre.toLowerCase()}`} className="h-11 min-w-0 flex-1 rounded-l-xl border border-r-0 border-slate-200 px-3 text-base text-[#102443] outline-none focus:border-[#2459E8]" />
+          <button type="button" onClick={agregar} aria-label={`Agregar a ${nombre.toLowerCase()}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-r-xl border border-slate-200 text-[#2459E8]"><Plus className="h-4 w-4" /></button>
+        </span>
+      </div>
     </div>
+  );
+}
+
+/** Todos se pueden elegir: con precio autorizado se dice; sin él, «Lymbika lo cotiza». */
+function Hospitales({ hoja, hospitales, ficha, onElegir }: { hoja: Hoja; hospitales: HospitalLista[]; ficha: Ficha | null; onElegir: (h: Hoja["hospital"]) => void }) {
+  const [todos, setTodos] = useState(false);
+  const h = hoja.hospital;
+  const filas = ficha?.renglones ?? [];
+  const deFicha = filas.map((r) => ({ nombre: r.nombre, documentId: ficha!.hospitales.find((x) => x.nombre === r.nombre)?.hospital ?? hospitales.find((x) => x.nombre === r.nombre)?.documentId ?? null }));
+  const lista: Array<{ nombre: string; documentId: string | null }> = [...deFicha, ...hospitales.filter((x) => !deFicha.some((y) => y.nombre === x.nombre))];
+  const dicho = h.modo === "elegido" && !lista.some((x) => x.nombre === h.nombre) ? [{ nombre: h.nombre ?? "", documentId: null }] : [];
+  const orden = [...dicho, ...lista].sort((a, b) => Number(b.nombre === h.nombre) - Number(a.nombre === h.nombre));
+  const fila = (on: boolean) => `flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm ${on ? "border-[#2459E8] bg-[#F3F7FF]" : "border-slate-200"}`;
+  return (
+    <div className="py-3" role="group" aria-label="Hospital">
+      <Titulo t="Hospital" falta={h.modo === "falta"} />
+      <div className="mt-2 space-y-1.5">
+        <button type="button" aria-pressed={h.modo === "proponer"} className={fila(h.modo === "proponer")} onClick={() => onElegir({ modo: h.modo === "proponer" ? "falta" : "proponer", documentId: null, nombre: null })}>
+          <span className="flex items-center gap-2 font-semibold text-[#2459E8]">{h.modo === "proponer" && <Check className="h-4 w-4" />} Que Lymbika me proponga</span>
+        </button>
+        {orden.slice(0, todos ? undefined : 3).map((x) => {
+          const on = h.modo === "elegido" && h.nombre === x.nombre;
+          const r = filas.find((y) => y.nombre === x.nombre && y.serviceRate && y.total != null);
+          return (
+            <button key={x.nombre} type="button" aria-pressed={on} className={fila(on)} onClick={() => onElegir(on ? { modo: "falta", documentId: null, nombre: null } : { modo: "elegido", documentId: x.documentId, nombre: x.nombre })}>
+              <span className="flex min-w-0 items-center gap-2 text-[#102443]">{on && <Check className="h-4 w-4 shrink-0 text-[#2459E8]" />}{x.nombre}</span>
+              <span className="shrink-0 text-xs text-slate-500">{r ? <b className="text-[#102443]">{pesos(r.total!)}</b> : "Lymbika lo cotiza"}</span>
+            </button>
+          );
+        })}
+        {!todos && orden.length > 3 && <button type="button" onClick={() => setTodos(true)} className="inline-flex min-h-11 items-center gap-1 px-1 text-sm font-semibold text-[#2459E8]"><ChevronDown className="h-4 w-4" /> Ver los {orden.length} hospitales</button>}
+      </div>
+    </div>
+  );
+}
+
+/** Al final y opcional: un borrador de paquete con lo de la cirugía, sin datos del paciente. */
+function GuardarPaquete({ hoja, opciones, fichaCirugia, paciente }: { hoja: Hoja; opciones: Opcion[]; fichaCirugia: string | null; paciente: string }) {
+  const [abierto, setAbierto] = useState(false);
+  const [cirugia, setCirugia] = useState(fichaCirugia ?? (opciones.length === 1 ? opciones[0].cirugia.slug : ""));
+  const [nombre, setNombre] = useState([hoja.cirugia, hoja.nivel].filter(Boolean).join(" "));
+  const [guardado, setGuardado] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ocupado, empezar] = useTransition();
+  if (!opciones.length) return null;
+  if (guardado)
+    return (
+      <p className={`${tarjeta} text-sm text-[#102443]`} role="status">
+        Guardado como borrador, sin datos del paciente. <Link href={`/dashboard/asistente/paquetes/${guardado}`} className="font-semibold text-[#2459E8] underline">Revisarlo y mandarlo a aprobar</Link>
+      </p>
+    );
+  if (!abierto) return <button type="button" className={`${secundario} w-full`} onClick={() => setAbierto(true)}>Guardar como mi paquete</button>;
+  return (
+    <section className={`${tarjeta} space-y-3`} aria-label="Guardar como mi paquete">
+      <p className="text-sm font-semibold text-[#102443]">Guardar como mi paquete <span className="font-normal text-slate-500">· sin datos del paciente</span></p>
+      <label className="block text-xs font-semibold text-slate-500">Nombre<input value={nombre} onChange={(e) => setNombre(e.target.value)} className={`${campo} mt-1 font-normal`} /></label>
+      <label className="block text-xs font-semibold text-slate-500">
+        Cirugía de Lymbika
+        <select value={cirugia} onChange={(e) => setCirugia(e.target.value)} className={`${campo} mt-1 font-normal`}>
+          <option value="">Elige…</option>
+          {opciones.map((o) => <option key={o.cirugia.slug} value={o.cirugia.slug}>{o.cirugia.nombre}</option>)}
+        </select>
+      </label>
+      <p className="text-xs text-slate-500">Se guardan hospital, equipo, implantes, equipo quirúrgico, estudios, horas y días. Si tu cirugía no está en la lista, Lymbika aún no tiene su plantilla.</p>
+      {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
+      <button
+        type="button"
+        className={`${primario} w-full`}
+        disabled={ocupado}
+        onClick={() => {
+          setError(null);
+          if (!nombre.trim() || !cirugia) return setError(!nombre.trim() ? "Ponle un nombre." : "Elige la cirugía.");
+          empezar(async () => {
+            const r = await guardarComoPaquete(cirugia, nombre, hoja, paciente).catch(() => null);
+            if (!r?.ok) return setError(r?.error ?? "No se guardó: revisa tu conexión.");
+            setGuardado(r.data.documentId);
+          });
+        }}
+      >
+        {ocupado ? "Guardando…" : "Guardar"}
+      </button>
+    </section>
   );
 }
