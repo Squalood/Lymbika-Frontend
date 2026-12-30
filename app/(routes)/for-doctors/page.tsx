@@ -171,9 +171,7 @@ export default async function Page() {
         <div className="mt-10 space-y-3 border-t border-slate-200 pt-6 text-sm">
           <p>
             ¿Representas a un hospital o una clínica?{" "}
-            <a href={whatsapp("Represento a un hospital o clínica y quiero hablar con ustedes.")} target="_blank" rel="noopener noreferrer" className="font-bold text-primary underline">
-              Escríbenos por WhatsApp
-            </a>
+            <Link href="/para-hospitales" className="font-bold text-primary underline">Lymbika para hospitales</Link>
           </p>
           <p>
             ¿Buscas beneficios como paciente?{" "}

@@ -21,6 +21,7 @@ const PAGINAS_FIJAS = [
   ['/farmacia-lymbika-juarez', 0.8],
   ['/vive-lymbika', 0.7],
   ['/for-doctors', 0.6],
+  ['/para-hospitales', 0.6],
   ['/about', 0.5],
   ['/privacidad', 0.3],
 ];

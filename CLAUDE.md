@@ -298,3 +298,6 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 
 ## Precios para médicos (30-dic-2026, Dr. Parra)
 - `/for-doctors`: Red gratis, Practice $3,499 MXN al mes (ya no es precio piloto) y con consultorio $5,999 MXN al mes, sujeto a disponibilidad. Los precios viven en `page.tsx`, no en Strapi. Sin cobro en línea: el botón abre WhatsApp.
+
+## Página para hospitales (30-dic-2026, Dr. Parra; rama `feat/para-hospitales`, sin revisión de Adrián)
+- `/para-hospitales`: Lymbika prepara y acompaña el caso; no vende contactos. Sin precios, comisiones, logos ni cifras hasta que dirección los confirme. Los textos viven en `page.tsx`; se llega desde `/for-doctors` y el pie.
