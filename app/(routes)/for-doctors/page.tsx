@@ -7,13 +7,13 @@ import { whatsappLink } from "@/lib/site-config";
 import { getSiteConfig } from "@/lib/strapi/pages";
 
 /**
- * Página para médicos (precios autorizados por el Dr. Parra, 28-dic-2026). Los textos y precios
+ * Página para médicos (precios autorizados por el Dr. Parra, 30-dic-2026). Los textos y precios
  * viven aquí: ya no lee la página «doctores» de Strapi, que se conserva allá sin uso.
  * No prometer resultados, número de pacientes ni ingresos.
  */
 const TITULO = "Lymbika para médicos | Red gratis y Practice";
 const DESCRIPCION =
-  "Lymbika Red es gratis. Lymbika Practice suma agenda, confirmaciones y seguimiento de tus pacientes por $2,990 MXN al mes, precio piloto.";
+  "Lymbika Red es gratis. Lymbika Practice suma agenda, confirmaciones y seguimiento de tus pacientes por $3,499 MXN al mes.";
 
 export const metadata: Metadata = {
   title: TITULO,
@@ -121,8 +121,9 @@ export default async function Page() {
             </article>
             <article className="flex flex-col rounded-3xl border border-primary bg-white p-6 shadow-sm sm:p-8">
               <h3 className="text-xl font-bold text-primary">Lymbika Practice</h3>
-              <p className="mt-4 text-4xl font-extrabold tracking-tight">$2,990</p>
-              <p className="mt-1 text-sm text-slate-600">MXN al mes · Precio piloto</p>
+              <p className="mt-4 text-4xl font-extrabold tracking-tight">$3,499</p>
+              <p className="mt-1 text-sm text-slate-600">MXN al mes</p>
+              <p className="mt-3 text-sm font-semibold">Con consultorio: $5,999 MXN al mes, sujeto a disponibilidad</p>
               <Puntos lista={PRACTICE} />
               <a
                 href={whatsapp("Quiero conocer los requisitos y el alcance de Lymbika Practice para mi práctica.")}
@@ -135,7 +136,7 @@ export default async function Page() {
             </article>
           </div>
           <p className="mt-5 text-sm text-slate-700">
-            La coordinación de cada cirugía, el espacio físico y los servicios de terceros se cotizan por separado. Antes del alta confirmamos cobertura, horarios y volumen de atención. Solicitar información no genera cobros.
+            La coordinación de cada cirugía y los servicios de terceros se cotizan por separado. Antes del alta confirmamos cobertura, horarios y volumen de atención. Solicitar información no genera cobros.
           </p>
         </section>
 
