@@ -115,7 +115,7 @@ export default async function Page() {
               <p className="mt-4 text-4xl font-extrabold tracking-tight">Gratis</p>
               <p className="mt-1 text-sm text-slate-600">Sin mensualidad</p>
               <Puntos lista={RED} />
-              <Link href="/medicos/alta" className={`bg-primary text-white ${BOTON}`}>
+              <Link href="/signup?medico=1" className={`bg-primary text-white ${BOTON}`}>
                 Quiero entrar <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
             </article>

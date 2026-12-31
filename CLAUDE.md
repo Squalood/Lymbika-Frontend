@@ -298,3 +298,10 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 
 ## Precios para médicos (30-dic-2026, Dr. Parra)
 - `/for-doctors`: Red gratis, Practice $3,499 MXN al mes (ya no es precio piloto) y con consultorio $5,999 MXN al mes, sujeto a disponibilidad. Los precios viven en `page.tsx`, no en Strapi. Sin cobro en línea: el botón abre WhatsApp.
+
+## Médico: registro corto, consulta primero (30-dic-2026, rama `feat/activacion-medico-general`, sin revisión de Adrián)
+- `/for-doctors` lleva a `/signup?medico=1` (correo y contraseña) → `/dashboard/solicitud-medico`: nombre, WhatsApp, cédula, especialidad y foto (`/api/medico/solicitud`, Route Handler por el tope de 1 MB). Al enviarlo ve «en revisión» y una receta de EJEMPLO que vive solo en su pantalla. `/medicos/alta` sigue para el perfil público.
+- Configuración › Doctores: «Por activar» (`solicitudes-medico.tsx`), un botón con confirmación de la cédula.
+- Inicio del cirujano: su siguiente consulta y «Nueva consulta» arriba; `PanelCirujano` va debajo (sustituye el orden del 28-dic). En la consulta, «Necesita cirugía» abre «Coordinar con Lymbika» con cotización y hospital elegidos.
+- Chat del asistente: pasar a otro paciente empieza otra conversación y el pendiente anterior no se adjunta (`separarSiEsOtro`).
+- Requiere el backend de la misma rama; con uno anterior, la pantalla de revisión queda como antes.

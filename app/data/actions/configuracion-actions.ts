@@ -117,6 +117,15 @@ export async function activarDoctor(
   return { ok: true, listo: !pregunta && r.data.listo === true && faltan.length === 0, faltan, pregunta };
 }
 
+/** Activa a quien mandó su registro corto. `cedula` es la que dirección revisó: si cambió, Strapi lo rechaza. */
+export async function activarSolicitud(documentId: string, cedula: string, ficha: string | null): Promise<Resultado<{ listo: boolean; faltan: FaltanteAcceso[] }>> {
+  if (!schemaDocumentId.safeParse(documentId).success) return { ok: false, error: "Solicitud no válida." };
+  const r = await llamar("POST", `/solicitudes/${documentId}`, { verificada: true, cedula, ...(ficha ? { ficha } : {}) }, "No se pudo activar.");
+  if (!r.ok) return r;
+  const faltan: FaltanteAcceso[] = Array.isArray(r.data.faltan) ? r.data.faltan : [];
+  return { ok: true, listo: r.data.listo === true, faltan };
+}
+
 /** Liga una cuenta a un doctor como su asistente; `aviso` dice si a su rol le falta acceso a casos. */
 export async function asignarAsistente(form: FormAsisteA): Promise<Resultado<{ aviso: string | null }>> {
   const v = schemaAsisteA.safeParse(form);

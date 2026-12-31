@@ -4,6 +4,7 @@ import { hoyEnJuarez } from "@/lib/case/operations";
 import { datosConsultorio, listarConsultas, miPractica, verConsulta } from "./acciones";
 import type { CitaDelDia } from "./tipos";
 import Consultorio from "./components/consultorio";
+import { miPerfil } from "../paquetes/acciones";
 
 export const metadata: Metadata = {
   title: "Consultorio | Lymbika",
@@ -21,11 +22,12 @@ export const dynamic = "force-dynamic";
  */
 export default async function ConsultaPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const { id } = await searchParams;
-  const [datos, lista, inicial, practica] = await Promise.all([
+  const [datos, lista, inicial, practica, perfil] = await Promise.all([
     datosConsultorio(),
     listarConsultas(),
     typeof id === "string" && /^[a-z0-9]{20,32}$/.test(id) ? verConsulta(id) : Promise.resolve(null),
     miPractica(),
+    miPerfil().catch(() => null),
   ]);
 
   if (!datos.ok) {
@@ -49,5 +51,5 @@ export default async function ConsultaPage({ searchParams }: { searchParams: Pro
     .filter((c) => Date.parse(c.inicio) > desde && deHoy(c))
     .sort((a, b) => a.inicio.localeCompare(b.inicio));
 
-  return <Consultorio datos={datos.data} lista={lista.ok ? lista.data : []} inicial={inicial?.ok ? inicial.data : null} hoy={hoy} siguientes={siguientes} />;
+  return <Consultorio datos={datos.data} lista={lista.ok ? lista.data : []} inicial={inicial?.ok ? inicial.data : null} hoy={hoy} siguientes={siguientes} cirujano={perfil?.ok ? perfil.data.perfil === "cirujano" : null} />;
 }

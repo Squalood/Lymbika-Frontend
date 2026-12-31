@@ -37,8 +37,23 @@ export type CuentaDoctor = {
   doctor: { documentId: string; nombre: string };
   /** El servidor comprobó que ya entra a su espacio (rol con casos y `me`, confirmada, activa, ficha publicada). */
   puedeEntrar?: boolean;
+  /** Tiene perfil público; no hace falta para atender. */
+  perfilPublico?: boolean;
   /** Lo que le falta para entrar, con cómo resolverlo (clave + texto para dirección). */
   faltan?: FaltanteAcceso[];
+};
+
+export type SolicitudMedico = {
+  documentId: string;
+  email: string;
+  confirmado: boolean;
+  nombre: string;
+  cedula: string;
+  especialidad: string | null;
+  whatsapp: string | null;
+  fecha: string | null;
+  /** Ficha con el mismo nombre y sin cuenta: dirección dice si es la suya. */
+  ficha: { documentId: string; nombre: string } | null;
 };
 
 export type FaltanteAcceso = { clave: "confirmar" | "bloqueada" | "ficha" | "ficha_sin_publicar" | "rol" | "rol_sin_me"; texto: string };
@@ -154,6 +169,8 @@ export type CorreoHoy = {
 export type ConfiguracionOperacion = {
   /** Cuentas de doctor ya activas (no viene si Strapi es anterior a dic-2026). */
   cuentasDoctor?: CuentaDoctor[];
+  /** Médicos que mandaron su registro corto y esperan que dirección verifique su cédula. */
+  solicitudesMedico?: SolicitudMedico[];
   asistentes?: CuentaAsistente[];
   /** Rol que usan los doctores ya activos; se propone al activar uno nuevo. */
   rolDoctor?: number | null;
