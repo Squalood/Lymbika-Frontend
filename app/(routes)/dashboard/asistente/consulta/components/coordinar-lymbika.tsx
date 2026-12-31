@@ -63,6 +63,7 @@ export default function CoordinarLymbika({
   abierto,
   consulta,
   especialidad,
+  inicial = [],
   antes,
   onCerrar,
   onLigada,
@@ -70,11 +71,13 @@ export default function CoordinarLymbika({
   abierto: boolean;
   consulta: Consulta | null;
   especialidad: string | null;
+  /** Necesidades ya elegidas al abrir («Necesita cirugía»). Montar con `key` para que se apliquen. */
+  inicial?: string[];
   antes?: () => Promise<boolean>;
   onCerrar: () => void;
   onLigada?: (caso: { documentId: string; caseNumber: string | null }, paciente: { nombre: string; telefono: string }) => void;
 }) {
-  const [elegidas, setElegidas] = useState<Record<string, string>>({});
+  const [elegidas, setElegidas] = useState<Record<string, string>>(() => Object.fromEntries(inicial.map((t) => [t, ""])));
   const [nota, setNota] = useState("");
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");

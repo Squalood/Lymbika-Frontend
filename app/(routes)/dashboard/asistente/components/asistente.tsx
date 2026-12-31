@@ -376,7 +376,8 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     });
   }
 
-  function enviar(contenido: string, reemplaza?: PropuestaParaUI, caso?: CasoChat | null) {
+  /** `nueva`: conversación recién empezada (otro paciente); `sesionId` de este render aún es la anterior. */
+  function enviar(contenido: string, reemplaza?: PropuestaParaUI, caso?: CasoChat | null, nueva = false) {
     const limpio = contenido.trim();
     if (!limpio || pensando) return;
     setChatAbierto(true);
@@ -401,7 +402,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     startTransition(async () => {
       let r: Awaited<ReturnType<typeof enviarMensaje>>;
       try {
-        r = await conProgreso((peticionId) => enviarYEsperar({ mensaje: conContexto, sesionId }, peticionId));
+        r = await conProgreso((peticionId) => enviarYEsperar({ mensaje: conContexto, sesionId: nueva ? null : sesionId }, peticionId));
       } catch (e) {
         // Sin este catch, el rechazo sube al error boundary y Next muestra
         // "This page couldn't load" (p. ej. pestaña abierta antes de un despliegue).
@@ -548,6 +549,7 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     setSesionId(elegida.guardado.sesionId);
     siguienteId.current = Math.max(siguienteId.current, ...elegida.guardado.mensajes.map((m) => m.id + 1));
     contextoPendiente.current = [];
+    pendienteChat.current = null;
     setVerHistorial(false);
   }
 
@@ -560,6 +562,14 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
     setPropuestas({});
     setSesionId(null);
     contextoPendiente.current = [];
+    pendienteChat.current = null;
+  }
+
+  /** Pasar de un paciente a otro empieza otra conversación (la anterior queda en el historial). */
+  function separarSiEsOtro(caso: { documentId: string } | null) {
+    if (!casoChat || casoChat.documentId === caso?.documentId) return false;
+    nuevaConversacion();
+    return true;
   }
 
   /** «¿Cómo vamos?»: las cifras salen al instante (sin IA) mientras el asistente prepara su consejo. */
@@ -635,16 +645,23 @@ export default function Asistente({ hoyInicial, bandejaInicial, hoy, administrac
 
   /** "¿Qué falta?" desde un caso de la bandeja: el chat queda sobre ese caso. */
   function preguntarSobreCaso(caso: CasoChat, pregunta: string) {
+    if (pensando) return void toast.info("Espera a que termine la respuesta anterior.");
+    const nueva = separarSiEsOtro(caso);
+    pendienteChat.current = null;
     setCasoChat(caso);
-    enviar(pregunta, undefined, caso);
+    enviar(pregunta, undefined, caso, nueva);
     setTimeout(() => document.querySelector('[aria-label="Chat con el asistente"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   }
 
   /** «Pedir ayuda» desde un pendiente: el chat se abre sobre ese caso y esa acción. */
   function pedirAyuda(caso: { documentId: string; paciente: string } | null, pendiente: PendienteTrabajo | null) {
+    if (pensando) return void toast.info("Espera a que termine la respuesta anterior.");
+    // Un texto a medias sobre otro paciente no se queda en la caja.
+    const otro = separarSiEsOtro(caso);
+    if (otro) setTexto("");
     pendienteChat.current = pendiente?.accion ?? null;
     if (caso) setCasoChat({ documentId: caso.documentId, folio: caso.documentId, nombre: caso.paciente });
-    if (pendiente && !texto.trim()) setTexto(`Ayúdame con esto: ${pendiente.accion || pendiente.titulo}. ¿Qué falta y qué hago primero?`);
+    if (pendiente && (otro || !texto.trim())) setTexto(`Ayúdame con esto: ${pendiente.accion || pendiente.titulo}. ¿Qué falta y qué hago primero?`);
     cambiarVista("ia");
     // Al cambiar de cara, se ve lo último de la conversación y la caja lista para escribir.
     requestAnimationFrame(() => {

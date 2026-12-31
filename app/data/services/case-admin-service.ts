@@ -94,7 +94,9 @@ export async function verificarAcceso(): Promise<Acceso> {
 
 /** A dónde entra una cuenta que `/cases` no deja pasar (`GET /operacion/mi-acceso` del backend). */
 export type EstadoCuenta =
-  | { estado: "medico_activo" | "equipo" | "cliente" | "en_revision" }
+  | { estado: "medico_activo" | "equipo" | "cliente" }
+  /** `datos`: lo que ya mandó (null = falta su registro corto; undefined = el backend aún no lo informa). */
+  | { estado: "en_revision"; datos?: { nombre: string; cedula: string; especialidad: string | null } | null }
   | { estado: "medico_pendiente"; pendientes: string[] }
   | { estado: "sin-sesion" | "error" };
 
@@ -486,5 +488,6 @@ export async function solicitarAltaMedico(): Promise<EstadoCuenta> {
   const e = json?.data?.estado;
   if (res.status !== 200 || typeof e !== "string") return { estado: "error" };
   if (e === "medico_pendiente") return { estado: e, pendientes: json.data.pendientes ?? [] };
-  return { estado: e as "en_revision" };
+  if (e === "en_revision") return { estado: e, datos: json.data.datos };
+  return { estado: e as "medico_activo" };
 }

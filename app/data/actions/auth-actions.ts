@@ -21,13 +21,13 @@ const config = {
 
 const schemaRegister = z.object({
   username: z.string().min(3).max(20, {
-    message: "Username must be between 3 and 20 characters",
+    message: "El usuario debe tener de 3 a 20 caracteres",
   }),
-  password: z.string().min(6).max(100, {
-    message: "Password must be between 6 and 100 characters",
+  password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres").max(100, {
+    message: "La contraseña debe tener al menos 6 caracteres",
   }),
   email: z.string().email({
-    message: "Please enter a valid email address",
+    message: "Escribe un correo válido",
   }),
 });
 
@@ -35,8 +35,10 @@ export async function registerUserAction(
   prevState: AuthState,
   payload: FormData
 ): Promise<AuthState> {
+  // El médico no inventa un usuario: entra con su correo y el nombre interno sale de ahí.
+  const username = payload.get("username") ?? `${String(payload.get("email") ?? "").split("@")[0].replace(/[^a-z0-9]/gi, "").slice(0, 13) || "medico"}${crypto.randomUUID().slice(0, 6)}`;
   const validatedFields = schemaRegister.safeParse({
-    username: payload.get("username"),
+    username,
     password: payload.get("password"),
     email: payload.get("email"),
   });

@@ -14,7 +14,7 @@ import { TransicionDeFormulario } from "@/components/features/marca/pantalla-tra
  * Solo muestran: no dan rol, ficha ni acceso a casos.
  */
 
-function Marco({ children }: { children: React.ReactNode }) {
+export function Marco({ children }: { children: React.ReactNode }) {
   return (
     <main className="flex min-h-svh items-center justify-center px-4 py-10" style={{ background: COLOR.fondo }}>
       <section className="w-full max-w-md rounded-3xl bg-white p-6 shadow-[0_18px_50px_rgba(16,36,67,0.10)] ring-1 ring-slate-200/70 sm:p-8">
@@ -25,7 +25,7 @@ function Marco({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Salir() {
+export function Salir() {
   return (
     <form action={logoutAction} onSubmit={() => limpiarAlSalir()}>
       <TransicionDeFormulario texto="Cerrando sesión…" />
@@ -68,8 +68,8 @@ export function CuentaNoCargo() {
  * El médico se registró desde la liga para médicos (o ya está ligado a su ficha pero le falta
  * algo que resuelve el equipo). El WhatsApp es el de Lymbika (site-config), sin datos suyos.
  */
-export function MedicoEnRevision({ whatsapp, casiLista = false }: { whatsapp: string | null; casiLista?: boolean }) {
-  const mensaje = "Hola, soy médico. Me registré en lymbika.com y mi cuenta de médico está en revisión.";
+export function MedicoEnRevision({ whatsapp, casiLista = false, faltaFoto = false, children }: { whatsapp: string | null; casiLista?: boolean; /** El correo con la foto de su cédula no salió. */ faltaFoto?: boolean; children?: React.ReactNode }) {
+  const mensaje = faltaFoto ? "Hola, soy médico. Me registré en lymbika.com y te mando la foto de mi cédula." : "Hola, soy médico. Me registré en lymbika.com y mi cuenta de médico está en revisión.";
   return (
     <Marco>
       <p className="text-xs font-bold uppercase tracking-widest" style={{ color: COLOR.turquesa }}>
@@ -81,7 +81,9 @@ export function MedicoEnRevision({ whatsapp, casiLista = false }: { whatsapp: st
       <p className="text-[15px] leading-relaxed text-slate-600">
         {casiLista
           ? "Ya está ligada a tu perfil. El equipo de Lymbika está terminando de activarla; en cuanto quede lista, entrarás directo a tu espacio de trabajo."
-          : "Verificamos tus datos profesionales y ligamos tu cuenta a tu perfil de médico. En cuanto quede activa, entrarás directo a tu espacio de trabajo."}
+          : faltaFoto
+            ? "Tus datos quedaron guardados, pero la foto de tu cédula no llegó. Mándala por WhatsApp para poder activarte."
+            : "Estamos verificando tu cédula. En cuanto quede activa, entrarás directo a tu consultorio."}
       </p>
       <p className="text-[15px] leading-relaxed text-slate-600">Mientras tanto, tu cuenta no tiene acceso a pacientes.</p>
       <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -93,11 +95,12 @@ export function MedicoEnRevision({ whatsapp, casiLista = false }: { whatsapp: st
             className="inline-flex min-h-12 items-center gap-2 rounded-full px-6 font-bold text-white"
             style={{ background: COLOR.azul }}>
             <MessageCircle className="h-4 w-4" aria-hidden />
-            Escribir por WhatsApp
+            {faltaFoto ? "Mandar la foto" : "Escribir por WhatsApp"}
           </a>
         )}
         <Salir />
       </div>
+      {children}
     </Marco>
   );
 }

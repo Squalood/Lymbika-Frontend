@@ -81,7 +81,7 @@ export type NuevaConsultaDe = { nombre?: string | null; telefono?: string | null
 const esVacia = (c: { estado: string; pacienteNombre?: string | null; diagnostico?: string | null; pedidoEstado?: string | null }) =>
   c.estado === "borrador" && !c.pacienteNombre?.trim() && !c.diagnostico?.trim() && (!c.pedidoEstado || c.pedidoEstado === "sin_pedido");
 
-export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, siguientes = [] }: { datos: DatosConsultorio; lista: ResumenConsulta[]; inicial: Consulta | null; hoy: string; siguientes?: CitaDelDia[] }) {
+export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, siguientes = [], cirujano = null }: { datos: DatosConsultorio; lista: ResumenConsulta[]; inicial: Consulta | null; hoy: string; siguientes?: CitaDelDia[]; /** Su perfil en Strapi; null = no se pudo leer y se deduce de su hoja. */ cirujano?: boolean | null }) {
   const [lista, setLista] = useState(listaInicial);
   const [consulta, setConsulta] = useState<Consulta | null>(inicial);
   const [pestana, setPestana] = useState<Pestana>("nota");
@@ -95,6 +95,8 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
   // Lo que el doctor escribió o dictó en Inicio: el asistente de la consulta lo ordena al abrir.
   const [textoInicial, setTextoInicial] = useState<string | null>(null);
   const [coordinar, setCoordinar] = useState(false);
+  /** Abrió con «Necesita cirugía»: cotización y hospital ya elegidos. */
+  const [paraCirugia, setParaCirugia] = useState(false);
   // Los datos de la hoja que se usan para cada consulta nueva (el último que guardó el doctor).
   const [membreteBase, setMembreteBase] = useState<Membrete>(datos.membrete);
   // Signo cuyas opciones se ofrecen (al elegir una pasa solo al siguiente): «que me dé las opciones».
@@ -339,9 +341,16 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
                 </span>
               </p>
               {!consulta.esEjemplo && (
-                <button type="button" onClick={() => setCoordinar(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#102443] px-4 text-xs font-bold text-white hover:brightness-110">
-                  Coordinar con Lymbika
-                </button>
+                <span className="flex flex-wrap gap-2">
+                  {(cirujano ?? esQuirurgica(consulta.membrete?.especialidad ?? membreteBase.especialidad)) && (
+                    <button type="button" onClick={() => { setParaCirugia(true); setCoordinar(true); }} className="inline-flex h-9 items-center rounded-full bg-white px-4 text-xs font-bold text-[#102443] ring-1 ring-slate-300 hover:ring-[#2459E8]/50">
+                      Necesita cirugía
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setCoordinar(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#102443] px-4 text-xs font-bold text-white hover:brightness-110">
+                    Coordinar con Lymbika
+                  </button>
+                </span>
               )}
             </div>
             {consulta.esEjemplo && (
@@ -366,7 +375,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
             <Input value={consulta.alergias ?? ""} onChange={(e) => cambiar({ alergias: e.target.value })} placeholder="Alergias" className="mt-2 border-red-200 placeholder:text-red-300" />
           </div>
 
-          {esQuirurgica(consulta.membrete?.especialidad ?? membreteBase.especialidad) && <Cirugia
+          {(cirujano ?? esQuirurgica(consulta.membrete?.especialidad ?? membreteBase.especialidad)) && <Cirugia
             key={`cirugia-${consulta.documentId}`}
             consulta={consulta}
             hoy={hoy}
@@ -520,11 +529,16 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
 
       {consulta && !consulta.esEjemplo && (
         <CoordinarLymbika
+          key={`${consulta.documentId}-${paraCirugia}`}
+          inicial={paraCirugia ? ["cotizacion", "hospital"] : undefined}
           abierto={coordinar}
           consulta={consulta}
           especialidad={consulta.membrete?.especialidad ?? membreteBase.especialidad ?? null}
           antes={guardarYa}
-          onCerrar={() => setCoordinar(false)}
+          onCerrar={() => {
+            setCoordinar(false);
+            setParaCirugia(false);
+          }}
           onLigada={(caso, p) => setConsulta((c) => (c ? { ...c, caso, pacienteNombre: c.pacienteNombre?.trim() ? c.pacienteNombre : p.nombre, pacienteTelefono: c.pacienteTelefono || p.telefono } : c))}
         />
       )}

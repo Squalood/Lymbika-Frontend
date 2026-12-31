@@ -7,7 +7,8 @@ import { proximaCirugia, rutaCirugia, type CirugiaMedico } from "./cirugias-medi
  * Inicio del cirujano (28-dic-2026, Dr. Parra: el Dr. Guinto veía el Inicio del general con un
  * botón distinto). En la primera pantalla de 390 px, sin bajar: su próxima cirugía (paciente,
  * hospital, fecha, qué falta y quién lo tiene), «Preparar cirugía» y «Armar paquete», y lo que
- * espera su decisión. Sin cirugías: cómo armar el primer paquete en un toque. Todo sale de lo que
+ * espera su decisión. Desde el 30-dic-2026 va debajo de su siguiente consulta y la caja («la
+ * consulta es la base, la cirugía es herramienta», Dr. Parra). Sin cirugías: cómo armar el primer paquete en un toque. Todo sale de lo que
  * ya trae Inicio (casos y vistas del paquete); nada nuevo de Strapi.
  */
 

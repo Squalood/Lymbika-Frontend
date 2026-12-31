@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import type { ConfiguracionOperacion, CorreoRutinas, DatosAprendizajes, DatosContexto, DatosSemana, RutinasCargadas } from "@/types/configuracion";
 import SeccionAgendas from "./seccion-agendas";
 import SeccionDoctores from "./seccion-doctores";
+import SolicitudesMedico from "./solicitudes-medico";
 import SeccionAsistentes from "./seccion-asistentes";
 import SeccionEquipo from "./seccion-equipo";
 import SeccionFunciones from "./seccion-funciones";
@@ -110,6 +111,7 @@ export default function Configuracion({
         {pestana === "equipo" && <SeccionEquipo equipo={datos.equipo} roles={datos.roles} />}
         {pestana === "doctores" && (
           <div className="space-y-8">
+            <SolicitudesMedico solicitudes={datos.solicitudesMedico ?? []} />
             <SeccionDoctores cuentas={datos.cuentasDoctor ?? []} doctores={datos.doctores} roles={datos.roles} rolDoctor={datos.rolDoctor ?? null} />
             <SeccionAsistentes asistentes={datos.asistentes ?? []} doctores={datos.doctores} roles={datos.roles} />
           </div>

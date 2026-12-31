@@ -168,7 +168,8 @@ export default function InicioMedico({
     perfil === "cirujano"
       ? [
           { t: "Nueva consulta", ir: {} },
-          { t: "Preparar cirugía", ir: "/dashboard/asistente/paquetes/preparar" },
+          { t: "Agenda", ir: "/dashboard/asistente/agenda" },
+          { t: "Seguimiento", ir: "/dashboard/asistente/pacientes#seguimiento" },
         ]
       : perfil === "especialista"
         ? [
@@ -192,7 +193,8 @@ export default function InicioMedico({
       .sort((a, b) => a.inicio.localeCompare(b.inicio));
     const qx = cirugias.filter((c) => c.fecha && c.fecha >= hoy && c.momento !== "posoperatorio").sort((a, b) => a.fecha!.localeCompare(b.fecha!));
     const cita = citas[0];
-    const cirugia = qx[0];
+    // El cirujano ve su próxima cirugía en su panel; aquí va su siguiente consulta.
+    const cirugia = perfil === "cirujano" ? undefined : qx[0];
     if (cita && (!cirugia || diaLocal(cita.inicio) <= cirugia.fecha!)) {
       const d = diaLocal(cita.inicio);
       const esHoy = d === hoy;
@@ -213,7 +215,7 @@ export default function InicioMedico({
         accion: { t: "Abrir", ir: rutaCirugia(cirugia.caso) },
       };
     return null;
-  }, [diaDoc, citasPorCita, cirugias, hoy, porCita]);
+  }, [diaDoc, citasPorCita, cirugias, hoy, porCita, perfil]);
 
   const sugerencias = useMemo(() => recomendaciones({ hoy, consultas, porCita: citasPorCita, esPorCita: porCita, casos, cirugias }), [hoy, consultas, citasPorCita, porCita, casos, cirugias]);
   const visibles = verTodo ? sugerencias : sugerencias.slice(0, 4);
@@ -253,7 +255,7 @@ export default function InicioMedico({
           </div>
         </div>
 
-        {proximo && perfil !== "cirujano" && (
+        {proximo && (
           <div className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200/70">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E9F0FF] text-[#2459E8]">
               {proximo.que.startsWith("Cirugía") ? <Scissors className="h-[18px] w-[18px]" /> : <CalendarClock className="h-[18px] w-[18px]" />}
@@ -285,8 +287,6 @@ export default function InicioMedico({
           </button>
         </div>
       )}
-
-      {perfil === "cirujano" && <PanelCirujano cirugias={cirugias} hoy={hoy} avisos={avisos?.activo ? avisos.avisos.length : 0} />}
 
       {/* La caja: escribir o dictar; usa lo que ya hace el consultorio y la coordinación. */}
       <section aria-label="Escribe o dicta" className="space-y-3">
@@ -396,7 +396,7 @@ export default function InicioMedico({
           </div>
         )}
 
-        {perfil !== "cirujano" && <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {acciones.map((a, i) => (
             <button
               key={a.t}
@@ -408,8 +408,11 @@ export default function InicioMedico({
               {a.t}
             </button>
           ))}
-        </div>}
+        </div>
       </section>
+
+      {/* La consulta es la base; la cirugía, su herramienta (30-dic-2026, Dr. Parra). */}
+      {perfil === "cirujano" && <PanelCirujano cirugias={cirugias} hoy={hoy} avisos={avisos?.activo ? avisos.avisos.length : 0} />}
 
       {/* El asistente: lo que decide el médico primero, luego lo que conviene que sepa. */}
       <section aria-labelledby="asistente" className="overflow-hidden rounded-[1.4rem] bg-white shadow-[0_18px_40px_-30px_rgba(16,36,67,0.35)] ring-1 ring-slate-200/70">

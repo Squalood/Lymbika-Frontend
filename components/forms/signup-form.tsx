@@ -44,7 +44,8 @@ export function SignupForm({ className, medico = false, ...props }: React.Compon
     const password = formData.get("password") as string;
     const confirmPassword = formData.get("confirm-password") as string;
 
-    if (password !== confirmPassword) {
+    // El médico escribe la contraseña una vez y puede verla.
+    if (!medico && password !== confirmPassword) {
       setPasswordError("Las contraseñas no coinciden");
       return;
     }
@@ -67,19 +68,19 @@ export function SignupForm({ className, medico = false, ...props }: React.Compon
                 <h1 className="text-2xl font-bold">{medico ? "Registro para médicos" : "Crear cuenta"}</h1>
                 <p className="text-balance text-muted-foreground">
                   {medico
-                    ? "Crea tu cuenta. Verificamos tus datos profesionales y la activamos para tu práctica."
+                    ? "Correo y contraseña. Después, tu cédula y listo."
                     : "Regístrate para acceder a Lymbika."}
                 </p>
               </div>
               {medico && <input type="hidden" name="callbackUrl" value={SOLICITUD_MEDICO} />}
-              <div className="grid gap-2">
+              {!medico && <div className="grid gap-2">
                 <Label htmlFor="username">Usuario</Label>
                 <Input id="username" name="username" type="text" placeholder="username" required />
                 <ZodErrors error={formState?.zodErrors?.username || []} />
-              </div>
+              </div>}
               <div className="grid gap-2">
-                <Label htmlFor="email">Email</Label>
-                <Input id="email" name="email" type="email" placeholder="name@example.com" required />
+                <Label htmlFor="email">{medico ? "Correo" : "Email"}</Label>
+                <Input id="email" name="email" type="email" autoComplete="email" placeholder="nombre@correo.com" required />
                 <ZodErrors error={formState?.zodErrors?.email || []} />
               </div>
 
@@ -87,12 +88,13 @@ export function SignupForm({ className, medico = false, ...props }: React.Compon
               <div className="grid gap-2 relative">
                 <Label htmlFor="password">Contraseña</Label>
                 <div className="relative">
-                  <Input id="password" name="password" type={showPassword ? "text" : "password"} required />
+                  <Input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={6} required />
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
                     className="absolute right-2 top-1/2 -translate-y-1/2"
+                    aria-label={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
                     onClick={() => setShowPassword(!showPassword)}
                   >
                     {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -102,7 +104,7 @@ export function SignupForm({ className, medico = false, ...props }: React.Compon
               </div>
 
               {/* Campo de confirmar contraseña */}
-              <div className="grid gap-2 relative">
+              {!medico && <div className="grid gap-2 relative">
                 <Label htmlFor="confirm-password">Confirmar contraseña</Label>
                 <div className="relative">
                   <Input id="confirm-password" name="confirm-password" type={showConfirmPassword ? "text" : "password"} required />
@@ -117,9 +119,9 @@ export function SignupForm({ className, medico = false, ...props }: React.Compon
                   </Button>
                 </div>
                 {passwordError && <p className="text-red-500 text-sm">{passwordError}</p>}
-              </div>
+              </div>}
 
-              <SubmitButton className="w-full" text="Registrarse" loadingText="Cargando..." loading={isPending} />
+              <SubmitButton className="w-full" text={medico ? "Continuar" : "Registrarse"} loadingText="Cargando..." loading={isPending} />
               <StrapiErrors error={formState?.strapiErrors} />
               <div className="relative flex items-center gap-3">
                 <div className="flex-1 border-t border-border" />
@@ -161,7 +163,7 @@ export function SignupForm({ className, medico = false, ...props }: React.Compon
         </CardContent>
       </Card>
       <div className="text-balance text-center text-xs text-muted-foreground [&_a]:underline [&_a]:underline-offset-4 hover:[&_a]:text-primary">
-        Al continuar, aceptas nuestros <a href="#">Términos de servicio</a> y nuestra <a href="#">Política de privacidad</a>.
+        Al continuar, aceptas nuestros <a href="#">Términos de servicio</a> y nuestra <a href="/privacidad" target="_blank">Política de privacidad</a>.
       </div>
     </div>
   );
