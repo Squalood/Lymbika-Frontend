@@ -7,7 +7,8 @@
  */
 
 import { getAuthToken } from "@/app/data/services/get-token";
-import type { EstadoRequisito, Ficha, Indicaciones, MargenMinimo, Opcion, Perfil, Porcentajes, PorcentajesConFuente, TipoAjuste, VistaCaso } from "./tipos";
+import type { EstadoRequisito, Ficha, Indicaciones, MargenMinimo, Opcion, Perfil, Porcentajes, PorcentajesConFuente, RespuestaSolicitud, TipoAjuste, VistaCaso } from "./tipos";
+import type { Hoja } from "./leer-hoja";
 
 type Resultado<T> = { ok: true; data: T; extra?: Record<string, unknown> } | { ok: false; error: string };
 const ID = /^[a-z0-9]{20,32}$/;
@@ -58,6 +59,43 @@ export async function guardarPaquete(id: string, datos: Record<string, unknown>)
 }
 export async function enviarPaquete(id: string) {
   return ID.test(id) ? pedir<{ estado: string; tarea: string | null }>("POST", `/${id}/enviar`) : mal("Paquete no válido.");
+}
+
+/** «Enviar a Lymbika»: con o sin paquete y con o sin precio. `opKey` igual en cada reintento. */
+export async function enviarCirugia(datos: {
+  opKey: string;
+  texto: string;
+  hoja: Hoja;
+  paquete: string | null;
+  paciente: { caso: string } | { nombre: string; telefono: string; consentimiento: boolean; otroPaciente?: boolean };
+}) {
+  return pedir<RespuestaSolicitud>("POST", "/solicitud", datos);
+}
+
+/**
+ * «Guardar como mi paquete»: un borrador con lo de la cirugía, sin nada del paciente (ni lado, notas,
+ * fecha o texto dictado). Él lo revisa y lo manda a aprobar desde sus paquetes.
+ */
+export async function guardarComoPaquete(cirugia: string, nombre: string, hoja: Hoja, nombrePaciente: string) {
+  const ajeno = nombrePaciente.toLowerCase().split(/\s+/).filter((p) => p.length >= 3);
+  const limpio = (xs: string[]) => xs.filter((x) => x !== "Sin implantes" && !ajeno.some((p) => x.toLowerCase().split(/[^\p{L}]+/u).includes(p)));
+  const [titulo] = limpio([nombre.trim().slice(0, 160)]);
+  if (!titulo) return mal("Ponle un nombre sin datos del paciente.");
+  const f = await crearPaquete({ cirugia, nombre: titulo });
+  if (!f.ok) return f;
+  const yaPide = f.data.requisitos.map((r) => r.nombre.toLowerCase());
+  const h = hoja.hospital;
+  return guardarPaquete(f.data.documentId, {
+    ...(h.modo === "elegido" ? { hospitales: [{ nombre: h.nombre, hospital: h.documentId }] } : {}),
+    equipoInsumos: limpio([...hoja.equipo, ...hoja.implantes]),
+    equipoQuirurgico: limpio(hoja.equipoQuirurgico).map((rol) => ({ rol, nombre: null })),
+    requisitos: { agregar: limpio(hoja.estudios).filter((e) => !yaPide.some((y) => y.includes(e.toLowerCase()))).map((e) => ({ nombre: e, edadMin: null })), quitar: [] },
+    nuevo: {
+      nombre: titulo,
+      incluye: [hoja.horasQuirofano ? `${hoja.horasQuirofano} horas de quirófano` : "", hoja.diasHospital ? `${hoja.diasHospital} días de hospital` : ""].filter(Boolean),
+      noIncluye: [],
+    },
+  });
 }
 
 // ── Equipo y dirección ───────────────────────────────────────────────────────────────────

@@ -18,6 +18,7 @@ import { useState, useTransition } from "react";
 import { AlertTriangle, Check, CircleDashed, FileText, Plus, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { ajustarCaso, cambiarRequisito, conseguir, emitirCotizacion, guardarCaso, guardarIndicaciones, marcarListo } from "../../paquetes/acciones";
 import type { Aviso, EstadoRequisito, Ficha, Indicaciones, Medicamento, RequisitoCaso, TipoAjuste, VistaCaso } from "../../paquetes/tipos";
+import type { Hoja } from "../../paquetes/leer-hoja";
 import type { Consulta } from "../../consulta/tipos";
 import type { SituacionCaso } from "../../medico/resuelve-lymbika";
 import AsistenteQuirurgico from "./asistente-quirurgico";
@@ -47,6 +48,23 @@ const primario = `${boton} bg-[#2459E8] text-white hover:bg-[#1d4ac4]`;
 const secundario = `${boton} border border-slate-200 bg-white text-[#102443] hover:bg-slate-50`;
 const VACIO: Indicaciones = { dieta: "", soluciones: [], cuidados: [], medicamentos: [] };
 const MED_VACIO: Medicamento = { nombre: "", dosis: "", via: "", frecuencia: "", duracion: "" };
+
+const resumenHoja = (h: Hoja): Array<[string, string]> =>
+  (
+    [
+      ["Cirugía", h.cirugia],
+      ["Nivel y lado", [h.nivel, h.lado].filter(Boolean).join(", ")],
+      ["Hospital", h.hospital.modo === "proponer" ? "Que Lymbika proponga" : h.hospital.nombre],
+      ["Fecha que propone", fechaCorta(h.fecha)],
+      ["Quirófano", h.horasQuirofano ? `${h.horasQuirofano} h` : null],
+      ["Hospital, días", h.diasHospital?.toString() ?? null],
+      ["Equipo", h.equipo.join(", ")],
+      ["Implantes", h.implantes.join(", ")],
+      ["Equipo quirúrgico", h.equipoQuirurgico.join(", ")],
+      ["Estudios", h.estudios.join(", ")],
+      ["Notas", h.notas],
+    ] as Array<[string, string | null]>
+  ).filter((x): x is [string, string] => Boolean(x[1]));
 
 type Asistente = { consulta: Consulta | null; ficha: Ficha | null; situacion: SituacionCaso | null; hoy: string };
 
@@ -108,6 +126,19 @@ export default function CasoCirugia({ inicial, asistente }: { inicial: VistaCaso
 
       {v.avisoListo && (
         <p className="flex gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800" role="status"><AlertTriangle className="h-4 w-4 shrink-0" /> {v.avisoListo.texto}</p>
+      )}
+
+      {v.solicitud && (
+        <details className={tarjeta} open={v.puedeCotizar && !v.cotizacion}>
+          <summary className="cursor-pointer text-sm font-semibold text-[#102443]">Lo que pidió {v.solicitud.por}</summary>
+          <dl className="mt-3 space-y-1.5 text-sm text-[#102443]">
+            {resumenHoja(v.solicitud.hoja).map(([k, x]) => (
+              <div key={k} className="flex gap-2"><dt className="w-32 shrink-0 text-slate-500">{k}</dt><dd className="min-w-0">{x}</dd></div>
+            ))}
+          </dl>
+          {v.solicitud.faltan.length > 0 && <p className="mt-2 text-xs font-semibold text-amber-700">Falta: {v.solicitud.faltan.join(", ")}</p>}
+          {v.solicitud.texto && <p className="mt-3 whitespace-pre-wrap break-words rounded-xl bg-slate-50 p-3 text-sm text-slate-700">«{v.solicitud.texto}»</p>}
+        </details>
       )}
 
       <section className={`${tarjeta} space-y-2`} aria-label="Paquete">
