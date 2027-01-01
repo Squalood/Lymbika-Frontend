@@ -1,8 +1,11 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { hoyEnJuarez } from "@/lib/case/operations";
 import { leerInicio, type ParteInicio } from "../consulta/acciones";
 import { datosDelMedico, redLymbika, saludo } from "../medico/datos-medico";
 import InicioMedico, { type RestoInicio } from "../medico/inicio-medico";
+import CaratulaServidor from "../medico/cuenta/caratula-servidor";
+import EsperaCaratula from "../medico/cuenta/espera";
 import { perfilMedico } from "../medico/perfil-medico";
 import { cirugiasDeVistas } from "../medico/cirugias-medico";
 import type { DatosConsultorio, ResumenConsulta, ResumenPractica, PrimeraVezCuenta } from "../consulta/tipos";
@@ -64,6 +67,14 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
   return (
     <InicioMedico
       key={como === "1" ? `como-${Date.now()}` : "inicio"}
+      // Solo cuando Strapi confirmó que es general: si falló la lectura, no se le cambia la pantalla a un cirujano.
+      caratula={
+        tipo === "general" && perfil.ok ? (
+          <Suspense fallback={<EsperaCaratula />}>
+            <CaratulaServidor nombre={m.nombre} slug={m.slug} practicaAbierta={Boolean(m.practica?.abierta)} />
+          </Suspense>
+        ) : null
+      }
       saludo={saludo()}
       nombre={m.nombre}
       foto={m.foto}

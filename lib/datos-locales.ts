@@ -19,6 +19,12 @@ export const PREFIJO_CITAS = "lymbika-cita:";
 /** Borrador de «Cuéntame la cirugía»: solo en esta pestaña, y se borra al enviar o al cerrar sesión. */
 export const PREFIJO_CIRUGIA = "lymbika-cirugia:";
 
+/**
+ * Cuenta personal del médico general (`medico/cuenta`): lugar elegido, consulta en curso y conteos sin
+ * mandar. Como los pases, solo se borra al cerrar sesión: un conteo hecho sin conexión no se pierde.
+ */
+export const PREFIJO_CUENTA = "cuenta-medico:";
+
 /** Sufijo de las claves de una persona; null si no hay id (entonces no se guarda nada). */
 export function sufijoUsuario(id: number | string | null | undefined): string | null {
   if (typeof id === "number" && Number.isInteger(id) && id > 0) return `u${id}`;
@@ -61,4 +67,4 @@ export function limpiarDatosLocales(conservar: string | null = null, prefijos: r
 }
 
 /** Al presionar «Cerrar sesión»: todo lo de la persona, incluidos sus pases de cita. */
-export const limpiarAlSalir = () => limpiarDatosLocales(null, [...PREFIJOS_LOCALES, PREFIJO_CITAS, PREFIJO_CIRUGIA]);
+export const limpiarAlSalir = () => limpiarDatosLocales(null, [...PREFIJOS_LOCALES, PREFIJO_CITAS, PREFIJO_CIRUGIA, PREFIJO_CUENTA]);

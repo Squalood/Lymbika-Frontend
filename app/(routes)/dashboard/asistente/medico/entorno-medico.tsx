@@ -11,7 +11,7 @@ import { TransicionDeFormulario } from "@/components/features/marca/pantalla-tra
 import { listarConsultas } from "../consulta/acciones";
 import type { ResumenConsulta } from "../consulta/tipos";
 import MarcaLymbika, { COLOR } from "./marca";
-import { rutaNuevaConsulta } from "./nueva-consulta";
+import { lugarAnotado, rutaNuevaConsulta } from "./nueva-consulta";
 
 /**
  * Entorno profesional del médico (visión «Lymbika OS», dic-2026). Sustituye la cuenta de
@@ -174,7 +174,7 @@ export default function EntornoMedico({ nombre, slug, puedeVolver = false, ciruj
   const [buscar, setBuscar] = useState(false);
   const activo = (href: string) => ruta === href || ruta.startsWith(`${href}/`);
   const enConsulta = ruta.startsWith("/dashboard/asistente/consulta");
-  const nueva = () => router.push(rutaNuevaConsulta());
+  const nueva = () => router.push(rutaNuevaConsulta({ lugar: lugarAnotado() }));
 
   return (
     <div className="relative isolate min-h-screen overflow-x-clip pb-24 sm:pb-0" style={{ background: COLOR.fondo }}>
