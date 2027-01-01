@@ -32,6 +32,11 @@ const dataFooter = [
         link: "/hospitals"
     },
     {
+        id: 8,
+        name: "Lymbika para hospitales",
+        link: "/para-hospitales"
+    },
+    {
         id: 7,
         name: "Cirugías y especialidades",
         link: "/specialty"

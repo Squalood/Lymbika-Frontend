@@ -303,3 +303,6 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - `/paquetes/preparar` ya no exige paquete ni precio: un campo con micrófono llena la hoja, lo no dicho sale «Falta» y «Enviar a Lymbika» siempre responde (solo el paciente detiene el envío, y lo señala). Hospital sin precio: «Lymbika lo cotiza».
 - `paquetes/leer-hoja.ts` lee al instante con reglas fijas; el modelo (`dictarCirugia`) solo completa y, si falla, se conserva el texto y se puede enviar. Lo corregido a mano (`manual`) manda siempre. `sinCantidades` evita que horas, días, edad o fechas cuenten como niveles en `leerPreparacion`.
 - El borrador vive en `sessionStorage` (`PREFIJO_CIRUGIA`) y se borra al enviar o al cerrar sesión. «Guardar como mi paquete» nunca lleva nombre, lado, fecha, notas ni dictado.
+
+## Página para hospitales (30-dic-2026, Dr. Parra; rama `feat/para-hospitales`, sin revisión de Adrián)
+- `/para-hospitales`: Lymbika prepara y acompaña el caso; no vende contactos. Sin precios, comisiones, logos ni cifras hasta que dirección los confirme. Los textos viven en `page.tsx`; se llega desde `/for-doctors` y el pie.
