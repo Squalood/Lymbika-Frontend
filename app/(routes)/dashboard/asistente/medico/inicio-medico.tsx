@@ -15,6 +15,7 @@ import CoordinarLymbika from "../consulta/components/coordinar-lymbika";
 import type { HospitalRed } from "./datos-medico";
 import type { DoctorUnidad } from "@/lib/strapi/catalogo-cirugias";
 import { PIDE_PREPARAR, CLAVE_PREPARAR } from "../paquetes/preparar";
+import ResolverAtrasados from "./resolver-atrasados";
 import ResuelveLymbika, { NOMBRE_SOLICITUD, solicitudOperativa, type SolicitudOperativa, casosMencionados, esPreguntaDeCaso, Situacion, type SituacionCaso } from "./resuelve-lymbika";
 import type { PerfilMedico } from "./perfil-medico";
 import { queSigue, rutaCirugia, type CirugiaMedico } from "./cirugias-medico";
@@ -220,7 +221,7 @@ export default function InicioMedico({
 
   const sugerencias = useMemo(() => recomendaciones({ hoy, consultas, porCita: citasPorCita, esPorCita: porCita, casos, cirugias }), [hoy, consultas, citasPorCita, porCita, casos, cirugias]);
   const visibles = verTodo ? sugerencias : sugerencias.slice(0, 4);
-  const resolviendo = casos.filter((c) => c.encargos.some((e) => e.estado !== "listo"));
+  const resolviendo = casos.filter((c) => c.encargos.some((e) => e.estado !== "listo") && !c.atrasado && !(c.atendidoEn && !c.atencion && !c.cirugia));
   const decisiones = sugerencias.filter((s) => s.tipo === "decision").length;
 
   const bloqueRed = (
@@ -414,6 +415,9 @@ export default function InicioMedico({
           ))}
         </div>}
       </section>
+
+      {/* Lo que se le pasó de fecha: lo resuelve aquí, sin abrir cada caso. */}
+      <ResolverAtrasados casos={casos} cirujano={perfil === "cirujano"} />
 
       {/* El asistente: lo que decide el médico primero, luego lo que conviene que sepa. */}
       <section aria-labelledby="asistente" className="overflow-hidden rounded-[1.4rem] bg-white shadow-[0_18px_40px_-30px_rgba(16,36,67,0.35)] ring-1 ring-slate-200/70">

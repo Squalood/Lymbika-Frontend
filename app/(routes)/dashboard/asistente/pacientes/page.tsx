@@ -6,6 +6,7 @@ import MiTrabajoVista from "../components/mi-trabajo";
 import { hoyEnJuarez } from "@/lib/case/operations";
 import { casosDelMedico } from "../consulta/acciones";
 import { cirugiasDelMedico } from "../medico/cirugias-medico";
+import ResolverAtrasados from "../medico/resolver-atrasados";
 import { SeguimientoMedico } from "../medico/seguimiento-medico";
 
 export const metadata: Metadata = {
@@ -35,7 +36,7 @@ export default async function PacientesPage({ searchParams }: { searchParams: Pr
       casoInicial={caso}
       coordinarInicial={Boolean(caso && q.coordinar === "1")}
       onVerBandeja={null}
-      arriba={!caso && casos.ok ? <SeguimientoMedico casos={casos.data} cirugias={cirugias} /> : null}
+      arriba={!caso && casos.ok ? <div className="space-y-5"><ResolverAtrasados casos={casos.data} cirujano={cirugias.length > 0} /><SeguimientoMedico casos={casos.data} cirugias={cirugias} /></div> : null}
     />
   );
 }

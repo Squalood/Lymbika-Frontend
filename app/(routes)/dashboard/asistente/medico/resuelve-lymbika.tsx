@@ -25,6 +25,9 @@ export type SituacionCaso = {
   cirugia: { fecha: string; confirmada: boolean } | null;
   resumen: string;
   atencion: boolean;
+  /** Se le pasó de fecha y lo puede resolver él (`resolver-atrasados.tsx`). Un Strapi anterior no lo manda. */
+  atrasado?: { motivo: string; desde: string; cirugia: boolean } | null;
+  atendidoEn?: string | null;
   actualizado: string | null;
 };
 
