@@ -116,7 +116,18 @@ export default async function MiCasoPage({ params, searchParams }: Props) {
 
           {caso.quote && caso.quote.amount != null && (
             <Fila titulo="Cotización">
-              <p className="text-lg font-bold">{formatPrice(caso.quote.amount)}</p>
+              {caso.quote.options?.length ? (
+                <ul className="space-y-1.5">
+                  {caso.quote.options.map((o) => (
+                    <li key={o.hospital} className="flex items-baseline justify-between gap-3">
+                      <span>{o.hospital}{o.chosen && <span className="ml-2 text-sm font-semibold text-emerald-700">Tu elección</span>}</span>
+                      <span className="font-bold">{formatPrice(o.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-lg font-bold">{formatPrice(caso.quote.amount)}</p>
+              )}
               {fechaSinHora(caso.quote.validUntil) && (
                 <p className="text-sm text-muted-foreground">
                   Vigente hasta el {fechaSinHora(caso.quote.validUntil)}

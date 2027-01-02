@@ -16,11 +16,13 @@
 
 import { useState, useTransition } from "react";
 import { AlertTriangle, Check, CircleDashed, FileText, Plus, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
-import { ajustarCaso, cambiarRequisito, conseguir, emitirCotizacion, guardarCaso, guardarIndicaciones, marcarListo } from "../../paquetes/acciones";
+import { ajustarCaso, cambiarRequisito, conseguir, elegirOpcion, guardarCaso, guardarIndicaciones, marcarListo } from "../../paquetes/acciones";
 import type { Aviso, EstadoRequisito, Ficha, Indicaciones, Medicamento, RequisitoCaso, TipoAjuste, VistaCaso } from "../../paquetes/tipos";
 import type { Hoja } from "../../paquetes/leer-hoja";
 import type { Consulta } from "../../consulta/tipos";
 import type { SituacionCaso } from "../../medico/resuelve-lymbika";
+import Cotizar from "./cotizar";
+import OpcionesCotizadas from "./opciones-cotizadas";
 import AsistenteQuirurgico from "./asistente-quirurgico";
 import { momentoDe } from "./plan-quirurgico";
 
@@ -54,7 +56,7 @@ const resumenHoja = (h: Hoja): Array<[string, string]> =>
     [
       ["Cirugía", h.cirugia],
       ["Nivel y lado", [h.nivel, h.lado].filter(Boolean).join(", ")],
-      ["Hospital", h.hospital.modo === "proponer" ? "Que Lymbika proponga" : h.hospital.nombre],
+      ["Hospital", h.hospital.modo === "proponer" ? "Que Lymbika proponga varias opciones" : h.hospital.nombre],
       ["Fecha que propone", fechaCorta(h.fecha)],
       ["Quirófano", h.horasQuirofano ? `${h.horasQuirofano} h` : null],
       ["Hospital, días", h.diasHospital?.toString() ?? null],
@@ -77,8 +79,6 @@ export default function CasoCirugia({ inicial, asistente }: { inicial: VistaCaso
   const [noAplica, setNoAplica] = useState<string | null>(null);
   const [motivo, setMotivo] = useState("");
   const [nacimiento, setNacimiento] = useState(v.fechaNacimiento ?? "");
-  const [vigencia, setVigencia] = useState("");
-  const [motivoCot, setMotivoCot] = useState("");
   const [tipoExtra, setTipoExtra] = useState<TipoAjuste>("estudio");
   const [nombreExtra, setNombreExtra] = useState("");
 
@@ -122,6 +122,9 @@ export default function CasoCirugia({ inicial, asistente }: { inicial: VistaCaso
         <p className="text-sm text-slate-600">{[v.paquete?.cirugia, v.hospital?.nombre, v.edad != null ? `${v.edad} años` : null].filter(Boolean).join(" · ")}</p>
       </header>
 
+      <OpcionesCotizadas v={v} ocupado={ocupado} onElegir={(h) => correr(() => elegirOpcion(v.caso.documentId, h))} />
+      {error && v.cotizacion && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
+
       {asistente && <AsistenteQuirurgico v={v} setV={setV} consultaInicial={asistente.consulta} ficha={asistente.ficha} situacion={asistente.situacion} hoy={asistente.hoy} />}
 
       {v.avisoListo && (
@@ -141,6 +144,9 @@ export default function CasoCirugia({ inicial, asistente }: { inicial: VistaCaso
         </details>
       )}
 
+      {v.puedeCotizar && <Cotizar key={`${v.cotizacion?.version ?? 0}-${v.propuesta?.en ?? ""}`} v={v} ocupado={ocupado} correr={correr} />}
+      {error && v.puedeCotizar && !v.cotizacion && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
+
       <section className={`${tarjeta} space-y-2`} aria-label="Paquete">
         {v.paquete ? (
           <>
@@ -149,13 +155,7 @@ export default function CasoCirugia({ inicial, asistente }: { inicial: VistaCaso
             {v.paquete.avisoPrecio && <p className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">{v.paquete.avisoPrecio}</p>}
           </>
         ) : (
-          <p className="text-sm text-slate-600">Este caso aún no tiene paquete. Lo liga coordinación con el precio que eligió el paciente.</p>
-        )}
-        {v.cotizacion && (
-          <p className="text-xs text-slate-600">
-            Cotización v{v.cotizacion.version}: <b className="text-[#102443]">{pesos(v.cotizacion.importe)}</b> en {v.cotizacion.hospital}, vale hasta el {fechaCorta(v.cotizacion.vigenteHasta)}
-            {v.cotizacion.vencida ? <b className="ml-1 text-amber-700">· vencida</b> : null}
-          </p>
+          !v.cotizacion && <p className="text-sm text-slate-600">{v.puedeCotizar ? "Sin paquete: escribe arriba el precio de cada hospital." : "Lymbika está cotizando. Las opciones saldrán aquí."}</p>
         )}
         {v.avisoCotizacion && <p className="rounded-lg bg-[#E9F0FF] px-2 py-1 text-xs text-[#102443]">{v.avisoCotizacion}</p>}
         <div className="flex items-end gap-2 pt-1">
@@ -168,46 +168,6 @@ export default function CasoCirugia({ inicial, asistente }: { inicial: VistaCaso
         {!v.fechaNacimiento && <p className="text-xs font-semibold text-amber-700">Falta fecha de nacimiento</p>}
       </section>
 
-      {v.puedeCotizar && (
-        <details className={`${tarjeta} text-sm`}>
-          <summary className="cursor-pointer font-semibold text-[#102443]">{v.cotizacion ? "Emitir otra versión de la cotización" : "Emitir cotización"}</summary>
-          <p className="mt-2 text-xs text-slate-500">Se congela con el precio autorizado de hoy; si el precio cambia después, esta versión se respeta.</p>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            <label className="text-xs text-slate-500">
-              Vale hasta
-              <input type="date" value={vigencia} onChange={(e) => setVigencia(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-[#102443]" />
-            </label>
-            {v.cotizacion && (
-              <label className="text-xs text-slate-500">
-                Motivo de la nueva versión
-                <input value={motivoCot} onChange={(e) => setMotivoCot(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-[#102443]" />
-              </label>
-            )}
-          </div>
-          <button
-            type="button"
-            className={`${primario} mt-2`}
-            disabled={ocupado || !vigencia || (Boolean(v.cotizacion) && !motivoCot.trim())}
-            onClick={() => correr(async () => {
-              const r = await emitirCotizacion(v.caso.documentId, vigencia, motivoCot.trim() || undefined);
-              if (r.ok) { setVigencia(""); setMotivoCot(""); }
-              return r;
-            })}
-          >
-            Emitir
-          </button>
-          {(v.cotizaciones ?? []).length > 0 && (
-            <ul className="mt-3 divide-y divide-slate-100 text-xs text-slate-600">
-              {v.cotizaciones!.map((c) => (
-                <li key={c.version} className="flex justify-between gap-2 py-1.5">
-                  <span>v{c.version} · {c.hospital} · {fechaCorta(c.emitidaEn)} · {c.emitidaPor}{c.motivo ? ` · ${c.motivo}` : ""}</span>
-                  <span className={c.estado === "vigente" ? "font-semibold text-[#102443]" : "text-slate-400 line-through"}>{pesos(c.importe)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </details>
-      )}
 
       <Plegable plegar={despues} titulo="Requisitos antes de operar">
       <section aria-labelledby="requisitos" className="space-y-2">

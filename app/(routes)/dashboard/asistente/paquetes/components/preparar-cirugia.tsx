@@ -12,13 +12,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, LoaderCircle, Mic, Plus, Send, Sparkles, Square, UserRound, X } from "lucide-react";
+import { Check, ChevronDown, LoaderCircle, Mic, Plus, Send, Sparkles, Square, UserRound } from "lucide-react";
 import { useDictado } from "../../components/use-dictado";
 import { enviarCirugia, guardarComoPaquete } from "../acciones";
 import { dictarCirugia } from "../../consulta/acciones";
 import { CLAVE_PREPARAR, leerPreparacion } from "../preparar";
-import { HOJA_VACIA, juntar, leerHoja, leerPaciente, pacienteNombrado, type Hoja, type HojaLeida, type HospitalLista } from "../leer-hoja";
-import type { Ficha, Opcion, RespuestaSolicitud } from "../tipos";
+import { COMUNES, HOJA_VACIA, MAX_OPCIONES, PROPONER, hospitalDe, juntar, leerHoja, leerPaciente, pacienteNombrado, type Hoja, type HojaLeida, type HospitalLista } from "../leer-hoja";
+import type { Ficha, Opcion, RespuestaSolicitud, UltimaSolicitud } from "../tipos";
 import type { SituacionCaso } from "../../medico/resuelve-lymbika";
 import { CLAVE_CLINICO } from "../../medico/avisos-tipos";
 import { PREFIJO_CIRUGIA } from "@/lib/datos-locales";
@@ -40,7 +40,7 @@ type Nuevo = { nombre: string; telefono: string; consentimiento: boolean };
 type Enviada = Extract<RespuestaSolicitud, { duda?: undefined }>;
 type Senal = "texto" | "paciente" | "nombre" | "telefono" | "consentimiento";
 
-export default function PrepararCirugia({ fichas, casos, casoInicial, hospitales, opciones, hoy }: { fichas: Ficha[]; casos: SituacionCaso[]; casoInicial: string | null; hospitales: HospitalLista[]; opciones: Opcion[]; hoy: string }) {
+export default function PrepararCirugia({ fichas, casos, casoInicial, hospitales, opciones, ultima, hoy }: { fichas: Ficha[]; casos: SituacionCaso[]; casoInicial: string | null; hospitales: HospitalLista[]; opciones: Opcion[]; ultima: UltimaSolicitud | null; hoy: string }) {
   const [texto, setTexto] = useState("");
   const [modelo, setModelo] = useState<HojaLeida | null>(null);
   /** Lo que él corrigió a mano manda sobre lo leído. */
@@ -109,7 +109,9 @@ export default function PrepararCirugia({ fichas, casos, casoInicial, hospitales
       if (b?.texto || b?.manual) {
         sesion.current = b.sesion || sesion.current;
         setTexto(b.texto ?? "");
-        setManual(b.manual ?? {});
+        // Un borrador de antes del comparativo trae un solo hospital.
+        const viejo = b.manual?.hospital;
+        setManual({ ...(b.manual ?? {}), ...(viejo && !Array.isArray(viejo.opciones) ? { hospital: viejo.modo === "proponer" ? PROPONER : hospitalDe(viejo.nombre ? [{ documentId: viejo.documentId ?? null, nombre: viejo.nombre }] : []) } : {}) });
         setNuevo(b.nuevo ?? {});
         setModelo(b.modelo ?? null);
         if (!casoInicial) setElegido(b.elegido ?? null);
@@ -148,7 +150,17 @@ export default function PrepararCirugia({ fichas, casos, casoInicial, hospitales
     }));
   }
   const renglon = (nombre: string | null) => ficha?.renglones?.find((r) => r.nombre === nombre && r.serviceRate && r.total != null) ?? null;
-  const precio = hoja.hospital.modo === "elegido" ? renglon(hoja.hospital.nombre) : null;
+  const precio = hoja.hospital.opciones.map((o) => renglon(o.nombre)).find(Boolean) ?? null;
+  /** Lo de su última cirugía, solo en lo que aún está vacío. */
+  const repetir = (u: UltimaSolicitud) =>
+    setManual((m) => ({
+      ...m,
+      ...(["equipo", "implantes", "equipoQuirurgico", "estudios"] as const).reduce((o, k) => (hoja[k].length || !u[k].length ? o : { ...o, [k]: u[k] }), {} as Partial<Hoja>),
+      ...(hoja.hospital.modo === "falta" && u.hospital.modo !== "falta" ? { hospital: u.hospital } : {}),
+    }));
+  const resumenUltima = ultima ? [...ultima.equipo, ...ultima.implantes, ...ultima.equipoQuirurgico, ...ultima.estudios] : [];
+  const repetible = Boolean(ultima && (["equipo", "implantes", "equipoQuirurgico", "estudios"] as const).some((k) => ultima[k].length && !hoja[k].length));
+  const entendido = [hoja.cirugia, hoja.nivel, hoja.lado, hoja.fecha ? diaLargo(hoja.fecha) : null, hoja.horasQuirofano ? `${hoja.horasQuirofano} h de quirófano` : null, hoja.diasHospital ? `${hoja.diasHospital} días de hospital` : null, ...hoja.equipo, ...hoja.implantes, ...hoja.equipoQuirurgico, ...hoja.estudios].filter(Boolean) as string[];
 
   // ── Paciente ──
   const dicho = useMemo(() => leerPaciente(texto), [texto]);
@@ -200,7 +212,8 @@ export default function PrepararCirugia({ fichas, casos, casoInicial, hospitales
     }
     const contenido = {
       texto: dictado,
-      hoja,
+      // Sin elegir hospital, Lymbika propone varios (así lo dice la pantalla).
+      hoja: hoja.hospital.modo === "falta" ? { ...hoja, hospital: PROPONER } : hoja,
       paquete: precio?.serviceRate ?? null,
       paciente: conCaso ? { caso: conCaso } : { nombre: datosNuevo.nombre.trim(), telefono: digitos, consentimiento: true, ...(op.otroPaciente ? { otroPaciente: true } : {}) },
     };
@@ -237,7 +250,11 @@ export default function PrepararCirugia({ fichas, casos, casoInicial, hospitales
           <p className="text-sm text-slate-600">
             {enviada.paciente}{enviada.folio ? ` · ${enviada.folio}` : ""}{enviada.actualizado ? " · se actualizó su caso, no se duplicó" : ""}
           </p>
-          {enviada.faltan.length > 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Lymbika te preguntará lo que falta: {enviada.faltan.join(", ")}.</p>}
+          <ol className="space-y-2 rounded-xl bg-[#F3F6FD] p-3 text-[15px] text-[#102443]">
+            <li><b>1.</b> {enviada.avisado?.responsable ? `Ya le llegó un correo a ${enviada.responsable}.` : "Ya está en la lista de pendientes del equipo."}</li>
+            <li><b>2.</b> Lymbika arma {hoja.hospital.opciones.length === 1 ? "la cotización" : "las opciones de hospital"} y completa lo que no pusiste.</li>
+            <li><b>3.</b> {enviada.avisado?.medico ? "Te avisamos por correo cuando esté lista" : "La verás en el caso cuando esté lista"}, para mandársela a tu paciente.</li>
+          </ol>
           <div className="grid gap-2 pt-1 sm:grid-cols-2">
             <Link href={`/dashboard/asistente/cirugia/${enviada.caso}`} className={primario}>Ver el caso</Link>
             <button type="button" className={secundario} onClick={() => window.location.assign("/dashboard/asistente/paquetes/preparar")}>Otra cirugía</button>
@@ -332,30 +349,53 @@ export default function PrepararCirugia({ fichas, casos, casoInicial, hospitales
         </p>
       </section>
 
-      <section className={`${tarjeta} divide-y divide-slate-100 !py-1`} aria-label="Hoja de la cirugía">
+      <section className={`${tarjeta} !py-1`}>
+        <Hospitales hoja={hoja} hospitales={hospitales} ficha={ficha} onElegir={(h) => poner("hospital", h)} />
+      </section>
+
+      {ultima && repetible && (
+        <button type="button" onClick={() => repetir(ultima)} className={`${tarjeta} flex min-h-14 w-full items-center gap-3 text-left`}>
+          <Sparkles className="h-5 w-5 shrink-0 text-[#00B7AD]" />
+          <span className="min-w-0">
+            <span className="block text-[15px] font-semibold text-[#102443]">Usar lo mismo que en mi última cirugía</span>
+            <span className="block truncate text-[13px] text-slate-600">{resumenUltima.join(", ")}</span>
+          </span>
+        </button>
+      )}
+
+      {/* Cerrado: no hay que llenarlo. Lo dictado ya cayó aquí y lo que falte lo completa Lymbika. */}
+      <details className={`${tarjeta} !py-1`}>
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <span className="block text-[15px] font-semibold text-[#102443]">Detalles de la cirugía</span>
+            <span className="line-clamp-2 block text-[13px] text-slate-600">{entendido.length ? entendido.join(" · ") : "Opcional: lo que no pongas, lo completa Lymbika"}</span>
+          </span>
+          <ChevronDown className="h-5 w-5 shrink-0 text-slate-400" />
+        </summary>
+      <div className="divide-y divide-slate-100 border-t border-slate-100" role="group" aria-label="Hoja de la cirugía">
         <Dato nombre="Cirugía" valor={hoja.cirugia} onCambiar={(v) => poner("cirugia", v)} />
         <Dato nombre="Nivel" valor={hoja.nivel} onCambiar={(v) => poner("nivel", v)} />
         <div className="py-3">
-          <Titulo t="Lado" falta={!hoja.lado} />
+          <Titulo t="Lado" />
           <div className="mt-2 flex flex-wrap gap-2">
             {["Izquierdo", "Derecho", "Bilateral", "No aplica"].map((l) => <button key={l} type="button" aria-pressed={hoja.lado === l} className={chip(hoja.lado === l)} onClick={() => poner("lado", hoja.lado === l ? null : l)}>{l}</button>)}
           </div>
         </div>
-        <Hospitales hoja={hoja} hospitales={hospitales} ficha={ficha} onElegir={(h) => poner("hospital", h)} />
         <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
           <Dato nombre="Fecha" tipo="date" valor={hoja.fecha} onCambiar={(v) => poner("fecha", v)} />
           <Dato nombre="Horas de quirófano" tipo="number" valor={hoja.horasQuirofano?.toString() ?? null} onCambiar={(v) => poner("horasQuirofano", v ? Number(v) : null)} />
           <Dato nombre="Días de hospital" tipo="number" valor={hoja.diasHospital?.toString() ?? null} onCambiar={(v) => poner("diasHospital", v ? Number(v) : null)} />
         </div>
-        <Lista nombre="Equipo" items={hoja.equipo} onCambiar={(v) => poner("equipo", v)} />
-        <Lista nombre="Implantes" items={hoja.implantes} onCambiar={(v) => poner("implantes", v)} />
-        <Lista nombre="Equipo quirúrgico" items={hoja.equipoQuirurgico} onCambiar={(v) => poner("equipoQuirurgico", v)} />
-        <Lista nombre="Estudios" items={hoja.estudios} onCambiar={(v) => poner("estudios", v)} />
+        <Lista nombre="Equipo" comunes={COMUNES.equipo} items={hoja.equipo} onCambiar={(v) => poner("equipo", v)} />
+        <Lista nombre="Implantes" comunes={COMUNES.implantes} items={hoja.implantes} onCambiar={(v) => poner("implantes", v)} />
+        <Lista nombre="Equipo quirúrgico" comunes={COMUNES.equipoQuirurgico} items={hoja.equipoQuirurgico} onCambiar={(v) => poner("equipoQuirurgico", v)} />
+        <Lista nombre="Estudios" comunes={COMUNES.estudios} items={hoja.estudios} onCambiar={(v) => poner("estudios", v)} />
         <label className="block py-3">
           <span className="text-xs font-semibold text-slate-500">Notas</span>
           <textarea rows={2} value={hoja.notas ?? ""} onChange={(e) => poner("notas", e.target.value || null)} placeholder="Opcional" className="mt-1 w-full rounded-xl border border-slate-200 p-3 text-base text-[#102443] outline-none focus:border-[#2459E8]" />
         </label>
-      </section>
+      </div>
+      </details>
 
       {fichas.length > 0 && (
         <section className={`${tarjeta} space-y-2`} aria-label="Tu paquete">
@@ -379,75 +419,83 @@ export default function PrepararCirugia({ fichas, casos, casoInicial, hospitales
   );
 }
 
-const Titulo = ({ t, falta }: { t: string; falta: boolean }) => (
-  <span className="flex items-center justify-between text-xs font-semibold text-slate-500">
-    {t} {falta && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">Falta</span>}
-  </span>
-);
+const Titulo = ({ t }: { t: string }) => <span className="block text-[13px] font-semibold text-slate-600">{t}</span>;
 
 function Dato({ nombre, valor, tipo = "text", onCambiar }: { nombre: string; valor: string | null; tipo?: "text" | "date" | "number"; onCambiar: (v: string | null) => void }) {
   return (
     <label className="block py-3">
-      <Titulo t={nombre} falta={!valor} />
+      <Titulo t={nombre} />
       <input type={tipo} {...(tipo === "number" ? { inputMode: "decimal" as const, min: 0, step: "any" } : {})} value={valor ?? ""} onChange={(e) => onCambiar(e.target.value || null)} className={`${campo} mt-1`} />
     </label>
   );
 }
 
-function Lista({ nombre, items, onCambiar }: { nombre: string; items: string[]; onCambiar: (v: string[]) => void }) {
+/** De un toque: lo común ya está puesto como botón; escribir es solo para lo raro. */
+function Lista({ nombre, items, comunes, onCambiar }: { nombre: string; items: string[]; comunes: string[]; onCambiar: (v: string[]) => void }) {
   const [t, setT] = useState("");
+  const [otro, setOtro] = useState(false);
+  const quitar = (x: string) => onCambiar(items.filter((y) => y !== x));
+  const poner = (x: string) => onCambiar(x === "Sin implantes" ? [x] : [...items.filter((y) => y !== "Sin implantes"), x]);
   const agregar = () => {
     const v = t.trim();
-    if (v && !items.includes(v)) onCambiar([...items, v]);
+    if (v && !items.includes(v)) poner(v);
     setT("");
+    setOtro(false);
   };
   return (
-    <div className="py-3">
-      <Titulo t={nombre} falta={!items.length} />
+    <div className="py-3" role="group" aria-label={nombre}>
+      <Titulo t={nombre} />
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        {items.map((x) => (
-          <span key={x} className="inline-flex min-h-11 items-center gap-1 rounded-full bg-[#E9F0FF] pl-4 text-sm text-[#102443]">
-            {x}
-            <button type="button" aria-label={`Quitar ${x}`} onClick={() => onCambiar(items.filter((y) => y !== x))} className="grid h-11 w-10 place-items-center text-slate-500"><X className="h-4 w-4" /></button>
-          </span>
-        ))}
-        <span className="flex min-w-36 flex-1 items-center">
-          <input value={t} onChange={(e) => setT(e.target.value)} onBlur={agregar} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); agregar(); } }} placeholder="Agregar" aria-label={`Agregar a ${nombre.toLowerCase()}`} className="h-11 min-w-0 flex-1 rounded-l-xl border border-r-0 border-slate-200 px-3 text-base text-[#102443] outline-none focus:border-[#2459E8]" />
-          <button type="button" onClick={agregar} aria-label={`Agregar a ${nombre.toLowerCase()}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-r-xl border border-slate-200 text-[#2459E8]"><Plus className="h-4 w-4" /></button>
-        </span>
+        {[...items.filter((x) => !comunes.includes(x)), ...comunes].map((x) => {
+          const on = items.includes(x);
+          return <button key={x} type="button" aria-pressed={on} className={chip(on)} onClick={() => (on ? quitar(x) : poner(x))}>{x}</button>;
+        })}
+        {otro ? (
+          <input autoFocus value={t} onChange={(e) => setT(e.target.value)} onBlur={agregar} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); agregar(); } }} placeholder="Escribe y listo" aria-label={`Otro en ${nombre.toLowerCase()}`} className="h-11 min-w-36 flex-1 rounded-full border border-slate-300 px-4 text-base text-[#102443] outline-none focus:border-[#2459E8]" />
+        ) : (
+          <button type="button" onClick={() => setOtro(true)} className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-semibold text-[#2459E8]"><Plus className="h-4 w-4" /> Otro</button>
+        )}
       </div>
     </div>
   );
 }
 
-/** Todos se pueden elegir: con precio autorizado se dice; sin él, «Lymbika lo cotiza». */
+/**
+ * Varios a la vez (1-ene-2027): el paciente recibe opciones para comparar. Con precio autorizado se
+ * dice; sin él, «Lymbika lo cotiza». Sin elegir ninguno, Lymbika propone.
+ */
 function Hospitales({ hoja, hospitales, ficha, onElegir }: { hoja: Hoja; hospitales: HospitalLista[]; ficha: Ficha | null; onElegir: (h: Hoja["hospital"]) => void }) {
   const [todos, setTodos] = useState(false);
-  const h = hoja.hospital;
+  const elegidos = hoja.hospital.opciones;
   const filas = ficha?.renglones ?? [];
   const deFicha = filas.map((r) => ({ nombre: r.nombre, documentId: ficha!.hospitales.find((x) => x.nombre === r.nombre)?.hospital ?? hospitales.find((x) => x.nombre === r.nombre)?.documentId ?? null }));
   const lista: Array<{ nombre: string; documentId: string | null }> = [...deFicha, ...hospitales.filter((x) => !deFicha.some((y) => y.nombre === x.nombre))];
-  const dicho = h.modo === "elegido" && !lista.some((x) => x.nombre === h.nombre) ? [{ nombre: h.nombre ?? "", documentId: null }] : [];
-  const orden = [...dicho, ...lista].sort((a, b) => Number(b.nombre === h.nombre) - Number(a.nombre === h.nombre));
-  const fila = (on: boolean) => `flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm ${on ? "border-[#2459E8] bg-[#F3F7FF]" : "border-slate-200"}`;
+  const dichos = elegidos.filter((o) => !lista.some((x) => x.nombre === o.nombre));
+  const completa = [...dichos, ...lista];
+  // Cerrada: los primeros y los que ya eligió, sin que brinquen de lugar al tocarlos.
+  const visibles = todos ? completa : completa.filter((x, i) => i < 4 + dichos.length || elegidos.some((o) => o.nombre === x.nombre));
+  const lleno = elegidos.length >= MAX_OPCIONES;
   return (
-    <div className="py-3" role="group" aria-label="Hospital">
-      <Titulo t="Hospital" falta={h.modo === "falta"} />
+    <div className="py-3" role="group" aria-label="Hospitales">
+      <p className="text-[17px] font-semibold text-[#102443]">¿Qué hospitales le ofrecemos?</p>
+      <p className="text-[13px] text-slate-600" role="status">
+        {elegidos.length === 0 ? "Elige varios para que compare. Si no eliges, Lymbika le propone opciones." : elegidos.length === 1 ? "1 opción. Agrega otro para que tu paciente compare." : `${elegidos.length} opciones para comparar${lleno ? " (es el máximo)" : ""}`}
+      </p>
       <div className="mt-2 space-y-1.5">
-        <button type="button" aria-pressed={h.modo === "proponer"} className={fila(h.modo === "proponer")} onClick={() => onElegir({ modo: h.modo === "proponer" ? "falta" : "proponer", documentId: null, nombre: null })}>
-          <span className="flex items-center gap-2 font-semibold text-[#2459E8]">{h.modo === "proponer" && <Check className="h-4 w-4" />} Que Lymbika me proponga</span>
-        </button>
-        {orden.slice(0, todos ? undefined : 3).map((x) => {
-          const on = h.modo === "elegido" && h.nombre === x.nombre;
+        {visibles.map((x) => {
+          const on = elegidos.some((o) => o.nombre === x.nombre);
           const r = filas.find((y) => y.nombre === x.nombre && y.serviceRate && y.total != null);
           return (
-            <button key={x.nombre} type="button" aria-pressed={on} className={fila(on)} onClick={() => onElegir(on ? { modo: "falta", documentId: null, nombre: null } : { modo: "elegido", documentId: x.documentId, nombre: x.nombre })}>
-              <span className="flex min-w-0 items-center gap-2 text-[#102443]">{on && <Check className="h-4 w-4 shrink-0 text-[#2459E8]" />}{x.nombre}</span>
-              <span className="shrink-0 text-xs text-slate-500">{r ? <b className="text-[#102443]">{pesos(r.total!)}</b> : "Lymbika lo cotiza"}</span>
+            <button key={x.nombre} type="button" role="checkbox" aria-checked={on} disabled={!on && lleno} className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-[15px] disabled:opacity-50 ${on ? "border-[#2459E8] bg-[#F3F7FF]" : "border-slate-200"}`} onClick={() => onElegir(hospitalDe(on ? elegidos.filter((o) => o.nombre !== x.nombre) : [...elegidos, { documentId: x.documentId, nombre: x.nombre }]))}>
+              <span className="flex min-w-0 items-center gap-2.5 text-[#102443]">
+                <span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded border ${on ? "border-[#2459E8] bg-[#2459E8] text-white" : "border-slate-300"}`}>{on && <Check className="h-3.5 w-3.5" />}</span>
+                {x.nombre}
+              </span>
+              <span className="shrink-0 text-[13px] text-slate-600">{r ? <b className="text-[#102443]">{pesos(r.total!)}</b> : "Lymbika lo cotiza"}</span>
             </button>
           );
         })}
-        {!todos && orden.length > 3 && <button type="button" onClick={() => setTodos(true)} className="inline-flex min-h-11 items-center gap-1 px-1 text-sm font-semibold text-[#2459E8]"><ChevronDown className="h-4 w-4" /> Ver los {orden.length} hospitales</button>}
+        {visibles.length < completa.length && <button type="button" onClick={() => setTodos(true)} className="inline-flex min-h-11 items-center gap-1 px-1 text-sm font-semibold text-[#2459E8]"><ChevronDown className="h-4 w-4" /> Ver los {completa.length} hospitales</button>}
       </div>
     </div>
   );

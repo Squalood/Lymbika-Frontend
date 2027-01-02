@@ -203,7 +203,7 @@ export function armarPlan(entrada: { v: VistaCaso; consulta: Consulta | null; fi
       estado: v.cotizacion ? "emitido" : enviado ? "enviado" : "borrador",
       quien: "lymbika",
       detalle: v.cotizacion
-        ? `Cotización v${v.cotizacion.version}: ${v.cotizacion.importe.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 })} en ${v.cotizacion.hospital}.`
+        ? `Cotización v${v.cotizacion.version}: ${(v.cotizacion.opciones?.length ?? 0) > 1 && !v.cotizacion.elegida ? "desde " : ""}${v.cotizacion.importe.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 })} en ${v.cotizacion.hospital}.`
         : enviado
           ? `Pedido a Lymbika · ${enviado.quien ? `lo lleva ${enviado.quien}` : "falta que alguien lo tome"}.`
           : "Lymbika la emite con el precio autorizado del paquete.",

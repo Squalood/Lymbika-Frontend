@@ -142,6 +142,11 @@ export type VistaCaso = {
   cotizaciones?: Cotizacion[] | null;
   avisoCotizacion?: string | null;
   puedeCotizar?: boolean;
+  hospitalesConPrecio?: Array<{ nombre: string; precio: number }>;
+  puedeElegirOpcion?: boolean;
+  /** Precios que propuso el equipo y esperan a dirección (solo los ve el equipo). */
+  propuesta?: { precios: Array<{ hospital: string; importe: number }>; incluye: string[]; vigenteHasta: string; por: string; en: string } | null;
+  puedeAutorizar?: boolean;
   material?: ElementoCaso[];
   equipoQuirurgico?: ElementoCaso[];
   ajustes?: Record<TipoAjuste, Array<{ clave: string; nombre: string; por: string; en: string }>>;
@@ -165,7 +170,9 @@ export type VistaCaso = {
 export type SolicitudCaso = { texto: string; hoja: Hoja; faltan: string[]; en: string; por: string };
 export type RespuestaSolicitud =
   | { duda: { caso: string; folio: string | null; paciente: string } }
-  | { duda?: undefined; caso: string; folio: string | null; paciente: string; creado: boolean; actualizado: boolean; responsable: string | null; vence: string | null; faltan: string[] };
+  | { duda?: undefined; caso: string; folio: string | null; paciente: string; creado: boolean; actualizado: boolean; responsable: string | null; vence: string | null; faltan: string[]; /** Correos que sí salieron. */ avisado?: { responsable: boolean; medico: boolean } | null };
+/** Lo de la última cirugía que mandó, para repetirlo de un toque (sin nada del paciente). */
+export type UltimaSolicitud = Pick<Hoja, "cirugia" | "equipo" | "implantes" | "equipoQuirurgico" | "estudios" | "hospital">;
 
 export type TipoAjuste = "estudio" | "material" | "equipo";
 export type ElementoCaso = { nombre: string; delPaciente: boolean; clave: string | null };
@@ -176,6 +183,7 @@ export type Cotizacion = {
   emitidaPor: string;
   hospital: string;
   paquete: string | null;
+  cirugia?: string | null;
   conceptos: string[];
   noIncluye: string[];
   importe: number;
@@ -183,4 +191,7 @@ export type Cotizacion = {
   precioVersion: number;
   motivo: string | null;
   vencida?: boolean;
+  /** Comparativo: varios hospitales. Sin `elegida`, `importe` es el menor. */
+  opciones?: Array<{ hospital: string; importe: number; conceptos: string[]; noIncluye: string[] }>;
+  elegida?: string | null;
 };

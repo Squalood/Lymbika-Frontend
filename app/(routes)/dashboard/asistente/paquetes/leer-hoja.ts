@@ -7,7 +7,15 @@
  * microscopio». Horas, días, edad y fechas no son niveles.
  */
 
-export type HospitalHoja = { modo: "elegido" | "proponer" | "falta"; documentId: string | null; nombre: string | null };
+export type OpcionHospital = { documentId: string | null; nombre: string };
+/** Hasta 4 hospitales para comparar (1-ene-2027). Con varios, `documentId` es null y `nombre` los junta (igual que en Strapi). */
+export type HospitalHoja = { modo: "elegido" | "proponer" | "falta"; documentId: string | null; nombre: string | null; opciones: OpcionHospital[] };
+export const MAX_OPCIONES = 4;
+export function hospitalDe(opciones: OpcionHospital[]): HospitalHoja {
+  const n = opciones.map((o) => o.nombre);
+  return { modo: n.length ? "elegido" : "falta", documentId: n.length === 1 ? opciones[0].documentId : null, nombre: n.length ? (n.length === 1 ? n[0] : `${n.slice(0, -1).join(", ")} y ${n[n.length - 1]}`) : null, opciones };
+}
+export const PROPONER: HospitalHoja = { modo: "proponer", documentId: null, nombre: null, opciones: [] };
 export type Hoja = {
   cirugia: string | null;
   nivel: string | null;
@@ -24,7 +32,7 @@ export type Hoja = {
 };
 export type HospitalLista = { documentId: string; nombre: string };
 
-const NADA: HospitalHoja = { modo: "falta", documentId: null, nombre: null };
+const NADA: HospitalHoja = hospitalDe([]);
 export const HOJA_VACIA: Hoja = { cirugia: null, nivel: null, lado: null, hospital: NADA, fecha: null, horasQuirofano: null, diasHospital: null, equipo: [], implantes: [], equipoQuirurgico: [], estudios: [], notas: null };
 
 const sin = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -78,6 +86,8 @@ const IMPLANTES: Array<[RegExp, string]> = [
   [/\binjerto(?: oseo)?\b/, "Injerto"],
   [/\bclips? (?:de|para) aneurisma\b/, "Clip de aneurisma"],
 ];
+/** Lo más común, para ponerlo de un toque sin escribir. */
+const nombresDe = (l: Array<[RegExp, string]>) => l.map(([, n]) => n);
 const PERSONAS: Array<[RegExp, string]> = [
   [/\bprimer ayudante\b/, "Primer ayudante"],
   [/\bsegundo ayudante\b/, "Segundo ayudante"],
@@ -100,6 +110,8 @@ const ESTUDIOS: Array<[RegExp, string]> = [
   [/\belectromiografia\b/, "Electromiografía"],
   [/\bultrasonido\b/, "Ultrasonido"],
 ];
+
+export const COMUNES = { equipo: nombresDe(EQUIPO), implantes: ["Sin implantes", ...nombresDe(IMPLANTES)], equipoQuirurgico: ["Primer ayudante", "Segundo ayudante", "Anestesiólogo", "Instrumentista", "Neurofisiólogo"], estudios: nombresDe(ESTUDIOS) };
 
 const TOPE = { c: 7, t: 12, l: 6, s: 5 } as const;
 function leerNivel(t: string): string | null {
@@ -180,14 +192,15 @@ function leerCirugia(texto: string): string | null {
 }
 
 function leerHospital(t: string, hospitales: HospitalLista[]): HospitalHoja {
-  if (/\b(?:que )?lymbika (?:me )?(?:proponga|elija|escoja|sugiera|busque)\b|\b(?:propon(?:me|gan)?|sugiere(?:me)?|busca(?:me)?) (?:un |el )?hospital\b|\ben cualquier hospital\b/.test(t)) return { modo: "proponer", documentId: null, nombre: null };
+  if (/\b(?:que )?lymbika (?:me )?(?:proponga|elija|escoja|sugiera|busque)\b|\b(?:propon(?:me|gan)?|sugiere(?:me)?|busca(?:me)?) (?:un |el )?hospital\b|\ben cualquier hospital\b/.test(t)) return PROPONER;
   const dicho = ` ${t.replace(/[^a-z0-9]+/g, " ")} `;
   const propias = (n: string) => sin(n).replace(/[^a-z0-9]+/g, " ").replace(/\b(?:hospital|clinica|centro medico|torre medica)\b/g, " ").replace(/\s+/g, " ").trim();
-  const hallados = hospitales.filter((h) => propias(h.nombre).length >= 3 && dicho.includes(` ${propias(h.nombre)} `));
-  // «Star Médica» y «Star Médica Chihuahua»: gana el nombre más completo que sí dijo; empate = que él elija.
-  const largo = Math.max(0, ...hallados.map((h) => propias(h.nombre).length));
-  const mejores = hallados.filter((h) => propias(h.nombre).length === largo);
-  return mejores.length === 1 ? { modo: "elegido", documentId: mejores[0].documentId, nombre: mejores[0].nombre } : NADA;
+  // «En UME no», «menos en UME» van antes del nombre: ese no se propone.
+  const descartado = (n: string) => new RegExp(`\\b(?:no|menos|excepto|salvo|ni)(?: en)?(?: el| la)?(?: hospital| clinica)? ${n}\\b`).test(dicho);
+  const hallados = hospitales.filter((h) => propias(h.nombre).length >= 3 && dicho.includes(` ${propias(h.nombre)} `) && !descartado(propias(h.nombre)));
+  // «Star Médica Chihuahua» también contiene «Star Médica»: queda solo el más completo. Dos con el mismo nombre = que él elija.
+  const suyos = hallados.filter((h) => !hallados.some((x) => x !== h && ` ${propias(x.nombre)} `.includes(` ${propias(h.nombre)} `)));
+  return hospitalDe(suyos.slice(0, MAX_OPCIONES).map((h) => ({ documentId: h.documentId, nombre: h.nombre })));
 }
 
 export function leerHoja(texto: string, hoy: string, hospitales: HospitalLista[]): Hoja {
@@ -225,7 +238,7 @@ export function juntar(rapida: Hoja, modelo: HojaLeida | null, hospitales: Hospi
     nivel: rapida.nivel ?? modelo.nivel,
     lado: rapida.lado ?? modelo.lado,
     // Un hospital que no está en la lista se conserva como lo dijo: el equipo lo cotiza.
-    hospital: h.modo === "falta" && modelo.hospital ? { modo: "elegido", documentId: null, nombre: modelo.hospital } : h,
+    hospital: h.modo === "falta" && modelo.hospital ? hospitalDe([{ documentId: null, nombre: modelo.hospital }]) : h,
     fecha: rapida.fecha ?? modelo.fecha,
     horasQuirofano: rapida.horasQuirofano ?? modelo.horasQuirofano,
     diasHospital: rapida.diasHospital ?? modelo.diasHospital,

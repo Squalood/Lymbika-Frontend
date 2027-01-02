@@ -320,3 +320,7 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 
 ## Resolver atrasados (1-ene-2027, pedido del Dr. Parra, sin revisión de Adrián)
 - `medico/resolver-atrasados.tsx` en Inicio, Pacientes y Cirugías: «Ya lo atendí», «Ya lo operé» (con día), «Otra fecha», «Se canceló», todos juntos y «Deshacer». Sale de `SituacionCaso.atrasado`; Strapi (`POST /consultas/doctor/atrasados`) decide qué pendientes se cierran. Lo atrasado se muestra solo ahí: no repetirlo en otras tarjetas del médico.
+
+## Comparar hospitales y preparar cirugía sin capturar (1-ene-2027, pedido del Dr. Parra, sin revisión de Adrián)
+- «Preparar cirugía»: se eligen hasta 4 hospitales (`hoja.hospital.opciones`, `hospitalDe`); sin elegir, Lymbika propone. Los detalles van cerrados, sin «Falta», con lo común como botones (`COMUNES`) y «Usar lo mismo que en mi última cirugía». No volver a pedir que se escriba equipo, implantes o estudios.
+- En el caso, `cirugia/[caso]/opciones-cotizadas.tsx`: el comparativo para el paciente (WhatsApp y PDF, solo totales) y «El paciente eligió esta». El equipo cotiza varias a la vez, con los hospitales ya marcados y 15 días de vigencia (`cotizar.tsx`). Hospital sin precio autorizado: se escribe; dirección lo emite y lo de los demás queda como propuesta («Autorizar y cotizar»). Sin elegir, el importe se muestra «desde». «Mi caso» lista las opciones (`quote.options`).
