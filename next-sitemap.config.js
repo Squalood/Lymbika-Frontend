@@ -22,6 +22,7 @@ const PAGINAS_FIJAS = [
   ['/vive-lymbika', 0.7],
   ['/for-doctors', 0.6],
   ['/para-hospitales', 0.6],
+  ['/para-empresas', 0.6],
   ['/about', 0.5],
   ['/privacidad', 0.3],
 ];
