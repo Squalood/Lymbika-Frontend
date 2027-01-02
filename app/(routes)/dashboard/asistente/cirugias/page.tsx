@@ -6,6 +6,7 @@ import { hoyEnJuarez } from "@/lib/case/operations";
 import { casosDelMedico } from "../consulta/acciones";
 import { cirugiasDelMedico, queSigue, rutaCirugia } from "../medico/cirugias-medico";
 import PanelCirujano from "../medico/panel-cirujano";
+import ResolverAtrasados from "../medico/resolver-atrasados";
 import { vistaMedico } from "../medico/vista";
 
 export const metadata: Metadata = { title: "Cirugías | Lymbika", robots: { index: false, follow: false } };
@@ -29,6 +30,7 @@ export default async function CirugiasPage() {
           No pude leer tus cirugías ({casos.error}). <Link href="/dashboard/asistente/cirugias" className="font-semibold underline">Reintentar</Link>
         </p>
       )}
+      {casos.ok && <ResolverAtrasados casos={casos.data} cirujano />}
       <PanelCirujano cirugias={cirugias} hoy={hoy} avisos={0} />
       {cirugias.length > 0 && (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-[1.4rem] bg-white ring-1 ring-slate-200/70">

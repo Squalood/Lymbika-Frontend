@@ -61,6 +61,13 @@ export async function casosDelMedico() {
   return pedir<SituacionCaso[]>("GET", "/consultas/doctor/casos");
 }
 
+export type QueAtrasado = "atendido" | "operado" | "mover" | "deshacer";
+/** Resuelve pacientes atrasados del médico; Strapi decide qué se cierra y responde por paciente. */
+export async function resolverAtrasados(casos: string[], que: QueAtrasado, fecha: string | null, opKey: string) {
+  const ids = casos.filter((c) => ID.test(c)).slice(0, 40);
+  return pedir<{ resultados: Array<{ caso: string; ok: boolean; error?: string }>; listos: number }>("POST", "/consultas/doctor/atrasados", { casos: ids, que, opKey, ...(fecha ? { fecha } : {}) });
+}
+
 /** Primera vez del médico: si la saltó y su paciente de EJEMPLO (se guarda en su cuenta, no en el navegador). */
 export async function leerPrimeraVez() {
   return pedir<PrimeraVezCuenta>("GET", "/consultas/doctor/primera-vez");

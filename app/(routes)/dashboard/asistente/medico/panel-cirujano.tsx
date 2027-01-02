@@ -23,8 +23,9 @@ export type Decision = { texto: string; href: string };
 export function decisionesDeCirugias(cirugias: CirugiaMedico[]): Decision[] {
   const d: Decision[] = [];
   for (const c of cirugias) {
-    if (c.porConfirmar) d.push({ texto: `¿Se realizó la cirugía de ${c.paciente}?`, href: rutaCirugia(c.caso) });
-    else if (c.preparada && !c.autorizada && c.momento !== "posoperatorio") d.push({ texto: `Autorizar la cirugía de ${c.paciente}`, href: rutaCirugia(c.caso) });
+    // «¿Se realizó?» se contesta en la tarjeta de atrasados (`resolver-atrasados.tsx`).
+    if (c.porConfirmar) continue;
+    if (c.preparada && !c.autorizada && c.momento !== "posoperatorio") d.push({ texto: `Autorizar la cirugía de ${c.paciente}`, href: rutaCirugia(c.caso) });
   }
   return d;
 }

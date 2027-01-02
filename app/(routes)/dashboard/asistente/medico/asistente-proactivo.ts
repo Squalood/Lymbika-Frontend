@@ -38,8 +38,9 @@ export function recomendaciones(d: {
 
   // ── Lo que decide el médico ────────────────────────────────────────────────
   for (const c of cirugias) {
-    if (c.porConfirmar) r.push({ id: `qx-confirmar-${c.caso}`, tipo: "decision", texto: `¿Ya se realizó la cirugía de ${c.paciente}?`, detalle: `Estaba programada para el ${diaCorto(c.fecha!)}.`, href: rutaCirugia(c.caso) });
-    else if (c.momento === "preparacion" && c.preparada && !c.autorizada)
+    // «¿Ya se realizó?» se contesta en la tarjeta de atrasados (`resolver-atrasados.tsx`).
+    if (c.porConfirmar) continue;
+    if (c.momento === "preparacion" && c.preparada && !c.autorizada)
       r.push({ id: `qx-autorizar-${c.caso}`, tipo: "decision", texto: `La cirugía de ${c.paciente} está lista para tu autorización`, detalle: "Preparación administrativa completa.", href: rutaCirugia(c.caso) });
     else if (c.momento === "preparacion") {
       const revisar = c.pendientes.filter((p) => /: Recibido$/i.test(p)).map((p) => p.replace(/: Recibido$/i, ""));
@@ -59,8 +60,8 @@ export function recomendaciones(d: {
     r.push({ id: "valoraciones", tipo: "aviso", texto: esPorCita ? plural(valoraciones, "Tienes una valoración en los próximos 14 días", "Tienes N valoraciones en los próximos 14 días") : plural(valoraciones, "Tienes una cita en los próximos 14 días", "Tienes N citas en los próximos 14 días"), href: "/dashboard/asistente/agenda" });
   const limite = sumarDias(hoy, 3);
   for (const s of casos) {
-    const revision = s.encargos.find((e) => e.estado !== "listo" && /^Dar seguimiento/i.test(e.que) && e.para && e.para.slice(0, 10) <= limite);
-    if (revision) r.push({ id: `seg-${s.caso}`, tipo: "aviso", texto: `${s.paciente} tiene pendiente su revisión`, detalle: `${revision.para!.slice(0, 10) < hoy ? "Se pasó del" : "Para el"} ${diaCorto(revision.para!)}.`, href: casoHref(s.caso) });
+    const revision = s.encargos.find((e) => e.estado !== "listo" && /^Dar seguimiento/i.test(e.que) && e.para && !e.atrasado && e.para.slice(0, 10) >= hoy && e.para.slice(0, 10) <= limite);
+    if (revision) r.push({ id: `seg-${s.caso}`, tipo: "aviso", texto: `${s.paciente} tiene pendiente su revisión`, detalle: `Para el ${diaCorto(revision.para!)}.`, href: casoHref(s.caso) });
     // Lo detenido o atrasado del equipo ya sale en «Lo que Lymbika resuelve por ti»: no se repite aquí.
     if (s.cotizacion?.estado === "presentada") r.push({ id: `cot-${s.caso}`, tipo: "aviso", texto: `Lymbika presentó la cotización a ${s.paciente}`, detalle: "Esperando su decisión.", href: casoHref(s.caso) });
     if (s.cirugia && !s.cirugia.confirmada && (diaJuarez(s.cirugia.fecha) ?? "") >= hoy) r.push({ id: `qxconf-${s.caso}`, tipo: "aviso", texto: `Falta confirmar la cirugía de ${s.paciente}`, detalle: `Programada para el ${diaCorto(s.cirugia.fecha)}; la confirma Lymbika.`, href: casoHref(s.caso) });

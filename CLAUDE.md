@@ -317,3 +317,6 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - Falla: `enviar()` del asistente esperaba al modelo y luego escribía en la consulta abierta; con «Siguiente paciente» (o con una foto en camino) la receta podía caer en otro paciente. Ahora `onPlan` lleva el id de la consulta donde se dictó: si ya no está abierta, `planTarde` (`consultorio.tsx`) lo guarda en la suya y avisa con el nombre. Si esa consulta ya está cerrada o en la farmacia, o algo falla, no se cambia: el texto espera en la caja de su consulta (`dictado-recuperado.ts`).
 - Al salir a medio dictado, la consulta se cierra cuando termina de acomodarse, no antes.
 - Los pendientes de guardar van por consulta (`pendientes`, un `Map` por id): un guardado que falla nunca se junta con el siguiente paciente. No volver a un solo objeto ni escribir con `idActual` después de un `await`.
+
+## Resolver atrasados (1-ene-2027, pedido del Dr. Parra, sin revisión de Adrián)
+- `medico/resolver-atrasados.tsx` en Inicio, Pacientes y Cirugías: «Ya lo atendí», «Ya lo operé» (con día), «Otra fecha», «Se canceló», todos juntos y «Deshacer». Sale de `SituacionCaso.atrasado`; Strapi (`POST /consultas/doctor/atrasados`) decide qué pendientes se cierran. Lo atrasado se muestra solo ahí: no repetirlo en otras tarjetas del médico.
