@@ -38,7 +38,12 @@ export type PatientCaseType = {
   doctor: { doctorName: string; slug: string; image: string | null } | null;
   hospital: { hospitalName: string; slug: string | null } | null;
   documents: { name: string; mime: string; createdAt: string }[];
-  quote: { amount: number | null; validUntil: string | null } | null;
+  quote: {
+    amount: number | null;
+    validUntil: string | null;
+    /** Comparativo de hospitales; null si la cotización es de uno solo. */
+    options?: { hospital: string; amount: number; chosen: boolean }[] | null;
+  } | null;
   surgery: { date: string; confirmed: boolean } | null;
   followUpTasks: { title: string; done: boolean }[];
   /** Primer pago en línea; null si no lo ha iniciado (y en casos anteriores al pago). */

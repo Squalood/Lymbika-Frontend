@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import NoDisponible from "../components/no-disponible";
 import { strapiLista } from "@/lib/strapi/client";
 import PrepararCirugia from "../components/preparar-cirugia";
-import { miPerfil, misPaquetes, opciones, verCaso } from "../acciones";
+import { miPerfil, misPaquetes, opciones, ultimaSolicitud, verCaso } from "../acciones";
 import { redirect } from "next/navigation";
 import { casosDelMedico } from "../../consulta/acciones";
 
@@ -30,11 +30,12 @@ export default async function PrepararPage({ searchParams }: { searchParams: Pro
     if (v.ok && v.data.paquete) redirect(`/dashboard/asistente/cirugia/${q.caso}`);
   }
   // Sin paquetes también se puede: el paquete ayuda a completar, no es requisito (30-dic-2026).
-  const [fichas, casos, ops, hospitales] = await Promise.all([
+  const [fichas, casos, ops, hospitales, ultima] = await Promise.all([
     misPaquetes(),
     casosDelMedico(),
     opciones(),
     strapiLista<{ documentId: string; hospitalName: string }>("hospitals?fields[0]=hospitalName&sort=hospitalName:asc&pagination[pageSize]=100", "hospitales-preparar"),
+    ultimaSolicitud(),
   ]);
   return (
     <PrepararCirugia
@@ -42,6 +43,7 @@ export default async function PrepararPage({ searchParams }: { searchParams: Pro
       casos={casos.ok ? casos.data : []}
       casoInicial={q.caso && /^[a-z0-9]{20,32}$/.test(q.caso) ? q.caso : null}
       hospitales={hospitales.filter((h) => h.hospitalName?.trim()).map((h) => ({ documentId: h.documentId, nombre: h.hospitalName }))}
+      ultima={ultima.ok ? ultima.data : null}
       opciones={ops.ok ? ops.data : []}
       hoy={new Date().toLocaleDateString("en-CA", { timeZone: "America/Ciudad_Juarez" })}
     />

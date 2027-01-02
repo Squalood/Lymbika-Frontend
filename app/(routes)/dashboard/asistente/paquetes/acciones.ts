@@ -7,7 +7,7 @@
  */
 
 import { getAuthToken } from "@/app/data/services/get-token";
-import type { EstadoRequisito, Ficha, Indicaciones, MargenMinimo, Opcion, Perfil, Porcentajes, PorcentajesConFuente, RespuestaSolicitud, TipoAjuste, VistaCaso } from "./tipos";
+import type { EstadoRequisito, Ficha, Indicaciones, MargenMinimo, Opcion, Perfil, Porcentajes, PorcentajesConFuente, RespuestaSolicitud, TipoAjuste, UltimaSolicitud, VistaCaso } from "./tipos";
 import type { Hoja } from "./leer-hoja";
 
 type Resultado<T> = { ok: true; data: T; extra?: Record<string, unknown> } | { ok: false; error: string };
@@ -61,6 +61,10 @@ export async function enviarPaquete(id: string) {
   return ID.test(id) ? pedir<{ estado: string; tarea: string | null }>("POST", `/${id}/enviar`) : mal("Paquete no válido.");
 }
 
+export async function ultimaSolicitud() {
+  return pedir<UltimaSolicitud | null>("GET", "/ultima-solicitud");
+}
+
 /** «Enviar a Lymbika»: con o sin paquete y con o sin precio. `opKey` igual en cada reintento. */
 export async function enviarCirugia(datos: {
   opKey: string;
@@ -86,7 +90,7 @@ export async function guardarComoPaquete(cirugia: string, nombre: string, hoja: 
   const yaPide = f.data.requisitos.map((r) => r.nombre.toLowerCase());
   const h = hoja.hospital;
   return guardarPaquete(f.data.documentId, {
-    ...(h.modo === "elegido" ? { hospitales: [{ nombre: h.nombre, hospital: h.documentId }] } : {}),
+    ...(h.modo === "elegido" ? { hospitales: h.opciones.map((o) => ({ nombre: o.nombre, hospital: o.documentId })) } : {}),
     equipoInsumos: limpio([...hoja.equipo, ...hoja.implantes]),
     equipoQuirurgico: limpio(hoja.equipoQuirurgico).map((rol) => ({ rol, nombre: null })),
     requisitos: { agregar: limpio(hoja.estudios).filter((e) => !yaPide.some((y) => y.includes(e.toLowerCase()))).map((e) => ({ nombre: e, edadMin: null })), quitar: [] },
@@ -140,9 +144,13 @@ export async function verCaso(caso: string) {
 export async function guardarCaso(caso: string, datos: { fechaNacimiento?: string | null; paquete?: string | null; hospital?: string | null }) {
   return ID.test(caso) ? pedir<VistaCaso>("PUT", `/caso/${caso}`, datos) : mal("Caso no válido.");
 }
-/** Emite una versión nueva y congelada de la cotización (solo el equipo). */
-export async function emitirCotizacion(caso: string, vigenteHasta: string, motivo?: string) {
-  return ID.test(caso) ? pedir<VistaCaso>("POST", `/caso/${caso}/cotizacion`, { vigenteHasta, ...(motivo ? { motivo } : {}) }) : mal("Caso no válido.");
+export type FilaPrecio = { hospital: string; importe: number | null };
+/** Cotiza de 1 a 4 hospitales. `importe` null = el precio autorizado; a mano lo autoriza dirección. */
+export async function emitirCotizacion(caso: string, datos: { vigenteHasta: string; precios: FilaPrecio[]; motivo?: string; incluye?: string[] }) {
+  return ID.test(caso) ? pedir<VistaCaso>("POST", `/caso/${caso}/cotizacion`, datos) : mal("Caso no válido.");
+}
+export async function elegirOpcion(caso: string, hospital: string) {
+  return ID.test(caso) ? pedir<VistaCaso>("POST", `/caso/${caso}/cotizacion/elegir`, { hospital }) : mal("Caso no válido.");
 }
 /** Algo solo para este paciente (no cambia la plantilla ni el paquete). */
 export async function ajustarCaso(caso: string, datos: { tipo: TipoAjuste; nombre?: string; quitar?: string }) {

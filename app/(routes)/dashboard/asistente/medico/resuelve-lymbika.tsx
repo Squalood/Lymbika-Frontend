@@ -20,7 +20,7 @@ export type SituacionCaso = {
   paciente: string;
   etapa: string;
   encargos: Encargo[];
-  cotizacion: { estado: "presentada" | "en_preparacion"; monto: number | null; vigencia: string | null } | null;
+  cotizacion: { estado: "presentada" | "en_preparacion"; monto: number | null; vigencia: string | null; /** Hospitales que compara sin haber elegido. */ opciones?: number } | null;
   cita: { fecha: string; confirmada: boolean } | null;
   cirugia: { fecha: string; confirmada: boolean } | null;
   resumen: string;
@@ -117,7 +117,7 @@ export function Situacion({ s, abierta = false }: { s: SituacionCaso; abierta?: 
             <p className="text-xs text-slate-600">
               <b className="text-[#102443]">Cotización:</b>{" "}
               {s.cotizacion.estado === "presentada"
-                ? `presentada al paciente${s.cotizacion.monto != null ? ` · ${pesos(s.cotizacion.monto)}` : ""}${s.cotizacion.vigencia ? ` · vigente al ${fecha(s.cotizacion.vigencia)}` : ""}`
+                ? `presentada al paciente${s.cotizacion.monto != null ? ` · ${s.cotizacion.opciones ? `${s.cotizacion.opciones} opciones desde ` : ""}${pesos(s.cotizacion.monto)}` : ""}${s.cotizacion.vigencia ? ` · vigente al ${fecha(s.cotizacion.vigencia)}` : ""}`
                 : "el equipo la está preparando"}
             </p>
           )}
