@@ -187,7 +187,7 @@ const ItemsMenuMobile = ({ user, navContent }: NavbarProps) => {
                 {user && <span className="text-xs text-slate-600"><LoggedInUser userData={user} /></span>}
               </Link>
               <Link href="/for-doctors" className={cuenta}><BriefcaseMedical className="h-5 w-5" aria-hidden /> Soy médico</Link>
-              <Link href="/#organizaciones" className={cuenta}><Building className="h-5 w-5" aria-hidden /> Soy empresa</Link>
+              <Link href="/para-empresas" className={cuenta}><Building className="h-5 w-5" aria-hidden /> Soy empresa</Link>
               <Link href="/about" className={cuenta}><Info className="h-5 w-5" aria-hidden /> Sobre nosotros</Link>
             </div>
           </nav>

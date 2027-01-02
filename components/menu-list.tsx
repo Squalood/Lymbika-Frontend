@@ -157,7 +157,7 @@ const MenuList = ({ navContent }: MenuListProps) => {
               <ListItem href="/membership" title={navContent?.membership_item_title ?? "Planes y Membresías"}>
                 {navContent?.membership_item_description ?? `Con nuestra membresía ${membershipName}, accede a medicamentos y productos de la salud a precio de proveedor.`}
               </ListItem>
-              <ListItem href="/#organizaciones" title="Soy empresa">
+              <ListItem href="/para-empresas" title="Soy empresa">
                 Salud coordinada para colaboradores y afiliados.
               </ListItem>
             </ul>

@@ -36,10 +36,12 @@ const RED = [
 ];
 
 const PRACTICE = [
-  "Todo lo que incluye Red",
-  "Atención administrativa de tus pacientes",
-  "Agenda, confirmaciones y seguimiento",
-  "Coordinación con tu asistente o con nuestro equipo",
+  "Contestamos a tus pacientes por WhatsApp",
+  "Agendamos y confirmamos sus citas",
+  "Damos seguimiento a estudios y tratamiento",
+  "Cotizamos cirugía, hospital y laboratorio",
+  "Trabajamos con tu asistente, si ya tienes",
+  "Ves todo en tu panel, más lo que incluye Red",
 ];
 
 const PASOS = [
@@ -123,8 +125,10 @@ export default async function Page() {
               <h3 className="text-xl font-bold text-primary">Lymbika Practice</h3>
               <p className="mt-4 text-4xl font-extrabold tracking-tight">$3,499</p>
               <p className="mt-1 text-sm text-slate-600">MXN al mes</p>
-              <p className="mt-3 text-sm font-semibold">Con consultorio: $5,999 MXN al mes, sujeto a disponibilidad</p>
+              <p className="mt-4 text-lg font-bold">Tu equipo de asistencia</p>
+              <p className="mt-1 text-sm text-slate-700">Personas de Lymbika que atienden lo administrativo mientras tú das consulta.</p>
               <Puntos lista={PRACTICE} />
+              <p className="mb-5 rounded-2xl bg-slate-50 p-4 text-sm"><b>Con consultorio: $5,999 MXN al mes.</b> Todo lo anterior y un espacio para consultar, sujeto a disponibilidad.</p>
               <a
                 href={whatsapp("Quiero conocer los requisitos y el alcance de Lymbika Practice para mi práctica.")}
                 target="_blank"

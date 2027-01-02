@@ -317,3 +317,6 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - Falla: `enviar()` del asistente esperaba al modelo y luego escribía en la consulta abierta; con «Siguiente paciente» (o con una foto en camino) la receta podía caer en otro paciente. Ahora `onPlan` lleva el id de la consulta donde se dictó: si ya no está abierta, `planTarde` (`consultorio.tsx`) lo guarda en la suya y avisa con el nombre. Si esa consulta ya está cerrada o en la farmacia, o algo falla, no se cambia: el texto espera en la caja de su consulta (`dictado-recuperado.ts`).
 - Al salir a medio dictado, la consulta se cierra cuando termina de acomodarse, no antes.
 - Los pendientes de guardar van por consulta (`pendientes`, un `Map` por id): un guardado que falla nunca se junta con el siguiente paciente. No volver a un solo objeto ni escribir con `idActual` después de un `await`.
+
+## Empresas y asistencia de Practice (1-ene-2027, Dr. Parra, sin revisión de Adrián)
+- `/para-empresas` (textos en `page.tsx`): para Recursos Humanos; sin precios, logos, cifras ni promesas de bajar ausentismo. «Soy empresa» de los menús lleva ahí; el formulario sigue en `/#organizaciones`. En `/for-doctors`, Practice explica su equipo de asistencia.
