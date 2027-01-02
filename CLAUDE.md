@@ -312,3 +312,8 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 - Lymbika abre el consultorio con la farmacia puesta (`PedidoConsulta.lugar`; también el «+» de abajo) y `BarraConsulta`: cronómetro, procedimientos ligados a esa consulta y «Siguiente paciente» (pide el nombre y cierra la hoja). Lugar ajeno o privada: solo cuenta y cobra, sin datos del paciente.
 - `use-contador.ts`: cada toque lleva `opKey` y espera en `localStorage` si no hay red (`PREFIJO_CUENTA`, se borra al cerrar sesión). Precio, cuota o acuerdo que falta se dice; nunca sale $0.
 - Rapidez: «Iniciar» precarga el consultorio y deja escribir el nombre mientras se crea la hoja; «Siguiente paciente» usa una hoja ya preparada y guarda la anterior por detrás (`por-cerrar.ts`, en `sessionStorage` hasta que Strapi confirma). No volver a esperar al servidor en esos dos toques.
+
+## Cada dictado en su paciente (1-ene-2027, pedido del Dr. Parra, sin revisión de Adrián)
+- Falla: `enviar()` del asistente esperaba al modelo y luego escribía en la consulta abierta; con «Siguiente paciente» (o con una foto en camino) la receta podía caer en otro paciente. Ahora `onPlan` lleva el id de la consulta donde se dictó: si ya no está abierta, `planTarde` (`consultorio.tsx`) lo guarda en la suya y avisa con el nombre. Si esa consulta ya está cerrada o en la farmacia, o algo falla, no se cambia: el texto espera en la caja de su consulta (`dictado-recuperado.ts`).
+- Al salir a medio dictado, la consulta se cierra cuando termina de acomodarse, no antes.
+- Los pendientes de guardar van por consulta (`pendientes`, un `Map` por id): un guardado que falla nunca se junta con el siguiente paciente. No volver a un solo objeto ni escribir con `idActual` después de un `await`.

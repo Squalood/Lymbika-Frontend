@@ -10,6 +10,7 @@ import { fechaLarga } from "../plantillas";
 import { aplicarPlan, type Hecho } from "../plan";
 import { lecturaRapida } from "../lectura-rapida";
 import { comprimirFoto } from "../comprimir";
+import { tomarDictado } from "../dictado-recuperado";
 import type { ArchivoConsulta, Consulta, PlanAgente } from "../tipos";
 import { constructorVoz, type Reconocedor } from "../voz";
 
@@ -52,6 +53,8 @@ export default function Agente({
   hoy,
   farmacia,
   onCambiar,
+  onEmpieza,
+  onPlan,
   onIr,
   onImprimir,
   antes,
@@ -70,6 +73,13 @@ export default function Agente({
   hoy: string;
   farmacia: string | null;
   onCambiar: (cambios: Partial<Consulta>) => void;
+  /** Se mandó algo al modelo desde esta consulta. */
+  onEmpieza: () => void;
+  /**
+   * Terminó (null = no se pudo). true = esta consulta sigue abierta y se aplicó aquí. false = el médico
+   * ya está con otro paciente: el consultorio lo guarda en la consulta donde se dictó, nunca en la nueva.
+   */
+  onPlan: (calcular: ((c: Consulta) => Partial<Consulta>) | null, dictado: string) => boolean;
   onIr: (pestana: "nota" | "receta" | "documentos" | "farmacia") => void;
   onImprimir: (d: { titulo: string; texto: string }) => void;
   antes: () => Promise<boolean>;
@@ -92,6 +102,13 @@ export default function Agente({
   const actual = useRef(consulta);
   const alAbrir = useRef(sinFoco);
   actual.current = consulta;
+
+  useEffect(() => {
+    const recuperado = tomarDictado(consulta.documentId);
+    if (recuperado) setTexto(recuperado);
+    // Solo al abrir esta consulta (el componente lleva su id como key).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     setHayVoz(Boolean(constructorVoz()));
@@ -191,10 +208,14 @@ export default function Agente({
       setHilo((h) => h.slice(0, -1));
       return;
     }
-    const r = archivos.length ? await conArchivos(m, archivos) : await preguntarAgente(consulta.documentId, m, farmacia);
+    onEmpieza();
+    const r = archivos.length
+      ? await conArchivos(m, archivos)
+      : await preguntarAgente(consulta.documentId, m, farmacia).catch(() => ({ ok: false as const, error: "Sin conexión. Intenta de nuevo." }));
     setPensando(false);
     setPista(null);
     if (!r.ok) {
+      if (!onPlan(null, m)) return;
       // Lo que ya se llenó al instante se queda; el texto regresa a la caja para reintentar.
       toast.error(llenadoAlInstante.length ? `Ya quedó: ${llenadoAlInstante.join(" · ")}. Lo demás no se pudo acomodar (${r.error}); vuelve a mandarlo o escríbelo en la nota.` : r.error);
       setTexto(mensaje.trim());
@@ -206,8 +227,11 @@ export default function Agente({
     if (extra?.archivos) onArchivos(extra.archivos);
     if (extra?.guardados) toast.success(extra.guardados === 1 ? "Archivo guardado en la consulta." : `${extra.guardados} archivos guardados en la consulta.`);
     if (extra?.errorGuardar) toast.error(extra.errorGuardar);
-    const { cambios, antes: previo, hechos } = aplicarPlan(actual.current, r.data, hoy);
-    if (Object.keys(cambios).length) onCambiar(cambios);
+    // Se calcula sobre lo último de esa consulta: la de la pantalla o, si ya cambió de paciente, la guardada.
+    let aplicado: ReturnType<typeof aplicarPlan> | null = null;
+    const calcular = (c: Consulta) => (aplicado = aplicarPlan(c, r.data, hoy)).cambios;
+    if (!onPlan(calcular, m)) return;
+    const { antes: previo, hechos } = aplicado ?? { antes: {}, hechos: [] };
     setHilo((h) => [...h, { de: "agente", plan: r.data, hechos, antes: previo, guardados: extra?.guardados, errorGuardar: extra?.errorGuardar }]);
   }
 
