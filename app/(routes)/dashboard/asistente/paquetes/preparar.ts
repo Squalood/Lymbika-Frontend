@@ -6,6 +6,7 @@
 
 import { sinAcentos } from "@/lib/utils";
 import type { Ficha, Renglon } from "./tipos";
+import { sinCantidades } from "./leer-hoja";
 
 export const CLAVE_PREPARAR = "lymbika-preparar-cirugia";
 export const PIDE_PREPARAR = /\bprepar(a|ar|ame|emos)\b[^.]*\bcirug/i;
@@ -39,7 +40,8 @@ export type Lectura = {
 const nombreDe = (f: Ficha) => [f.cirugia?.nombre, f.publicado?.paquete ?? f.nombre].filter(Boolean).join(" ");
 
 export function leerPreparacion(texto: string, fichas: Ficha[]): Lectura {
-  const dichas = new Set(palabras(texto));
+  // Horas, días, edad, fechas y «L5-S1» no son un número de niveles (30-dic-2026).
+  const dichas = new Set(palabras(sinCantidades(texto)));
   const faltan: string[] = [];
   const puntaje = (f: Ficha) => palabras(nombreDe(f)).filter((p) => dichas.has(p)).length;
   // «sin instrumentación» y «con instrumentación» se excluyen.
@@ -52,7 +54,8 @@ export function leerPreparacion(texto: string, fichas: Ficha[]): Lectura {
   const arriba = candidatas.filter((x) => x.p === mejor).map((x) => x.f);
   // Lo que distingue un paquete de otro (niveles, con o sin instrumentación): si el médico lo dijo,
   // solo se elige solo un paquete que también lo diga.
-  const claves = [...dichas].filter((p) => /^\d+$/.test(p) || p.endsWith("_instrumentacion"));
+  const niveles = palabras(sinCantidades(texto)).filter((p, i, xs) => /^\d$/.test(p) && xs[i + 1] === "nivel");
+  const claves = [...niveles, ...[...dichas].filter((p) => p.endsWith("_instrumentacion"))];
   const cumple = (f: Ficha) => { const n = new Set(palabras(nombreDe(f))); return claves.every((c) => n.has(c)); };
   const ficha = arriba.length === 1 && cumple(arriba[0]) ? arriba[0] : null;
   if (!candidatas.length) faltan.push("No encontré un paquete tuyo con esa cirugía.");

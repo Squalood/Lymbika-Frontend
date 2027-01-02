@@ -298,3 +298,22 @@ En este repo trabajan Adrián (con Claude Code) y el agente del asistente, que e
 
 ## Precios para médicos (30-dic-2026, Dr. Parra)
 - `/for-doctors`: Red gratis, Practice $3,499 MXN al mes (ya no es precio piloto) y con consultorio $5,999 MXN al mes, sujeto a disponibilidad. Los precios viven en `page.tsx`, no en Strapi. Sin cobro en línea: el botón abre WhatsApp.
+
+## Cuéntame la cirugía (30-dic-2026, rama `feat/cirugia-dictar-enviar`, sin revisión de Adrián)
+- `/paquetes/preparar` ya no exige paquete ni precio: un campo con micrófono llena la hoja, lo no dicho sale «Falta» y «Enviar a Lymbika» siempre responde (solo el paciente detiene el envío, y lo señala). Hospital sin precio: «Lymbika lo cotiza».
+- `paquetes/leer-hoja.ts` lee al instante con reglas fijas; el modelo (`dictarCirugia`) solo completa y, si falla, se conserva el texto y se puede enviar. Lo corregido a mano (`manual`) manda siempre. `sinCantidades` evita que horas, días, edad o fechas cuenten como niveles en `leerPreparacion`.
+- El borrador vive en `sessionStorage` (`PREFIJO_CIRUGIA`) y se borra al enviar o al cerrar sesión. «Guardar como mi paquete» nunca lleva nombre, lado, fecha, notas ni dictado.
+
+## Página para hospitales (30-dic-2026, Dr. Parra; rama `feat/para-hospitales`, sin revisión de Adrián)
+- `/para-hospitales`: Lymbika prepara y acompaña el caso; no vende contactos. Sin precios, comisiones, logos ni cifras hasta que dirección los confirme. Los textos viven en `page.tsx`; se llega desde `/for-doctors` y el pie.
+
+## Carátula del médico general (30-dic-2026, Dr. Parra; rama `feat/caratula-medico-general`, sin revisión de Adrián)
+- Inicio del perfil general abre con `medico/cuenta/caratula-general.tsx`: dónde está («Te toca ahora» por horario), «Iniciar consulta», procedimientos con − y + y «Hoy». Llega por Suspense; si su cuenta no se lee, «Iniciar consulta» sigue ahí. Semana, historial y «Mis lugares» en `/dashboard/asistente/mi-cuenta`. Todo sale de Strapi `/api/cuenta-medico` y solo lo ve él.
+- Lymbika abre el consultorio con la farmacia puesta (`PedidoConsulta.lugar`; también el «+» de abajo) y `BarraConsulta`: cronómetro, procedimientos ligados a esa consulta y «Siguiente paciente» (pide el nombre y cierra la hoja). Lugar ajeno o privada: solo cuenta y cobra, sin datos del paciente.
+- `use-contador.ts`: cada toque lleva `opKey` y espera en `localStorage` si no hay red (`PREFIJO_CUENTA`, se borra al cerrar sesión). Precio, cuota o acuerdo que falta se dice; nunca sale $0.
+- Rapidez: «Iniciar» precarga el consultorio y deja escribir el nombre mientras se crea la hoja; «Siguiente paciente» usa una hoja ya preparada y guarda la anterior por detrás (`por-cerrar.ts`, en `sessionStorage` hasta que Strapi confirma). No volver a esperar al servidor en esos dos toques.
+
+## Cada dictado en su paciente (1-ene-2027, pedido del Dr. Parra, sin revisión de Adrián)
+- Falla: `enviar()` del asistente esperaba al modelo y luego escribía en la consulta abierta; con «Siguiente paciente» (o con una foto en camino) la receta podía caer en otro paciente. Ahora `onPlan` lleva el id de la consulta donde se dictó: si ya no está abierta, `planTarde` (`consultorio.tsx`) lo guarda en la suya y avisa con el nombre. Si esa consulta ya está cerrada o en la farmacia, o algo falla, no se cambia: el texto espera en la caja de su consulta (`dictado-recuperado.ts`).
+- Al salir a medio dictado, la consulta se cierra cuando termina de acomodarse, no antes.
+- Los pendientes de guardar van por consulta (`pendientes`, un `Map` por id): un guardado que falla nunca se junta con el siguiente paciente. No volver a un solo objeto ni escribir con `idActual` después de un `await`.

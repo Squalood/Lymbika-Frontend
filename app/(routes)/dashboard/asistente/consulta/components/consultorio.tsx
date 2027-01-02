@@ -1,7 +1,7 @@
 "use client";
 
 import { guardarMembrete } from "../../medico/mis-datos-acciones";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "framer-motion";
 import { Calculator, Check, ClipboardList, FileText, Loader2, MessageCircle, Pill, Plus, Printer, Search, Send, Settings2 } from "lucide-react";
@@ -13,8 +13,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { crearConsulta, guardarConsulta, listarConsultas, verConsulta } from "../acciones";
 import { imc, nivelSigno } from "../calculos";
 import { alternar, contiene, opcionesCampo, SIGUIENTE_SIGNO, VALORES_SIGNO } from "../opciones";
+import { guardarDictado } from "../dictado-recuperado";
 import { fechaLarga } from "../plantillas";
 import type { CitaDelDia, Consulta, DatosConsultorio, Membrete, ResumenConsulta, Signos } from "../tipos";
+import { useRouter } from "next/navigation";
+import { PREFIJO_CUENTA } from "@/lib/datos-locales";
+import BarraConsulta from "../../medico/cuenta/barra-consulta";
+import { usePorCerrar } from "../../medico/cuenta/por-cerrar";
 import { tomarPedido } from "../../medico/nueva-consulta";
 import Cirugia from "./cirugia";
 import { esQuirurgica } from "../especialidades";
@@ -81,6 +86,22 @@ export type NuevaConsultaDe = { nombre?: string | null; telefono?: string | null
 const esVacia = (c: { estado: string; pacienteNombre?: string | null; diagnostico?: string | null; pedidoEstado?: string | null }) =>
   c.estado === "borrador" && !c.pacienteNombre?.trim() && !c.diagnostico?.trim() && (!c.pedidoEstado || c.pedidoEstado === "sin_pedido");
 
+/** Consulta iniciada desde la carátula del médico general: dónde y desde cuándo (para el cronómetro). */
+type EnCurso = { farmacia: string; desde: number };
+/** Identifica esta pestaña: Strapi le aparta su hoja en blanco y no se la da a otro aparato. */
+let pantalla: string | null = null;
+const estaPantalla = () => (pantalla ??= `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+const claveCurso = (id: string) => `${PREFIJO_CUENTA}consulta:${id}`;
+function leerCurso(c: Consulta | null): EnCurso | null {
+  if (!c || c.estado !== "borrador") return null;
+  try {
+    const v = JSON.parse(window.sessionStorage.getItem(claveCurso(c.documentId)) ?? "null");
+    return v?.farmacia && v?.desde ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, siguientes = [] }: { datos: DatosConsultorio; lista: ResumenConsulta[]; inicial: Consulta | null; hoy: string; siguientes?: CitaDelDia[] }) {
   const [lista, setLista] = useState(listaInicial);
   const [consulta, setConsulta] = useState<Consulta | null>(inicial);
@@ -95,12 +116,31 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
   // Lo que el doctor escribió o dictó en Inicio: el asistente de la consulta lo ordena al abrir.
   const [textoInicial, setTextoInicial] = useState<string | null>(null);
   const [coordinar, setCoordinar] = useState(false);
+  const router = useRouter();
+  // Médico general: barra con cronómetro y «Siguiente paciente», y solo el nombre al inicio.
+  const [enCurso, setEnCurso] = useState<EnCurso | null>(null);
+  const [masDatos, setMasDatos] = useState(false);
+  const campoNombre = useRef<HTMLInputElement | null>(null);
+  const { porCerrar, cerrar, mandar, pendiente: faltaGuardar } = usePorCerrar();
+  // Hoja en blanco del siguiente paciente, lista antes de que la pida (Strapi reusa la misma).
+  const preparada = useRef<{ hoja: Consulta; lugar: string; en: number } | null>(null);
+  const preparando = useRef(false);
+  const [abriendo, setAbriendo] = useState(false);
+  // Lo que escribe del nombre mientras la hoja se crea: pasa a la hoja al llegar.
+  const [nombreAntes, setNombreAntes] = useState("");
+  const nombreAntesRef = useRef("");
+  useEffect(() => setEnCurso(leerCurso(inicial)), [inicial]);
   // Los datos de la hoja que se usan para cada consulta nueva (el último que guardó el doctor).
   const [membreteBase, setMembreteBase] = useState<Membrete>(datos.membrete);
   // Signo cuyas opciones se ofrecen (al elegir una pasa solo al siguiente): «que me dé las opciones».
   const [signoActivo, setSignoActivo] = useState<keyof Signos | null>("ta");
 
-  const pendiente = useRef<Record<string, unknown>>({});
+  /** Lo que falta por guardar, por consulta: lo de un paciente nunca se junta con lo de otro. */
+  const pendientes = useRef(new Map<string, Record<string, unknown>>());
+  /** Consultas con un dictado acomodándose; `soltada` = el médico ya siguió con otro paciente. */
+  const acomodando = useRef(new Map<string, { nombre: string | null; soltada: boolean; cerrar: boolean }>());
+  const listaRef = useRef(lista);
+  listaRef.current = lista;
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idActual = useRef<string | null>(inicial?.documentId ?? null);
 
@@ -121,37 +161,61 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
     if (f) window.localStorage.setItem(FARMACIA_LOCAL, f);
   };
 
-  /** Manda a Strapi lo que falte por guardar. true = quedó guardado. */
-  const guardarYa = useCallback(async (): Promise<boolean> => {
-    if (temporizador.current) clearTimeout(temporizador.current);
-    temporizador.current = null;
-    const id = idActual.current;
-    const cambios = pendiente.current;
-    if (!id || !Object.keys(cambios).length) return true;
-    pendiente.current = {};
-    setEstado("guardando");
-    const r = await guardarConsulta(id, cambios);
+  /** Manda a Strapi lo que falte de una consulta. true = quedó guardado. */
+  const guardarDe = useCallback(async (id: string): Promise<boolean> => {
+    const cambios = pendientes.current.get(id);
+    if (!cambios) return true;
+    pendientes.current.delete(id);
+    if (id === idActual.current) setEstado("guardando");
+    // Sin red la acción lanza: se trata como «no se guardó» para no perder lo escrito.
+    const r = await guardarConsulta(id, cambios).catch(() => ({ ok: false as const, error: "Sin conexión. Se conserva aquí; vuelve a intentar." }));
+    const abierta = id === idActual.current;
     if (!r.ok) {
-      pendiente.current = { ...cambios, ...pendiente.current };
-      setEstado("error");
-      toast.error(`No se guardó: ${r.error}`);
+      // Regresa a los pendientes de esa consulta, aunque el médico ya tenga otra abierta.
+      pendientes.current.set(id, { ...cambios, ...pendientes.current.get(id) });
+      if (abierta) setEstado("error");
+      const quien = String(cambios.pacienteNombre ?? listaRef.current.find((c) => c.documentId === id)?.pacienteNombre ?? "la consulta anterior");
+      toast.error(abierta ? `No se guardó: ${r.error}` : `No se guardó lo de ${quien}: ${r.error}`, { id: `guardar-${id}` });
       return false;
     }
-    setEstado(Object.keys(pendiente.current).length ? "pendiente" : "guardado");
+    if (abierta) setEstado(pendientes.current.has(id) ? "pendiente" : "guardado");
     // Strapi retiró la receta de la farmacia (cambió algo con el pedido pendiente y choca con una alergia).
     if (typeof r.extra?.aviso === "string") {
-      toast.error(r.extra.aviso, { duration: 12000 });
+      toast.error(abierta ? r.extra.aviso : `${r.data.pacienteNombre ?? "Consulta anterior"}: ${r.extra.aviso}`, { duration: 12000 });
       setConsulta((c) => (c && c.documentId === id ? { ...c, pedidoEstado: r.data.pedidoEstado } : c));
     }
     setLista((l) => l.map((x) => (x.documentId === id ? { ...x, pacienteNombre: r.data.pacienteNombre, diagnostico: r.data.diagnostico, pedidoEstado: r.data.pedidoEstado } : x)));
     return true;
   }, []);
 
+  /** Guarda la consulta abierta. */
+  const guardarYa = useCallback(async (): Promise<boolean> => {
+    if (temporizador.current) clearTimeout(temporizador.current);
+    temporizador.current = null;
+    return idActual.current ? guardarDe(idActual.current) : true;
+  }, [guardarDe]);
+
+  // Lo que no se pudo guardar de otra consulta se reintenta solo.
+  useEffect(() => {
+    const t = setInterval(() => {
+      for (const k of [...pendientes.current.keys()]) if (k !== idActual.current) void guardarDe(k);
+    }, 10_000);
+    return () => clearInterval(t);
+  }, [guardarDe]);
+  // Al volver la conexión se guarda solo, sin esperar a que escriba otra cosa.
+  useEffect(() => {
+    const enLinea = () => void guardarYa();
+    window.addEventListener("online", enLinea);
+    return () => window.removeEventListener("online", enLinea);
+  }, [guardarYa]);
+
   // Guardado automático: 1 s después de dejar de escribir, y al cerrar la pestaña.
   const cambiar = useCallback(
     (cambios: Partial<Consulta>) => {
-      setConsulta((c) => (c ? { ...c, ...cambios } : c));
-      pendiente.current = { ...pendiente.current, ...cambios };
+      const id = idActual.current;
+      if (!id) return;
+      setConsulta((c) => (c && c.documentId === id ? { ...c, ...cambios } : c));
+      pendientes.current.set(id, { ...pendientes.current.get(id), ...cambios });
       setEstado("pendiente");
       if (temporizador.current) clearTimeout(temporizador.current);
       temporizador.current = setTimeout(() => void guardarYa(), 1000);
@@ -161,14 +225,74 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
 
   useEffect(() => {
     const avisar = (e: BeforeUnloadEvent) => {
-      if (Object.keys(pendiente.current).length) {
-        void guardarYa();
+      if (pendientes.current.size || acomodando.current.size) {
+        for (const k of [...pendientes.current.keys()]) void guardarDe(k);
         e.preventDefault();
       }
     };
     window.addEventListener("beforeunload", avisar);
     return () => window.removeEventListener("beforeunload", avisar);
-  }, [guardarYa]);
+  }, [guardarDe]);
+
+  const consultaRef = useRef(consulta);
+  consultaRef.current = consulta;
+
+  /**
+   * Resultado de un dictado. Si su consulta sigue abierta se aplica ahí; si el médico ya cambió de
+   * paciente, va a la consulta donde se dictó (1-ene-2027: con «Siguiente paciente» caía en la nueva).
+   */
+  function planDe(id: string, calcular: ((c: Consulta) => Partial<Consulta>) | null, dictado: string): boolean {
+    const info = acomodando.current.get(id) ?? { nombre: null, soltada: false, cerrar: false };
+    const abierta = consultaRef.current;
+    if (idActual.current === id && !info.soltada && abierta?.documentId === id) {
+      acomodando.current.delete(id);
+      const cambios = calcular?.(abierta) ?? {};
+      if (Object.keys(cambios).length) cambiar(cambios);
+      return true;
+    }
+    void planTarde(id, info, calcular, dictado);
+    return false;
+  }
+
+  async function planTarde(id: string, info: { nombre: string | null; cerrar: boolean }, calcular: ((c: Consulta) => Partial<Consulta>) | null, dictado: string) {
+    const quien = info.nombre?.trim() || "la consulta anterior";
+    try {
+      // Primero lo que él escribió a mano en esa consulta; el dictado se suma encima.
+      await mandar();
+      if (calcular && (await guardarDe(id)) && !faltaGuardar(id)) {
+        const r = await verConsulta(id);
+        // Cerrada o ya en la farmacia: no se cambia sin que él la vea.
+        if (r.ok && r.data.estado === "borrador" && r.data.pedidoEstado === "sin_pedido") {
+          const cambios: Partial<Consulta> = { ...calcular(r.data), ...(info.cerrar ? { estado: "cerrada" as const } : {}) };
+          const g = Object.keys(cambios).length ? await guardarConsulta(id, cambios) : r;
+          if (g.ok) {
+            // Si volvió a abrirla mientras se guardaba, la pantalla muestra lo que quedó.
+            if (idActual.current === id) setConsulta(g.data);
+            setLista((l) => l.map((x) => (x.documentId === id ? { ...x, estado: g.data.estado, pacienteNombre: g.data.pacienteNombre, diagnostico: g.data.diagnostico } : x)));
+            toast.success(`Lo que dictaste quedó en la consulta de ${quien}.`, { duration: 8000 });
+            return;
+          }
+        }
+      }
+    } catch {
+      // Sin conexión: se avisa abajo y el texto no se pierde.
+    } finally {
+      acomodando.current.delete(id);
+    }
+    guardarDictado(id, dictado);
+    toast.error(`Falta acomodar lo que dictaste de ${quien}. No se puso en otro paciente.`, {
+      duration: Infinity,
+      action: { label: "Abrir su consulta", onClick: () => window.location.assign(`/dashboard/asistente/consulta?id=${id}`) },
+    });
+  }
+
+  /** Al dejar una consulta con un dictado en camino: se cierra cuando termine de acomodarse, no antes. */
+  function soltar(id: string): boolean {
+    const info = acomodando.current.get(id);
+    if (!info) return false;
+    acomodando.current.set(id, { nombre: consultaRef.current?.pacienteNombre ?? info.nombre, soltada: true, cerrar: true });
+    return true;
+  }
 
   // Ctrl/Cmd + P imprime la receta de la consulta abierta (en lugar de la página entera).
   const imprimirRef = useRef<() => void>(() => {});
@@ -184,43 +308,128 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
   }, []);
 
   async function abrir(id: string) {
-    if (!(await guardarYa())) return;
+    if (!(await guardarYa()) || !(await guardarDe(id))) return;
+    if (faltaGuardar(id)) {
+      await mandar();
+      if (faltaGuardar(id)) return void toast.error("Esa consulta aún no se guarda. Revisa tu conexión.");
+    }
     const r = await verConsulta(id);
     if (!r.ok) return toast.error(r.error);
+    // Volvió a la consulta mientras se acomodaba su dictado: se aplica aquí, a la vista.
+    const enCamino = acomodando.current.get(id);
+    if (enCamino) acomodando.current.set(id, { ...enCamino, soltada: false, cerrar: false });
     idActual.current = r.data.documentId;
     setConsulta(r.data);
+    setEnCurso(leerCurso(r.data));
     setEstado("guardado");
     setPestana("nota");
     setSignoActivo("ta");
     window.history.replaceState(null, "", `/dashboard/asistente/consulta?id=${r.data.documentId}`);
   }
 
-  async function nueva(paciente?: NuevaConsultaDe, destino: Destino = "nota") {
+  async function nueva(paciente?: NuevaConsultaDe, destino: Destino = "nota", lugar?: string) {
     if (!(await guardarYa())) return;
     // Sin paciente, se reusa la consulta vacía de hoy en vez de crear otra «Sin nombre»
     // (22-dic-2026, Dr. Parra: «hay una lista de sin nombre, me satura»).
-    const vacia = !paciente && listaRef.current.find((c) => esVacia(c) && c.fecha.slice(0, 10) === hoy);
+    const vacia = !paciente && !lugar && listaRef.current.find((c) => esVacia(c) && c.fecha.slice(0, 10) === hoy);
     if (vacia) {
       await abrir(vacia.documentId);
       setPestana(destino);
       return;
     }
     setCreando(true);
-    const r = await crearConsulta({ membrete: membreteBase, ...(paciente ? { pacienteNombre: paciente.nombre, pacienteTelefono: paciente.telefono, caso: paciente.caso } : {}) } as Partial<Consulta>);
+    // No hay que volver a entregar la hoja preparada: esta llamada devuelve esa misma.
+    preparada.current = null;
+    const r = await crearConsulta({ membrete: membreteBase, ...(lugar ? { lugar, pantalla: estaPantalla() } : {}), ...(paciente ? { pacienteNombre: paciente.nombre, pacienteTelefono: paciente.telefono, caso: paciente.caso } : {}) } as Partial<Consulta> & { lugar?: string; pantalla?: string }).catch(() => ({ ok: false as const, error: "Sin conexión. Intenta de nuevo." }));
     setCreando(false);
     if (!r.ok) return toast.error(r.error);
+    mostrarNueva(r.data, destino, lugar);
+  }
+
+  // En el mismo cuadro en que la hoja sustituye al campo provisional: pasa lo último escrito y el
+  // teclado sigue ahí. Hacerlo después (en la respuesta) perdía letras.
+  const idEnCurso = enCurso ? consulta?.documentId : null;
+  useLayoutEffect(() => {
+    const el = campoNombre.current;
+    if (!idEnCurso || !el) return;
+    const escrito = nombreAntesRef.current;
+    nombreAntesRef.current = "";
+    if (escrito) cambiar({ pacienteNombre: escrito });
+    else if (el.value.trim()) return;
+    el.focus({ preventScroll: true });
+  }, [idEnCurso, cambiar]);
+
+  function mostrarNueva(hoja: Consulta, destino: Destino, lugar?: string) {
+    const r = { data: hoja };
     idActual.current = r.data.documentId;
     setConsulta(r.data);
     setEstado("guardado");
     setPestana(destino);
     setSignoActivo("ta");
-    setLista((l) => [{ documentId: r.data.documentId, folio: r.data.folio, fecha: r.data.fecha, estado: r.data.estado, pacienteNombre: r.data.pacienteNombre ?? null, pacienteEdad: null, diagnostico: null, pedidoEstado: r.data.pedidoEstado }, ...l]);
+    const curso = lugar ? { farmacia: lugar, desde: Date.now() } : null;
+    setEnCurso(curso);
+    setMasDatos(false);
+    if (curso) {
+      setFarmacia(curso.farmacia);
+      try {
+        window.sessionStorage.setItem(claveCurso(r.data.documentId), JSON.stringify(curso));
+      } catch {}
+      window.scrollTo({ top: 0 });
+    }
+    setLista((l) => [{ documentId: r.data.documentId, folio: r.data.folio, fecha: r.data.fecha, estado: r.data.estado, pacienteNombre: r.data.pacienteNombre ?? null, pacienteEdad: null, diagnostico: null, pedidoEstado: r.data.pedidoEstado }, ...l.filter((x) => x.documentId !== r.data.documentId)]);
     window.history.replaceState(null, "", `/dashboard/asistente/consulta?id=${r.data.documentId}`);
   }
 
+  /** Termina la consulta abierta. false = falta el nombre o no se guardó (no se pierde nada). */
+  async function terminar(): Promise<boolean> {
+    if (!consulta) return false;
+    if (!consulta.pacienteNombre?.trim()) {
+      campoNombre.current?.focus();
+      toast.info("Escribe el nombre del paciente para terminar.");
+      return false;
+    }
+    if (!soltar(consulta.documentId)) cambiar({ estado: "cerrada" });
+    return guardarYa();
+  }
+
+  /** Cambia de paciente al instante: la hoja anterior se guarda y se cierra por detrás. */
+  async function siguiente(lugar: string) {
+    if (!consulta) return;
+    const lista = preparada.current;
+    const sirve = lista && lista.lugar === lugar && lista.hoja.documentId !== consulta.documentId && Date.now() - lista.en < 2 * 3600_000;
+    // Sin hoja lista, o con un guardado en camino que hay que respetar, va por el camino de siempre.
+    if (!sirve || !consulta.pacienteNombre?.trim() || estado === "guardando" || estado === "error") {
+      if (await terminar()) await nueva(undefined, "nota", lugar);
+      return;
+    }
+    if (temporizador.current) clearTimeout(temporizador.current);
+    temporizador.current = null;
+    const { documentId, pacienteNombre, diagnostico } = consulta;
+    const cambios = { ...pendientes.current.get(documentId), ...(soltar(documentId) ? {} : { estado: "cerrada" }) };
+    pendientes.current.delete(documentId);
+    preparada.current = null;
+    setLista((l) => l.map((x) => (x.documentId === documentId ? { ...x, estado: "cerrada", pacienteNombre, diagnostico } : x)));
+    mostrarNueva({ ...lista.hoja, membrete: membreteBase, fecha: new Date().toISOString() }, "nota", lugar);
+    if (Object.keys(cambios).length) void cerrar({ id: documentId, nombre: pacienteNombre, cambios });
+  }
+
+  // Con el nombre ya guardado, se prepara la hoja del siguiente (antes Strapi devolvería esta misma).
+  const idAbierta = consulta?.documentId;
+  const conNombre = Boolean(consulta?.pacienteNombre?.trim());
+  const lugarEnCurso = enCurso?.farmacia;
+  useEffect(() => {
+    if (!lugarEnCurso || !idAbierta || !conNombre || estado !== "guardado" || porCerrar.length || preparando.current) return;
+    if (preparada.current && preparada.current.hoja.documentId !== idAbierta) return;
+    preparando.current = true;
+    void crearConsulta({ membrete: membreteBase, lugar: lugarEnCurso, pantalla: estaPantalla() } as Partial<Consulta> & { lugar?: string; pantalla?: string })
+      .catch(() => null)
+      .then((r) => {
+        preparando.current = false;
+        if (r?.ok && r.data.documentId !== idActual.current) preparada.current = { hoja: r.data, lugar: lugarEnCurso, en: Date.now() };
+      });
+  }, [lugarEnCurso, idAbierta, conNombre, estado, porCerrar.length, membreteBase]);
+
   // «Empezar» en Tu día (modo práctica) abre aquí la consulta de ese paciente.
-  const listaRef = useRef(lista);
-  listaRef.current = lista;
   const nuevaRef = useRef(nueva);
   nuevaRef.current = nueva;
 
@@ -235,7 +444,13 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
     window.history.replaceState(null, "", "/dashboard/asistente/consulta");
     const pedido = tomarPedido();
     if (pedido?.texto) setTextoInicial(pedido.texto);
-    void nuevaRef.current(pedido?.paciente, pedido?.paso ?? "nota").then(() => { if (pedido?.coordinar && idActual.current) setCoordinar(true); });
+    if (pedido?.lugar) setAbriendo(true);
+    void nuevaRef.current(pedido?.paciente, pedido?.paso ?? "nota", pedido?.lugar).then(() => { 
+      setNombreAntes("");
+      setAbriendo(false);
+      if (pedido?.coordinar && idActual.current) setCoordinar(true); });
+    // La pantalla pudo venir ya cargada desde Inicio: la lista se pone al día sin detener nada.
+    if (pedido?.lugar) setTimeout(() => void listarConsultas().catch(() => null).then((r) => { if (r?.ok) setLista(r.data); }), 2500);
   }, []);
   useEffect(() => {
     const alPedir = (e: Event) => {
@@ -283,7 +498,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
   return (
     <div id="consultorio" className="min-w-0 scroll-mt-4 space-y-4 max-sm:[&_[role=button]]:min-h-[44px] max-sm:[&_a]:min-h-[44px] max-sm:[&_a]:inline-flex max-sm:[&_a]:items-center max-sm:[&_button]:min-h-[44px] max-sm:[&_button]:min-w-[44px] max-sm:[&_select]:min-h-[44px]" style={{ "--tema": colorTema } as React.CSSProperties}>
     <div className="grid min-w-0 gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
-      <aside className={`space-y-3 ${consulta ? "" : "order-2 lg:order-none"}`}>
+      <aside className={`space-y-3 ${consulta && !enCurso ? "" : "order-2 lg:order-none"}`}>
         {/* Un solo «Nueva consulta» a la vista: sin consulta abierta lo da la tarjeta de «Empezar». */}
         {consulta && (
           <Button className="h-11 w-full rounded-full bg-[var(--tema,#0E9AA7)] font-semibold text-white hover:brightness-95" onClick={() => nueva()} disabled={creando}>
@@ -324,10 +539,31 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
         </button>
       </aside>
 
-      {!consulta ? (
+      {!consulta && abriendo ? (
+        <section className="rounded-2xl border bg-background p-4" aria-busy="true">
+          <p className="flex items-center gap-2 text-base font-semibold text-[#102443]"><Loader2 className="h-5 w-5 animate-spin text-[#2459E8]" /> Abriendo la consulta…</p>
+          <Input autoFocus value={nombreAntes} onChange={(e) => { nombreAntesRef.current = e.target.value; setNombreAntes(e.target.value); }} placeholder="Nombre del paciente" className="mt-3 h-11 text-base font-semibold" />
+        </section>
+      ) : !consulta ? (
         <SiguientePaciente siguientes={siguientes} creando={creando} onEmpezar={(c) => nueva(c ? { nombre: c.paciente ?? undefined, telefono: c.telefono ?? undefined, caso: c.caso } : undefined)} />
       ) : (
         <section className="min-w-0 space-y-4">
+          {enCurso && (
+            <BarraConsulta
+              consulta={consulta.documentId}
+              farmacia={enCurso.farmacia}
+              desde={enCurso.desde}
+              recetaSinEnviar={(consulta.receta ?? []).length > 0 && consulta.pedidoEstado === "sin_pedido"}
+              porGuardar={porCerrar.map((x) => x.nombre)}
+              onSiguiente={() => siguiente(enCurso.farmacia)}
+              onTerminar={async () => {
+                if (await terminar()) router.push("/dashboard/asistente/inicio");
+              }}
+              onReferir={() => setCoordinar(true)}
+              onEstudios={() => setPestana("documentos")}
+              onSeguimiento={() => setPestana("farmacia")}
+            />
+          )}
           <div className="rounded-2xl border bg-background p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
@@ -338,7 +574,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
                   {etiquetaGuardado}
                 </span>
               </p>
-              {!consulta.esEjemplo && (
+              {!consulta.esEjemplo && !enCurso && (
                 <button type="button" onClick={() => setCoordinar(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#102443] px-4 text-xs font-bold text-white hover:brightness-110">
                   Coordinar con Lymbika
                 </button>
@@ -352,7 +588,8 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
             )}
             <div className="mt-3 grid items-center gap-2 sm:grid-cols-[auto_2fr_1fr_auto_1.2fr]">
               <span className="hidden h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary sm:flex">{iniciales(consulta.pacienteNombre)}</span>
-              <Input value={consulta.pacienteNombre ?? ""} onChange={(e) => cambiar({ pacienteNombre: e.target.value })} placeholder="Nombre del paciente" className="h-11 text-base font-semibold" />
+              <Input ref={campoNombre} value={consulta.pacienteNombre ?? ""} onChange={(e) => cambiar({ pacienteNombre: e.target.value })} placeholder="Nombre del paciente" className="h-11 text-base font-semibold" />
+              {(!enCurso || masDatos) && <>
               <Input value={consulta.pacienteEdad ?? ""} onChange={(e) => cambiar({ pacienteEdad: e.target.value })} placeholder="Edad (34 años)" />
               <div className="flex gap-1">
                 {(["F", "M"] as const).map((x) => (
@@ -362,8 +599,10 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
                 ))}
               </div>
               <Input value={consulta.pacienteTelefono ?? ""} onChange={(e) => cambiar({ pacienteTelefono: e.target.value })} placeholder={consulta.esEjemplo ? "Sin WhatsApp (ejemplo)" : "WhatsApp (10 dígitos)"} inputMode="tel" disabled={Boolean(consulta.esEjemplo)} />
+              </>}
             </div>
             <Input value={consulta.alergias ?? ""} onChange={(e) => cambiar({ alergias: e.target.value })} placeholder="Alergias" className="mt-2 border-red-200 placeholder:text-red-300" />
+            {enCurso && !masDatos && <button type="button" onClick={() => setMasDatos(true)} className="mt-1 min-h-11 text-sm font-semibold text-[#2459E8]">Edad, sexo y WhatsApp</button>}
           </div>
 
           {esQuirurgica(consulta.membrete?.especialidad ?? membreteBase.especialidad) && <Cirugia
@@ -380,16 +619,19 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
             key={consulta.documentId}
             consulta={consulta}
             inicial={textoInicial}
+            sinFoco={Boolean(enCurso)}
             onInicialUsado={() => setTextoInicial(null)}
             hoy={hoy}
             farmacia={farmacia}
             onCambiar={cambiar}
+            onEmpieza={() => acomodando.current.set(consulta.documentId, { nombre: consulta.pacienteNombre, soltada: false, cerrar: false })}
+            onPlan={(calcular, dictado) => planDe(consulta.documentId, calcular, dictado)}
             onIr={setPestana}
             onImprimir={(d) => imprimir({ tipo: "documento", ...d })}
             antes={guardarYa}
-            onArchivos={(archivos) => setConsulta((c) => (c ? { ...c, archivos } : c))}
+            onArchivos={(archivos) => setConsulta((c) => (c && c.documentId === consulta.documentId ? { ...c, archivos } : c))}
             onActualizada={(c) => {
-              setConsulta(c);
+              setConsulta((x) => (x && x.documentId === c.documentId ? c : x));
               setLista((l) => l.map((x) => (x.documentId === c.documentId ? { ...x, pedidoEstado: c.pedidoEstado } : x)));
             }}
           />
@@ -492,7 +734,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
               hoy={hoy}
               antes={guardarYa}
               onActualizada={(c) => {
-                setConsulta(c);
+                setConsulta((x) => (x && x.documentId === c.documentId ? c : x));
                 setLista((l) => l.map((x) => (x.documentId === c.documentId ? { ...x, pedidoEstado: c.pedidoEstado } : x)));
               }}
             />
@@ -525,7 +767,7 @@ export default function Consultorio({ datos, lista: listaInicial, inicial, hoy, 
           especialidad={consulta.membrete?.especialidad ?? membreteBase.especialidad ?? null}
           antes={guardarYa}
           onCerrar={() => setCoordinar(false)}
-          onLigada={(caso, p) => setConsulta((c) => (c ? { ...c, caso, pacienteNombre: c.pacienteNombre?.trim() ? c.pacienteNombre : p.nombre, pacienteTelefono: c.pacienteTelefono || p.telefono } : c))}
+          onLigada={(caso, p) => setConsulta((c) => (c && c.documentId === consulta.documentId ? { ...c, caso, pacienteNombre: c.pacienteNombre?.trim() ? c.pacienteNombre : p.nombre, pacienteTelefono: c.pacienteTelefono || p.telefono } : c))}
         />
       )}
 

@@ -10,6 +10,7 @@ import { fechaLarga } from "../plantillas";
 import { aplicarPlan, type Hecho } from "../plan";
 import { lecturaRapida } from "../lectura-rapida";
 import { comprimirFoto } from "../comprimir";
+import { tomarDictado } from "../dictado-recuperado";
 import type { ArchivoConsulta, Consulta, PlanAgente } from "../tipos";
 import { constructorVoz, type Reconocedor } from "../voz";
 
@@ -52,6 +53,8 @@ export default function Agente({
   hoy,
   farmacia,
   onCambiar,
+  onEmpieza,
+  onPlan,
   onIr,
   onImprimir,
   antes,
@@ -59,7 +62,10 @@ export default function Agente({
   onArchivos,
   inicial = null,
   onInicialUsado,
+  sinFoco = false,
 }: {
+  /** Médico general: el teclado empieza en el nombre del paciente, no aquí. */
+  sinFoco?: boolean;
   /** Lo que el doctor escribió o dictó en Inicio: se manda solo al abrir la consulta. */
   inicial?: string | null;
   onInicialUsado?: () => void;
@@ -67,6 +73,13 @@ export default function Agente({
   hoy: string;
   farmacia: string | null;
   onCambiar: (cambios: Partial<Consulta>) => void;
+  /** Se mandó algo al modelo desde esta consulta. */
+  onEmpieza: () => void;
+  /**
+   * Terminó (null = no se pudo). true = esta consulta sigue abierta y se aplicó aquí. false = el médico
+   * ya está con otro paciente: el consultorio lo guarda en la consulta donde se dictó, nunca en la nueva.
+   */
+  onPlan: (calcular: ((c: Consulta) => Partial<Consulta>) | null, dictado: string) => boolean;
   onIr: (pestana: "nota" | "receta" | "documentos" | "farmacia") => void;
   onImprimir: (d: { titulo: string; texto: string }) => void;
   antes: () => Promise<boolean>;
@@ -87,11 +100,19 @@ export default function Agente({
   const caja = useRef<HTMLTextAreaElement | null>(null);
   // La consulta más reciente, para aplicar el plan sobre lo último que hay en pantalla.
   const actual = useRef(consulta);
+  const alAbrir = useRef(sinFoco);
   actual.current = consulta;
 
   useEffect(() => {
+    const recuperado = tomarDictado(consulta.documentId);
+    if (recuperado) setTexto(recuperado);
+    // Solo al abrir esta consulta (el componente lleva su id como key).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
     setHayVoz(Boolean(constructorVoz()));
-    caja.current?.focus();
+    if (!alAbrir.current) caja.current?.focus();
     return () => voz.current?.stop();
   }, []);
 
@@ -187,10 +208,14 @@ export default function Agente({
       setHilo((h) => h.slice(0, -1));
       return;
     }
-    const r = archivos.length ? await conArchivos(m, archivos) : await preguntarAgente(consulta.documentId, m, farmacia);
+    onEmpieza();
+    const r = archivos.length
+      ? await conArchivos(m, archivos)
+      : await preguntarAgente(consulta.documentId, m, farmacia).catch(() => ({ ok: false as const, error: "Sin conexión. Intenta de nuevo." }));
     setPensando(false);
     setPista(null);
     if (!r.ok) {
+      if (!onPlan(null, m)) return;
       // Lo que ya se llenó al instante se queda; el texto regresa a la caja para reintentar.
       toast.error(llenadoAlInstante.length ? `Ya quedó: ${llenadoAlInstante.join(" · ")}. Lo demás no se pudo acomodar (${r.error}); vuelve a mandarlo o escríbelo en la nota.` : r.error);
       setTexto(mensaje.trim());
@@ -202,8 +227,11 @@ export default function Agente({
     if (extra?.archivos) onArchivos(extra.archivos);
     if (extra?.guardados) toast.success(extra.guardados === 1 ? "Archivo guardado en la consulta." : `${extra.guardados} archivos guardados en la consulta.`);
     if (extra?.errorGuardar) toast.error(extra.errorGuardar);
-    const { cambios, antes: previo, hechos } = aplicarPlan(actual.current, r.data, hoy);
-    if (Object.keys(cambios).length) onCambiar(cambios);
+    // Se calcula sobre lo último de esa consulta: la de la pantalla o, si ya cambió de paciente, la guardada.
+    let aplicado: ReturnType<typeof aplicarPlan> | null = null;
+    const calcular = (c: Consulta) => (aplicado = aplicarPlan(c, r.data, hoy)).cambios;
+    if (!onPlan(calcular, m)) return;
+    const { antes: previo, hechos } = aplicado ?? { antes: {}, hechos: [] };
     setHilo((h) => [...h, { de: "agente", plan: r.data, hechos, antes: previo, guardados: extra?.guardados, errorGuardar: extra?.errorGuardar }]);
   }
 
@@ -257,21 +285,16 @@ export default function Agente({
   const turnos = hilo.map((m, i) => ({ m, i })).reverse();
 
   return (
-    <section className="relative overflow-hidden rounded-3xl bg-white text-navy shadow-lg shadow-navy/10 ring-1 ring-[#E3EAF7]">
-      {/* Franja del color del punto donde atiende el doctor (naranja, azul cielo… o verdeazul de Lymbika). */}
-      <div aria-hidden className="h-1.5 w-full bg-[var(--tema,#0E9AA7)]" />
-      {/* Halo del anillo del logo, fijo: nada animado con blur (se traba en celulares). */}
-      <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full border-[28px] border-[color:var(--tema,#0E9AA7)] opacity-10" />
-      <div className="relative p-4 sm:p-6">
-        <div className="flex items-center gap-3">
-          <MarcaLymbika girando={pensando} />
-          <div className="min-w-0">
-            <p className="text-xl font-extrabold leading-tight">¿Cómo te asisto, doctor?</p>
-            <p className="text-sm text-slate-500">{pensando ? (pista ?? "Acomodando lo que me dijiste…") : escuchando ? "Te escucho. Habla con naturalidad." : "Escríbeme o díctame revuelto. Yo lo pongo en su lugar."}</p>
-          </div>
-        </div>
-
-        <div className={`mt-4 rounded-2xl bg-[#F4F8FF] p-2 ring-2 transition ${escuchando ? "ring-[#D7F53B]" : "ring-[#DCE6FA] focus-within:ring-[color:var(--tema,#0E9AA7)]"}`}>
+    // Sin encabezado, franja ni halo (30-dic-2026, Dr. Parra: «no me encanta»): el cuadro se explica solo.
+    <section aria-label="Dicta o escribe la consulta" className="rounded-2xl border bg-background p-3 text-navy">
+      <div>
+        {(escuchando || pensando) && (
+          <p role="status" className="mb-2 flex items-center gap-2 px-1 text-sm font-medium text-[#2459E8]">
+            {pensando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
+            {pensando ? (pista ?? "Acomodando lo que me dijiste…") : "Te escucho"}
+          </p>
+        )}
+        <div className={`rounded-xl transition ${escuchando ? "ring-2 ring-[#2459E8]" : ""}`}>
           <textarea
             ref={caja}
             value={texto}
@@ -283,8 +306,8 @@ export default function Agente({
               }
             }}
             rows={Math.min(6, Math.max(2, texto.split("\n").length + Math.floor(texto.length / 70)))}
-            placeholder={escuchando ? "…" : (!pensando && pista) || "juan pérez 45 años, garganta desde el lunes, 38.5, dx faringitis, paracetamol 500 c/8 3 días, incapacidad 3 días, lo reviso en una semana"}
-            className="block w-full resize-none bg-transparent px-3 py-2 text-lg leading-snug text-navy caret-[color:var(--tema,#0E9AA7)] outline-none placeholder:text-slate-400"
+            placeholder={escuchando ? "…" : (!pensando && pista) || "Dicta o escribe la consulta como te salga"}
+            className="block w-full resize-none bg-transparent px-1 py-1.5 text-[17px] leading-snug text-navy caret-[#2459E8] outline-none placeholder:text-slate-400"
           />
           {adjuntos.length > 0 && (
             <ul className="flex flex-wrap gap-2 px-2 pb-2">
@@ -306,7 +329,7 @@ export default function Agente({
                 type="button"
                 onClick={dictar}
                 aria-label={escuchando ? "Detener dictado" : "Dictar con voz"}
-                className={`relative flex h-12 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-bold transition ${escuchando ? "bg-white text-navy" : "bg-[#D7F53B] text-navy hover:brightness-105"}`}
+                className={`relative flex h-12 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-bold transition ${escuchando ? "bg-[#102443] text-white" : "bg-[#2459E8] text-white hover:brightness-110"}`}
               >
                 {escuchando ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-5 w-5" />}
                 {escuchando ? "Listo" : "Dictar"}
@@ -321,7 +344,7 @@ export default function Agente({
               disabled={pensando || adjuntos.length >= MAX_ADJUNTOS}
               aria-label="Adjuntar foto o PDF (receta, estudio, nota)"
               title="Adjuntar foto o PDF"
-              className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-white px-4 text-sm font-bold text-navy ring-1 ring-[#C9D8F7] transition hover:bg-[#EEF3FF] disabled:opacity-40"
+              className="flex h-12 min-w-12 shrink-0 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold text-slate-500 transition hover:bg-slate-100 disabled:opacity-40"
             >
               <Paperclip className="h-5 w-5" /> <span className="hidden sm:inline">Adjuntar</span>
             </button>
@@ -330,28 +353,28 @@ export default function Agente({
               onClick={() => camara.current?.click()}
               disabled={pensando || adjuntos.length >= MAX_ADJUNTOS}
               aria-label="Tomar foto"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-navy ring-1 ring-[#C9D8F7] transition hover:bg-[#EEF3FF] disabled:opacity-40 sm:hidden"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 disabled:opacity-40 sm:hidden"
             >
               <Camera className="h-5 w-5" />
             </button>
             <span className="flex-1" />
-            <span className="hidden text-xs text-slate-400 sm:inline">Enter para mandar</span>
-            <button
+            {/* Sale al haber algo que ordenar: antes, un botón apagado de más. */}
+            {(texto.trim() || adjuntos.length > 0 || pensando) && <button
               type="button"
               onClick={() => enviar()}
               disabled={(!texto.trim() && !adjuntos.length) || pensando}
               aria-label="Ordenar"
-              className="flex h-12 min-w-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--tema,#0E9AA7)] px-3.5 text-sm font-bold text-white transition hover:brightness-95 disabled:opacity-35 min-[420px]:px-5"
+              className="flex h-12 min-w-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[#2459E8] px-3.5 text-sm font-bold text-white transition hover:brightness-95 disabled:opacity-35 min-[420px]:px-5"
             >
               {/* En 360–419 px no cabía junto a Dictar, Adjuntar y Cámara (se salía por la derecha). */}
               {pensando ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" />} <span className="hidden min-[420px]:inline">Ordenar</span>
-            </button>
+            </button>}
           </div>
         </div>
 
-        <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
+        <div className="-mx-1 mt-1 flex gap-1.5 overflow-x-auto border-t border-slate-100 px-1 pt-2 [scrollbar-width:none]">
           {SUGERENCIAS.map((s) => (
-            <button key={s} type="button" onClick={() => enviar(s)} disabled={pensando} className="h-9 shrink-0 rounded-full px-3.5 bg-white text-sm font-semibold text-navy ring-1 ring-[#C9D8F7] transition hover:bg-[#EEF3FF] disabled:opacity-40">
+            <button key={s} type="button" onClick={() => enviar(s)} disabled={pensando} className="h-11 shrink-0 rounded-full bg-slate-100 px-3.5 text-[13px] font-medium text-[#102443] transition hover:bg-slate-200 disabled:opacity-40">
               {s}
             </button>
           ))}
@@ -528,26 +551,12 @@ export default function Agente({
   );
 }
 
-/** El isotipo de Lymbika pintado con los colores del logo (azul a lima); gira su anillo mientras piensa. */
-function MarcaLymbika({ girando }: { girando: boolean }) {
-  return (
-    <span className="relative flex h-12 w-12 shrink-0 items-center justify-center">
-      <span
-        aria-hidden
-        className="absolute inset-0 bg-gradient-to-br from-[#2459E8] via-[#5FB0C9] to-[#D7F53B]"
-        style={{ WebkitMaskImage: "url(/logos/isotipo-lymbika.svg)", maskImage: "url(/logos/isotipo-lymbika.svg)", WebkitMaskSize: "contain", maskSize: "contain" }}
-      />
-      {girando && <span aria-hidden className="absolute -inset-1 animate-spin rounded-full border-2 border-transparent border-t-[#D7F53B] motion-reduce:animate-none" />}
-    </span>
-  );
-}
-
 /** Barras de voz mientras dicta. */
 function Onda() {
   return (
     <span aria-hidden className="flex h-4 items-end gap-0.5">
       {[0, 1, 2, 3].map((k) => (
-        <span key={k} className="w-1 animate-pulse rounded-full bg-[#2459E8] motion-reduce:animate-none" style={{ height: `${[60, 100, 45, 80][k]}%`, animationDelay: `${k * 150}ms` }} />
+        <span key={k} className="w-1 animate-pulse rounded-full bg-white motion-reduce:animate-none" style={{ height: `${[60, 100, 45, 80][k]}%`, animationDelay: `${k * 150}ms` }} />
       ))}
     </span>
   );

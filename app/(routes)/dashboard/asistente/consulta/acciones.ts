@@ -10,6 +10,8 @@ import { getAuthToken } from "@/app/data/services/get-token";
 import type { SituacionCaso } from "../medico/resuelve-lymbika";
 import type { Consulta, ResumenPractica, DatosConsultorio, DiaDoctor, PorCita, Dictado, PlanAgente, Practica, PrimeraVezCuenta, ProductoReceta, ResumenConsulta, ConflictoAlergia, LineaReceta } from "./tipos";
 
+import type { HojaLeida } from "../paquetes/leer-hoja";
+
 type Resultado<T> = { ok: true; data: T; extra?: Record<string, unknown> } | { ok: false; error: string };
 
 const ID = /^[a-z0-9]{20,32}$/;
@@ -77,7 +79,7 @@ export async function resumenPractica() {
   return pedir<ResumenPractica>("GET", "/consultas/doctor/resumen");
 }
 
-export async function crearConsulta(datos: Partial<Consulta>) {
+export async function crearConsulta(datos: Partial<Consulta> & { lugar?: string; pantalla?: string }) {
   return pedir<Consulta>("POST", "/consultas", datos);
 }
 
@@ -122,6 +124,11 @@ export async function coordinarSinConsulta(datos: { opKey: string; necesidades: 
 
 export async function dictarConsulta(texto: string) {
   return pedir<Dictado>("POST", "/consultas/doctor/dictado", { texto });
+}
+
+/** «Cuéntame la cirugía»: el mismo dictado, otra hoja. `ocultar`: nombres que no deben llegar al modelo. */
+export async function dictarCirugia(texto: string, ocultar: string[]) {
+  return pedir<{ hoja: HojaLeida }>("POST", "/consultas/doctor/dictado", { tipo: "cirugia", texto, ocultar });
 }
 
 /** Compara la receta con las alergias por sustancia (sal, composición y principios activos del catálogo). */

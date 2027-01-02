@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import NoDisponible from "../components/no-disponible";
-import Link from "next/link";
+import { strapiLista } from "@/lib/strapi/client";
 import PrepararCirugia from "../components/preparar-cirugia";
-import { miPerfil, misPaquetes, verCaso } from "../acciones";
+import { miPerfil, misPaquetes, opciones, verCaso } from "../acciones";
 import { redirect } from "next/navigation";
 import { casosDelMedico } from "../../consulta/acciones";
 
@@ -10,8 +10,8 @@ export const metadata: Metadata = { title: "Preparar cirugía | Lymbika", robots
 export const dynamic = "force-dynamic";
 
 /**
- * Preparar cirugía (26-dic-2026): una sola acción para el cirujano. Usa el paquete que ya
- * configuró (no se recaptura) y lo liga al caso del paciente; lo demás sale en la pantalla del caso.
+ * Preparar cirugía: el cirujano la cuenta (dicta o escribe), revisa la hoja y la manda a Lymbika.
+ * Su paquete, si tiene uno, solo ayuda a completar.
  */
 export default async function PrepararPage({ searchParams }: { searchParams: Promise<{ caso?: string }> }) {
   const q = await searchParams;
@@ -21,7 +21,7 @@ export default async function PrepararPage({ searchParams }: { searchParams: Pro
     return (
       <div className="mx-auto max-w-xl space-y-3 px-1 py-6">
         <h1 className="text-[1.6rem] font-semibold tracking-tight text-[#102443]">Preparar cirugía</h1>
-        <p className="text-sm text-slate-600">Es para cirujanos con paquetes. Si operas, pide a dirección que revise tu perfil.</p>
+        <p className="text-sm text-slate-600">Es para cirujanos. Si operas, pide a dirección que revise tu perfil.</p>
       </div>
     );
   // Si el caso ya tiene su paquete, se va directo a su asistente quirúrgico (27-dic-2026).
@@ -29,15 +29,21 @@ export default async function PrepararPage({ searchParams }: { searchParams: Pro
     const v = await verCaso(q.caso);
     if (v.ok && v.data.paquete) redirect(`/dashboard/asistente/cirugia/${q.caso}`);
   }
-  const [fichas, casos] = await Promise.all([misPaquetes(), casosDelMedico()]);
-  const mias = fichas.ok ? fichas.data.filter((f) => !f.esPlantilla) : [];
-  if (!mias.length)
-    return (
-      <div className="mx-auto max-w-xl space-y-3 px-1 py-6">
-        <h1 className="text-[1.6rem] font-semibold tracking-tight text-[#102443]">Preparar cirugía</h1>
-        <p className="text-sm text-slate-600">Todavía no tienes paquetes. Arma uno una vez y lo usas con todos tus pacientes.</p>
-        <Link href="/dashboard/asistente/paquetes" className="inline-flex h-11 items-center rounded-xl bg-[#2459E8] px-4 text-sm font-semibold text-white">Armar mi paquete</Link>
-      </div>
-    );
-  return <PrepararCirugia fichas={mias} casos={casos.ok ? casos.data : []} casoInicial={q.caso ?? null} />;
+  // Sin paquetes también se puede: el paquete ayuda a completar, no es requisito (30-dic-2026).
+  const [fichas, casos, ops, hospitales] = await Promise.all([
+    misPaquetes(),
+    casosDelMedico(),
+    opciones(),
+    strapiLista<{ documentId: string; hospitalName: string }>("hospitals?fields[0]=hospitalName&sort=hospitalName:asc&pagination[pageSize]=100", "hospitales-preparar"),
+  ]);
+  return (
+    <PrepararCirugia
+      fichas={fichas.ok ? fichas.data.filter((f) => !f.esPlantilla) : []}
+      casos={casos.ok ? casos.data : []}
+      casoInicial={q.caso && /^[a-z0-9]{20,32}$/.test(q.caso) ? q.caso : null}
+      hospitales={hospitales.filter((h) => h.hospitalName?.trim()).map((h) => ({ documentId: h.documentId, nombre: h.hospitalName }))}
+      opciones={ops.ok ? ops.data : []}
+      hoy={new Date().toLocaleDateString("en-CA", { timeZone: "America/Ciudad_Juarez" })}
+    />
+  );
 }

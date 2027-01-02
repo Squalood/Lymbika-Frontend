@@ -65,6 +65,7 @@ export default function InicioMedico({
   especialidad,
   comoFunciona = false,
   avisos = null,
+  caratula = null,
 }: {
   saludo: string;
   nombre: string;
@@ -89,6 +90,8 @@ export default function InicioMedico({
   avisos?: AvisosMedico | null;
   /** Llegó desde «¿Cómo funciona?»: la primera vez se abre aunque ya la haya hecho o saltado. */
   comoFunciona?: boolean;
+  /** Médico general (30-dic-2026): dónde está, iniciar, procedimientos y hoy, antes que todo lo demás. */
+  caratula?: React.ReactNode;
 }) {
   const router = useRouter();
   const [texto, setTexto] = useState("");
@@ -177,9 +180,9 @@ export default function InicioMedico({
             { t: "Seguimiento", ir: "/dashboard/asistente/pacientes#seguimiento" },
           ]
         : [
-            { t: "Nueva consulta", ir: {} },
             { t: "Referir", ir: abrirSeccion("especialistas") },
             { t: "Estudios", ir: abrirSeccion("estudios") },
+            { t: "Seguimiento", ir: "/dashboard/asistente/pacientes#seguimiento" },
             { t: "Farmacia", ir: abrirSeccion("farmacia") },
           ];
 
@@ -234,9 +237,10 @@ export default function InicioMedico({
 
   return (
     <div className="mx-auto max-w-3xl space-y-7 sm:space-y-9 sm:pt-2">
+      {caratula}
       {/* Carátula: él, su especialidad y lo próximo. */}
-      <header className="space-y-4">
-        <div className="flex items-center gap-4">
+      <header className={caratula && !proximo ? "hidden" : "space-y-4"}>
+        {!caratula && <div className="flex items-center gap-4">
           {foto ? (
             // eslint-disable-next-line @next/next/no-img-element -- foto del perfil público
             <img src={foto} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover ring-4 ring-white sm:h-16 sm:w-16" />
@@ -251,7 +255,7 @@ export default function InicioMedico({
             </h1>
             <p className="truncate text-[14px] text-slate-500">{especialidad ?? (perfil === "general" ? "Medicina general" : "Médico de la red Lymbika")}</p>
           </div>
-        </div>
+        </div>}
 
         {proximo && perfil !== "cirujano" && (
           <div className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200/70">
@@ -402,8 +406,8 @@ export default function InicioMedico({
               key={a.t}
               type="button"
               onClick={() => (typeof a.ir === "function" ? a.ir() : ir(a.ir))}
-              className={`inline-flex h-10 shrink-0 items-center rounded-full px-3.5 text-[14px] font-semibold sm:px-4 transition ${i === 0 ? "text-white hover:brightness-110" : "bg-white text-[#102443] ring-1 ring-slate-200 hover:ring-[#2459E8]/40"}`}
-              style={i === 0 ? { background: COLOR.profundo } : undefined}
+              className={`inline-flex h-11 shrink-0 items-center rounded-full px-3.5 text-[14px] font-semibold sm:px-4 transition ${i === 0 && !caratula ? "text-white hover:brightness-110" : "bg-white text-[#102443] ring-1 ring-slate-200 hover:ring-[#2459E8]/40"}`}
+              style={i === 0 && !caratula ? { background: COLOR.profundo } : undefined}
             >
               {a.t}
             </button>

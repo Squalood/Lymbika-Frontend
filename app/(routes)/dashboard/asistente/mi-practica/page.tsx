@@ -43,6 +43,15 @@ export default async function MiPracticaPage() {
           No pude leer tu perfil. <Link href="/dashboard/asistente/mi-practica" className="font-semibold underline">Reintentar</Link>
         </p>
       )}
+      {perfil === "general" && (
+        <Link href="/dashboard/asistente/mi-cuenta" className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200/70 transition hover:ring-[#2459E8]/40">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-[#102443]">Mi cuenta y mis lugares</span>
+            <span className="block text-[12px] text-slate-500">Consultas, procedimientos y ganancia. Solo la ves tú.</span>
+          </span>
+          <ChevronRight className="h-4 w-4 text-slate-300" />
+        </Link>
+      )}
       {/* Cirujano: su administración primero (28-dic-2026, Dr. Parra). */}
       {perfil === "cirujano" && (
         <section aria-labelledby="administracion">
